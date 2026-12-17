@@ -1,0 +1,32 @@
+# Standalone development backend. Start the Rsbuild UI separately.
+name: chaoxinyun-source-dev
+services:
+  new-api:
+    extends:
+      file: docker-compose.yml
+      service: new-api
+    image: chaoxinyun-dev:local
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    environment:
+      SESSION_COOKIE_SECURE: "false"
+      SESSION_COOKIE_TRUSTED_URL: ""
+      CXY_SMS_ACCESS_KEY_ID: ""
+      CXY_SMS_ACCESS_KEY_SECRET: ""
+      CXY_SMS_SECURITY_TOKEN: ""
+  postgres:
+    extends:
+      file: packaging/server/compose.data.yaml
+      service: postgres
+  redis:
+    extends:
+      file: packaging/server/compose.data.yaml
+      service: redis
+volumes:
+  cxy_pg:
+  cxy_redis:
+networks:
+  default: {}
+  data:
+    internal: true

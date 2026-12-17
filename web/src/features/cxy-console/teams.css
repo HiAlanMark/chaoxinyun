@@ -1,0 +1,311 @@
+/* Team workspaces use the same console surfaces as keys and billing. */
+.cxc-teams {
+  display: grid;
+  gap: var(--cx-block-gap);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.cxc-teams h3 {
+  font-size: var(--cx-title-card);
+  font-weight: var(--cx-title-weight);
+  line-height: var(--cx-title-height);
+  overflow-wrap: anywhere;
+}
+.cxc-teams p {
+  font-size: var(--cx-ui-size);
+  color: var(--cx-sub);
+  margin-top: 9px;
+  line-height: var(--cx-copy-height);
+}
+.cxc-teams .cxc-panel {
+  padding: var(--cx-panel-pad);
+}
+.cxc-team-center,
+.cxc-team-welcome,
+.cxc-team-welcome > div > div,
+.cxc-team-meta,
+.cxc-team-meta-main,
+.cxc-team-inline,
+.cxc-team-heading,
+.cxc-team-bottom,
+.cxc-team-bottom p,
+.cxc-member-list strong,
+.cxc-invite-list li,
+.cxc-team-hint,
+.cxc-join-preview,
+.cxc-invite-code {
+  display: flex;
+  align-items: center;
+  gap: var(--cx-s3);
+}
+.cxc-team-center {
+  justify-content: center;
+  min-height: 290px;
+  flex-direction: column;
+  text-align: center;
+}
+.cxc-team-center svg,
+.cxc-team-help svg,
+.cxc-team-hint svg,
+.cxc-join-preview svg {
+  color: var(--cx-action);
+  flex: none;
+}
+.cxc-team-welcome.cxc-panel,
+.cxc-team-meta.cxc-panel {
+  background: var(--cx-hero-bg);
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+.cxc-team-welcome.cxc-panel {
+  padding: clamp(24px, 4vw, 56px);
+  min-height: 245px;
+}
+.cxc-team-welcome h3 {
+  font-size: var(--cx-title-section);
+}
+.cxc-team-welcome > div:first-child {
+  max-width: 500px;
+  z-index: 1;
+}
+.cxc-team-welcome > div > div {
+  margin-top: var(--cx-content-gap);
+  flex-wrap: wrap;
+}
+.cxc-team-art {
+  width: 240px;
+  height: 150px;
+  position: relative;
+  flex: none;
+  margin-inline: 6%;
+}
+.cxc-team-art::before,
+.cxc-team-art::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border: 1px solid #4389ff61;
+  border-radius: 50%;
+  transform: rotate(-20deg);
+}
+.cxc-team-art::after {
+  transform: rotate(26deg) scale(1.14);
+  border-style: dashed;
+}
+.cxc-team-art svg {
+  width: 86px;
+  height: 86px;
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid #fff8;
+  background: linear-gradient(145deg, #68beff, #176bff 53%, #0843d2);
+  color: white;
+  box-shadow:
+    0 8px 0 #2068ff21,
+    0 16px 30px #0b64fb36;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  stroke-width: 1.55;
+}
+.cxc-team-art svg + svg {
+  width: 50px;
+  height: 50px;
+  padding: 11px;
+  border-radius: 14px;
+  left: 5%;
+  top: 65%;
+  background: var(--cx-surface);
+  color: var(--cx-action);
+  border-color: var(--cx-border);
+}
+.cxc-team-art svg:last-child {
+  left: 94%;
+  top: 25%;
+}
+.cxc-team-help {
+  display: grid;
+  gap: var(--cx-block-gap);
+  grid-template-columns: repeat(3, 1fr);
+}
+.cxc-team-help svg,
+.cxc-team-meta-main > div:first-child,
+.cxc-member-list strong svg {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border-radius: var(--cx-radius-tile);
+  background: var(--cx-highlight);
+  display: grid;
+  place-items: center;
+  color: var(--cx-action);
+}
+.cxc-team-help h3 {
+  margin-top: var(--cx-block-gap);
+}
+.cxc-team-meta,
+.cxc-team-inline,
+.cxc-team-heading,
+.cxc-team-bottom,
+.cxc-invite-list li {
+  flex-wrap: wrap;
+}
+.cxc-team-heading,
+.cxc-team-bottom {
+  justify-content: space-between;
+}
+.cxc-team-heading label {
+  position: relative;
+  width: min(100%, 280px);
+}
+.cxc-team-heading label svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--cx-caption);
+}
+.cxc-team-heading label input {
+  padding-inline-start: 36px;
+}
+.cxc-team-meta-main {
+  min-width: 0;
+  max-width: 100%;
+}
+.cxc-team-meta-main > div:last-child {
+  min-width: 0;
+}
+.cxc-team-meta-main > div:first-child {
+  background: var(--cx-surface);
+}
+.cxc-team-meta-main p {
+  margin-top: 3px;
+}
+.cxc-member-list li,
+.cxc-invite-list li {
+  padding-block: 14px;
+  border-top: 1px solid var(--cx-border);
+}
+.cxc-member-list,
+.cxc-invite-list {
+  margin-top: 16px;
+}
+.cxc-member-list li {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) 115px 200px minmax(184px, auto);
+  gap: 8px;
+  align-items: center;
+}
+.cxc-member-list li:last-child,
+.cxc-invite-list li:last-child {
+  padding-bottom: 0;
+}
+.cxc-member-list strong {
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.cxc-member-list strong svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  flex: none;
+  border-radius: 50%;
+}
+.cxc-member-list strong small {
+  color: var(--cx-action);
+  flex: none;
+}
+.cxc-member-list time,
+.cxc-invite-list li span:nth-child(2),
+.cxc-team-hint {
+  font-size: var(--cx-caption-size);
+  color: var(--cx-caption);
+}
+.cxc-team-inline {
+  gap: 7px;
+  justify-content: flex-end;
+}
+.cxc-invite-list li button {
+  margin-left: auto;
+}
+.cxc-team-bottom p {
+  font-size: var(--cx-caption-size);
+  margin: 0;
+}
+.cxc-team-bottom svg {
+  flex: none;
+}
+body .cxc-team-dialog[data-slot='dialog-content'] {
+  width: min(440px, calc(100vw - 28px));
+  max-width: none;
+  gap: var(--cx-s5);
+  padding: var(--cx-panel-pad);
+  border-radius: var(--cx-radius-panel);
+}
+.cxc-team-dialog form,
+.cxc-team-dialog
+  form
+  > div:not([data-slot='dialog-footer'], .cxc-join-preview) {
+  display: grid;
+  gap: 18px;
+}
+.cxc-team-dialog
+  form
+  > div:not([data-slot='dialog-footer'], .cxc-join-preview) {
+  gap: 9px;
+}
+.cxc-team-dialog [role='alert'] {
+  color: var(--destructive);
+}
+.cxc-invite-code,
+.cxc-join-preview {
+  background: var(--cx-highlight);
+  color: var(--cx-ink);
+  padding: 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.cxc-invite-code button,
+.cxc-join-preview button {
+  margin-left: auto;
+}
+@container content (max-width:920px) {
+  .cxc-team-art {
+    margin: 0;
+    scale: 0.8;
+  }
+  .cxc-member-list li {
+    grid-template-columns: 1fr auto;
+  }
+  .cxc-member-list .cxc-team-inline {
+    grid-column: 1/-1;
+    justify-content: flex-start;
+  }
+  .cxc-member-list time {
+    grid-column: 1/-1;
+  }
+  .cxc-team-help {
+    grid-template-columns: 1fr;
+  }
+  .cxc-member-list .cxc-team-inline:empty {
+    display: none;
+  }
+}
+@container content (max-width:610px) {
+  .cxc-team-art {
+    display: none;
+  }
+  .cxc-team-inline {
+    justify-content: flex-start;
+  }
+  .cxc-team-heading label {
+    width: 100%;
+  }
+  .cxc-team-welcome.cxc-panel {
+    padding: var(--cx-s5);
+  }
+}

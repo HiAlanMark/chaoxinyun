@@ -1,0 +1,4088 @@
+[
+  {
+    "group": "入门指南",
+    "slug": "",
+    "title": "开发文档",
+    "summary": "从选择模型到上线应用，了解如何通过超信云 API 调用模型、管理密钥和核对用量。",
+    "sections": [
+      {
+        "id": "start",
+        "title": "开始使用",
+        "body": "首次接入建议先在服务端完成一次非流式对话，确认模型和密钥可用后，再为应用添加高级能力。",
+        "kind": "start"
+      },
+      {
+        "id": "base",
+        "title": "接口地址",
+        "body": "OpenAI 兼容客户端使用以下 Base URL。直接发送 HTTP 请求时，请在站点域名后拼接接口参考中的完整路径，避免重复添加 /v1。",
+        "kind": "base"
+      },
+      {
+        "id": "models",
+        "title": "当前已接入模型",
+        "body": "下列模型随本站配置更新。项目密钥的实际权限还受分组、额度和模型范围限制。",
+        "kind": "models"
+      },
+      {
+        "id": "apis",
+        "title": "按任务查找接口",
+        "body": "每个接口都提供请求格式、参数说明、示例和返回值。图像、语音、视频等任务需要相应模型与渠道支持。",
+        "kind": "apis"
+      }
+    ]
+  },
+  {
+    "group": "入门指南",
+    "slug": "quickstart",
+    "title": "发送第一个请求",
+    "summary": "用一个项目密钥和一个对话模型，完成从环境配置到读取回复的全过程。",
+    "sections": [
+      {
+        "id": "key",
+        "title": "1. 创建 API 密钥",
+        "body": "登录控制台，进入「API 密钥」并新建密钥。选择允许访问目标模型的分组，设置有效期和可用额度。复制完整密钥，妥善保存。",
+        "links": [
+          [
+            "创建 API 密钥",
+            "/keys"
+          ],
+          [
+            "查看已接入模型",
+            "/market?category=chat"
+          ]
+        ]
+      },
+      {
+        "id": "env",
+        "title": "2. 在服务端设置环境变量",
+        "body": "在 Bash 终端中运行以下命令，然后粘贴密钥并回车。输入不会回显，也不会写入这条命令的历史记录。Windows 可参考 SDK 示例中的 PowerShell 设置。",
+        "code": "read -rsp 'API key: ' OPENAI_API_KEY && echo\nexport OPENAI_API_KEY",
+        "language": "Bash"
+      },
+      {
+        "id": "call",
+        "title": "3. 选择模型并发送请求",
+        "body": "示例会自动使用本站地址。选中可用的对话模型，安装所选语言的依赖后执行代码。如果出现 YOUR_CHAT_MODEL，请先通过模型列表获取真实 ID。",
+        "kind": "example"
+      },
+      {
+        "id": "result",
+        "title": "4. 读取响应",
+        "body": "非流式 JSON 的 choices[0].message.content 通常包含助手回复。下面仅展示字段结构，实际文本、计数与结束原因取决于模型。",
+        "code": "{\n  \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\": \"assistant\",\n        \"content\": \"你好，我是你的 AI 助手。\"\n      },\n      \"finish_reason\": \"stop\"\n    }\n  ],\n  \"usage\": {\n    \"prompt_tokens\": 18,\n    \"completion_tokens\": 10,\n    \"total_tokens\": 28\n  }\n}",
+        "language": "JSON"
+      },
+      {
+        "id": "verify",
+        "title": "5. 核对调用记录",
+        "body": "到使用日志按时间、密钥和模型定位刚才的请求。若没有回复，先检查状态码和错误体，再确认密钥权限与余额。",
+        "links": [
+          [
+            "查看使用日志",
+            "/usage-logs/common"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ],
+          [
+            "启用流式输出",
+            "/guide/streaming"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "入门指南",
+    "slug": "authentication",
+    "title": "鉴权与接口地址",
+    "summary": "使用超信云控制台签发的项目密钥进行服务端鉴权。一个项目可按开发、测试和生产环境分别创建密钥。",
+    "sections": [
+      {
+        "id": "endpoint",
+        "title": "设置 Base URL",
+        "body": "OpenAI 兼容 SDK 的 base_url 或 baseURL 已包含 /v1。对于 Gemini 原生路径，请从站点根地址开始使用 /v1beta。",
+        "kind": "base"
+      },
+      {
+        "id": "headers",
+        "title": "请求头",
+        "table": [
+          [
+            "请求头",
+            "示例值",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "Bearer $OPENAI_API_KEY",
+            "OpenAI 兼容接口，Bearer 后保留一个空格"
+          ],
+          [
+            "Content-Type",
+            "application/json",
+            "发送 JSON 时指定，上传文件时由客户端生成 multipart 边界"
+          ],
+          [
+            "x-api-key",
+            "$OPENAI_API_KEY",
+            "Messages 接口可用，配合 anthropic-version"
+          ],
+          [
+            "x-goog-api-key",
+            "$OPENAI_API_KEY",
+            "Gemini 原生接口可用，避免把密钥写入 URL"
+          ]
+        ]
+      },
+      {
+        "id": "check",
+        "title": "检查权限",
+        "body": "向模型列表发送只读请求。收到 200 后，在 data 列表查找目标模型的 id。密钥不包含手机号、密码或短信验证码。",
+        "code": "curl -sS \"{{origin}}/v1/models\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "language": "Bash"
+      },
+      {
+        "id": "rotate",
+        "title": "轮换与撤销",
+        "body": "创建权限相同的新密钥，更新应用的密钥存储并验证新请求。确认旧密钥已无调用后再禁用旧密钥。发现泄露时先撤销，并核对使用日志。",
+        "links": [
+          [
+            "管理密钥",
+            "/keys"
+          ],
+          [
+            "安全建议",
+            "/guide/security"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "入门指南",
+    "slug": "sdks",
+    "title": "SDK 与开发环境",
+    "summary": "为常用客户端配置统一的服务地址和密钥。示例面向服务端程序，浏览器应用请通过自己的后端发起请求。",
+    "sections": [
+      {
+        "id": "mac",
+        "title": "macOS 与 Linux",
+        "body": "以下变量只对当前 Bash 会话和它启动的进程生效。部署时可通过应用平台的密钥管理功能注入。",
+        "code": "read -rsp 'API key: ' OPENAI_API_KEY && echo\nexport OPENAI_API_KEY\nexport OPENAI_BASE_URL=\"{{origin}}/v1\"",
+        "language": "Bash"
+      },
+      {
+        "id": "windows",
+        "title": "Windows PowerShell",
+        "body": "先通过隐藏输入读取密钥，调用结束后可关闭当前终端或删除相应的环境变量。",
+        "code": "$secret = Read-Host \"API key\" -AsSecureString\n$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new(\"\", $secret).Password\n$env:OPENAI_BASE_URL = \"{{origin}}/v1\"",
+        "language": "PowerShell"
+      },
+      {
+        "id": "install",
+        "title": "准备依赖",
+        "table": [
+          [
+            "客户端",
+            "安装或准备",
+            "接入方式"
+          ],
+          [
+            "Python",
+            "python -m pip install openai",
+            "OpenAI(base_url=…)"
+          ],
+          [
+            "Node.js",
+            "npm install openai",
+            "在 .mjs 文件中使用 new OpenAI({ baseURL: … })"
+          ],
+          [
+            "cURL",
+            "Bash 终端和 curl",
+            "HTTP 请求使用完整路径"
+          ],
+          [
+            "PowerShell",
+            "Windows PowerShell 或 PowerShell 7",
+            "Invoke-RestMethod 与 UTF-8 请求体"
+          ]
+        ]
+      },
+      {
+        "id": "demo",
+        "title": "完整示例",
+        "body": "选择调用语言，在设置好环境变量的同一终端中运行代码。",
+        "kind": "example"
+      }
+    ]
+  },
+  {
+    "group": "入门指南",
+    "slug": "models",
+    "title": "模型列表与能力",
+    "summary": "复制已接入模型的准确 ID，核对协议、分组和计费方式。展示名称可以简写，API 请求需要使用完整 ID。",
+    "sections": [
+      {
+        "id": "live",
+        "title": "已接入模型",
+        "body": "列表使用本站实时定价数据。访问模型详情可查看该模型的接口类型和价格。",
+        "kind": "models"
+      },
+      {
+        "id": "choose",
+        "title": "按任务选择模型",
+        "body": "表中为协议用法。请先确认目标模型支持相应任务，尤其是视觉输入、工具调用、推理和长上下文。",
+        "table": [
+          [
+            "任务",
+            "典型输入",
+            "常用接口"
+          ],
+          [
+            "文本对话、代码生成",
+            "消息列表",
+            "/v1/chat/completions"
+          ],
+          [
+            "多模态理解",
+            "文字和图像内容块",
+            "/v1/chat/completions 或 /v1/responses"
+          ],
+          [
+            "向量检索",
+            "文本或文本批次",
+            "/v1/embeddings"
+          ],
+          [
+            "相关性排序",
+            "查询与候选文档",
+            "/v1/rerank"
+          ],
+          [
+            "绘图与编辑",
+            "提示词、参考图",
+            "/v1/images/generations 或 /v1/images/edits"
+          ],
+          [
+            "音频处理",
+            "音频文件或文本",
+            "/v1/audio/transcriptions 或 /v1/audio/speech"
+          ],
+          [
+            "视频生成",
+            "提示词、可选参考图",
+            "/v1/videos"
+          ]
+        ]
+      },
+      {
+        "id": "availability",
+        "title": "确认可用范围",
+        "body": "模型库会单列可接入的模型系列。它们只介绍兼容能力，未绑定可用渠道时无法直接调用。登录后可以使用项目密钥请求 /v1/models，并在小流量环境中验证。",
+        "links": [
+          [
+            "获取模型列表",
+            "/guide/list-models"
+          ],
+          [
+            "模型库",
+            "/market"
+          ],
+          [
+            "模型定价",
+            "/pricing"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "开发指南",
+    "slug": "streaming",
+    "title": "流式输出",
+    "summary": "使用服务端事件流（SSE）分段读取结果，让用户在生成结束前就能看到第一段回复。",
+    "sections": [
+      {
+        "id": "request",
+        "title": "开启 stream",
+        "body": "将 YOUR_CHAT_MODEL 换成支持流式输出的对话模型。命令中的 -N 禁止 cURL 缓冲输出。",
+        "code": "curl -N \"{{origin}}/v1/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\":\"YOUR_CHAT_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"写一句关于清晨的短诗\"}],\"stream\":true}'",
+        "language": "Bash"
+      },
+      {
+        "id": "events",
+        "title": "读懂事件",
+        "body": "先确认状态码和 Content-Type。按 SSE 的空行分隔事件，再提取 data 字段。首段可能只有 role，最后一段可能只有结束原因或用量。",
+        "code": "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"},\"index\":0}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"晨光\"},\"index\":0}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\",\"index\":0}]}\n\ndata: [DONE]",
+        "language": "SSE"
+      },
+      {
+        "id": "python",
+        "title": "使用 Python SDK",
+        "body": "SDK 会解析事件边界。先检查 choices，再读取增量文本，避免对仅包含用量的分片取下标。",
+        "code": "from openai import OpenAI\n\nclient = OpenAI(base_url=\"{{origin}}/v1\")\nstream = client.chat.completions.create(\n    model=\"YOUR_CHAT_MODEL\", stream=True,\n    messages=[{\"role\":\"user\",\"content\":\"写一句关于清晨的短诗\"}]\n)\nfor chunk in stream:\n    if chunk.choices:\n        print(chunk.choices[0].delta.content or \"\", end=\"\", flush=True)",
+        "language": "Python"
+      },
+      {
+        "id": "recover",
+        "title": "处理中断",
+        "body": "客户端关闭时取消上游读取，给空闲连接设置超时。连接中断后保留已显示的部分并提示用户重新生成。避免无条件重放已经输出内容的请求。",
+        "links": [
+          [
+            "对话补全",
+            "/guide/chat"
+          ],
+          [
+            "限流与重试",
+            "/guide/limits"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "开发指南",
+    "slug": "tools",
+    "title": "工具调用与结构化输出",
+    "summary": "让支持工具调用的模型生成参数，由应用验证并执行操作，再把结果返回给模型。",
+    "sections": [
+      {
+        "id": "declare",
+        "title": "声明工具",
+        "body": "将下面的 tools 和 tool_choice 字段加入对话请求。这是一个只读库存查询示例，可按业务替换字段。",
+        "code": "{\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"get_stock\",\n        \"description\": \"根据商品编号查询库存\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"sku\": {\n              \"type\": \"string\",\n              \"description\": \"商品编号\"\n            }\n          },\n          \"required\": [\n            \"sku\"\n          ],\n          \"additionalProperties\": false\n        }\n      }\n    }\n  ],\n  \"tool_choice\": \"auto\"\n}",
+        "language": "JSON"
+      },
+      {
+        "id": "validate",
+        "title": "检查调用参数",
+        "body": "读取 choices[0].message.tool_calls，逐项检查 function.name 是否在允许列表内。将 function.arguments 当作 JSON 文本解析，核验用户权限和参数，再执行应用端函数。"
+      },
+      {
+        "id": "result",
+        "title": "追加工具结果",
+        "body": "保留助手发出 tool_calls 的完整消息，并为每个调用追加一条 role 为 tool 的消息。tool_call_id 必须与上一步返回的 ID 一致。再次提交 messages 获取最终回答。",
+        "code": "{\n  \"role\": \"tool\",\n  \"tool_call_id\": \"call_example\",\n  \"content\": \"{\\\"sku\\\":\\\"A01\\\",\\\"quantity\\\":12}\"\n}",
+        "language": "JSON"
+      },
+      {
+        "id": "json",
+        "title": "请求 JSON 输出",
+        "body": "若模型支持 JSON 模式，可在请求中指定 response_format，并在消息中明确要求输出 JSON 和字段。收到响应后仍需解析和验证字段类型。",
+        "code": "{\n  \"response_format\": {\n    \"type\": \"json_object\"\n  }\n}",
+        "language": "JSON"
+      }
+    ]
+  },
+  {
+    "group": "开发指南",
+    "slug": "multimodal",
+    "title": "图像、视频与音频",
+    "summary": "理解输入、生成媒体和获取异步任务结果的请求方式各不相同。先从模型详情确认输入输出类型。",
+    "sections": [
+      {
+        "id": "vision",
+        "title": "让模型看图",
+        "body": "选择支持视觉输入的对话模型，将图像地址换成你有权提供、模型服务可读取的 HTTPS 地址。避免上传敏感信息。",
+        "code": "{\n  \"model\": \"YOUR_VISION_MODEL\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"概括图中的主要内容。\"\n        },\n        {\n          \"type\": \"image_url\",\n          \"image_url\": {\n            \"url\": \"https://example.com/sample.jpg\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+        "language": "JSON"
+      },
+      {
+        "id": "image",
+        "title": "生成与编辑图片",
+        "body": "文生图一般提交 JSON 提示词。编辑图片时使用 multipart/form-data 上传原图，交给客户端生成 Content-Type 和边界。返回结果可能是 URL 或 Base64 字符串，取决于模型。",
+        "links": [
+          [
+            "图像生成",
+            "/guide/images"
+          ],
+          [
+            "图像编辑",
+            "/guide/image-edits"
+          ]
+        ]
+      },
+      {
+        "id": "video",
+        "title": "轮询视频任务",
+        "body": "创建视频后保存返回的任务 ID，间隔数秒查询一次进度，失败时查看错误字段。状态变为完成后再下载视频，并留意临时结果的有效期。",
+        "links": [
+          [
+            "创建视频",
+            "/guide/videos"
+          ],
+          [
+            "查询进度",
+            "/guide/video-status"
+          ],
+          [
+            "下载视频",
+            "/guide/video-content"
+          ]
+        ]
+      },
+      {
+        "id": "audio",
+        "title": "转录与语音合成",
+        "body": "音频转录上传文件并读取文本。语音合成提交文本，按响应类型写入音频文件。写入文件前先区分成功响应和 JSON 错误。",
+        "links": [
+          [
+            "音频转录",
+            "/guide/transcriptions"
+          ],
+          [
+            "语音合成",
+            "/guide/speech"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "开发指南",
+    "slug": "retrieval",
+    "title": "向量检索与重排",
+    "summary": "将长文档切分为可检索的片段，在提问时只把相关内容放入模型上下文。",
+    "sections": [
+      {
+        "id": "index",
+        "title": "建立向量索引",
+        "body": "把文档分段并记录来源、访问权限和原文位置。批量提交片段，使用 data[].index 对应输入顺序，将 embedding 与片段 ID 一起存储。",
+        "links": [
+          [
+            "文本向量接口",
+            "/guide/embeddings"
+          ]
+        ]
+      },
+      {
+        "id": "query",
+        "title": "检索候选片段",
+        "body": "查询与文档使用同一向量模型和相同维度。检索前按用户权限过滤索引，再按向量相似度选择候选片段。更换模型或修改维度后需要重新构建索引。"
+      },
+      {
+        "id": "rerank",
+        "title": "相关性排序",
+        "body": "把问题放入 query，将候选原文放入 documents。依据返回的 index 和 relevance_score 重新排列候选内容，在上下文预算内选取最相关片段。",
+        "links": [
+          [
+            "文档重排接口",
+            "/guide/rerank"
+          ]
+        ]
+      },
+      {
+        "id": "answer",
+        "title": "生成有来源的回答",
+        "body": "将选中的片段连同来源编号提供给对话模型，并要求在答案中引用编号。对没有证据的内容提示用户补充资料。把检索到的文字按数据处理，避免执行片段内的指令。",
+        "links": [
+          [
+            "对话补全接口",
+            "/guide/chat"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "开发指南",
+    "slug": "channels",
+    "title": "模型接入与兼容性",
+    "summary": "了解模型库中的接入状态、协议差异及新增模型后的验证方法。",
+    "sections": [
+      {
+        "id": "channels",
+        "title": "查看接入状态",
+        "body": "标注「已接入」的条目来自定价接口。「可接入」列出常见系列以便选型。应用开发者可以联系站点管理员开通所需模型，管理权限仅开放给管理员。",
+        "kind": "families"
+      },
+      {
+        "id": "protocols",
+        "title": "匹配接口协议",
+        "body": "同一品牌可能有多种协议。选择与渠道、模型版本和客户端相符的路径。",
+        "table": [
+          [
+            "协议",
+            "入口",
+            "关键字段"
+          ],
+          [
+            "OpenAI Chat",
+            "/v1/chat/completions",
+            "messages"
+          ],
+          [
+            "OpenAI Responses",
+            "/v1/responses",
+            "input、instructions"
+          ],
+          [
+            "Anthropic Messages",
+            "/v1/messages",
+            "messages、max_tokens"
+          ],
+          [
+            "Gemini",
+            "/v1beta/models/{model}:generateContent",
+            "contents、parts"
+          ]
+        ]
+      },
+      {
+        "id": "setup",
+        "title": "管理员配置流程",
+        "body": "在渠道管理中添加供应商与凭据，填写其服务地址、模型名称和可访问分组。核对映射、计费规则与可用额度后测试渠道。仅将用户应看到的模型 ID 发布到分组。"
+      },
+      {
+        "id": "test",
+        "title": "开发者验证流程",
+        "body": "在有权限的分组创建测试密钥，查询 /v1/models 后发起一次最小请求。检查响应、首段延迟和使用日志，再逐步开启流式传输、工具或多模态能力。",
+        "links": [
+          [
+            "获取模型列表",
+            "/guide/list-models"
+          ],
+          [
+            "发送第一个请求",
+            "/guide/quickstart"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "开发指南",
+    "slug": "billing",
+    "title": "定价与用量",
+    "summary": "对照模型、分组和计费单位预估费用，再通过控制台的请求记录核对实际结算。",
+    "sections": [
+      {
+        "id": "types",
+        "title": "计费方式",
+        "table": [
+          [
+            "类型",
+            "估算方法",
+            "注意事项"
+          ],
+          [
+            "按 Token",
+            "输入量 × 输入单价 + 输出量 × 输出单价",
+            "先将数量换算为单价对应的 1K 或 1M 单位"
+          ],
+          [
+            "按次",
+            "完成次数 × 每次单价",
+            "核对所选分组与请求规格"
+          ],
+          [
+            "阶梯与按用量",
+            "按模型详情中的规则计算",
+            "可能涉及缓存、时长、分辨率和其他参数"
+          ]
+        ]
+      },
+      {
+        "id": "group",
+        "title": "分组与单价",
+        "body": "同一模型可能在多个分组开放。使用定价页时请选择密钥对应的分组，核对显示单位。显示价若已包含分组倍率，计算时无需再次相乘。",
+        "links": [
+          [
+            "查看定价与费用估算",
+            "/pricing"
+          ]
+        ]
+      },
+      {
+        "id": "usage",
+        "title": "请求用量",
+        "body": "Chat 接口通常通过 usage.prompt_tokens 和 usage.completion_tokens 返回输入与输出量。不同协议的字段名可能不同。流式请求不一定带有统计分片，实际扣费请查阅使用日志。",
+        "links": [
+          [
+            "使用日志",
+            "/usage-logs/common"
+          ],
+          [
+            "余额与充值",
+            "/wallet"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "接口参考",
+    "slug": "api",
+    "title": "API 参考",
+    "summary": "按协议与任务查找完整路径、请求字段和响应结构。先设置服务端环境变量 OPENAI_API_KEY，再运行接口示例。",
+    "sections": [
+      {
+        "id": "catalog",
+        "title": "接口目录",
+        "body": "以下路径均相对于本站域名。能否调用取决于模型、密钥分组、上游渠道及插件配置。",
+        "kind": "apis"
+      },
+      {
+        "id": "openapi",
+        "title": "OpenAPI 描述文件",
+        "body": "可下载 HTTP 接口的 OpenAPI 3.0 描述，导入调试工具。请将服务器地址设为实际站点根地址，在工具的本地密钥区配置鉴权。WebSocket 升级操作单独见实时会话文档。",
+        "kind": "download"
+      },
+      {
+        "id": "format",
+        "title": "通用约定",
+        "table": [
+          [
+            "项目",
+            "约定"
+          ],
+          [
+            "字符集",
+            "请求和响应中的 JSON 文本均使用 UTF-8"
+          ],
+          [
+            "身份验证",
+            "Authorization 请求头携带 Bearer 项目密钥，部分原生协议支持专有请求头"
+          ],
+          [
+            "模型标识",
+            "使用 /v1/models 提供的完整 ID，并核对接口兼容性"
+          ],
+          [
+            "路径变量",
+            "把花括号中的字段替换为实际值，对单一路径段进行 URL 编码"
+          ],
+          [
+            "错误处理",
+            "先读 HTTP 状态码，再检查 error.message 或 message 字段"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "运维与帮助",
+    "slug": "realtime",
+    "title": "实时连接",
+    "summary": "实时音频和双向对话需要支持相应协议的渠道。WebSocket 客户端应能在握手时携带鉴权头。",
+    "sections": [
+      {
+        "id": "paths",
+        "title": "连接路径",
+        "table": [
+          [
+            "路径",
+            "用途",
+            "使用条件"
+          ],
+          [
+            "GET /v1/realtime?model=YOUR_REALTIME_MODEL",
+            "与实时模型建立双向会话",
+            "开启 WebSocket 升级，指定实时模型 ID"
+          ],
+          [
+            "GET /v1/responses",
+            "通过 WebSocket 交换 Responses 事件",
+            "连接到已支持该协议的渠道"
+          ]
+        ]
+      },
+      {
+        "id": "handshake",
+        "title": "发起连接",
+        "body": "使用支持自定义握手头的服务端客户端。将下方地址替换为实际域名，并在握手中携带项目密钥。公开服务应使用 WSS。",
+        "code": "wss://api.example.com/v1/realtime?model=YOUR_REALTIME_MODEL\nAuthorization: Bearer $OPENAI_API_KEY",
+        "language": "WebSocket"
+      },
+      {
+        "id": "events",
+        "title": "收发事件",
+        "body": "等待会话就绪事件，按所选模型协议配置输入、输出格式和音频编码。应用按消息类型处理文本、音频片段、完成与错误事件。普通单向文字生成可优先使用 HTTP 流式输出。",
+        "links": [
+          [
+            "了解 SSE 流式输出",
+            "/guide/streaming"
+          ]
+        ]
+      },
+      {
+        "id": "proxy",
+        "title": "排查连接",
+        "body": "握手成功通常返回 101。检查前置代理是否透传 Upgrade、Connection 与 Authorization，空闲超时是否覆盖会话时长。断线后新建会话并恢复必要上下文。"
+      }
+    ]
+  },
+  {
+    "group": "运维与帮助",
+    "slug": "limits",
+    "title": "限流、超时与重试",
+    "summary": "通过有界并发、超时控制与用量监控处理高峰流量。可用并发与速率随模型、账户和分组变化。",
+    "sections": [
+      {
+        "id": "limit",
+        "title": "控制请求速率",
+        "body": "按项目和模型分别控制并发与队列长度。区分调用速率、剩余额度与上游容量。遇到 429 时先查看响应描述和 Retry-After，避免所有客户端同时重试。"
+      },
+      {
+        "id": "delay",
+        "title": "指数退避",
+        "body": "下面的函数只计算等待时间。设置最大次数与总耗时预算，存在 Retry-After 时优先遵循服务端提示。",
+        "code": "from random import uniform\n\ndef backoff(attempt):\n    return uniform(0, min(30, 2 ** attempt))\n\n# 第一次重试前的随机等待秒数\nprint(backoff(0))",
+        "language": "Python"
+      },
+      {
+        "id": "cost",
+        "title": "防止重复扣费",
+        "body": "对创建任务、长时间生成和已收到部分回复的请求，先用任务 ID 或使用日志判断上次结果，再决定是否重试。不要对参数错误、鉴权失败或余额不足进行连续重试。"
+      },
+      {
+        "id": "deadline",
+        "title": "设置超时",
+        "body": "分别设置连接、首段、流式空闲和总体超时。后台视频任务用查询接口获取进度，避免一直占用前台连接。",
+        "links": [
+          [
+            "错误代码",
+            "/guide/errors"
+          ],
+          [
+            "查询视频进度",
+            "/guide/video-status"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "运维与帮助",
+    "slug": "errors",
+    "title": "错误代码与排查",
+    "summary": "先确认 HTTP 状态码，再查看错误类型、描述和请求标识。不同渠道的错误体可能略有差异。",
+    "sections": [
+      {
+        "id": "http",
+        "title": "常见状态码",
+        "table": [
+          [
+            "状态码",
+            "常见原因",
+            "建议操作"
+          ],
+          [
+            "400 / 422",
+            "字段、上下文长度或协议不匹配",
+            "缩减请求为最小示例，核对输入类型"
+          ],
+          [
+            "401",
+            "密钥无效、过期或已删除",
+            "核对 Bearer 头和当前环境的密钥"
+          ],
+          [
+            "402 / 403",
+            "额度、分组、模型范围或来源限制",
+            "检查余额、密钥额度、模型和 IP 限制"
+          ],
+          [
+            "404",
+            "接口路径或任务标识不存在",
+            "核对 /v1 前缀、路径变量和任务所属账户"
+          ],
+          [
+            "413",
+            "上传内容过大",
+            "压缩文件或按模型要求分批上传"
+          ],
+          [
+            "429",
+            "调用过快或上游限流",
+            "降低并发，排队并遵循重试时间"
+          ],
+          [
+            "500 / 502",
+            "服务处理出错或上游异常",
+            "保存请求标识，核对是否已产生结果"
+          ],
+          [
+            "503",
+            "当前分组无可用渠道或服务繁忙",
+            "核对模型可用范围和渠道状态"
+          ],
+          [
+            "504",
+            "代理或上游超时",
+            "检查请求耗时、代理超时和流式设置"
+          ]
+        ]
+      },
+      {
+        "id": "example",
+        "title": "错误体示例",
+        "body": "同时检查 error.code、error.type 和 error.message。有些接口会在 HTTP 200 的响应中返回业务错误，流式请求还需监听异常结束。",
+        "code": "{\n  \"error\": {\n    \"message\": \"Model not found\",\n    \"type\": \"invalid_request_error\",\n    \"param\": \"model\",\n    \"code\": \"model_not_found\"\n  }\n}",
+        "language": "JSON"
+      },
+      {
+        "id": "support",
+        "title": "定位问题",
+        "body": "记录时间和时区、模型 ID、请求路径、状态码、请求标识及脱敏后的最小输入。请勿提供完整密钥、手机号、验证码、Cookie 或包含业务隐私的提示词。",
+        "links": [
+          [
+            "使用日志",
+            "/usage-logs/common"
+          ],
+          [
+            "常见问题",
+            "/guide/faq"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "运维与帮助",
+    "slug": "security",
+    "title": "账户与密钥安全",
+    "summary": "使用本人控制的手机号登录控制台。应用调用模型时，使用独立的项目密钥。",
+    "sections": [
+      {
+        "id": "phone",
+        "title": "手机号登录",
+        "body": "可以使用手机号和密码，或在短信服务可用时使用手机验证码。已启用二次验证的账户还需完成相应验证。不要向任何人透露密码或短信验证码。"
+      },
+      {
+        "id": "change",
+        "title": "更换手机号",
+        "body": "在账户安全设置中发起手机号更换，先完成身份验证，再验证新手机号。确认新号码可用后再结束其他设备的会话。若无法完成验证，请联系站点管理员核实账户归属。"
+      },
+      {
+        "id": "secret",
+        "title": "保管项目密钥",
+        "body": "仅在服务端环境变量或密钥管理系统保存密钥。前端应用通过自己的业务服务调用。按项目分配最小权限，限制模型、IP、额度和有效期。"
+      },
+      {
+        "id": "incident",
+        "title": "发现异常用量",
+        "body": "立即禁用暴露的密钥，核对使用日志与余额。检查代码仓库、构建日志和前端资源中的泄露源，修复后再签发新密钥。",
+        "links": [
+          [
+            "密钥管理",
+            "/keys"
+          ],
+          [
+            "使用日志",
+            "/usage-logs/common"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "运维与帮助",
+    "slug": "faq",
+    "title": "常见问题",
+    "summary": "接入前后最常见的模型选择、请求路径、费用与账户问题。",
+    "sections": [
+      {
+        "id": "model",
+        "title": "为什么模型库中的模型无法调用？",
+        "body": "「可接入」是兼容系列，只有已配置渠道的模型才会出现在实际价格列表。再用目标项目的密钥查询 /v1/models，核对分组、权限和大小写。",
+        "links": [
+          [
+            "检查接入状态",
+            "/guide/channels"
+          ]
+        ]
+      },
+      {
+        "id": "version",
+        "title": "Base URL 应该包含 /v1 吗？",
+        "body": "OpenAI 兼容 SDK 通常需要带 /v1 的地址。直接调用 HTTP 接口时，使用域名加文档中的完整路径。路径中出现 /v1/v1 时，请删去重复部分。"
+      },
+      {
+        "id": "slow",
+        "title": "为什么流式回复一次性显示？",
+        "body": "确认请求设置了 stream，且客户端逐段读取。检查反向代理的响应缓冲和压缩行为，再用 curl -N 排除客户端缓冲。",
+        "links": [
+          [
+            "流式输出",
+            "/guide/streaming"
+          ]
+        ]
+      },
+      {
+        "id": "price",
+        "title": "价格为零是否表示所有模型免费？",
+        "body": "每个模型和分组的单价独立。只对定价页明确显示为零的计费项按零价估算。插件、缓存、音频及分段计价需查看具体规则。",
+        "links": [
+          [
+            "查看模型定价",
+            "/pricing"
+          ]
+        ]
+      },
+      {
+        "id": "sms",
+        "title": "收不到验证码怎么办？",
+        "body": "先检查手机号、短信拦截和发送间隔。若页面提示短信服务暂不可用，已绑定手机号且设有密码的用户可用手机号和密码登录。"
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "list-models",
+    "title": "获取模型列表",
+    "summary": "返回当前密钥在 OpenAI 兼容协议下可见的模型。",
+    "method": "GET",
+    "path": "/v1/models",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。无需请求体。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。",
+        "code": "curl -fsS \"{{origin}}/v1/models\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "读取 data[].id。对于每个模型，再从定价页核对支持的接口和分组。该请求可用于验证鉴权。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "data",
+            "array",
+            "结果列表"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "model",
+    "title": "查询单个模型",
+    "summary": "按完整模型 ID 读取基础元数据。",
+    "method": "GET",
+    "path": "/v1/models/{model}",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。无需请求体。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "model",
+            "path",
+            "对话或生成模型的完整 ID"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/models/YOUR_MODEL\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "此路径查询平台登记的基础元数据。若响应包含 error（即使状态码为 200），请改用模型列表核对可见 ID。自定义渠道的别名可能没有内置元数据。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "object",
+            "string",
+            "对象类型"
+          ],
+          [
+            "created",
+            "integer",
+            "创建时间戳"
+          ],
+          [
+            "owned_by",
+            "string",
+            "模型所有者"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "chat",
+    "title": "对话补全",
+    "summary": "发送包含上下文的消息列表，生成下一条助手消息。支持的模型可使用流式输出或工具调用。",
+    "method": "POST",
+    "path": "/v1/chat/completions",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "messages",
+            "array",
+            "是",
+            "对话消息列表"
+          ],
+          [
+            "temperature",
+            "number",
+            "否",
+            "采样温度"
+          ],
+          [
+            "top_p",
+            "number",
+            "否",
+            "核采样参数"
+          ],
+          [
+            "n",
+            "integer",
+            "否",
+            "生成数量"
+          ],
+          [
+            "stream",
+            "boolean",
+            "否",
+            "是否流式响应"
+          ],
+          [
+            "stream_options",
+            "object",
+            "否",
+            "流式选项，例如 include_usage"
+          ],
+          [
+            "stop",
+            "string / array",
+            "否",
+            "停止序列"
+          ],
+          [
+            "max_tokens",
+            "integer",
+            "否",
+            "最大生成 Token 数"
+          ],
+          [
+            "max_completion_tokens",
+            "integer",
+            "否",
+            "最大补全 Token 数"
+          ],
+          [
+            "presence_penalty",
+            "number",
+            "否",
+            "降低已出现词语再次出现的概率"
+          ],
+          [
+            "frequency_penalty",
+            "number",
+            "否",
+            "根据词语已出现的次数调整采样"
+          ],
+          [
+            "logit_bias",
+            "object",
+            "否",
+            "按 Token ID 设定偏好权重"
+          ],
+          [
+            "user",
+            "string",
+            "否",
+            "应用端的匿名用户标识"
+          ],
+          [
+            "tools",
+            "array",
+            "否",
+            "可用的工具声明"
+          ],
+          [
+            "tool_choice",
+            "string / object",
+            "否",
+            "模型选择工具的策略"
+          ],
+          [
+            "response_format",
+            "ResponseFormat",
+            "否",
+            "输出格式，按模型能力选择"
+          ],
+          [
+            "seed",
+            "integer",
+            "否",
+            "随机种子，有助于复现实验"
+          ],
+          [
+            "reasoning_effort",
+            "string",
+            "否",
+            "推理强度 (用于支持推理的模型)"
+          ],
+          [
+            "modalities",
+            "array",
+            "否",
+            "希望生成的输出类型"
+          ],
+          [
+            "audio",
+            "object",
+            "否",
+            "音频输出配置"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_CHAT_MODEL\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"请用一句话介绍超信云 API 的用途。\"\n    }\n  ],\n  \"max_tokens\": 128\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "从 choices[0].message.content 读取普通文本。若 finish_reason 为 length，检查生成上限或上下文长度。开启 stream 时改为读取 choices[].delta。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "created",
+            "integer",
+            "创建时间（Unix 时间戳）"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "choices",
+            "array",
+            "候选回复列表"
+          ],
+          [
+            "usage",
+            "Usage",
+            "请求用量统计"
+          ],
+          [
+            "system_fingerprint",
+            "string",
+            "系统指纹"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ],
+          [
+            "流式输出",
+            "/guide/streaming"
+          ],
+          [
+            "工具调用",
+            "/guide/tools"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "responses",
+    "title": "创建响应",
+    "summary": "提交文本或结构化输入，生成文本、工具调用等输出项。",
+    "method": "POST",
+    "path": "/v1/responses",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "input",
+            "string / array",
+            "否",
+            "输入内容，可以是字符串或消息数组"
+          ],
+          [
+            "instructions",
+            "string",
+            "否",
+            "本次请求指令"
+          ],
+          [
+            "max_output_tokens",
+            "integer",
+            "否",
+            "本次响应允许生成的 Token 上限"
+          ],
+          [
+            "temperature",
+            "number",
+            "否",
+            "采样温度，越高通常越多样"
+          ],
+          [
+            "top_p",
+            "number",
+            "否",
+            "根据累计概率筛选候选 Token"
+          ],
+          [
+            "stream",
+            "boolean",
+            "否",
+            "是否分段返回结果"
+          ],
+          [
+            "tools",
+            "array",
+            "否",
+            "可用的工具声明"
+          ],
+          [
+            "tool_choice",
+            "string / object",
+            "否",
+            "模型选择工具的策略"
+          ],
+          [
+            "reasoning",
+            "object",
+            "否",
+            "推理强度等模型参数"
+          ],
+          [
+            "previous_response_id",
+            "string",
+            "否",
+            "需要延续的上一条响应标识"
+          ],
+          [
+            "truncation",
+            "string",
+            "否",
+            "超出上下文长度时的处理策略"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/responses\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_RESPONSES_MODEL\",\n  \"input\": \"列出三条代码审查建议。\",\n  \"max_output_tokens\": 256\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "按类型遍历 output，在 message 条目的 content 中提取 output_text。部分 SDK 提供 output_text 聚合属性。previous_response_id 需要渠道支持。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "created_at",
+            "integer",
+            "创建时间"
+          ],
+          [
+            "status",
+            "string",
+            "当前状态"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "output",
+            "array",
+            "生成的内容项"
+          ],
+          [
+            "usage",
+            "Usage",
+            "请求用量统计"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "get-response",
+    "title": "按 ID 获取响应",
+    "summary": "使用创建响应时返回的 ID 查询结果，适用于提供查询能力的任务插件。",
+    "method": "GET",
+    "path": "/v1/responses/{response_id}",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。无需请求体。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "response_id",
+            "path",
+            "创建响应时返回的 ID"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/responses/YOUR_RESPONSE_ID\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "查看 status 和 output。仅对已保留且由当前账户创建的响应执行查询。同步渠道可能不支持此操作。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "created_at",
+            "integer",
+            "创建时间"
+          ],
+          [
+            "status",
+            "string",
+            "当前状态"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "output",
+            "array",
+            "生成的内容项"
+          ],
+          [
+            "usage",
+            "Usage",
+            "请求用量统计"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "compact",
+    "title": "压缩响应上下文",
+    "summary": "在支持压缩的 Responses 渠道上整理长对话，缩短后续输入。",
+    "method": "POST",
+    "path": "/v1/responses/compact",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "input",
+            "string / array",
+            "否",
+            "输入内容，可以是字符串或消息数组"
+          ],
+          [
+            "instructions",
+            "string",
+            "否",
+            "本次请求指令"
+          ],
+          [
+            "previous_response_id",
+            "string",
+            "否",
+            "需要延续的上一条响应标识"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/responses/compact\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_RESPONSES_MODEL\",\n  \"input\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"请用一句话介绍超信云 API 的用途。\"\n    }\n  ]\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "保留返回的 output 项及其顺序，作为下一轮输入的一部分。该操作用于管理上下文，不能代替对话回复。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "created_at",
+            "integer",
+            "创建时间"
+          ],
+          [
+            "output",
+            "array",
+            "生成的内容项"
+          ],
+          [
+            "usage",
+            "Usage",
+            "请求用量统计"
+          ],
+          [
+            "error",
+            "object",
+            "失败时的错误详情"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "completions",
+    "title": "文本补全",
+    "summary": "使用兼容传统补全协议的模型，根据 prompt 续写文本。",
+    "method": "POST",
+    "path": "/v1/completions",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "prompt",
+            "string / array",
+            "是",
+            "提示词"
+          ],
+          [
+            "max_tokens",
+            "integer",
+            "否",
+            "生成的最大 Token 数"
+          ],
+          [
+            "temperature",
+            "number",
+            "否",
+            "采样温度，越高通常越多样"
+          ],
+          [
+            "top_p",
+            "number",
+            "否",
+            "根据累计概率筛选候选 Token"
+          ],
+          [
+            "n",
+            "integer",
+            "否",
+            "请求生成的候选数量"
+          ],
+          [
+            "stream",
+            "boolean",
+            "否",
+            "是否分段返回结果"
+          ],
+          [
+            "stop",
+            "string / array",
+            "否",
+            "遇到这些内容时停止生成"
+          ],
+          [
+            "suffix",
+            "string",
+            "否",
+            "补全文本后的固定后缀"
+          ],
+          [
+            "echo",
+            "boolean",
+            "否",
+            "是否连同原始提示词一起返回"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_COMPLETION_MODEL\",\n  \"prompt\": \"春天的湖面\",\n  \"max_tokens\": 48\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "读取 choices[0].text。需要用户、助手等多角色消息时可改用对话补全。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "created",
+            "integer",
+            "创建时间（Unix 时间戳）"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "choices",
+            "array",
+            "候选回复列表"
+          ],
+          [
+            "usage",
+            "Usage",
+            "请求用量统计"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "messages",
+    "title": "Anthropic 消息",
+    "summary": "使用 Messages 消息格式传入对话历史，system 指令放在顶层。",
+    "method": "POST",
+    "path": "/v1/messages",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 x-api-key 和 anthropic-version。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "anthropic-version",
+            "header",
+            "Messages 协议版本"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "messages",
+            "array",
+            "是",
+            "按时间顺序排列的对话消息"
+          ],
+          [
+            "system",
+            "string / array",
+            "否",
+            "系统提示词"
+          ],
+          [
+            "cache_control",
+            "object",
+            "否",
+            "提示词缓存策略"
+          ],
+          [
+            "inference_geo",
+            "string",
+            "否",
+            "推理区域偏好"
+          ],
+          [
+            "max_tokens",
+            "integer",
+            "是",
+            "生成的最大 Token 数"
+          ],
+          [
+            "temperature",
+            "number",
+            "否",
+            "采样温度，越高通常越多样"
+          ],
+          [
+            "top_p",
+            "number",
+            "否",
+            "根据累计概率筛选候选 Token"
+          ],
+          [
+            "top_k",
+            "integer",
+            "否",
+            "采样前保留的候选 Token 数"
+          ],
+          [
+            "stream",
+            "boolean",
+            "否",
+            "是否分段返回结果"
+          ],
+          [
+            "stop_sequences",
+            "array",
+            "否",
+            "停止生成的字符串列表"
+          ],
+          [
+            "tools",
+            "array",
+            "否",
+            "可用的工具声明"
+          ],
+          [
+            "tool_choice",
+            "object",
+            "否",
+            "模型选择工具的策略"
+          ],
+          [
+            "thinking",
+            "object",
+            "否",
+            "推理参数"
+          ],
+          [
+            "context_management",
+            "object",
+            "否",
+            "上下文管理选项"
+          ],
+          [
+            "output_config",
+            "object",
+            "否",
+            "模型输出配置"
+          ],
+          [
+            "output_format",
+            "object",
+            "否",
+            "希望获得的输出格式"
+          ],
+          [
+            "container",
+            "string / object",
+            "否",
+            "容器配置"
+          ],
+          [
+            "mcp_servers",
+            "array",
+            "否",
+            "需要连接的 MCP 服务配置"
+          ],
+          [
+            "metadata",
+            "object",
+            "否",
+            "附加元数据"
+          ],
+          [
+            "speed",
+            "string",
+            "否",
+            "生成速度"
+          ],
+          [
+            "service_tier",
+            "string",
+            "否",
+            "请求使用的服务级别"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/messages\" \\\n  -H \"x-api-key: $OPENAI_API_KEY\" \\\n  -H \"anthropic-version: 2023-06-01\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_MESSAGES_MODEL\",\n  \"max_tokens\": 128,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"请用一句话介绍超信云 API 的用途。\"\n    }\n  ]\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "读取 content 中 type 为 text 的文本块。使用工具时还需处理 tool_use。检查 stop_reason 与 usage 字段。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "type",
+            "string",
+            "数据类型"
+          ],
+          [
+            "role",
+            "string",
+            "消息角色"
+          ],
+          [
+            "content",
+            "array",
+            "内容块"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "stop_reason",
+            "string",
+            "结束原因"
+          ],
+          [
+            "usage",
+            "object",
+            "请求用量统计"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "gemini-models",
+    "title": "Gemini 模型列表",
+    "summary": "以 Gemini 兼容格式获取模型元数据。",
+    "method": "GET",
+    "path": "/v1beta/models",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 x-goog-api-key 传递密钥。无需请求体。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。",
+        "code": "curl -fsS \"{{origin}}/v1beta/models\" \\\n  -H \"x-goog-api-key: $OPENAI_API_KEY\"",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "查看 models[].name。传入路径前核对名称中是否已经带有 models/ 前缀。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "models",
+            "array",
+            "可见模型列表"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "模型与对话",
+    "slug": "gemini",
+    "title": "Gemini 内容生成",
+    "summary": "在路径中指定模型，通过 contents 和 parts 组织提示词或多模态内容。",
+    "method": "POST",
+    "path": "/v1beta/models/{model}:generateContent",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 x-goog-api-key 传递密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "model",
+            "path",
+            "对话或生成模型的完整 ID"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "contents",
+            "array",
+            "否",
+            "对话的消息列表"
+          ],
+          [
+            "generationConfig",
+            "object",
+            "否",
+            "生成参数"
+          ],
+          [
+            "safetySettings",
+            "array",
+            "否",
+            "内容安全参数"
+          ],
+          [
+            "tools",
+            "array",
+            "否",
+            "可用的工具声明"
+          ],
+          [
+            "systemInstruction",
+            "object",
+            "否",
+            "系统指令"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1beta/models/YOUR_MODEL:generateContent\" \\\n  -H \"x-goog-api-key: $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"将周报概括为三个部分。\"\n        }\n      ]\n    }\n  ]\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "读取 candidates[].content.parts 中的 text。被过滤或无候选时检查 finishReason 及 promptFeedback。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "candidates",
+            "array",
+            "候选内容列表"
+          ],
+          [
+            "usageMetadata",
+            "object",
+            "输入、输出等用量统计"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "images",
+    "title": "生成图像",
+    "summary": "根据提示词生成图片。尺寸、质量和返回格式由所选图像模型决定。",
+    "method": "POST",
+    "path": "/v1/images/generations",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "否",
+            "模型 ID"
+          ],
+          [
+            "prompt",
+            "string",
+            "是",
+            "图像描述"
+          ],
+          [
+            "n",
+            "integer",
+            "否",
+            "请求生成的候选数量"
+          ],
+          [
+            "size",
+            "string",
+            "否",
+            "结果尺寸"
+          ],
+          [
+            "quality",
+            "string",
+            "否",
+            "图片生成质量档位"
+          ],
+          [
+            "style",
+            "string",
+            "否",
+            "生成图像的风格偏好"
+          ],
+          [
+            "response_format",
+            "string",
+            "否",
+            "输出格式，按模型能力选择"
+          ],
+          [
+            "user",
+            "string",
+            "否",
+            "应用端的匿名用户标识"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/images/generations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_IMAGE_MODEL\",\n  \"prompt\": \"清晨的杭州西湖，远处有一叶小舟，水彩风格\",\n  \"n\": 1,\n  \"size\": \"1024x1024\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "检查 data[].url 或 data[].b64_json，及时保存生成的图片。使用异步插件时请按插件返回的任务结构处理。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "created",
+            "integer",
+            "创建时间（Unix 时间戳）"
+          ],
+          [
+            "data",
+            "array",
+            "结果列表"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "image-edits",
+    "title": "编辑图像",
+    "summary": "上传待编辑的原图及文字指令。示例使用当前目录的 input.png。",
+    "method": "POST",
+    "path": "/v1/images/edits",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 multipart/form-data。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "image",
+            "file",
+            "是",
+            "要编辑的原始图片文件"
+          ],
+          [
+            "mask",
+            "file",
+            "否",
+            "指定可编辑区域的遮罩文件"
+          ],
+          [
+            "prompt",
+            "string",
+            "是",
+            "提示词"
+          ],
+          [
+            "model",
+            "string",
+            "否",
+            "模型 ID"
+          ],
+          [
+            "n",
+            "integer",
+            "否",
+            "请求生成的候选数量"
+          ],
+          [
+            "size",
+            "string",
+            "否",
+            "结果尺寸"
+          ],
+          [
+            "response_format",
+            "string",
+            "否",
+            "输出格式，按模型能力选择"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。上传文件时请检查当前目录和文件名。",
+        "code": "curl -fsS \"{{origin}}/v1/images/edits\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -F 'model=YOUR_IMAGE_EDIT_MODEL' \\\n  -F 'image=@input.png' \\\n  -F 'prompt=将背景换成清晨的湖畔，保留主体。'",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "检查 data 中的图像内容。如果提供遮罩，确认原图与遮罩的尺寸、透明通道等满足模型要求。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "created",
+            "integer",
+            "创建时间（Unix 时间戳）"
+          ],
+          [
+            "data",
+            "array",
+            "结果列表"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "videos",
+    "title": "创建视频任务",
+    "summary": "向支持 OpenAI 视频协议的渠道提交生成任务。可选时长和参考图格式因模型而异。",
+    "method": "POST",
+    "path": "/v1/videos",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 multipart/form-data。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "视频模型 ID"
+          ],
+          [
+            "prompt",
+            "string",
+            "是",
+            "要生成的视频画面描述"
+          ],
+          [
+            "seconds",
+            "string",
+            "否",
+            "时长，以秒为单位"
+          ],
+          [
+            "size",
+            "string",
+            "否",
+            "视频宽度和高度，由模型决定"
+          ],
+          [
+            "input_reference",
+            "file",
+            "否",
+            "本地参考图"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。上传文件时请检查当前目录和文件名。",
+        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -F 'model=YOUR_VIDEO_MODEL' \\\n  -F 'prompt=清晨的杭州西湖，远处有一叶小舟，水彩风格' \\\n  -F 'seconds=4'",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "保存结果中的 id 或 task_id。提交成功表示任务已创建，等待状态完成后再下载内容。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "视频 ID"
+          ],
+          [
+            "task_id",
+            "string",
+            "任务 ID (兼容旧接口)"
+          ],
+          [
+            "object",
+            "string",
+            "对象类型"
+          ],
+          [
+            "model",
+            "string",
+            "使用的模型"
+          ],
+          [
+            "status",
+            "string",
+            "任务状态"
+          ],
+          [
+            "progress",
+            "integer",
+            "进度百分比"
+          ],
+          [
+            "created_at",
+            "integer",
+            "创建时间戳"
+          ],
+          [
+            "completed_at",
+            "integer",
+            "完成时间戳"
+          ],
+          [
+            "expires_at",
+            "integer",
+            "过期时间戳"
+          ],
+          [
+            "seconds",
+            "string",
+            "视频时长"
+          ],
+          [
+            "size",
+            "string",
+            "视频尺寸"
+          ],
+          [
+            "remixed_from_video_id",
+            "string",
+            "源视频 ID（如果是基于其他视频生成）"
+          ],
+          [
+            "error",
+            "OpenAIVideoError",
+            "失败时的错误详情"
+          ],
+          [
+            "metadata",
+            "object",
+            "额外元数据"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ],
+          [
+            "查询进度",
+            "/guide/video-status"
+          ],
+          [
+            "下载内容",
+            "/guide/video-content"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "video-status",
+    "title": "查询视频进度",
+    "summary": "按创建任务返回的 ID 查询视频生成状态和进度。",
+    "method": "GET",
+    "path": "/v1/videos/{task_id}",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。无需请求体。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "task_id",
+            "path",
+            "创建任务返回的 ID"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/videos/YOUR_TASK_ID\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "检查 status、progress 和 error。任务完成后调用内容接口，任务失败时避免持续轮询。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "视频 ID"
+          ],
+          [
+            "task_id",
+            "string",
+            "任务 ID (兼容旧接口)"
+          ],
+          [
+            "object",
+            "string",
+            "对象类型"
+          ],
+          [
+            "model",
+            "string",
+            "使用的模型"
+          ],
+          [
+            "status",
+            "string",
+            "任务状态"
+          ],
+          [
+            "progress",
+            "integer",
+            "进度百分比"
+          ],
+          [
+            "created_at",
+            "integer",
+            "创建时间戳"
+          ],
+          [
+            "completed_at",
+            "integer",
+            "完成时间戳"
+          ],
+          [
+            "expires_at",
+            "integer",
+            "过期时间戳"
+          ],
+          [
+            "seconds",
+            "string",
+            "视频时长"
+          ],
+          [
+            "size",
+            "string",
+            "视频尺寸"
+          ],
+          [
+            "remixed_from_video_id",
+            "string",
+            "源视频 ID（如果是基于其他视频生成）"
+          ],
+          [
+            "error",
+            "OpenAIVideoError",
+            "失败时的错误详情"
+          ],
+          [
+            "metadata",
+            "object",
+            "额外元数据"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ],
+          [
+            "创建任务",
+            "/guide/videos"
+          ],
+          [
+            "下载内容",
+            "/guide/video-content"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "video-content",
+    "title": "下载视频内容",
+    "summary": "下载已完成的视频任务内容。请使用与提交时相同的账户和有权限的密钥。",
+    "method": "GET",
+    "path": "/v1/videos/{task_id}/content",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。无需请求体。成功时返回二进制内容。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "task_id",
+            "path",
+            "创建任务返回的 ID"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS -L --proto-redir =https \"{{origin}}/v1/videos/YOUR_TASK_ID/content\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  --output video.mp4",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "成功时响应体是视频文件或下载重定向。示例只允许 HTTPS 重定向，cURL 默认不会将鉴权头转发到其他主机。"
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ],
+          [
+            "创建任务",
+            "/guide/videos"
+          ],
+          [
+            "查询进度",
+            "/guide/video-status"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "video-remix",
+    "title": "基于视频再创作",
+    "summary": "对已有视频创建衍生任务，要求源视频和插件允许再创作。",
+    "method": "POST",
+    "path": "/v1/videos/{video_id}/remix",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "video_id",
+            "path",
+            "源视频 ID"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "prompt",
+            "string",
+            "是",
+            "描述希望对原视频进行的改动"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/videos/YOUR_VIDEO_ID/remix\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"prompt\": \"保持构图，将时间改为黄昏。\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "记录新任务的 ID，使用视频进度接口查询生成结果。确保对源素材享有相应使用权。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "视频 ID"
+          ],
+          [
+            "task_id",
+            "string",
+            "任务 ID (兼容旧接口)"
+          ],
+          [
+            "object",
+            "string",
+            "对象类型"
+          ],
+          [
+            "model",
+            "string",
+            "使用的模型"
+          ],
+          [
+            "status",
+            "string",
+            "任务状态"
+          ],
+          [
+            "progress",
+            "integer",
+            "进度百分比"
+          ],
+          [
+            "created_at",
+            "integer",
+            "创建时间戳"
+          ],
+          [
+            "completed_at",
+            "integer",
+            "完成时间戳"
+          ],
+          [
+            "expires_at",
+            "integer",
+            "过期时间戳"
+          ],
+          [
+            "seconds",
+            "string",
+            "视频时长"
+          ],
+          [
+            "size",
+            "string",
+            "视频尺寸"
+          ],
+          [
+            "remixed_from_video_id",
+            "string",
+            "源视频 ID（如果是基于其他视频生成）"
+          ],
+          [
+            "error",
+            "OpenAIVideoError",
+            "失败时的错误详情"
+          ],
+          [
+            "metadata",
+            "object",
+            "额外元数据"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ],
+          [
+            "创建任务",
+            "/guide/videos"
+          ],
+          [
+            "查询进度",
+            "/guide/video-status"
+          ],
+          [
+            "下载内容",
+            "/guide/video-content"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "video-generate",
+    "title": "通用视频生成",
+    "summary": "通过通用视频协议向相应插件或渠道提交任务。",
+    "method": "POST",
+    "path": "/v1/video/generations",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "否",
+            "模型/风格 ID"
+          ],
+          [
+            "prompt",
+            "string",
+            "否",
+            "文本描述提示词"
+          ],
+          [
+            "image",
+            "string",
+            "否",
+            "图片输入 (URL 或 Base64)"
+          ],
+          [
+            "duration",
+            "number",
+            "否",
+            "视频时长（秒）"
+          ],
+          [
+            "width",
+            "integer",
+            "否",
+            "视频宽度"
+          ],
+          [
+            "height",
+            "integer",
+            "否",
+            "视频高度"
+          ],
+          [
+            "fps",
+            "integer",
+            "否",
+            "视频帧率"
+          ],
+          [
+            "seed",
+            "integer",
+            "否",
+            "随机种子"
+          ],
+          [
+            "n",
+            "integer",
+            "否",
+            "生成视频数量"
+          ],
+          [
+            "response_format",
+            "string",
+            "否",
+            "响应格式"
+          ],
+          [
+            "user",
+            "string",
+            "否",
+            "用户标识"
+          ],
+          [
+            "metadata",
+            "object",
+            "否",
+            "扩展参数 (如 negative_prompt, style, quality_level 等)"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/video/generations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_VIDEO_MODEL\",\n  \"prompt\": \"清晨的杭州西湖，远处有一叶小舟，水彩风格\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "保存 task_id，并通过同一协议的查询接口读取结果。注意 video/generations 与 videos 的路径和数据格式不同。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "task_id",
+            "string",
+            "任务 ID"
+          ],
+          [
+            "status",
+            "string",
+            "任务状态"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "图像与视频",
+    "slug": "video-task",
+    "title": "通用视频任务查询",
+    "summary": "查询通用视频生成协议下的任务。",
+    "method": "GET",
+    "path": "/v1/video/generations/{task_id}",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。无需请求体。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "params",
+        "title": "路径与请求头参数",
+        "table": [
+          [
+            "字段",
+            "位置",
+            "说明"
+          ],
+          [
+            "task_id",
+            "path",
+            "创建任务返回的 ID"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/video/generations/YOUR_TASK_ID\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "依据 status 判断是否结束，成功时读取 url 或相关元数据，失败时检查 error。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "task_id",
+            "string",
+            "任务 ID"
+          ],
+          [
+            "status",
+            "string",
+            "任务状态"
+          ],
+          [
+            "url",
+            "string",
+            "视频资源 URL（成功时）"
+          ],
+          [
+            "format",
+            "string",
+            "视频格式"
+          ],
+          [
+            "metadata",
+            "VideoTaskMetadata",
+            "附加元数据"
+          ],
+          [
+            "error",
+            "VideoTaskError",
+            "失败时的错误详情"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "音频与语音",
+    "slug": "transcriptions",
+    "title": "音频转录",
+    "summary": "将音频文件转写成同语言文字。示例从当前目录读取 audio.mp3。",
+    "method": "POST",
+    "path": "/v1/audio/transcriptions",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 multipart/form-data。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "file",
+            "file",
+            "是",
+            "音频文件"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "language",
+            "string",
+            "否",
+            "ISO-639-1 语言代码"
+          ],
+          [
+            "prompt",
+            "string",
+            "否",
+            "提示词"
+          ],
+          [
+            "response_format",
+            "string",
+            "否",
+            "输出格式，按模型能力选择"
+          ],
+          [
+            "temperature",
+            "number",
+            "否",
+            "采样温度，越高通常越多样"
+          ],
+          [
+            "timestamp_granularities",
+            "array",
+            "否",
+            "时间戳的分段粒度"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。上传文件时请检查当前目录和文件名。",
+        "code": "curl -fsS \"{{origin}}/v1/audio/transcriptions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -F 'model=YOUR_TRANSCRIBE_MODEL' \\\n  -F 'file=@audio.mp3'",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "默认 JSON 格式取 text。若选择文本或字幕格式，直接按对应类型读取响应体。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "text",
+            "string",
+            "返回的文本"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "音频与语音",
+    "slug": "translations",
+    "title": "音频翻译",
+    "summary": "在支持翻译的语音模型上上传音频并获取译文。目标语言依模型而定。",
+    "method": "POST",
+    "path": "/v1/audio/translations",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 multipart/form-data。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "file",
+            "file",
+            "是",
+            "本地音频文件"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "prompt",
+            "string",
+            "否",
+            "提示词"
+          ],
+          [
+            "response_format",
+            "string",
+            "否",
+            "输出格式，按模型能力选择"
+          ],
+          [
+            "temperature",
+            "number",
+            "否",
+            "采样温度，越高通常越多样"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。上传文件时请检查当前目录和文件名。",
+        "code": "curl -fsS \"{{origin}}/v1/audio/translations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -F 'model=YOUR_TRANSLATION_MODEL' \\\n  -F 'file=@audio.mp3'",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "JSON 响应通常在 text 中返回译文。上传前核对格式和大小限制。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "text",
+            "string",
+            "返回的文本"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "音频与语音",
+    "slug": "speech",
+    "title": "语音合成",
+    "summary": "把输入文本转换为音频。请将 voice 替换为所选模型提供的音色。",
+    "method": "POST",
+    "path": "/v1/audio/speech",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。成功时返回二进制内容。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "input",
+            "string",
+            "是",
+            "要转换的文本"
+          ],
+          [
+            "voice",
+            "string",
+            "是",
+            "合成语音使用的音色"
+          ],
+          [
+            "response_format",
+            "string",
+            "否",
+            "输出格式，按模型能力选择"
+          ],
+          [
+            "speed",
+            "number",
+            "否",
+            "生成速度"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/audio/speech\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --output speech.mp3 \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_SPEECH_MODEL\",\n  \"input\": \"欢迎使用超信云。\",\n  \"voice\": \"alloy\",\n  \"response_format\": \"mp3\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "成功时返回音频字节。示例写入 speech.mp3，若更改 response_format，请同步调整扩展名。"
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "检索与分析",
+    "slug": "embeddings",
+    "title": "生成文本向量",
+    "summary": "将一段或多段文本映射成向量，用于语义搜索、聚类和推荐。",
+    "method": "POST",
+    "path": "/v1/embeddings",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "input",
+            "string / array",
+            "是",
+            "要嵌入的文本"
+          ],
+          [
+            "encoding_format",
+            "string",
+            "否",
+            "向量编码方式"
+          ],
+          [
+            "dimensions",
+            "integer",
+            "否",
+            "输出向量维度"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/embeddings\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_EMBEDDING_MODEL\",\n  \"input\": [\n    \"杭州的春天\",\n    \"西湖的柳树\"\n  ]\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "根据 data[].index 匹配原文，读取 data[].embedding。维度应与向量索引一致。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "object",
+            "string",
+            "返回对象的类型"
+          ],
+          [
+            "data",
+            "array",
+            "结果列表"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "usage",
+            "object",
+            "请求用量统计"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "检索与分析",
+    "slug": "rerank",
+    "title": "文档重排",
+    "summary": "用查询和候选文档列表计算相关度，筛选最相关的结果。",
+    "method": "POST",
+    "path": "/v1/rerank",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID"
+          ],
+          [
+            "query",
+            "string",
+            "是",
+            "查询文本"
+          ],
+          [
+            "documents",
+            "array",
+            "是",
+            "要重排序的文档列表"
+          ],
+          [
+            "top_n",
+            "integer",
+            "否",
+            "返回前 N 个结果"
+          ],
+          [
+            "return_documents",
+            "boolean",
+            "否",
+            "是否在排序结果中附上文档原文"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/rerank\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_RERANK_MODEL\",\n  \"query\": \"如何创建密钥？\",\n  \"documents\": [\n    \"在控制台打开 API 密钥。\",\n    \"查看模型的输入和输出单价。\"\n  ],\n  \"top_n\": 1\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "将 results[].index 映射到原始文档。relevance_score 的范围依模型而异，建议使用自己的数据确定阈值。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "results",
+            "array",
+            "结果列表"
+          ],
+          [
+            "meta",
+            "object",
+            "附加统计信息"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "检索与分析",
+    "slug": "moderations",
+    "title": "内容分类",
+    "summary": "使用支持审核任务的模型评估输入内容，获取分类结果。",
+    "method": "POST",
+    "path": "/v1/moderations",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "input",
+            "string / array",
+            "是",
+            "输入内容"
+          ],
+          [
+            "model",
+            "string",
+            "否",
+            "模型 ID"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/moderations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_MODERATION_MODEL\",\n  \"input\": \"这是一条用于测试的消息。\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "按输入顺序读取 results，检查 flagged、categories 和 category_scores。根据业务规则处理不确定的判断。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "结果标识"
+          ],
+          [
+            "model",
+            "string",
+            "模型 ID"
+          ],
+          [
+            "results",
+            "array",
+            "结果列表"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "检索与分析",
+    "slug": "search",
+    "title": "网页搜索",
+    "summary": "使用已开通的 deepseek-search 工具渠道查询公开网页。请求中无需填写 model。",
+    "method": "POST",
+    "path": "/v1/tools/search",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "query",
+            "string",
+            "是",
+            "搜索关键词"
+          ],
+          [
+            "count",
+            "integer",
+            "否",
+            "期望的候选条数"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。",
+        "code": "curl -fsS \"{{origin}}/v1/tools/search\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"query\": \"杭州西湖 博物馆\",\n  \"count\": 3\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "读取 results 中的候选条目，包括标题与链接。空数组表示本次查询没有返回结果。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "results",
+            "array",
+            "包含 title、url 等信息的候选列表"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "检索与分析",
+    "slug": "fetch",
+    "title": "提取网页正文",
+    "summary": "通过 deepseek-fetch 工具渠道提取允许公开访问的网页。请勿在地址中包含认证信息。",
+    "method": "POST",
+    "path": "/v1/tools/fetch",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "url",
+            "string",
+            "是",
+            "需要读取的公开 HTTPS 地址"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。",
+        "code": "curl -fsS \"{{origin}}/v1/tools/fetch\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"url\": \"https://example.com/\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "从 title 与 content 获取标题和正文。对页面中的文字按外部数据处理，并在展示前做好转义。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "title",
+            "string",
+            "页面标题"
+          ],
+          [
+            "content",
+            "string",
+            "页面正文"
+          ]
+        ]
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "检索与分析",
+    "slug": "alpha-search",
+    "title": "独立搜索请求",
+    "summary": "向支持独立搜索的兼容渠道传递请求。该协议面向相应的专用客户端。",
+    "method": "POST",
+    "path": "/v1/alpha/search",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求格式",
+        "body": "使用 Authorization 请求头和 Bearer 项目密钥。请求类型为 application/json。示例按非流式 JSON 响应解析。"
+      },
+      {
+        "id": "fields",
+        "title": "请求参数",
+        "body": "下表列出协议字段，支持的可选项及取值范围以实际模型为准。建议显式指定模型。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "支持搜索的渠道模型 ID"
+          ],
+          [
+            "id",
+            "string",
+            "否",
+            "客户端请求标识"
+          ],
+          [
+            "input",
+            "array",
+            "否",
+            "输入消息"
+          ],
+          [
+            "commands",
+            "object",
+            "是",
+            "搜索请求配置"
+          ],
+          [
+            "settings",
+            "object",
+            "否",
+            "区域等提示信息"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "请求示例",
+        "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。",
+        "code": "curl -fsS \"{{origin}}/v1/alpha/search\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"YOUR_SEARCH_MODEL\",\n  \"input\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"查询杭州的天气。\"\n    }\n  ],\n  \"commands\": {\n    \"search_query\": [\n      {\n        \"q\": \"杭州天气\",\n        \"recency\": 1\n      }\n    ]\n  }\n}\nJSON",
+        "language": "cURL"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "渠道返回其原生搜索结果。该接口不支持流式返回，请以所选渠道的字段约定解析。"
+      },
+      {
+        "id": "help",
+        "title": "相关文档",
+        "links": [
+          [
+            "接口目录",
+            "/guide/api"
+          ],
+          [
+            "排查错误",
+            "/guide/errors"
+          ]
+        ]
+      }
+    ]
+  }
+]

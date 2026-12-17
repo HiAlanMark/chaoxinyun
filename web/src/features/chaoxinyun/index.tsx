@@ -1,0 +1,112 @@
+import { ChevronUp } from 'lucide-react'
+import { type ComponentType, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
+import { useStatus } from '@/hooks/use-status'
+import { getModuleAccessFromStatus } from '@/lib/nav-modules'
+import { useAuthStore } from '@/stores/auth-store'
+
+import { catalog, type CatalogEntry } from './catalog'
+import { Quickstart } from './guide'
+import { Hero, Invitation, Products } from './home'
+import { Market } from './market'
+import { Navigation, SiteFooter, type Page } from './navigation'
+
+export type Inventory = {
+  entries: CatalogEntry[]
+  loading: boolean
+  blocked: boolean
+  enabled: boolean
+  error: boolean
+  retry: () => void
+}
+export function Portal({
+  page = 'home',
+  reader: Reader,
+}: {
+  page?: Page
+  reader?: ComponentType<Inventory>
+}) {
+  const { status, loading } = useStatus()
+  const { t } = useTranslation()
+  const authed = useAuthStore((s) => !!s.auth.user)
+  const pricing = getModuleAccessFromStatus(status, 'pricing')
+  const blocked = pricing.requireAuth && !authed
+  const priced =
+    !['about', 'servers', 'cdn'].includes(page) &&
+    !loading &&
+    !!status &&
+    pricing.enabled &&
+    !blocked
+  const result = usePricingData(priced)
+  const entries = useMemo(
+    () => catalog(priced ? result.models : []),
+    [priced, result.models]
+  )
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    function onScroll() {
+      setScrolled(window.scrollY > 550)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    const anchor = window.location.hash.slice(1)
+    if (page !== 'guide' && ['models', 'quickstart'].includes(anchor)) {
+      requestAnimationFrame(() =>
+        document.querySelector(`#${anchor}`)?.scrollIntoView()
+      )
+    }
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [page])
+  return (
+    <div className={`cx-root cx-page-${page}`}>
+      <Navigation page={page} pricing={pricing.enabled} />
+      <main>
+        {page === 'home' && (
+          <>
+            <Hero />
+            <Products />
+            <Quickstart entries={entries} />
+            <Invitation />
+          </>
+        )}
+        {page === 'market' && (
+          <Market
+            enabled={pricing.enabled}
+            entries={entries}
+            blocked={blocked}
+            loading={loading || result.isLoading}
+            error={!!result.error}
+            retry={() => void result.refetch()}
+          />
+        )}
+        {Reader && (
+          <Reader
+            entries={entries}
+            enabled={pricing.enabled}
+            blocked={blocked}
+            loading={loading || result.isLoading}
+            error={!!result.error}
+            retry={() => void result.refetch()}
+          />
+        )}
+      </main>
+      <SiteFooter />
+      {scrolled && (
+        <button
+          type='button'
+          className='cx-top'
+          onClick={() => window.scrollTo({ top: 0 })}
+          aria-label={t('Back to top')}
+        >
+          <ChevronUp size={21} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function MarketPage() {
+  return <Portal page='market' />
+}

@@ -1,0 +1,93 @@
+/* Site identity for New API's default preset. User-selected presets are preserved. */
+body:not([data-theme-preset]) {
+  --primary: #165dff;
+  --primary-foreground: #fff;
+  --ring: #3675ff;
+  --sidebar-primary: #165dff;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: #edf4ff;
+  --sidebar-accent-foreground: #1256e6;
+  --chart-1: #165dff;
+}
+.dark body:not([data-theme-preset]) {
+  --primary: #699aff;
+  --primary-foreground: #111215;
+  --sidebar-accent: #202c40;
+  --sidebar-accent-foreground: #86aeff;
+}
+.cx-auth {
+  background: linear-gradient(115deg, #f5f9ff, #e4eeff);
+  color: #112341;
+  isolation: isolate;
+}
+.cx-auth::before {
+  content: '';
+  position: absolute;
+  width: min(54vw, 940px, 108svh);
+  aspect-ratio: 3 / 2;
+  left: 30%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: url('../../public/cxy/brand-home.webp') center / contain no-repeat;
+  mask-image:
+    radial-gradient(ellipse 56% 69% at 50% 51%, #000 73%, transparent),
+    linear-gradient(90deg, transparent, black 15%, black 88%, transparent),
+    linear-gradient(0deg, transparent, black 7%, black 93%, transparent);
+  mask-composite: intersect;
+  z-index: -1;
+}
+.cx-auth > a h1 {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.cx-auth > a img {
+  border-radius: 0;
+}
+.cx-auth .container {
+  margin: auto;
+  width: min(1240px, 100%);
+}
+.cx-auth-card {
+  background: var(--background);
+  color: var(--foreground);
+  margin-left: auto;
+  margin-right: 5%;
+  padding: clamp(28px, 3.4vw, 54px);
+  border: 1px solid #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 80px #174fbc15;
+  width: min(460px, 44%);
+}
+.cx-auth-card input {
+  min-height: 42px;
+}
+.cx-auth-card button[type='submit'] {
+  min-height: 44px;
+  border-radius: 6px;
+}
+.cx-auth-card h2 {
+  font-size: 27px;
+}
+.dark .cx-auth {
+  background: #16171a;
+  color: white;
+}
+.dark .cx-auth-card {
+  border-color: #34363c;
+}
+.dark .cx-auth::before {
+  opacity: 0.46;
+}
+@media (max-width: 860px) {
+  .cx-auth-card {
+    margin-inline: auto;
+    width: min(460px, 100%);
+  }
+  .cx-auth::before {
+    display: none;
+  }
+  .cx-auth .container {
+    padding: 88px 20px 40px;
+  }
+}

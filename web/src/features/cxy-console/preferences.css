@@ -1,0 +1,294 @@
+.cxc-preferences {
+  container-type: inline-size;
+  padding: clamp(14px, 1.8vw, 28px);
+}
+.cxc-pref-width {
+  width: 100%;
+  max-width: 1290px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.cxc-pref-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cxc-pref-title p {
+  font-size: 14px;
+  color: var(--cxc-muted);
+  margin-top: 6px;
+}
+.cxc-pref-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 27%);
+  gap: 20px;
+  align-items: start;
+}
+.cxc-pref-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.cxc-pref-grid .cxc-panel {
+  padding: 23px 25px;
+}
+.cxc-pref-grid h2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.cxc-pref-grid h2 svg {
+  color: var(--cxc-blue);
+}
+.cxc-pref-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 19px 0 21px;
+}
+.cxc-pref-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--cxc-sub);
+  border: 1px solid var(--cxc-line);
+  border-radius: 9px;
+  font-size: 14px;
+  height: 51px;
+  transition:
+    border-color 0.14s,
+    background 0.14s;
+  position: relative;
+}
+.cxc-pref-choices button svg:last-child {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+}
+.cxc-pref-choices button:is(:hover, [aria-pressed='true']),
+.cxc-pref-threshold button:is(:hover, [aria-pressed='true']) {
+  color: var(--cxc-blue);
+  border-color: var(--cxc-blue);
+  background: var(--cxc-faint);
+}
+.cxc-pref-fields {
+  display: grid;
+  gap: 14px;
+}
+.cxc-pref-grid label {
+  font-size: 14px;
+  color: var(--cxc-ink);
+  font-weight: 500;
+}
+.cxc-pref-grid input {
+  font-size: 14px;
+  min-height: 40px;
+  border-radius: 7px;
+  padding-inline: 12px;
+  background: var(--cxc-paper);
+  border: 1px solid var(--cxc-line);
+}
+.cxc-pref-note {
+  font-size: 13px;
+  color: var(--cxc-muted);
+  margin-top: -6px;
+}
+.cxc-pref-subscriptions h2,
+.cxc-pref-other h2 {
+  margin-bottom: 7px;
+}
+.cxc-pref-main :is(.cxc-pref-subscriptions, .cxc-pref-other) > div {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+}
+.cxc-pref-subscriptions > div > div,
+.cxc-pref-other > div > div {
+  padding: 17px 0;
+  border-color: var(--cxc-line);
+}
+.cxc-pref-main
+  :is(.cxc-pref-subscriptions, .cxc-pref-other)
+  > div
+  > div:last-child {
+  padding-bottom: 0;
+}
+.cxc-pref-main .text-muted-foreground {
+  color: var(--cxc-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.cxc-pref-main .cxc-pref-subscriptions > div > div:has(#threshold) {
+  padding: 15px 18px;
+  border-radius: 9px;
+  background: var(--cxc-raised);
+  border: 0;
+  margin-bottom: 5px;
+}
+.cxc-pref-threshold {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+}
+.cxc-pref-threshold input {
+  max-width: 220px;
+  flex: 1;
+  min-width: 70px;
+}
+.cxc-pref-threshold button {
+  height: 36px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  padding: 0 13px;
+  background: var(--cxc-paper);
+  border: 1px solid var(--cxc-line);
+  border-radius: 6px;
+  color: var(--cxc-sub);
+}
+.cxc-pref-summary {
+  position: sticky;
+  top: 0;
+}
+.cxc-pref-balance {
+  background: linear-gradient(
+    120deg,
+    var(--cxc-faint),
+    color-mix(in srgb, var(--cxc-blue) 10%, var(--cxc-paper))
+  );
+  border-radius: 10px;
+  padding: 17px 18px;
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.cxc-pref-balance span {
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  align-items: center;
+  color: var(--cxc-sub);
+}
+.cxc-pref-balance strong {
+  font-size: 26px;
+  display: block;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cxc-blue);
+  font-weight: 630;
+}
+.cxc-pref-summary dl {
+  display: grid;
+  gap: 17px;
+  padding: 22px 0;
+  font-size: 13px;
+}
+.cxc-pref-summary dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--cxc-sub);
+}
+.cxc-pref-summary dd {
+  color: var(--cxc-ink);
+  font-weight: 520;
+}
+.cxc-pref-summary dd[data-ready='false'] {
+  color: light-dark(#ae5b04, #ffbe63);
+}
+.cxc-pref-summary dd[data-ready='true'] {
+  color: light-dark(#087852, #52d6a1);
+}
+.cxc-pref-save {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--cxc-line);
+  padding-top: 20px;
+}
+.cxc-pref-save [data-slot='button'] {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 7px;
+  font-size: 14px;
+  background: #165dff;
+  color: #fff;
+}
+.cxc-pref-save .cxc-link {
+  font-size: 13px;
+  color: var(--cxc-sub);
+}
+.cxc-sidebar-settings[data-slot='dialog-content'] {
+  max-width: min(830px, calc(100vw - 28px));
+  padding: 24px;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.cxc-sidebar-settings [data-slot='card'] {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  overflow: auto;
+  background: transparent;
+  border-radius: 0;
+}
+.cxc-sidebar-settings [data-slot='card-header'] {
+  display: none;
+}
+.cxc-sidebar-settings [data-slot='card-content'] {
+  padding: 0;
+}
+.cxc-sidebar-settings [data-slot='card-content'] > div:last-child {
+  position: sticky;
+  bottom: 0;
+  background: var(--cxc-paper);
+  padding: 16px 0 2px;
+}
+@container (max-width:960px) {
+  .cxc-pref-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cxc-pref-summary {
+    position: static;
+  }
+  .cxc-pref-summary dl {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+  }
+}
+@container (max-width:600px) {
+  .cxc-pref-choices {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .cxc-pref-grid .cxc-panel {
+    padding: 17px;
+  }
+  .cxc-pref-threshold {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cxc-pref-threshold button {
+    padding-inline: 8px;
+  }
+  .cxc-pref-summary dl {
+    grid-template-columns: 1fr;
+  }
+  .cxc-pref-grid {
+    gap: 14px;
+  }
+  .cxc-pref-title p {
+    font-size: 13px;
+  }
+}

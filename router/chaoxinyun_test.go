@@ -1,0 +1,166 @@
+package router
+
+import (
+	"encoding/xml"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/common"
+)
+
+func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true, Home: true, Pricing: true, Signup: true, Logo: "/cxy/mark.svg", Models: []string{"a&b", "qwen3-0.6b-local"}}
+	titles := map[string]bool{}
+	paths := []string{"/", "/market", "/about", "/servers", "/cdn", "/pricing", "/pricing/qwen3-0.6b-local"}
+	for _, chapter := range guideArticles {
+		paths = append(paths, chapter.URL())
+	}
+	for _, path := range paths {
+		page, ok := site.page(path)
+		if !ok || page.Title == "" || titles[page.Title] {
+			t.Fatalf("not a distinct page: %s", path)
+		}
+		titles[page.Title] = true
+		body, ok := page.render(index)
+		if !ok {
+			t.Fatalf("render failed: %s", path)
+		}
+		html := string(body)
+		if strings.Count(html, `src="/cxy/brand.svg" alt="超信云"`) != 2 ||
+			!strings.Contains(html, `property="og:image" content="https://cloud.example/cxy/og.png"`) {
+			t.Fatalf("incorrect public branding on %s", path)
+		}
+		if path == "/" && (!strings.Contains(html, "cx-horizon") || !strings.Contains(html, "cx-columns") || strings.Contains(html, "cx-card-top")) {
+			t.Fatal("incorrect public home content")
+		}
+		if strings.Contains(html, "下载 OpenAPI JSON") && (!strings.Contains(html, "Frontend design and development by") || !strings.Contains(html, "/cxy/source.zip") || !strings.Contains(html, "AGPL-3.0")) {
+			t.Fatal("missing open-source notice")
+		}
+		_, footer, found := strings.Cut(html, "<footer")
+		if !found || strings.Contains(footer, "Frontend design") || strings.Contains(footer, "AGPL-3.0") || strings.Contains(html, "模型广场") || strings.Contains(html, "报价参考日期") || strings.Contains(html, "/guide/open-source") {
+			t.Fatalf("legacy content rendered on %s", path)
+		}
+		for _, want := range []string{"<title>" + page.Title + "</title>", `rel="canonical" href="https://cloud.example` + path + `"`, "data-cxy-public", `id="root"`, "2022-2027 浙江超信云计算有限公司 版权所有", "浙ICP备2022008730号", "B1-20233024", "https://beian.miit.gov.cn/", "浙公网安备33040202001131号", "https://beian.mps.gov.cn/#/query/webSearch?code=33040202001131", "<h1"} {
+			if !strings.Contains(html, want) {
+				t.Fatalf("missing %q on %s", want, path)
+			}
+		}
+		if strings.Count(html, "<h1") != 1 || strings.Count(html, "<title>") != 1 || strings.Contains(html, "#ZgotmplZ") {
+			t.Fatalf("invalid HTML on %s", path)
+		}
+		_, rest, ok := strings.Cut(html, `<script type="application/ld+json">`)
+		schema, _, closed := strings.Cut(rest, "</script>")
+		var structured map[string]any
+		if !ok || !closed || common.UnmarshalJsonStr(schema, &structured) != nil || structured["url"] != page.Canonical {
+			t.Fatalf("invalid structured data on %s", path)
+		}
+		if path == "/" && (structured["alternateName"] != "CHAO XIN YUN" || structured["image"] != "https://cloud.example/cxy/og.png") {
+			t.Fatal("missing website identity in structured data")
+		}
+	}
+	for _, path := range []string{"/guide/open-source", "/guide/unknown", "/guide/api/missing", "/dashboard", "/security", "/keys", "/sign-in", "/pricing/hidden", "/pricing/", "/setup", "/api/status", "/v1/models", "/404"} {
+		if _, ok := site.page(path); ok {
+			t.Fatalf("unexpected public page: %s", path)
+		}
+	}
+	var result struct {
+		URLs []sitemapURL `xml:"url"`
+	}
+	if err = xml.Unmarshal(site.sitemap(), &result); err != nil || len(result.URLs) != 8+len(guideArticles) {
+		t.Fatalf("invalid sitemap: %v", err)
+	}
+	if result.URLs[len(result.URLs)-2].Location != "https://cloud.example/pricing/a&b" {
+		t.Fatalf("bad XML escaping %q", result.URLs[len(result.URLs)-2].Location)
+	}
+	site.Pricing = false
+	if _, ok := site.page("/pricing"); ok || strings.Contains(string(site.sitemap()), "/pricing") {
+		t.Fatal("login-only prices indexed")
+	}
+	site.Home = false
+	if _, ok := site.page("/"); ok {
+		t.Fatal("custom home was replaced")
+	}
+	site.Enabled = false
+	if _, ok := site.page("/guide"); ok || strings.Contains(string(site.sitemap()), "<loc>") {
+		t.Fatal("uninitialized or private site was indexed")
+	}
+}
+
+func TestPublicMetadataEscaping(t *testing.T) {
+	for _, origin := range []string{"", "javascript:alert(1)", "https://user:secret@host", "https://cloud.example/?arg=x", "https://cloud.example/subpath", "//evil", "https://cloud.example/#anchor", "https://cloud.example/\nfoo"} {
+		if publicOrigin(origin) != "" {
+			t.Errorf("accepted invalid origin")
+		}
+	}
+	if publicOrigin(" https://CLOUD.example/ ") != "https://cloud.example" {
+		t.Fatal("normalization failed")
+	}
+	for _, name := range []string{"", ".", "..", "other/model", "a?b", "a#b", "a%2fb", "list\nnext", strings.Repeat("n", 201)} {
+		if publicModelID(name) {
+			t.Errorf("ambiguous model path accepted")
+		}
+	}
+	index, err := os.ReadFile("../web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := `</script><script>alert("name")</script>`
+	site := publicSite{Name: name, Origin: "https://cloud.example", Enabled: true, Home: true, Pricing: true, Models: []string{`<img src=x onerror="test">`}}
+	page, _ := site.page("/")
+	body, ok := page.render(index)
+	if !ok || strings.Contains(string(body), name) || strings.Contains(string(body), site.Models[0]) {
+		t.Fatal("unescaped site or model data")
+	}
+	if _, ok = page.render([]byte("legacy template")); ok {
+		t.Fatal("should keep fallback with a different web build")
+	}
+}
+
+func TestPublicMetadataCustomBrand(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct{ name, logo, image string }{
+		{"超信云", "/custom.svg", "https://cloud.example/custom.svg"},
+		{"Custom site", "/cxy/mark.svg", "https://cloud.example/cxy/mark.svg"},
+		{"Custom site", "https://cdn.example/custom.png", "https://cdn.example/custom.png"},
+		{"Custom site", "javascript:alert(0)", ""},
+	} {
+		site := publicSite{Name: item.name, Origin: "https://cloud.example", Logo: item.logo, Enabled: true, Home: true}
+		page, _ := site.page("/")
+		body, ok := page.render(index)
+		html := string(body)
+		if !ok || strings.Contains(html, "/cxy/brand.svg") || strings.Contains(html, "/cxy/og.png") ||
+			!strings.Contains(html, item.name) || strings.Contains(html, `property="og:image"`) != (item.image != "") ||
+			(item.image != "" && !strings.Contains(html, `property="og:image" content="`+item.image+`"`)) {
+			t.Errorf("custom identity not respected for %s %s", item.name, item.logo)
+		}
+	}
+}
+
+func TestHandbookPublicOnly(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true}
+	for _, doc := range guideArticles {
+		page, ok := site.page(doc.URL())
+		if !ok || page.Chapter == nil || page.Chapter.Slug != doc.Slug {
+			t.Fatalf("bad page %s", doc.URL())
+		}
+		body, ok := page.render(index)
+		if !ok || strings.Contains(string(body), "{{origin}}") || strings.Contains(string(body), "qwen3-0.6b-local") {
+			t.Fatalf("private or unresolved data on %s", doc.URL())
+		}
+		if doc.Method != "" && (!strings.Contains(string(body), doc.Path) || !strings.Contains(string(body), "OPENAI_API_KEY")) {
+			t.Fatalf("missing endpoint on %s", doc.URL())
+		}
+	}
+}

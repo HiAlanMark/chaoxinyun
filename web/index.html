@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google" content="notranslate" />
+
+    <meta name="generator" content="New API" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/cxy/apple-touch-icon.png" />
+    <!--cxy-head-start-->
+    <title>超信云 · 一站式大模型 API 服务</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="title" content="超信云 · 一站式大模型 API 服务" />
+    <meta
+      name="description"
+      content="超信云提供兼容 OpenAI 的大模型 API，支持在线体验、模型切换、密钥管理与用量查询。"
+    />
+    <meta property="og:title" content="超信云 · 一站式大模型 API 服务" />
+    <meta property="og:description" content="查看已接入的模型、调用价格和开发文档。" />
+    <meta property="og:type" content="website" />
+    <!--cxy-head-end-->
+    <script>
+      try {
+        if (!localStorage.getItem('i18nextLng')) localStorage.setItem('i18nextLng', 'zhCN')
+      } catch {}
+    </script>
+
+    <meta name="theme-color" content="#fff" />
+    <style>html.dark{background:#101113;color-scheme:dark}@media(prefers-color-scheme:dark){html:not(.light){background:#101113;color-scheme:dark}}</style>
+    <!-- Resolve the theme before first paint so the page never flashes light
+         and one-shot detectors (e.g. Dark Reader) see the real theme.
+         Keep in sync with ThemeProvider and THEME_STORAGE_KEYS.mode. -->
+    <script id="theme-boot">
+      ;(function () {
+        var theme = 'system'
+        try {
+          theme = localStorage.getItem('newapi:theme:v1:mode') || 'system'
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+        }
+        document.documentElement.classList.add(theme === 'dark' ? 'dark' : 'light')
+        var color = document.querySelector('meta[name="theme-color"]')
+        if (color) color.setAttribute('content', theme === 'dark' ? '#101113' : '#ffffff')
+      })()
+    </script>
+    <!--umami-->
+    <!--Google Analytics-->
+  </head>
+
+  <body>
+    <div id="root" translate="no" class="notranslate"></div>
+  </body>
+</html>

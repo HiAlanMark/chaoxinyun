@@ -1,0 +1,435 @@
+/* Shared calendar and second-precision local time controls. */
+
+.cx-datetime {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--cx-s2);
+  font-variant-numeric: tabular-nums;
+}
+.cx-datetime :is(button.cx-date-entry, .cx-time-field) {
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-control);
+  height: var(--cx-field-height);
+  font-size: 13px;
+  color: var(--cx-ink);
+  font-weight: 500;
+  box-shadow: none;
+}
+.cx-datetime button.cx-date-entry {
+  flex: 1 1 122px;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 105px;
+  white-space: nowrap;
+}
+.cx-date-entry span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-datetime .cx-time-field {
+  width: 108px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.cx-datetime .cx-time-field:has(input:disabled) {
+  opacity: 0.6;
+  background: var(--cx-raised);
+}
+.cx-datetime .cx-time-field input[data-slot='input'] {
+  font-size: 13px;
+  letter-spacing: 0.015em;
+  border: none;
+  padding: 0 0 0 9px;
+  min-width: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  height: 100%;
+}
+.cx-datetime .cx-time-field button[data-slot] {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.cx-time-field button svg,
+.cx-date-entry svg {
+  color: var(--cx-action);
+}
+.cx-datetime
+  :is(button.cx-date-entry, .cx-time-field):is(
+    :focus-within,
+    :hover,
+    [aria-expanded='true']
+  ) {
+  border-color: var(--cx-action);
+  box-shadow: 0 0 0 3px var(--cx-highlight);
+}
+.cx-datetime .cx-date-clear {
+  width: 26px;
+  padding: 0;
+  color: var(--cx-caption);
+}
+body
+  [data-slot='popover-content']:is(
+    .cx-range-pop,
+    .cx-clock-pop,
+    .cx-calendar-pop
+  ) {
+  padding: var(--cx-s4);
+  max-width: calc(100vw - 20px);
+  border-radius: var(--cx-radius-panel);
+  border: 1px solid var(--cx-border);
+  background: var(--cx-floating);
+  box-shadow: var(--cx-shadow);
+  color: var(--cx-title);
+  font-size: var(--cx-ui-size);
+  line-height: 1.5;
+  max-height: min(85dvh, var(--available-height, 85dvh));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  gap: var(--cx-s3);
+  font-variant-numeric: tabular-nums;
+}
+body [data-slot='popover-content'].cx-range-pop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 535px;
+}
+body [data-slot='popover-content'].cx-clock-pop {
+  width: 235px;
+}
+body [data-slot='popover-content'].cx-calendar-pop {
+  width: 306px;
+  padding: 12px;
+}
+body .cx-calendar[data-slot='calendar'] {
+  --cell-size: 34px;
+  --cell-radius: 7px;
+  width: min(100%, 268px);
+  color: var(--cx-ink);
+  background: transparent;
+  margin: auto;
+  padding: 0;
+}
+.cx-calendar [data-month],
+.cx-calendar .rdp-month {
+  gap: 10px;
+}
+.cx-calendar .rdp-week {
+  margin-top: 3px;
+}
+.cx-calendar .rdp-weekday {
+  font-size: 12px;
+  padding-block: 4px;
+  color: var(--cx-caption);
+}
+.cx-calendar .rdp-day {
+  width: calc(100% / 7);
+  display: grid;
+  place-items: center;
+}
+.cx-calendar .rdp-day button[data-day] {
+  height: 32px;
+  width: 32px;
+  margin: auto;
+  font-weight: 500;
+  font-size: 13px;
+  border-radius: var(--cx-radius-control);
+  color: inherit;
+  cursor: pointer;
+}
+.cx-calendar .rdp-outside:not([data-selected='true']) {
+  color: var(--cx-caption);
+  opacity: 0.6;
+}
+.cx-calendar .rdp-button_previous,
+.cx-calendar .rdp-button_next {
+  border-radius: var(--cx-radius-control);
+  color: var(--cx-sub);
+  cursor: pointer;
+}
+.cx-calendar .rdp-button_previous:hover,
+.cx-calendar .rdp-button_next:hover,
+.cx-calendar .rdp-day button[data-day]:hover {
+  background: var(--cx-highlight);
+  color: var(--cx-action);
+}
+.cx-calendar .rdp-today:not([data-selected='true']) {
+  background: none;
+  color: var(--cx-action);
+}
+.cx-calendar .rdp-today:not([data-selected='true']) button[data-day] {
+  background: var(--cx-highlight);
+  font-weight: 640;
+}
+.cx-calendar .rdp-day button[data-day][data-selected-single='true'],
+.cx-calendar .rdp-day[data-selected='true'] button[data-day] {
+  background: var(--cx-control-brand);
+  color: #fff;
+  box-shadow: var(--cx-soft-shadow);
+}
+.cx-calendar-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cx-calendar .cx-calendar-caption button.cx-select-control {
+  width: auto;
+  font-size: 13px;
+  min-height: 30px;
+  height: 30px;
+  background: var(--cx-raised);
+  border: 0;
+  box-shadow: none;
+  gap: 5px;
+  font-weight: 600;
+  padding-inline: 9px;
+  z-index: 1;
+}
+.cx-calendar .cx-calendar-caption button.cx-select-control > svg {
+  width: 14px;
+}
+.cx-calendar
+  .cx-calendar-caption
+  button.cx-select-control:is(:hover, [aria-expanded='true']) {
+  background: var(--cx-highlight);
+  color: var(--cx-action);
+}
+.cx-range-fields,
+.cx-range-pickers,
+.cx-time-columns,
+.cx-range-presets {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cx-range-fields label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.cx-range-fields label span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--cx-sub);
+}
+.cx-range-fields label[data-focus='true'] span {
+  color: var(--cx-action);
+}
+.cx-range-fields input[data-slot] {
+  border: 1px solid var(--cx-border);
+  height: 36px;
+  font-size: 13px;
+  letter-spacing: 0.008em;
+  color: var(--cx-ink);
+  background: var(--cx-surface);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.cx-range-fields label[data-focus='true'] input {
+  border-color: var(--cx-action);
+  box-shadow: 0 0 0 2px var(--cx-highlight);
+}
+.cx-range-pickers {
+  align-items: start;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 15px;
+  padding-block: 12px 1px;
+  border-block-start: 1px solid var(--cx-border);
+}
+.cx-range-pickers .cx-time-columns {
+  padding-left: 12px;
+  border-left: 1px solid var(--cx-border);
+}
+.cx-time-columns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.cx-time-unit > span {
+  height: 31px;
+  display: grid;
+  place-items: center;
+  color: var(--cx-caption);
+  font-size: 13px;
+}
+.cx-time-unit > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cx-border) transparent;
+  max-height: 212px;
+  padding-inline: 2px;
+  scroll-padding-block: 54px;
+}
+.cx-time-unit button {
+  border: 0;
+  flex: none;
+  height: 32px;
+  color: var(--cx-sub);
+  border-radius: 7px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cx-time-unit button:hover {
+  background: var(--cx-highlight);
+  color: var(--cx-action);
+}
+.cx-time-unit button[aria-pressed='true'] {
+  background: var(--cx-control-brand);
+  color: white;
+  font-weight: 620;
+}
+.cx-time-unit button:focus-visible {
+  outline: 1px solid var(--cx-action);
+  outline-offset: 1px;
+}
+.cx-range-presets {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.cx-range-presets button[data-slot='button'] {
+  height: 32px;
+  padding-inline: 5px;
+  color: var(--cx-sub);
+  background: var(--cx-raised);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.cx-range-presets button[data-slot='button']:hover {
+  color: var(--cx-action);
+  border-color: var(--cx-action);
+  background: var(--cx-highlight);
+}
+.cx-time-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--cx-border);
+  padding-top: 12px;
+}
+.cx-time-actions button:first-child {
+  margin-right: auto;
+  color: var(--cx-action);
+}
+.cx-time-actions button {
+  min-width: 64px;
+  cursor: pointer;
+  height: 33px;
+}
+.cx-range-error {
+  font-size: 13px;
+  color: var(--destructive);
+}
+@media (max-width: 555px) {
+  .cx-range-fields {
+    gap: 7px;
+  }
+  .cx-range-fields input[data-slot] {
+    font-size: 12px;
+    padding-inline: 5px;
+    letter-spacing: 0;
+  }
+  .cx-range-pickers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cx-range-pickers .cx-time-columns {
+    border: 0;
+    border-top: 1px solid var(--cx-border);
+    padding: 6px 0 0;
+  }
+  .cx-range-pickers .cx-time-unit > div {
+    max-height: 96px;
+  }
+  .cx-range-pickers .cx-time-unit button {
+    height: 30px;
+  }
+  .cx-range-pickers .cx-time-unit > span {
+    height: 24px;
+  }
+  .cx-range-presets button[data-slot='button'] {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+
+  .cx-range-pickers .cx-calendar .rdp-day button[data-day] {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 379px) {
+  .cx-range-fields {
+    grid-template-columns: 1fr;
+  }
+  .cx-range-fields label {
+    grid-template-columns: 80px 1fr;
+  }
+  .cx-range-fields input[data-slot] {
+    font-size: 13px;
+  }
+}
+
+body [data-slot='dialog-content'].cx-range-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+  width: min(545px, calc(100vw - 18px));
+  max-width: none;
+  max-height: min(94dvh, var(--dialog-available-height, 94dvh));
+  background: var(--cx-floating);
+  color: var(--cx-ink);
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  border-radius: var(--cx-radius-panel);
+  border: 1px solid var(--cx-border);
+  box-shadow: var(--cx-shadow);
+}
+.cx-range-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overscroll-behavior: contain;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.cx-range-sheet .cx-time-actions {
+  margin: 0;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  background: var(--cx-floating);
+  border-top: 1px solid var(--cx-border);
+}
+body .cx-range-sheet .cx-range-fields input[data-slot='input'] {
+  font-size: clamp(11px, 3.1vw, 13px);
+  height: 36px;
+  letter-spacing: -0.01em;
+  padding-inline: 5px;
+}
+.cx-range-sheet .cx-calendar .rdp-day,
+.cx-range-sheet .cx-calendar .rdp-day button[data-day] {
+  height: 32px;
+}
+.cx-range-sheet .cx-calendar .rdp-week {
+  margin-top: 2px;
+}

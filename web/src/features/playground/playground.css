@@ -1,0 +1,282 @@
+.cx-playground {
+  --chat-line: color-mix(in srgb, var(--border) 84%, var(--foreground) 5%);
+  --chat-blue: var(--cx-control-brand);
+  --chat-link: var(--primary);
+  --chat-tip: color-mix(in srgb, var(--chat-link) 8%, var(--card));
+  color: var(--foreground);
+  isolation: isolate;
+}
+.dark .cx-playground {
+  --chat-link: #88b6ff;
+}
+.cx-play-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  max-width: 680px;
+  margin: auto;
+  min-height: clamp(340px, calc(100svh - 370px), 640px);
+  padding: 24px 0;
+}
+.cx-play-intro img {
+  width: 55px;
+  height: 46px;
+  object-fit: contain;
+}
+.cx-play-intro h1 {
+  margin: 16px 0 8px;
+  font-size: clamp(23px, 2.1vw, 30px);
+  line-height: 1.35;
+  font-weight: 680;
+}
+.cx-play-intro p,
+.cx-play-help {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.cx-play-examples {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 32px;
+}
+.cx-play-examples button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 16px;
+  align-items: center;
+  text-align: start;
+  gap: 14px;
+  height: auto;
+  min-height: 84px;
+  padding: 14px 18px;
+  background: var(--card);
+  border: 1px solid var(--chat-line);
+  box-shadow: none;
+  border-radius: var(--cx-radius-tile);
+  white-space: normal;
+}
+.cx-play-examples button:hover {
+  border-color: color-mix(in srgb, var(--chat-link) 55%, var(--card));
+  background: var(--chat-tip);
+  color: var(--foreground);
+}
+.cx-play-examples button svg:first-child {
+  color: var(--chat-link);
+  width: 34px;
+  height: 34px;
+  background: var(--chat-tip);
+  border-radius: 9px;
+  padding: 7px;
+}
+.cx-play-examples button svg:last-child {
+  color: var(--muted-foreground);
+  align-self: start;
+  margin-top: 4px;
+}
+.cx-play-examples strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cx-play-examples small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+  font-weight: 400;
+}
+.cx-play-compose {
+  margin: 0 16px;
+  padding: 8px 0 max(14px, env(safe-area-inset-bottom));
+}
+.cx-play-form {
+  padding: 2px 14px 14px;
+  border-radius: var(--cx-radius-panel);
+  background: var(--card);
+  border: 1px solid var(--chat-line);
+  box-shadow: var(--cx-shadow-card);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.cx-play-form:focus-within {
+  border-color: var(--chat-link);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chat-link) 10%, transparent);
+}
+.cx-play-form textarea[data-slot] {
+  min-height: 88px;
+  max-height: min(29svh, 240px);
+  padding: 15px 5px;
+  width: 100%;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.cx-play-controls {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  grid-template-columns: minmax(max-content, 1fr) auto auto;
+}
+.cx-play-tools button {
+  color: var(--muted-foreground);
+  border-radius: 7px;
+  height: 34px;
+}
+.cx-play-tools button svg {
+  width: 17px;
+  height: 17px;
+}
+.cx-play-tools button:hover {
+  color: var(--chat-link);
+  background: var(--chat-tip);
+}
+.cx-play-tools .cx-play-params {
+  font-size: 13px;
+  gap: 6px;
+}
+.cx-play-form .cx-play-selector {
+  max-width: min(33vw, 310px);
+  border-radius: var(--cx-radius-control);
+  font-size: 13px;
+  background: var(--background);
+  height: 36px;
+  border: 1px solid var(--chat-line);
+}
+.cx-play-form .cx-play-selector > span:first-of-type {
+  font-size: 13px;
+}
+.cx-play-form .cx-play-selector > span:last-of-type {
+  background: var(--chat-tip);
+  color: var(--chat-link);
+  font-size: 11px;
+  line-height: 20px;
+}
+.cx-play-send[type] {
+  min-width: 88px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: var(--cx-radius-control);
+  color: white;
+  background: var(--chat-blue);
+  font-weight: 550;
+}
+.cx-play-send[type]:hover {
+  background: var(--cx-button-hover);
+}
+.cx-play-send[type]:disabled {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.cx-play-stop[type] {
+  background: var(--chat-tip);
+  color: var(--chat-link);
+}
+.cx-play-stop[type]:hover {
+  color: white;
+}
+.cx-play-help {
+  font-size: 12px;
+  margin: 10px auto 0;
+  text-align: center;
+}
+.cx-play-parameter-panel {
+  border-radius: var(--cx-radius-tile);
+  padding: 16px;
+}
+@media (max-width: 639px) {
+  .cx-play-intro {
+    padding: 10px 0;
+    min-height: 260px;
+  }
+  .cx-play-intro h1 {
+    margin-top: 8px;
+  }
+  .cx-play-intro p {
+    font-size: 13px;
+  }
+  .cx-play-examples {
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .cx-play-examples button {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    min-height: 58px;
+    padding: 10px;
+  }
+  .cx-play-examples strong {
+    font-size: 13px;
+  }
+  .cx-play-examples button svg:first-child {
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+  }
+  .cx-play-examples button svg:last-child,
+  .cx-play-examples small,
+  .cx-play-tools .cx-play-params span {
+    display: none;
+  }
+  .cx-play-compose {
+    margin: 0 12px;
+  }
+  .cx-play-controls {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .cx-play-form {
+    padding: 2px 9px 9px;
+  }
+  .cx-play-tools {
+    gap: 0;
+  }
+  .cx-play-tools button {
+    padding: 0;
+    width: 32px;
+    height: 36px;
+  }
+  .cx-play-send[type] {
+    min-width: 36px;
+    padding: 0;
+  }
+  .cx-play-form .cx-play-selector {
+    max-width: 100%;
+    padding: 0 8px;
+    gap: 5px;
+    justify-self: end;
+  }
+  .cx-play-form textarea[data-slot] {
+    min-height: 73px;
+  }
+  .cx-play-help {
+    font-size: 11px;
+  }
+}
+@media (max-height: 570px) {
+  .cx-play-intro {
+    min-height: 0;
+    padding: 4px 0;
+  }
+  .cx-play-intro img {
+    display: none;
+  }
+  .cx-play-examples {
+    margin-top: 12px;
+  }
+  .cx-play-form textarea[data-slot] {
+    min-height: 58px;
+    max-height: 22svh;
+  }
+}

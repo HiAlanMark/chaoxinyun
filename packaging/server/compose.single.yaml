@@ -1,0 +1,16 @@
+# Last overlay on compose.yaml and, for the bundled services, compose.data.yaml.
+name: chaoxinyun-single
+services:
+  master:
+    ports:
+      - "127.0.0.1:${CXY_PORT:-3000}:3000"
+    environment:
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-none}"
+  worker:
+    profiles: ["cluster-only"]
+    deploy:
+      replicas: 0
+  edge:
+    profiles: ["cluster-only"]
+    deploy:
+      replicas: 0

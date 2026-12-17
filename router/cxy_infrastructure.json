@@ -1,0 +1,1264 @@
+{
+  "traffic": {
+    "static": [
+      {
+        "min": 1,
+        "price": 0.2
+      },
+      {
+        "min": 10240,
+        "price": 0.18
+      },
+      {
+        "min": 51200,
+        "price": 0.15
+      },
+      {
+        "min": 204800,
+        "price": 0.11
+      },
+      {
+        "min": 1048576,
+        "price": 0.1
+      }
+    ],
+    "full": [
+      {
+        "min": 1,
+        "price": 0.22
+      },
+      {
+        "min": 10240,
+        "price": 0.2
+      },
+      {
+        "min": 51200,
+        "price": 0.18
+      },
+      {
+        "min": 102400,
+        "price": 0.16
+      },
+      {
+        "min": 1048576,
+        "price": 0.15
+      }
+    ]
+  },
+  "bandwidth": {
+    "static": [
+      {
+        "range": "0 – 100 Mbps",
+        "price": 0.53
+      },
+      {
+        "range": "100 – 500 Mbps",
+        "price": 0.52
+      },
+      {
+        "range": "500 Mbps – 5 Gbps",
+        "price": 0.5
+      },
+      {
+        "range": "5 – 50 Gbps",
+        "price": 0.49
+      },
+      {
+        "range": "> 50 Gbps",
+        "price": 0.48
+      }
+    ],
+    "full": [
+      {
+        "range": "0 – 500 Mbps",
+        "price": 0.6
+      },
+      {
+        "range": "500 Mbps – 5 Gbps",
+        "price": 0.57
+      },
+      {
+        "range": "5 – 20 Gbps",
+        "price": 0.54
+      },
+      {
+        "range": "> 20 Gbps",
+        "price": 0.5
+      }
+    ]
+  },
+  "requests": {
+    "static": 0.05,
+    "dynamic": 0.15
+  },
+  "hardware": [
+    {
+      "cpu": "i5",
+      "memory": 8,
+      "disk": 500
+    },
+    {
+      "cpu": "8",
+      "memory": 16,
+      "disk": 300
+    },
+    {
+      "cpu": "i7",
+      "memory": 16,
+      "disk": 120
+    },
+    {
+      "cpu": "i9",
+      "memory": 32,
+      "disk": 240
+    }
+  ],
+  "rental": [
+    {
+      "city": "浙江杭州",
+      "line": "电信",
+      "room": "杭州电信梅花楼机房",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        9000,
+        10000,
+        30000
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信+联通",
+      "room": "杭州电信梅花楼机房",
+      "bandwidth": 5,
+      "ips": 2,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        10000,
+        11000
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信+联通+移动",
+      "room": "杭州电信梅花楼机房",
+      "bandwidth": 5,
+      "ips": 3,
+      "perMbps": 350,
+      "perIP": 1000,
+      "prices": [
+        10000,
+        11000,
+        12000
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "BGP",
+      "room": "杭州电信梅花楼机房",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 800,
+      "perIP": 3000,
+      "prices": [
+        15000,
+        16000,
+        17000
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信",
+      "room": "湖州电信机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        8000,
+        9000
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通",
+      "room": "湖州电信机房",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        9000,
+        10000
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通+移动",
+      "room": "湖州电信机房",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        10000,
+        11000
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信",
+      "room": "嘉兴电信机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 150,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        8000,
+        9000
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通",
+      "room": "嘉兴电信机房",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        9000,
+        10000
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通+移动",
+      "room": "嘉兴电信机房",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        10000,
+        11000
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "BGP",
+      "room": "嘉兴电信机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 600,
+      "perIP": 2000,
+      "prices": [
+        13000,
+        14000,
+        15000
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "电信",
+      "room": "台州BGP机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 150,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        8000,
+        9000
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "电信+联通",
+      "room": "台州BGP机房",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        9000,
+        10000
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "电信+联通+移动",
+      "room": "台州BGP机房",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        10000,
+        11000
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "BGP",
+      "room": "台州BGP机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 600,
+      "perIP": 2000,
+      "prices": [
+        13000,
+        14000,
+        15000
+      ]
+    },
+    {
+      "city": "浙江金华",
+      "line": "电信",
+      "room": "金华",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        9000,
+        10000
+      ]
+    },
+    {
+      "city": "浙江金华",
+      "line": "电信+联通",
+      "room": "金华",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        10000,
+        11000
+      ]
+    },
+    {
+      "city": "浙江金华",
+      "line": "电信+联通+移动",
+      "room": "金华",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        10000,
+        11000,
+        12000
+      ]
+    },
+    {
+      "city": "福建福州",
+      "line": "电信",
+      "room": "福州电信机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        9000,
+        10000
+      ]
+    },
+    {
+      "city": "江苏常州",
+      "line": "移动",
+      "room": "常州移动机房",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        8000,
+        9000
+      ]
+    }
+  ],
+  "colocation": [
+    {
+      "city": "浙江杭州",
+      "line": "电信",
+      "room": "电信梅花楼",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        10000,
+        18000,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信",
+      "room": "省联通",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6500,
+        10500,
+        18500,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "联通",
+      "room": "电信梅花楼",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        10000,
+        18000,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "联通",
+      "room": "省联通",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6500,
+        10500,
+        18500,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "移动",
+      "room": "石桥移动",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        10000,
+        18000,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "BGP",
+      "room": "电信梅花楼",
+      "bandwidth": 5,
+      "ips": 1,
+      "perMbps": 800,
+      "perIP": 3000,
+      "prices": [
+        14000,
+        18000,
+        26000,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信+联通",
+      "room": "电信梅花楼",
+      "bandwidth": 5,
+      "ips": 2,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        11000,
+        19000,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信+联通",
+      "room": "省联通",
+      "bandwidth": 5,
+      "ips": 2,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        7500,
+        11500,
+        19500,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信+联通+移动",
+      "room": "电信梅花楼",
+      "bandwidth": 5,
+      "ips": 3,
+      "perMbps": 350,
+      "perIP": 1000,
+      "prices": [
+        8000,
+        12000,
+        20000,
+        null
+      ]
+    },
+    {
+      "city": "浙江杭州",
+      "line": "电信+联通+移动",
+      "room": "省联通",
+      "bandwidth": 5,
+      "ips": 3,
+      "perMbps": 350,
+      "perIP": 1000,
+      "prices": [
+        8500,
+        12500,
+        20500,
+        null
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信",
+      "room": "湖州电信",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        5000,
+        8000,
+        14000,
+        null
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "联通",
+      "room": "湖州联通",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        5000,
+        8000,
+        14000,
+        null
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通",
+      "room": "湖州电信",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        10000,
+        16000,
+        null
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通",
+      "room": "湖州联通",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        10000,
+        16000,
+        null
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通+移动",
+      "room": "湖州电信",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        12000,
+        18000,
+        null
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通+移动",
+      "room": "湖州联通",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        11000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信",
+      "room": "嘉兴电信",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        5000,
+        7000,
+        11000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "联通",
+      "room": "嘉兴联通",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        5000,
+        7000,
+        11000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "BGP",
+      "room": "嘉兴联通",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 600,
+      "perIP": 2000,
+      "prices": [
+        12000,
+        14000,
+        18000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通",
+      "room": "嘉兴电信",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        9000,
+        13000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通",
+      "room": "嘉兴联通",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        9000,
+        13000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通+移动",
+      "room": "嘉兴电信",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        11000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通+移动",
+      "room": "嘉兴联通",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        11000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "电信",
+      "room": "台州联通",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 200,
+      "perIP": 1000,
+      "prices": [
+        5000,
+        7000,
+        11000,
+        null
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "BGP",
+      "room": "台州BGP",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 600,
+      "perIP": 2000,
+      "prices": [
+        14000,
+        18000,
+        26000,
+        null
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "电信+联通",
+      "room": "台州联通",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        9000,
+        13000,
+        null
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "电信+联通+移动",
+      "room": "台州联通",
+      "bandwidth": 10,
+      "ips": 3,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        9000,
+        11000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "浙江金华",
+      "line": "电信",
+      "room": "金华三路口",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        9000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "浙江金华",
+      "line": "电信+联通",
+      "room": "金华三路口",
+      "bandwidth": 10,
+      "ips": 2,
+      "perMbps": 300,
+      "perIP": 1000,
+      "prices": [
+        7000,
+        10000,
+        16000,
+        null
+      ]
+    },
+    {
+      "city": "福建福州",
+      "line": "电信",
+      "room": "福州电信",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        9000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "福建福州",
+      "line": "联通",
+      "room": "福州联通",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        9000,
+        15000,
+        null
+      ]
+    },
+    {
+      "city": "江苏常州",
+      "line": "移动",
+      "room": "常州移动",
+      "bandwidth": 10,
+      "ips": 1,
+      "perMbps": 250,
+      "perIP": 1000,
+      "prices": [
+        6000,
+        7500,
+        10500,
+        null
+      ]
+    }
+  ],
+  "defense": [
+    {
+      "city": "浙江杭州",
+      "line": "BGP",
+      "hardware": "E5630 × 2 · 32 GB · 240 GB",
+      "plans": [
+        {
+          "protection": 120,
+          "bandwidth": 50,
+          "price": 1299
+        },
+        {
+          "protection": 180,
+          "bandwidth": 50,
+          "price": 1999
+        },
+        {
+          "protection": 320,
+          "bandwidth": 100,
+          "price": 2999
+        },
+        {
+          "protection": 400,
+          "bandwidth": 100,
+          "price": 4499
+        }
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "BGP",
+      "hardware": "E5630 × 2 · 32 GB · 240 GB",
+      "plans": [
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 999
+        },
+        {
+          "protection": 200,
+          "bandwidth": 50,
+          "price": 1799
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 2999
+        }
+      ]
+    },
+    {
+      "city": "浙江台州",
+      "line": "BGP",
+      "hardware": "E5630 × 2 · 32 GB · 240 GB",
+      "plans": [
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 999
+        },
+        {
+          "protection": 200,
+          "bandwidth": 50,
+          "price": 1799
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 2999
+        },
+        {
+          "protection": 400,
+          "bandwidth": 100,
+          "price": 4999
+        },
+        {
+          "protection": 500,
+          "bandwidth": 100,
+          "price": 7999
+        },
+        {
+          "protection": 600,
+          "bandwidth": 100,
+          "price": null
+        }
+      ]
+    },
+    {
+      "city": "浙江绍兴",
+      "line": "BGP",
+      "hardware": "E5630 × 2 · 32 GB · 240 GB",
+      "plans": [
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 899
+        },
+        {
+          "protection": 200,
+          "bandwidth": 50,
+          "price": 1699
+        }
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 899
+        },
+        {
+          "protection": 80,
+          "bandwidth": 30,
+          "price": 1399
+        },
+        {
+          "protection": 160,
+          "bandwidth": 50,
+          "price": 1899
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2899
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 4399
+        }
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 999
+        },
+        {
+          "protection": 80,
+          "bandwidth": 30,
+          "price": 1499
+        },
+        {
+          "protection": 160,
+          "bandwidth": 50,
+          "price": 1999
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2999
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 4499
+        }
+      ]
+    },
+    {
+      "city": "浙江湖州",
+      "line": "电信+联通+移动",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 1199
+        },
+        {
+          "protection": 80,
+          "bandwidth": 30,
+          "price": 1699
+        },
+        {
+          "protection": 160,
+          "bandwidth": 50,
+          "price": 2199
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 3199
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 4699
+        }
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 799
+        },
+        {
+          "protection": 70,
+          "bandwidth": 30,
+          "price": 1099
+        },
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 1399
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2499
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 3599
+        }
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 899
+        },
+        {
+          "protection": 70,
+          "bandwidth": 30,
+          "price": 1199
+        },
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 1499
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2599
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 3699
+        }
+      ]
+    },
+    {
+      "city": "浙江嘉兴",
+      "line": "电信+联通+移动",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 1099
+        },
+        {
+          "protection": 70,
+          "bandwidth": 30,
+          "price": 1399
+        },
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 1699
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2799
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 3899
+        }
+      ]
+    },
+    {
+      "city": "浙江绍兴",
+      "line": "电信",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 40,
+          "bandwidth": 20,
+          "price": 699
+        },
+        {
+          "protection": 70,
+          "bandwidth": 30,
+          "price": 999
+        },
+        {
+          "protection": 100,
+          "bandwidth": 50,
+          "price": 1299
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2399
+        }
+      ]
+    },
+    {
+      "city": "福建福州",
+      "line": "电信",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 120,
+          "bandwidth": 50,
+          "price": 1800
+        },
+        {
+          "protection": 260,
+          "bandwidth": 100,
+          "price": 3000
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 4000
+        }
+      ]
+    },
+    {
+      "city": "江苏常州",
+      "line": "移动",
+      "hardware": "i5 · 8 GB · 500 GB",
+      "plans": [
+        {
+          "protection": 60,
+          "bandwidth": 30,
+          "price": 999
+        },
+        {
+          "protection": 120,
+          "bandwidth": 50,
+          "price": 1399
+        },
+        {
+          "protection": 160,
+          "bandwidth": 50,
+          "price": 1799
+        },
+        {
+          "protection": 200,
+          "bandwidth": 100,
+          "price": 2399
+        },
+        {
+          "protection": 300,
+          "bandwidth": 100,
+          "price": 3999
+        },
+        {
+          "protection": 400,
+          "bandwidth": 100,
+          "price": 4999
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+.cx-access-verify {
+  display: grid;
+  gap: 22px;
+  color: var(--cx-sub);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.cx-access-verify a {
+  color: var(--cx-action);
+  font-weight: 550;
+}
+body [data-slot='dialog-content'].cx-verify {
+  background: var(--cx-floating);
+  color: var(--cx-ink);
+  border: 1px solid var(--cx-border);
+  overflow: hidden;
+  box-shadow: var(--cx-shadow);
+  padding: 24px;
+  gap: 18px;
+  border-radius: var(--cx-radius-panel);
+}
+.cx-verify-head {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+}
+.cx-verify-head [data-slot='dialog-title'] {
+  color: var(--cx-title);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  line-height: 1.4;
+  font-weight: 650;
+  font-size: 19px;
+}
+.cx-verify-shield {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: var(--cx-highlight);
+  color: var(--cx-action);
+  border-radius: 12px;
+}
+.cx-verify-head [data-slot='dialog-description'],
+.cx-verify form p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--cx-sub);
+}
+.cx-verify-methods {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  gap: 4px;
+}
+.cx-verify form label {
+  font-weight: 550;
+  font-size: 14px;
+}
+.cx-verify input[data-slot='input'] {
+  height: 46px;
+  border: 1px solid var(--cx-border);
+  background: var(--cx-surface);
+  border-radius: var(--cx-radius-control);
+  box-shadow: none;
+}
+.cx-verify input.cx-verify-code {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  height: 54px;
+}
+.cx-verify input.cx-verify-code::placeholder {
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--cx-caption);
+}
+.cx-verify input[data-slot='input']:focus-visible {
+  border-color: var(--cx-action);
+  box-shadow: 0 0 0 3px var(--cx-highlight);
+}
+body .cx-verify .cx-verify-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  justify-content: end;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.cx-verify-actions button[data-slot='button'] {
+  min-width: 92px;
+  height: 39px;
+  border-radius: var(--cx-radius-control);
+}
+@media (max-width: 480px) {
+  body [data-slot='dialog-content'].cx-verify {
+    padding: 18px;
+    gap: 12px;
+  }
+  .cx-verify-actions button[data-slot='button'] {
+    min-width: 0;
+    flex: 1;
+  }
+}

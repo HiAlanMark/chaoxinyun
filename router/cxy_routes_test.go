@@ -1,0 +1,64 @@
+package router
+
+import (
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/model"
+	"github.com/gin-gonic/gin"
+)
+
+func TestPublicRoutePolicy(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/services", "/services/models", "/services/quickstart/", "/chat/chat", "/chat2link", "/chat%2Ftest", "/rankings", "/forgot-password", "/user/reset", "/oauth", "/oauth/github", "/register", "/guide/not-a-chapter", "/dashboard/not-a-section", "/usage-logs/removed", "/system-settings/site/unavailable", "/keys//", "/bad-address", "/pricing/:model", "/404"} {
+		r := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(r)
+		c.Request = httptest.NewRequest("GET", path, nil)
+		servePrivateDocument(c, index)
+		s := r.Body.String()
+		if r.Code != 404 || !strings.Contains(s, "<h1>页面不存在</h1>") || !strings.Contains(s, "cx-failure") || r.Header().Get("X-Robots-Tag") != "noindex, nofollow" || strings.Contains(s, "GitHub") || strings.Contains(s, "id=\"root\"") {
+			t.Errorf("unexpected response for %s (%d)", path, r.Code)
+		}
+	}
+	for path, want := range map[string]string{"/wallet": "财务中心", "/wallet?view=invite": "邀请返利", "/wallet?show_history=true": "充值记录", "/profile?view=preferences": "通知偏好", "/keys": "API Keys", "/sign-in": "手机号登录", "/dashboard/models": "Token 用量", "/system-settings/site/system-info": "网站信息"} {
+		r := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(r)
+		c.Request = httptest.NewRequest("GET", path, nil)
+		servePrivateDocument(c, index)
+		s := r.Body.String()
+		if r.Code != 200 || !strings.Contains(s, "<title>"+want) || !strings.Contains(s, "noindex") || strings.Contains(s, "rel=\"canonical\"") || strings.Contains(s, "data-cxy-public") || !strings.Contains(s, "id=\"root\"") {
+			t.Errorf("incorrect metadata for %s (%d)", path, r.Code)
+		}
+	}
+}
+
+func TestPublicModelRatesAndDetails(t *testing.T) {
+	m := model.Pricing{ModelRatio: 0.5, CompletionRatio: 2, EnableGroup: []string{"vip", "default"}}
+	ratios := map[string]float64{"default": 1, "vip": 0.5, "private": 0.1}
+	if price := publicPrice(m, ratios, 7.3); price != "输入 ¥3.65，输出 ¥7.3 / 百万 Token" {
+		t.Fatalf("%q", price)
+	}
+	m.QuotaType = 1
+	m.ModelPrice = 0.2
+	if price := publicPrice(m, ratios, 7.3); price != "¥0.73 / 次" {
+		t.Fatal(price)
+	}
+	m.BillingMode = "tiered_expr"
+	if price := publicPrice(m, ratios, 7.3); strings.Contains(price, "¥") {
+		t.Fatal("misleading flat price")
+	}
+	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true, Pricing: true, Models: []string{"test"}, Catalog: map[string]modelListing{"test": {Vendor: "厂商", Price: "¥0.73 / 次", Summary: "<script>window.exposed=1</script>", Endpoints: "openai"}}}
+	index, _ := os.ReadFile("../web/index.html")
+	for _, path := range []string{"/pricing", "/pricing/test"} {
+		page, _ := site.page(path)
+		html, ok := page.render(index)
+		if !ok || !strings.Contains(string(html), "¥0.73 / 次") || !strings.Contains(string(html), "厂商") || strings.Contains(string(html), "<script>window.exposed") {
+			t.Fatalf("price/escaping error %s", path)
+		}
+	}
+}

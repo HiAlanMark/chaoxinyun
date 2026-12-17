@@ -1,0 +1,209 @@
+/* Layout and typography scale for Chaoxinyun. Every public, console and auth
+ * page uses these responsive measurements. Component overrides belong in
+ * the corresponding module, while page-level sizing belongs here. */
+:root {
+  --cx-font:
+    'Public Sans Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI',
+    'Microsoft YaHei', sans-serif;
+  --cx-s1: 4px;
+  --cx-s2: 8px;
+  --cx-s3: 12px;
+  --cx-s4: 16px;
+  --cx-s5: 20px;
+  --cx-s6: 24px;
+  --cx-s8: 32px;
+  --cx-s10: 40px;
+  --cx-s12: 48px;
+  --cx-bar-height: 65px;
+  --cx-canvas: min(1200px, calc(100% - 2 * clamp(36px, 4.5vw, 80px)));
+  --cx-title-page: 44px;
+  --cx-title-section: 30px;
+  --cx-title-panel: 22px;
+  --cx-title-card: 18px;
+  --cx-title-weight: 660;
+  --cx-caption-size: 13px;
+  --cx-body-size: 15px;
+  --cx-lead-size: 17px;
+  --cx-ui-size: 14px;
+  --cx-copy-height: 1.75;
+  --cx-title-height: 1.35;
+  --cx-intro-height: 272px;
+  --cx-intro-top: var(--cx-s12);
+  --cx-intro-gap: var(--cx-s3);
+  --cx-section-gap: 64px;
+  --cx-content-gap: var(--cx-s6);
+  --cx-block-gap: var(--cx-s4);
+  --cx-panel-pad: var(--cx-s6);
+  --cx-field-height: 38px;
+  --cx-action-height: 44px;
+  --cx-radius-control: 8px;
+  --cx-radius-tile: 12px;
+  --cx-radius-panel: 16px;
+  --cx-rule-width: 1px;
+  --cx-workspace-gutter: clamp(16px, 1.75vw, 28px);
+  --cx-control-brand: #165dff;
+  --cx-button-hover: #0d50dc;
+  --cx-shadow-card: 0 4px 20px #092f7209;
+}
+@media (max-width: 1180px) {
+  :root {
+    --cx-bar-height: 63px;
+    --cx-title-page: 38px;
+    --cx-title-section: 28px;
+    --cx-intro-top: 40px;
+    --cx-intro-height: 250px;
+    --cx-lead-size: 16px;
+    --cx-section-gap: 48px;
+    --cx-panel-pad: 20px;
+    --cx-content-gap: 20px;
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --cx-title-page: 34px;
+    --cx-canvas: calc(100% - 48px);
+    --cx-title-section: 26px;
+    --cx-intro-top: 36px;
+    --cx-intro-height: 236px;
+    --cx-title-panel: 21px;
+    --cx-panel-pad: 18px;
+    --cx-workspace-gutter: 16px;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --cx-bar-height: 60px;
+    --cx-canvas: calc(100% - 2 * clamp(14px, 4.6vw, 26px));
+    --cx-title-page: 29px;
+    --cx-title-section: 23px;
+    --cx-title-panel: 19px;
+    --cx-title-card: 17px;
+    --cx-intro-height: 230px;
+    --cx-intro-top: 30px;
+    --cx-intro-gap: 10px;
+    --cx-lead-size: 14px;
+    --cx-body-size: 14px;
+    --cx-action-height: 40px;
+    --cx-section-gap: 36px;
+    --cx-content-gap: 16px;
+    --cx-block-gap: 12px;
+    --cx-panel-pad: 16px;
+    --cx-radius-panel: 13px;
+    --cx-workspace-gutter: 12px;
+  }
+}
+@media (max-width: 390px) {
+  :root {
+    --cx-title-page: 26px;
+    --cx-panel-pad: 14px;
+    --cx-title-section: 22px;
+  }
+}
+/* Palette and component states, shared by the document body and portals. */
+html.light {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+  --cx-night-base: #101113;
+  --cx-night-paper: #191a1e;
+  --cx-night-pane: #222428;
+  --cx-night-line: #34363c;
+  --cx-night-ink: #f2f3f5;
+  --cx-night-sub: #c4c6cd;
+  --cx-night-muted: #a4a8b1;
+  --cx-night-tint: #202938;
+  --cx-night-link: #78a8ff;
+  --cx-night-bright: #4585ff;
+  --cx-night-good: #58dab0;
+  --cx-night-success: #15382f;
+  --cx-night-bad: #ff8487;
+}
+body,
+body[data-theme-preset] {
+  --cx-floating: #fff;
+  --cx-caption: #5b6d87;
+  --cx-title: #14284b;
+  --cx-rule: #dfe7f3;
+  --cx-hover: #f3f7fe;
+  --cx-highlight: #eaf2ff;
+  --cx-action: #155cf8;
+  --cx-shadow: 0 12px 38px #122d651a, 0 2px 8px #122d6508;
+  --ring: #3479ff;
+  --primary: #165dff;
+  --primary-foreground: #fff;
+  --input: #dbe4ef;
+  --border: #e3eaf3;
+  --accent: #edf4ff;
+  --accent-foreground: #1855d8;
+  --foreground: #132544;
+  --muted: #f4f7fb;
+  --muted-foreground: #647590;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+}
+.dark body,
+.dark body[data-theme-preset] {
+  --cx-floating: #212227;
+  --cx-caption: var(--cx-night-muted);
+  --cx-title: var(--cx-night-ink);
+  --cx-rule: var(--cx-night-line);
+  --cx-hover: #2b2d32;
+  --cx-highlight: #202c40;
+  --cx-action: var(--cx-night-link);
+  --cx-shadow: 0 16px 46px #0006, 0 3px 12px #0002;
+  --background: var(--cx-night-base);
+  --foreground: var(--cx-night-ink);
+  --muted: var(--cx-night-pane);
+  --muted-foreground: var(--cx-night-muted);
+  --popover: var(--cx-floating);
+  --card: var(--cx-night-paper);
+  --input: #40434a;
+  --border: var(--cx-night-line);
+  --primary: #2364ed;
+  --primary-foreground: white;
+  --ring: #609aff;
+  --secondary: #292b30;
+  --secondary-foreground: #e4e6ea;
+  --sidebar: var(--cx-night-paper);
+  --sidebar-accent: var(--cx-night-tint);
+  --sidebar-accent-foreground: var(--cx-night-link);
+  --accent: #292c32;
+  --accent-foreground: #eceef3;
+  --chart-1: #538fff;
+  --chart-2: #28b8ac;
+}
+:root {
+  --cx-surface: #fff;
+  --cx-page: #f5f8fe;
+  --cx-raised: #f5f8fd;
+  --cx-ink: #0b1e40;
+  --cx-sub: #4b5e7b;
+  --cx-border: #dfe8f5;
+  --cx-hero-bg:
+    radial-gradient(ellipse 46% 100% at 78% 45%, #d6e8ff 0%, transparent 90%),
+    linear-gradient(108deg, #f3f7ff, #ebf3ff 52%, #edf5ff);
+  --cx-grid-line: #5491fe28;
+  --cx-soft-shadow: 0 5px 14px #135dff24;
+}
+html.dark {
+  --cx-surface: var(--cx-night-paper);
+  --cx-page: var(--cx-night-base);
+  --cx-raised: var(--cx-night-pane);
+  --cx-ink: var(--cx-night-ink);
+  --cx-sub: var(--cx-night-sub);
+  --cx-border: var(--cx-night-line);
+  --cx-hero-bg:
+    radial-gradient(ellipse 32% 84% at 76% 51%, #222731 0%, transparent 95%),
+    linear-gradient(108deg, #141518, #17181b 66%, #141518);
+  --cx-grid-line: #ffffff21;
+  --cx-soft-shadow: 0 5px 16px #0002;
+  --cx-shadow-card: 0 5px 24px #0002;
+  --cx-control-brand: #2364ed;
+  --cx-button-hover: #3577ff;
+}
+
+/* Keep the original outline visible on neutral graphite surfaces. */
+.dark svg[data-cxy-brand='qwen'] {
+  filter: brightness(1.32) saturate(0.85);
+}

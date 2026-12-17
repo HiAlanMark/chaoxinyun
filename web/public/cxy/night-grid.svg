@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 560" fill="none">
+<defs>
+ <pattern id="grid" width="152" height="72" patternUnits="userSpaceOnUse" x="40" y="20"><path d="M0 0 152 72M0 72 152 0" stroke="#1461e7" stroke-opacity=".35"/></pattern>
+ <radialGradient id="spark"><stop stop-color="#00c8ff"/><stop offset=".55" stop-color="#0066ff" stop-opacity=".6"/><stop offset="1" stop-color="#0055ff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".36" stop-color="white" stop-opacity="0"/><stop offset=".79" stop-color="#45dfff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>
+ <linearGradient id="bevel"><stop stop-color="#186ffc"/><stop offset=".45" stop-color="#082e93"/><stop offset=".5" stop-color="#36bfff"/><stop offset=".54" stop-color="#0049be"/><stop offset=".95" stop-color="#0079ff"/><stop offset="1" stop-color="#4ddcff"/></linearGradient>
+ <path id="plane" d="M-68 -3 -7 -32 Q0 -35 7 -32 L68 -3 Q75 0 68 4 L7 33 Q0 36 -7 33 L-68 4 Q-75 0 -68 -3Z"/>
+ <path id="wall" d="M-71 0v8q0 3 5 5l60 28q6 3 12 0l60-28q5-2 5-5V0L6 33q-6 3-12 0Z"/>
+ 
+ <linearGradient id="lowtop" x1=".2" y1="0" x2=".83" y2=".95"><stop stop-color="#08225c"/><stop offset=".6" stop-color="#0a3176"/><stop offset="1" stop-color="#103387"/></linearGradient>
+ <g id="low">
+  <use xlink:href="#wall" fill="#031744" stroke="#1769d7" stroke-opacity=".6"/>
+  <use xlink:href="#wall" fill="url(#bevel)" opacity=".17"/>
+  <use xlink:href="#plane" fill="url(#lowtop)" stroke="#1769d7" stroke-width="1.1"/>
+  <use xlink:href="#plane" fill="url(#glass)" opacity=".17"/>
+  <use xlink:href="#plane" transform="scale(.94)" stroke="#1769d7" opacity=".38" stroke-width=".8"/>
+  <path d="m-64 9 59 28q5 2 10 0L64 9" stroke="#1769d7" opacity=".17"/>
+ </g>
+
+ <linearGradient id="midtop" x1=".2" y1="0" x2=".83" y2=".95"><stop stop-color="#0c43a6"/><stop offset=".6" stop-color="#073183"/><stop offset="1" stop-color="#0954c7"/></linearGradient>
+ <g id="mid">
+  <use xlink:href="#wall" fill="#031744" stroke="#278aff" stroke-opacity=".6"/>
+  <use xlink:href="#wall" fill="url(#bevel)" opacity=".27"/>
+  <use xlink:href="#plane" fill="url(#midtop)" stroke="#278aff" stroke-width="1.1"/>
+  <use xlink:href="#plane" fill="url(#glass)" opacity=".27"/>
+  <use xlink:href="#plane" transform="scale(.94)" stroke="#278aff" opacity=".38" stroke-width=".8"/>
+  <path d="m-64 9 59 28q5 2 10 0L64 9" stroke="#278aff" opacity=".27"/>
+ </g>
+
+ <linearGradient id="bluetop" x1=".2" y1="0" x2=".83" y2=".95"><stop stop-color="#00b6ff"/><stop offset=".6" stop-color="#095cff"/><stop offset="1" stop-color="#0639d3"/></linearGradient>
+ <g id="blue">
+  <use xlink:href="#wall" fill="#031744" stroke="#8bedff" stroke-opacity=".6"/>
+  <use xlink:href="#wall" fill="url(#bevel)" opacity=".84"/>
+  <use xlink:href="#plane" fill="url(#bluetop)" stroke="#8bedff" stroke-width="1.1"/>
+  <use xlink:href="#plane" fill="url(#glass)" opacity=".84"/>
+  <use xlink:href="#plane" transform="scale(.94)" stroke="#8bedff" opacity=".38" stroke-width=".8"/>
+  <path d="m-64 9 59 28q5 2 10 0L64 9" stroke="#8bedff" opacity=".84"/>
+ </g>
+</defs>
+<rect width="1600" height="560" fill="url(#grid)"/>
+<path d="m0 255 344 162 460-219 304 144 415-196m-1523-65 649 306 453-215 475 226M198 526 740 269l455 216 414-198" stroke="#168cff" stroke-width="1.8" opacity=".73"/>
+<g transform="translate(192 56)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(344 56)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/></g>
+<g transform="translate(1408 56)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(116 92)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(1180 92)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(1332 92)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/></g>
+<g transform="translate(1484 92)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(192 128)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(344 128)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(1256 128)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1408 128)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(268 164)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/><use xlink:href="#low" y="-26"/></g>
+<g transform="translate(420 164)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(1332 164)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(1484 164)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(192 200)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(496 200)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(648 200)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(952 200)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/></g>
+<g transform="translate(1104 200)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/><use xlink:href="#low" y="-26"/></g>
+<g transform="translate(1256 200)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1408 200)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(1560 200)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/></g>
+<g transform="translate(268 236)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/><use xlink:href="#mid" y="-26"/></g>
+<g transform="translate(420 236)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(572 236)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/><use xlink:href="#low" y="-26"/></g>
+<g transform="translate(724 236)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(1028 236)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1180 236)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(1332 236)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(1484 236)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(192 272)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/></g>
+<g transform="translate(800 272)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(952 272)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/></g>
+<g transform="translate(1104 272)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(1256 272)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1408 272)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(116 308)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(420 308)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(572 308)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(724 308)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(876 308)"><use xlink:href="#mid" y="0"/></g>
+<g transform="translate(1028 308)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/><use xlink:href="#mid" y="-26"/></g>
+<g transform="translate(1332 308)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/></g>
+<g transform="translate(1484 308)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(344 344)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(648 344)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/></g>
+<g transform="translate(800 344)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/></g>
+<g transform="translate(952 344)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(1104 344)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1408 344)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(420 380)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(572 380)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/></g>
+<g transform="translate(724 380)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(876 380)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/><use xlink:href="#low" y="-26"/></g>
+<g transform="translate(1028 380)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(1180 380)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(496 416)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/></g>
+<g transform="translate(648 416)"><use xlink:href="#low" y="0"/><use xlink:href="#low" y="-13"/><use xlink:href="#low" y="-26"/></g>
+<g transform="translate(800 416)"><use xlink:href="#mid" y="0"/><use xlink:href="#mid" y="-13"/></g>
+<g transform="translate(952 416)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1104 416)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(724 452)"><ellipse rx="114" ry="48" fill="url(#spark)"/><use xlink:href="#blue" y="0"/><use xlink:href="#blue" y="-13"/><use xlink:href="#blue" y="-26"/></g>
+<g transform="translate(876 452)"><use xlink:href="#low" y="0"/></g>
+<g transform="translate(1028 452)"><use xlink:href="#mid" y="0"/></g>
+
+</svg>

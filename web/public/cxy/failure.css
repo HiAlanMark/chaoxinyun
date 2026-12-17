@@ -1,0 +1,42 @@
+/* Shared with the server's script-independent missing-page response. */
+.cx-failure{
+  --error-page:#f7f9fd;--error-paper:#fff;--error-rule:#dfe7f3;
+  --error-ink:#101e38;--error-sub:#53657f;--error-blue:#165dff;
+  --error-highlight:#e8f1ff;--error-shadow:#123d8214;
+  margin:0;display:flex;flex-direction:column;min-height:100svh;
+  background:var(--error-page);color:var(--error-ink);
+  font:15px/1.7 var(--cx-font,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif)
+}
+html.dark .cx-failure{color-scheme:dark;--error-page:#101113;--error-paper:#191a1e;--error-rule:#34363c;--error-ink:#f0f1f4;--error-sub:#b0b3bc;--error-blue:#75a5ff;--error-highlight:#1d2b43;--error-shadow:#0003}
+@media(prefers-color-scheme:dark){html:not(.light) .cx-failure{color-scheme:dark;--error-page:#101113;--error-paper:#191a1e;--error-rule:#34363c;--error-ink:#f0f1f4;--error-sub:#b0b3bc;--error-blue:#75a5ff;--error-highlight:#1d2b43;--error-shadow:#0003}}
+.cx-failure a{color:inherit;text-decoration:none}
+.cx-failure a:focus-visible,.cx-failure button:focus-visible{outline:3px solid var(--error-blue);outline-offset:4px}
+.cx-failure-bar{display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,64px);height:var(--cx-bar-height,65px);background:var(--error-paper);border-bottom:1px solid var(--error-rule)}
+.cx-failure-bar .cx-brand,.cx-failure-bar img{display:flex;align-items:center;height:auto;max-width:min(146px,40vw)}
+.cx-failure-bar a:hover{color:var(--error-blue)}
+.cx-failure-main{margin:auto;padding:50px 24px 12vh;display:flex;gap:clamp(38px,6vw,94px);align-items:center;justify-content:center}
+.cx-failure-art{width:clamp(240px,26vw,354px);aspect-ratio:1.1;display:grid;place-items:center;position:relative;background-image:radial-gradient(circle, var(--error-rule) 1.2px,transparent 1.4px);background-size:16px 16px}
+.cx-failure-art i,.cx-failure-art span{display:grid;place-items:center;position:absolute;width:45%;height:45%;border-radius:22%;background:var(--error-paper);border:1px solid var(--error-rule);box-shadow:0 16px 36px var(--error-shadow);transform:rotate(-27deg) skewX(19deg) scaleY(.86)}
+.cx-failure-art i:first-child{transform:translateY(23%) rotate(-27deg) skewX(19deg) scaleY(.86);background:var(--error-highlight);border-color:var(--error-blue)}
+.cx-failure-art i:nth-child(2){transform:translateY(7%) rotate(-27deg) skewX(19deg) scaleY(.86);background:linear-gradient(135deg,#479aff,#165dff);box-shadow:0 12px 30px #165dff36}
+.cx-failure-art span{margin-top:-10%;background:linear-gradient(125deg,var(--error-paper),var(--error-highlight));box-shadow:inset -3px -4px 0 var(--error-paper),0 6px 0 var(--error-rule),0 14px 25px var(--error-shadow)}
+.cx-failure-art img{width:56%;height:auto}
+.cx-failure-copy{max-width:385px}
+.cx-failure-copy strong{color:var(--error-blue);font:600 22px/1.2 var(--cx-font,Arial,sans-serif);letter-spacing:.04em}
+.cx-failure-copy h1{color:inherit;font-size:clamp(26px,3vw,40px);line-height:1.4;font-weight:650;letter-spacing:-.025em;margin:10px 0 14px}
+.cx-failure-copy p{margin:0;color:var(--error-sub);line-height:1.85}
+.cx-failure-links{margin-top:30px;display:flex;gap:12px;flex-wrap:wrap}
+.cx-failure-links :is(button,a){box-sizing:border-box;display:inline-flex;align-items:center;padding:0 21px;min-height:43px;background:var(--error-paper);border:1px solid var(--error-rule);border-radius:8px;cursor:pointer;color:var(--error-ink);font:inherit;font-weight:520}
+.cx-failure-links :is(button,a):hover{color:var(--error-blue);border-color:var(--error-blue)}
+.cx-failure-links :is(button,a):first-child{background:#165dff;border-color:#165dff;color:#fff}
+.cx-failure-links :is(button,a):first-child:hover{background:#0b50e4}
+.cx-failure-compact{min-height:0}
+.cx-failure-compact .cx-failure-art{display:none}
+.cx-failure-compact .cx-failure-main{padding:30px 22px}
+.cx-failure-compact .cx-failure-copy h1{font-size:20px}
+@media(max-width:740px){
+  .cx-failure-main{flex-direction:column;gap:22px;text-align:center;padding:32px 20px 10vh}
+  .cx-failure-art{width:min(58vw,215px)}
+  .cx-failure-links{justify-content:center;margin-top:24px}
+  .cx-failure-links :is(button,a){padding:0 16px}
+}

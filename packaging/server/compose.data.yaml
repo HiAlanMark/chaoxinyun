@@ -1,0 +1,65 @@
+# Used for fresh local clusters. External mode loads compose.yaml alone.
+x-deps: &deps
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  master:
+    depends_on: *deps
+    networks: [data]
+  worker:
+    depends_on: *deps
+    networks: [data]
+  postgres:
+    image: "${CXY_POSTGRES_IMAGE:-postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585}"
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_DB: chaoxinyun
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${PG_ADMIN_PASSWORD:?Run ./init.sh prepare}"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      CXY_DB_PASSWORD: "${PG_PASSWORD:?Run ./init.sh prepare}"
+      TZ: Asia/Shanghai
+    volumes:
+      - cxy_pg:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-cxy.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$$CXY_DB_PASSWORD psql -h 127.0.0.1 -U cxy -d chaoxinyun -Atqc 'SELECT 1' | grep -qx 1"]
+      interval: 5s
+      start_period: 30s
+      timeout: 4s
+      retries: 12
+    stop_grace_period: 60s
+  redis:
+    image: "${CXY_REDIS_IMAGE:-redis:8.4-alpine@sha256:0c0e8ac24792a847348f32f0f319315f450ce05b497cc5ca73aaaa60021e3b45}"
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: "${REDIS_PASSWORD:?Run ./init.sh prepare}"
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\nappendonly yes\nappendfsync everysec\nmaxmemory-policy noeviction\n' "$$REDISCLI_AUTH" > /tmp/cxy.conf
+        chown redis:redis /tmp/cxy.conf
+        exec docker-entrypoint.sh redis-server /tmp/cxy.conf
+    volumes:
+      - cxy_redis:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    stop_grace_period: 45s
+
+volumes:
+  cxy_pg:
+  cxy_redis:
+networks:
+  data:
+    internal: true

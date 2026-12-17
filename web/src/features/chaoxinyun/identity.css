@@ -1,0 +1,266 @@
+/* The two masks follow the original Illustrator outlines. Keep the unmodified
+   image as the accessible fallback on clients without mask support. */
+.cx-wordmark {
+  --cx-wordmark-ink: linear-gradient(
+    180deg,
+    #3288ff 0%,
+    #165dff 43%,
+    #0a48dd 100%
+  );
+  position: relative;
+  aspect-ratio: 3.98;
+  flex: none;
+  vertical-align: middle;
+}
+.cx-wordmark > img {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+@supports (mask-image: url('../../../public/cxy/brand.svg')) or
+  (-webkit-mask-image: url('../../../public/cxy/brand.svg')) {
+  .cx-wordmark > img {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .cx-wordmark::before,
+  .cx-wordmark::after {
+    position: absolute;
+    content: '';
+    pointer-events: none;
+    -webkit-mask: url('../../../public/cxy/brand.svg') 0 0/100% 100% no-repeat;
+    mask: url('../../../public/cxy/brand.svg') 0 0/100% 100% no-repeat;
+  }
+  .cx-wordmark::before {
+    height: 100%;
+    width: 79.875%;
+    left: 0;
+    top: 0;
+    clip-path: inset(0 46% 0 0);
+    background: var(--cx-wordmark-ink);
+  }
+  .cx-wordmark::after {
+    height: 150%;
+    width: 119.8%;
+    right: 0;
+    top: -58.75%;
+    clip-path: inset(44% 0 0 55.5%);
+    /* Align the second outline against the same vertical color ramp. */
+    background: var(--cx-wordmark-ink) 0 117.5% / 100% 66.666667% no-repeat;
+  }
+  .dark .cx-wordmark-auto {
+    --cx-wordmark-ink: linear-gradient(180deg, #75daff, #389fff 52%, #4186ff);
+  }
+  .cx-wordmark {
+    filter: drop-shadow(0 1px 1px rgb(0 55 144/0.07));
+  }
+  .cx-wordmark:dir(rtl) {
+    direction: ltr;
+  }
+}
+@media (forced-colors: active) {
+  .cx-wordmark > img {
+    opacity: 1;
+  }
+  .cx-wordmark::before,
+  .cx-wordmark::after {
+    display: none;
+  }
+}
+.cx-kimi-color path:last-of-type {
+  fill: currentColor;
+}
+.cx-root .cx-kimi-color {
+  color: var(--ink);
+}
+.cx-head {
+  background: rgb(255 255 255/0.94);
+  backdrop-filter: saturate(140%) blur(16px);
+}
+.cx-head-inner {
+  padding-left: clamp(22px, 2.65vw, 56px);
+}
+.cx-root .cx-register {
+  padding-inline: clamp(26px, 2.55vw, 48px);
+}
+.cx-footer {
+  background: var(--cx-night-paper, #fff);
+  border-top: 1px solid var(--cx-night-line, #eaf0f8);
+  color: var(--cx-night-muted, #62728b);
+}
+.cx-foot-grid {
+  display: grid;
+  grid-template-columns: 2.05fr repeat(4, 1fr);
+  gap: clamp(20px, 4vw, 70px);
+  padding: 64px 0 54px;
+  align-items: start;
+}
+.cx-foot-brand .cx-wordmark {
+  width: 142px;
+}
+.cx-foot-grid .cx-foot-brand > a {
+  margin: 0 0 18px;
+}
+.cx-foot-grid nav {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+}
+.cx-foot-grid h3 {
+  color: var(--cx-night-ink, #12203b);
+  font-size: 17px;
+  font-weight: 620;
+  margin: 0 0 10px;
+}
+.cx-foot-grid nav a,
+.cx-foot-grid p {
+  font-size: 14px;
+  line-height: 1.68;
+}
+.cx-foot-grid p {
+  margin: 0 0 3px;
+}
+.cx-footer a:hover {
+  color: var(--blue);
+}
+.cx-company {
+  border-top: 1px solid var(--cx-night-line, #e8edf5);
+  padding: 24px 0 30px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  font-size: 13px;
+  color: var(--cx-night-muted, #687991);
+}
+.cx-company span,
+.cx-company a {
+  max-width: 100%;
+}
+.cx-source-info {
+  font-size: 15px;
+  color: var(--cx-night-sub, #46587b);
+  line-height: 2;
+}
+.cx-source-info a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cx-root .cx-top {
+  z-index: 20;
+}
+@media (max-width: 1030px) {
+  .cx-foot-grid {
+    gap: 24px;
+    grid-template-columns: 1.5fr repeat(4, 1fr);
+  }
+  .cx-foot-brand .cx-wordmark {
+    width: 124px;
+  }
+}
+@media (max-width: 900px) {
+  .cx-head-inner {
+    padding-inline: 4vw;
+  }
+  .cx-foot-grid {
+    grid-template-columns: repeat(4, 1fr);
+    padding: 44px 0 36px;
+  }
+  .cx-foot-brand {
+    grid-column: 1/-1;
+  }
+  .cx-foot-brand p + p {
+    display: none;
+  }
+  .cx-foot-grid .cx-foot-brand > a {
+    margin-bottom: 7px;
+  }
+}
+@media (max-width: 620px) {
+  .cx-foot-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 20px;
+    padding: 38px 0 30px;
+  }
+  .cx-foot-grid nav {
+    gap: 8px;
+  }
+  .cx-foot-grid h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+  }
+  .cx-company {
+    font-size: 12px;
+    gap: 6px 14px;
+    padding: 19px 0 26px;
+  }
+  .cx-foot-grid nav a {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 900px) {
+  .cx-root .cx-register {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 400px) {
+  .cx-root .cx-register {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+  .cx-actions {
+    gap: 11px;
+  }
+  .cx-root .cx-login {
+    font-size: 13px;
+  }
+  .cx-head-inner {
+    padding-inline: 4vw;
+  }
+}
+@media (max-width: 345px) {
+  .cx-actions {
+    gap: 8px;
+  }
+  .cx-head .cx-brand .cx-wordmark {
+    width: 93px;
+  }
+}
+
+.cx-root .cx-pop a[aria-current] {
+  color: var(--blue);
+  background: var(--cx-highlight);
+}
+@media (min-width: 901px) and (max-width: 1320px) {
+  .cx-head-inner .cx-nav {
+    margin-left: clamp(22px, 3.1vw, 40px);
+    gap: clamp(14px, 1.9vw, 24px);
+  }
+  .cx-head-inner .cx-actions {
+    gap: clamp(12px, 1.4vw, 19px);
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .cx-head-inner {
+    padding-left: 22px;
+  }
+  .cx-head-inner .cx-nav {
+    margin-left: 22px;
+    gap: 15px;
+  }
+  .cx-head-inner .cx-actions {
+    gap: 11px;
+  }
+  .cx-root .cx-head-inner .cx-nav-link {
+    font-size: 14px;
+  }
+  .cx-head-inner .cx-register {
+    padding-inline: 20px;
+  }
+}

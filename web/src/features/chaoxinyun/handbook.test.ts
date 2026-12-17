@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+
+import spec from '../../../public/cxy/openapi.json'
+import { apiGroups, documentURL, handbook, searchHandbook } from './handbook'
+
+describe('public documentation', () => {
+  it('keeps deep links and section anchors unique and resolvable', () => {
+    const urls = handbook.map(documentURL)
+    expect(new Set(urls).size).toBe(urls.length)
+    for (const p of handbook) {
+      expect(p.summary).toBeTruthy()
+      expect(new Set(p.sections.map((s) => s.id)).size).toBe(p.sections.length)
+      for (const s of p.sections) {
+        if (s.table) {
+          for (const row of s.table) expect(row.length).toBe(s.table[0].length)
+        }
+        for (const [, target] of s.links || []) {
+          if (target.startsWith('/guide/')) expect(urls).toContain(target)
+        }
+      }
+    }
+  })
+  it('finds endpoints, parameters and multi-word text', () => {
+    expect(searchHandbook('/v1/embeddings')[0].slug).toBe('embeddings')
+    expect(searchHandbook('max_completion_tokens')[0].slug).toBe('chat')
+    expect(searchHandbook('POST audio/speech')[0].slug).toBe('speech')
+    expect(searchHandbook('1234nonexistent')).toHaveLength(0)
+  })
+  it('matches the public OpenAPI contract and omits unimplemented handlers', () => {
+    const pages = apiGroups.flatMap((g) => g.pages)
+    const paths = Object.entries(spec.paths)
+    expect(paths).toHaveLength(pages.length)
+    for (const [path, ops] of paths) {
+      expect(path).not.toMatch(/fine-tunes|files|variations|countTokens/)
+      const p = pages.find((item) => item.path === path)
+      expect(p?.method).toBe(Object.keys(ops)[0].toUpperCase())
+      const code = p?.sections.find((s) => s.id === 'request')?.code ?? ''
+      expect(code).toContain('$OPENAI_API_KEY')
+      if (code.includes("<<'JSON'")) {
+        expect(
+          JSON.parse(code.split("<<'JSON'\n")[1].split('\nJSON')[0])
+        ).toBeTruthy()
+      }
+    }
+    for (const m of JSON.stringify(spec).matchAll(
+      /#\/components\/schemas\/(\w+)/g
+    )) {
+      expect(spec.components.schemas).toHaveProperty(m[1])
+    }
+  })
+})

@@ -1,0 +1,7 @@
+# 用真实域名替换此处的示例。先通过本机或 SSH 隧道完成 /setup。
+api.example.com {
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Forwarded-For {remote_host}
+        flush_interval -1
+    }
+}

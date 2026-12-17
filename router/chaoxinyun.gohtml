@@ -1,0 +1,282 @@
+{{define "head" -}}
+<title>{{.Title}}</title>
+{{if eq .Kind "private"}}<meta name="robots" content="noindex, nofollow">{{else}}<meta name="robots" content="index, follow, max-image-preview:large">{{end}}
+<meta name="title" content="{{.Title}}">
+<meta name="description" content="{{.Description}}">
+<meta property="og:site_name" content="{{.Name}}">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+{{if .Canonical -}}
+<link rel="canonical" href="{{.Canonical}}">
+<meta property="og:url" content="{{.Canonical}}">
+{{if .HasWordmark -}}
+<meta property="og:image" content="{{.Origin}}/cxy/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{.Name}} · CHAO XIN YUN">
+{{else if .ShareLogo -}}
+<meta property="og:image" content="{{.ShareLogo}}">
+<meta property="og:image:alt" content="{{.Name}}">
+{{end -}}
+<script type="application/ld+json">{{.Schema}}</script>
+{{end -}}
+{{- end}}
+
+{{define "missing" -}}
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} | {{.Name}}</title><meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/cxy/site-icon.svg">
+<script>try{var m=localStorage.getItem('newapi:theme:v1:mode');if(m==='dark'||m==='light')document.documentElement.classList.add(m)}catch(e){}</script>
+<link rel="stylesheet" href="/cxy/failure.css"></head>
+<body style="margin:0">
+<div class="cx-failure"><div class="cx-failure-bar">{{template "brand" .}}<a href="/guide">API 文档</a></div>
+<main class="cx-failure-main">
+<div class="cx-failure-art" aria-hidden="true"><i></i><i></i><span><img src="/cxy/mark.svg" width="64" height="40" alt=""></span></div>
+<div class="cx-failure-copy"><strong>{{.Status}}</strong><h1>{{.Title}}</h1>
+<p>请检查网址是否正确，或从首页重新选择服务。</p><div class="cx-failure-links"><a href="/">返回首页</a><a href="/market">浏览模型库</a></div></div>
+</main></div></body></html>
+{{- end}}
+{{define "brand" -}}
+<a class="cx-brand" href="/">{{if .HasWordmark}}<span class="cx-wordmark cx-wordmark-auto block max-w-full"><img src="/cxy/brand.svg" alt="{{.Name}}" width="146" height="46"></span>{{else}}{{if .Logo}}<img alt="" src="{{.Logo}}" width="42" height="42">{{end}}{{.Name}}{{end}}</a>
+{{- end}}
+
+{{define "intro" -}}
+<section class="cx-stage" data-slide="0" aria-label="产品与服务">
+ <div class="cx-horizon" aria-hidden="true"></div>
+ <div class="cx-stage-inner cx-container">
+   <div class="cx-api-strip"><a href="/guide/authentication">OpenAI</a><div><span class="cx-api-label">Base URL</span><code>{{.APIOrigin}}/v1</code>{{if not .APIOrigin}}<small>尚未配置 HTTPS 地址</small>{{end}}</div><a href="/guide/quickstart">快速开始 →</a></div>
+   <div class="cx-scene">
+     <h1>一站式<strong>大模型 API</strong> 服务</h1>
+     <p>通过一个兼容 OpenAI 的接口，调用多种 AI 模型。</p>
+     <div class="cx-blur-links">
+       <a href="/market"><strong>模型库 <span>→</span></strong><span>选择模型，比较能力与价格</span></a>
+       <a href="/playground"><strong>在线体验 <span>→</span></strong><span>无需代码，在线调试模型</span></a>
+       <a href="/guide"><strong>开发文档 <span>→</span></strong><span>查阅 API 参考与 SDK 示例</span></a>
+     </div>
+   </div>
+ </div>
+</section>
+<section class="cx-products" id="models"><div class="cx-container">
+ <h2 class="cx-home-title">面向 AI 应用开发的产品与服务</h2>
+ <div class="cx-columns">
+   <article>
+    <header><h3>模型服务</h3><p>为你的应用选择合适的模型</p></header>
+    <a class="cx-product" href="/market?category=chat"><h4>大语言模型 API</h4><div><span>对话</span><span>推理</span><span>编程</span></div><p>支持内容创作、代码审查与长文档分析，在模型库中查看已接入的模型。</p><div><b>DeepSeek</b><b>Kimi</b><b>Qwen</b></div></a>
+    <a class="cx-product" href="/guide/multimodal"><h4>图像与视频模型</h4><div><span>图像生成</span><span>视频生成</span></div><p>从文字描述或参考图开始，了解如何通过 API 生成和编辑图像、创建视频任务。</p><div><b>GPT Image</b><b>Gemini</b><b>Kling</b></div></a>
+   </article>
+   <article>
+    <header><h3>开发者工具</h3><p>从在线调试到发起第一次请求</p></header>
+    <a class="cx-product" href="/playground"><h4>在线体验</h4><div><span>免代码</span><span>流式输出</span><span>参数</span></div><p>选择已接入模型，调整提示词和生成参数，在线比较回答效果。</p><div><b>Temperature</b><b>Top P</b><b>Max Tokens</b></div></a>
+    <a class="cx-product" href="/guide/quickstart"><h4>API 接入</h4><div><span>兼容 OpenAI</span><span>示例代码</span></div><p>设置统一的接口地址与项目密钥，选择开发语言，即可复制代码发起请求。</p><div><b>cURL</b><b>Python</b><b>Node.js</b></div></a>
+   </article>
+   <article>
+    <header><h3>API 管理</h3><p>管理项目权限，掌握用量与费用</p></header>
+    <a class="cx-product" href="/keys"><h4>API 密钥管理</h4><div><span>访问控制</span><span>IP 限制</span></div><p>为每个应用单独创建密钥，设置有效期、使用额度和可访问的模型。</p><div><b>密钥额度</b><b>模型限制</b></div></a>
+    <a class="cx-product" href="{{if .Pricing}}/pricing{{else}}/guide/billing{{end}}"><h4>用量与计费</h4><div><span>模型定价</span><span>用量明细</span></div><p>比较各模型的输入和输出单价，预估费用，在使用日志中核对每次调用。</p><div><b>按 Token</b><b>按次</b></div></a>
+   </article>
+ </div>
+</div></section>
+<section id="quickstart" class="cx-quick"><div class="cx-container">
+ <h2 class="cx-home-title">三步接入超信云 API</h2>
+ <div class="cx-quick-grid">
+  <div class="cx-steps">
+   <div class="cx-step"><span>1</span><div><h3><a href="/keys">创建 API 密钥</a></h3><p>在控制台创建密钥，将它保存到服务端的 OPENAI_API_KEY 环境变量中。</p></div></div>
+   <div class="cx-step"><span>2</span><div><h3><a href="/guide/authentication">设置接口地址</a></h3><p>将兼容 OpenAI 的客户端地址设为下方 Base URL。</p><div class="cx-endpoint"><span>Base URL</span><code>{{.APIOrigin}}/v1</code></div></div></div>
+   <div class="cx-step"><span>3</span><div><h3><a href="/usage-logs/common">发送首次请求</a></h3><p>使用已接入的对话模型发送请求，然后在使用日志中查看明细。</p></div></div>
+   <a class="cx-read" href="/guide">查看文档 →</a>
+  </div>
+  {{template "sample" .}}
+ </div>
+ {{if .Models}}<nav class="cx-initial-links" aria-label="当前已接入模型">{{range .Models}}<a href="/pricing/{{pathID .}}">{{.}}</a>{{end}}</nav>{{end}}
+</div></section>
+<section class="cx-invitation"><h2>用超信云构建你的下一个 AI 应用</h2><a href="/keys">创建 API 密钥 →</a></section>
+{{end}}
+
+{{define "sample" -}}
+<div class="cx-example"><div class="cx-code-head">cURL　 Python　 Node.js　 PowerShell</div><div class="cx-code-config">请将 YOUR_CHAT_MODEL 替换为有权限的对话模型 ID。</div><pre><code>curl "{{.APIOrigin}}/v1/chat/completions" \
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary @- &lt;&lt;'JSON'
+{
+  "model": "YOUR_CHAT_MODEL",
+  "messages": [
+    { "role": "user", "content": "你好，请用一句话介绍自己。" }
+  ],
+  "max_tokens": 128
+}
+JSON</code></pre></div>
+{{- end}}
+
+{{define "catalog" -}}
+<section id="catalog" class="cx-library-table cx-container">
+  <nav class="cx-initial-links"><a href="/market">全部模型</a><a href="/market?category=chat">大语言模型</a><a href="/market?category=image">图像生成</a><a href="/market?category=video">视频生成</a><a href="/market?category=embedding">嵌入</a><a href="/market?category=audio">语音音频</a></nav>
+  {{if .Models}}<div class="cx-cards">{{range .Models}}{{$m := index $.Catalog .}}<article class="cx-card">
+   <div class="cx-card-top"><div class="cx-card-info"><h3><a href="/pricing/{{pathID .}}">{{if eq . "qwen3-0.6b-local"}}Qwen3-0.6B{{else}}{{.}}{{end}}</a></h3><span>{{if $m.Vendor}}{{$m.Vendor}} · {{end}}已接入</span></div></div>
+   <p class="cx-description">{{if $m.Summary}}{{$m.Summary}}{{else if $m.Endpoints}}支持的接口协议为 {{$m.Endpoints}}。{{else}}查看此模型支持的接口与计费方式。{{end}}</p>
+   <code class="cx-initial-id">{{.}}</code></article>{{end}}</div>{{end}}
+  <p class="cx-initial-text">仅展示已接入模型，按厂商与类别筛选。<a href="/guide/models">模型与分组说明</a></p>
+</section>
+{{- end}}
+
+{{define "pricing" -}}
+<div class="cx-container cx-cost-main">
+ <section class="cx-price-table"><div class="cx-cost-heading"><h2>模型价格表</h2></div>
+ <div class="cx-cost-note">按公开分组中的最低倍率显示参考价格，实际单价取决于所选分组与计费规则。</div>
+ <div class="cx-doc-models">{{range .Models}}{{$m := index $.Catalog .}}<div class="cx-doc-row"><div><strong>{{.}}</strong>{{if $m.Vendor}} · {{$m.Vendor}}{{end}}{{if $m.Price}}<p>{{$m.Price}}</p>{{end}}</div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>暂未公开模型价格。</p>{{end}}</div>
+ </section>
+ <section id="estimate" class="cx-cost-calc"><div class="cx-cost-heading"><h2>费用估算</h2><a href="/guide/billing">查看计算方式 →</a></div><p>将输入和输出的 Token 数分别换算为单价使用的单位，乘以各自的单价后相加。按次计费时，使用每次价格乘以调用次数。</p></section>
+</div>
+{{- end}}
+
+{{define "model" -}}
+<section class="cx-cost-hero cx-cost-detail"><div class="cx-container"><div>
+ <a href="/pricing" class="cx-cost-back">← 返回模型定价</a>
+ <h1 class="cx-initial-heading">{{.Model}}</h1>
+ <p>{{.Description}}</p>
+ <div class="cx-price-links"><a href="/keys">创建 API 密钥</a><a href="/guide/api">API 参考 →</a></div>
+</div></div></section>
+<div class="cx-container cx-cost-main"><section class="cx-price-table"><div class="cx-cost-heading"><h2>模型详情</h2></div>
+ {{with index .Catalog .Model}}
+ {{if .Vendor}}<p>厂商　{{.Vendor}}</p>{{end}}
+ {{if .Summary}}<p>{{.Summary}}</p>{{end}}
+ {{if .Endpoints}}<p>接口协议　{{.Endpoints}}</p>{{end}}
+ {{if .Groups}}<p>可用分组　{{.Groups}}</p>{{end}}
+ {{if .Price}}<h2>模型定价</h2><p>{{.Price}}</p><p>以上按公开分组中的最低倍率计算，实际费用取决于所选分组和模型计费规则。</p>{{end}}
+ {{end}}
+ <p>使用模型 ID <code>{{.Model}}</code>。{{if .APIOrigin}}接口地址为 <code>{{.APIOrigin}}/v1</code>。{{end}}</p>
+ <nav class="cx-initial-links"><a href="/guide/quickstart">快速开始</a><a href="/guide/billing">计费说明</a><a href="/market">模型库</a></nav>
+</section></div>
+{{- end}}
+
+{{define "guide" -}}
+<div class="cx-doc-width cx-doc-grid">
+ <div class="cx-doc-bar"><div class="cx-doc-width">
+  <a href="/guide" class="cx-doc-name">开发文档</a>
+  <nav aria-label="文档分类"><a href="/guide">入门指南</a><a href="/guide/streaming">开发指南</a><a href="/guide/api">API 参考</a><a href="/guide/faq">运维与帮助</a></nav>
+  <a class="cx-doc-spec" href="/cxy/openapi.json" download="chaoxinyun-openapi.json">OpenAPI</a>
+ </div></div>
+ <div class="cx-doc-side"><nav aria-label="文档目录">
+  {{$group := ""}}{{range .Chapters}}{{if ne .Group $group}}<h3>{{.Group}}</h3>{{$group = .Group}}{{end}}
+  <a href="{{.URL}}"{{if eq .Slug $.Chapter.Slug}} aria-current="page"{{end}}>{{.Title}}{{if .Method}}<span data-method="{{.Method}}">{{.Method}}</span>{{end}}</a>
+  {{end}}
+ </nav></div>
+ <article class="cx-doc-article">
+ <div class="cx-doc-trail"><a href="/guide">文档</a> › {{.Chapter.Group}}</div>
+ <h1>{{.Chapter.Title}}</h1>
+ <p class="cx-doc-lede">{{.Chapter.Summary}}</p>
+ {{if .Chapter.Method}}<div class="cx-doc-endpoint"><span data-method="{{.Chapter.Method}}">{{.Chapter.Method}}</span><code>{{.Chapter.Path}}</code></div><div class="cx-doc-hint">调用前请确认模型与分组支持此接口，并完成密钥配置。</div>{{end}}
+ {{range .Chapter.Sections}}
+  <section id="{{.ID}}">
+   <h2><a href="#{{.ID}}">{{.Title}}</a></h2>
+   {{if .Body}}<p>{{.Body}}</p>{{end}}
+   {{if eq .Kind "start"}}<div class="cx-doc-shortcuts">
+     <a href="/guide/quickstart"><span><strong>快速开始</strong><small>创建密钥，发送第一次请求</small></span></a>
+     <a href="/guide/models"><span><strong>模型与能力</strong><small>查找模型 ID 和接口类型</small></span></a>
+     <a href="/guide/api"><span><strong>API 参考</strong><small>查阅参数、示例与响应结构</small></span></a>
+     <a href="/guide/billing"><span><strong>定价与用量</strong><small>估算费用，核对使用记录</small></span></a>
+   </div>{{end}}
+   {{if eq .Kind "base"}}<div class="cx-endpoint"><span>Base URL</span><code>{{$.APIOrigin}}/v1</code></div>{{end}}
+   {{if eq .Kind "example"}}{{template "sample" $}}{{end}}
+   {{if eq .Kind "models"}}<div class="cx-doc-models">{{range $.Models}}<div class="cx-doc-row"><div><strong>{{.}}</strong></div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>用项目密钥<a href="/guide/list-models">查询可用模型</a>。</p>{{end}}</div>{{end}}
+   {{if eq .Kind "families"}}<p><a href="/market">查看模型库</a></p>{{end}}
+   {{if eq .Kind "apis"}}<div class="cx-doc-apis">{{range $.Chapters}}{{if .Method}}<a href="{{.URL}}"><span data-method="{{.Method}}">{{.Method}}</span><code>{{.Path}}</code><strong>{{.Title}}</strong></a>{{end}}{{end}}</div>{{end}}
+   {{if eq .Kind "download"}}<a class="cx-doc-download" href="/cxy/openapi.json" download="chaoxinyun-openapi.json">下载 OpenAPI JSON</a>{{end}}
+   {{if eq .Kind "download"}}<div class="cx-source-info"><span>Frontend design and development by <a href="https://github.com/QuantumNous/new-api" target="_blank" rel="noopener noreferrer">New API</a> contributors. · <a href="/cxy/source.zip" download>站点源码</a> · <a href="/cxy/license.txt">AGPL-3.0</a></span></div>{{end}}
+   {{if .Table}}<div class="cx-doc-scroll"><table>
+    {{$heading := index .Table 0}}<thead><tr>{{range $heading}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+    <tbody>{{range $row, $cells := .Table}}{{if $row}}<tr>{{range $col,$cell := $cells}}<td data-label="{{index $heading $col}}">{{$cell}}</td>{{end}}</tr>{{end}}{{end}}</tbody>
+   </table></div>{{end}}
+   {{if .Code}}<div class="cx-doc-code"><div class="cx-code-head">{{.Language}}</div><pre><code>{{$.Code .Code}}</code></pre></div>{{end}}
+   {{if .Links}}<div class="cx-doc-links">{{range .Links}}<a href="{{index . 1}}">{{index . 0}} →</a>{{end}}</div>{{end}}
+  </section>
+ {{end}}
+ </article>
+ <aside class="cx-doc-toc"><h3>本页目录</h3><nav aria-label="本页目录">{{range .Chapter.Sections}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</nav><a href="/guide/errors">遇到问题</a></aside>
+</div>
+{{- end}}
+
+{{define "server-rate"}}<p>单台含 {{.Bandwidth}} Mbps · {{.IPs}} IP，额外带宽 ¥{{.PerMbps}} / Mbps / 年，额外 IP ¥{{.PerIP}} / 个 / 年。</p>{{end}}
+{{define "services" -}}
+<div class="cx-business">
+ <section id="{{if eq .Kind "about"}}company{{else}}rates{{end}}" class="cx-business-block cx-container">
+ {{if eq .Kind "about"}}
+ <h2>浙江超信云计算有限公司</h2><p>超信云面向企业和开发者，提供大模型 API、服务器租赁托管和 CDN 加速服务。</p>
+ <div id="services" class="cx-service-use"><a href="/market"><h3>大模型 API</h3><p>通过统一接口调用和切换模型，在控制台管理项目密钥、查看请求和费用。</p></a><a href="/servers"><h3>服务器租赁与托管</h3><p>租用独立服务器，或托管已有设备。根据机位、线路和防护需求选择配置。</p></a><a href="/cdn"><h3>CDN 加速</h3><p>根据流量、带宽和请求数，比较静态加速与全站加速的费用。</p></a></div>
+ {{else}}
+ <p>以下价格均为人民币参考价。</p>
+ {{if eq .Kind "servers"}}
+ <h2>服务器租赁</h2>
+ {{range .Rates.Rental}}
+ <details><summary>{{.City}} · {{.Room}} · {{.Line}}</summary>
+ {{template "server-rate" .}}
+ {{range $i,$price:=.Prices}}<p>{{$.Rates.RentalLabel $i}} · {{if $price}}¥{{$price}} / 年{{else}}面议{{end}}</p>{{end}}
+ </details>{{end}}
+ <h2>服务器托管</h2>
+ {{range .Rates.Colocation}}
+ <details><summary>{{.City}} · {{.Room}} · {{.Line}}</summary>
+ {{template "server-rate" .}}
+ {{range $i,$price:=.Prices}}<p>{{$.Rates.RackLabel $i}} · {{if $price}}¥{{$price}} / 年{{else}}面议{{end}}</p>{{end}}
+ </details>{{end}}
+ <h2>高防服务器</h2>
+ {{range .Rates.Defense}}<details><summary>{{.City}} · {{.Line}} · {{.Hardware}}</summary>
+ {{range .Plans}}<p>{{.Protection}} Gbps 防护 · {{.Bandwidth}} Mbps 带宽 · {{if .Price}}¥{{.Price}} / 月{{else}}面议{{end}}</p>{{end}}</details>{{end}}
+ <h2 id="options">选型指南</h2><p>需要整机可选租赁，已有服务器可按机位托管。高防套餐按防护容量与业务带宽分别选型。</p>
+ {{else}}
+ <h2>中国境内静态加速</h2>
+ {{template "traffic-rates" .Rates.Traffic.Static}}{{template "bandwidth-rates" .Rates.Bandwidth.Static}}
+ <h2>中国境内全站加速</h2>
+ {{template "traffic-rates" .Rates.Traffic.Full}}{{template "bandwidth-rates" .Rates.Bandwidth.Full}}
+ <p id="estimate">全站加速另计请求费用，静态请求 ¥{{.Rates.Requests.Static}} / 万次，动态请求 ¥{{.Rates.Requests.Dynamic}} / 万次。</p>
+ {{end}}{{end}}
+ </section>
+</div>
+{{- end}}
+{{define "traffic-rates"}}<h3>预付费流量包</h3>{{range .}}<p>{{.Capacity}} 起，¥{{.Price}} / GB</p>{{end}}{{end}}
+{{define "bandwidth-rates"}}<h3>日峰值带宽</h3>{{range .}}<p>{{.Range}} · ¥{{.Price}} / Mbps / 天</p>{{end}}{{end}}
+{{define "body" -}}
+<div class="cx-root cx-page-{{if eq .Kind "model"}}pricing{{else}}{{.Kind}}{{end}}" data-cxy-public>
+ <header class="cx-head"><div class="cx-head-inner">
+   {{template "brand" .}}
+   <nav class="cx-nav" aria-label="主导航"><a class="cx-nav-link" href="/market">模型库</a>
+    {{if .Pricing}}<a class="cx-nav-link" href="/pricing">模型定价</a>{{end}}
+    <a class="cx-nav-link" href="/servers">服务器</a><a class="cx-nav-link" href="/cdn">CDN</a><a class="cx-nav-link" href="/guide">API 文档</a><a class="cx-nav-link" href="/about">关于</a>
+   </nav>
+   <div class="cx-actions"><a class="cx-nav-link cx-large-only" href="/dashboard/overview">控制台</a>
+    {{if .Signup}}<a class="cx-nav-link cx-login" href="/sign-in">登录</a><a class="cx-register" href="/sign-up">立即注册</a>{{else}}<a class="cx-register" href="/sign-in">登录</a>{{end}}
+   </div>
+ </div></header>
+ <main>
+   {{with .Mast}}
+   <header class="cx-page-header"><div class="cx-container">
+   <div class="cx-page-intro"><h1>{{.Title}}</h1><p>{{.Text}}</p>
+   <div class="cx-page-actions"><a href="{{.Link}}">{{.Action}} ↓</a><a href="{{.Secondary}}">{{.Learn}} →</a></div></div>
+   <div class="cx-page-art" aria-hidden="true">
+   {{if .Art}}<img src="/cxy/{{.Art}}.svg" width="660" height="410" alt="">
+   {{else if eq $.Kind "market"}}<div class="cx-library-art"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   {{else}}<div class="cx-price-art"><div class="cx-price-glow"></div><div class="cx-price-layers"><i></i><i></i><i></i><i></i></div></div>{{end}}
+   </div></div></header>
+   {{end}}
+   {{if eq .Kind "home"}}{{template "intro" .}}{{end}}
+   {{if or (eq .Kind "about") (eq .Kind "servers") (eq .Kind "cdn")}}{{template "services" .}}{{end}}
+   {{if eq .Kind "market"}}{{template "catalog" .}}{{end}}
+   {{if eq .Kind "guide"}}{{template "guide" .}}{{end}}
+   {{if eq .Kind "pricing"}}{{template "pricing" .}}{{end}}
+   {{if eq .Kind "model"}}{{template "model" .}}{{end}}
+ </main>
+ <footer class="cx-footer"><div class="cx-container">
+   <div class="cx-foot-grid">
+    <div class="cx-foot-brand">{{template "brand" .}}<p>一个接口，连接多种大模型</p><p>面向开发者的 AI API 服务平台</p></div>
+    <nav aria-label="产品服务"><h3>产品服务</h3><a href="/market">模型库</a><a href="/servers">服务器租赁与托管</a><a href="/cdn">CDN 加速</a>{{if .Pricing}}<a href="/pricing">模型定价</a>{{end}}</nav>
+    <nav aria-label="开发者"><h3>开发者</h3><a href="/guide">开发文档</a><a href="/guide/quickstart">快速开始</a><a href="/guide/api">API 参考</a><a href="/guide/sdks">SDK 示例</a></nav>
+    <nav aria-label="控制台"><h3>控制台</h3><a href="/playground">在线体验</a><a href="/keys">API 密钥</a><a href="/usage-logs/common">用量明细</a><a href="/wallet">余额充值</a></nav>
+    <nav aria-label="帮助与支持"><h3>帮助与支持</h3><a href="/about">关于超信云</a><a href="/guide/faq">常见问答</a><a href="/guide/errors">错误代码</a><a href="/guide/security">账号安全</a></nav>
+   </div>
+   <div class="cx-company"><span>2022-2027 浙江超信云计算有限公司 版权所有</span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2022008730号</a><a href="https://beian.mps.gov.cn/#/query/webSearch?code=33040202001131" target="_blank" rel="noopener noreferrer">浙公网安备33040202001131号</a><span>增值电信业务经营许可证 B1-20233024</span></div>
+ </div></footer>
+</div>
+{{- end}}
