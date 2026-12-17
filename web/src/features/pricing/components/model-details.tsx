@@ -355,7 +355,7 @@ function ModalityLabels(props: { items: string[] }) {
   )
 }
 
-function ModelBackendQuickStats(props: { model: PricingModel }) {
+export function ModelBackendQuickStats(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
   const inputModalities = normalizeCatalogItems(model.input_modalities)
@@ -458,7 +458,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   )
 }
 
-function ModelBackendSignalsSection(props: { model: PricingModel }) {
+export function ModelBackendSignalsSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const capabilities = normalizeCatalogItems(props.model.capabilities)
   const inputModalities = normalizeCatalogItems(props.model.input_modalities)
@@ -1014,7 +1014,9 @@ type GroupPricingSectionProps = {
 // Plugin keys cannot start with an underscore, so this tab value is free.
 const ORDINARY_PRICING_TAB = '__model__'
 
-function GroupPricingSection(props: GroupPricingSectionProps) {
+export function GroupPricingSection(
+  props: GroupPricingSectionProps & { hideTitle?: boolean }
+) {
   const { t } = useTranslation()
   const variants = props.model.billing_plugin_variants
   if (!variants?.length) {
@@ -1023,7 +1025,7 @@ function GroupPricingSection(props: GroupPricingSectionProps) {
   const ordinary = props.model.ordinary_pricing
   return (
     <section>
-      <SectionTitle>{t('Pricing by Group')}</SectionTitle>
+      {!props.hideTitle && <SectionTitle>{t('Pricing by Group')}</SectionTitle>}
       <Tabs
         key={props.model.model_name}
         defaultValue={ordinary ? ORDINARY_PRICING_TAB : variants[0].plugin_key}
@@ -1203,7 +1205,7 @@ function ProviderGroupPricingSection(
     })
     const formattedPricesByGroup = new Map(
       availableGroups.map((group) => {
-        const ratio = props.groupRatio[group] || 1
+        const ratio = props.groupRatio[group] ?? 1
         return [
           group,
           getDynamicFormattedPricesByTier(dynamicTiers, {
@@ -1227,7 +1229,7 @@ function ProviderGroupPricingSection(
         <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
         <div className='space-y-3'>
           {availableGroups.map((group) => {
-            const ratio = props.groupRatio[group] || 1
+            const ratio = props.groupRatio[group] ?? 1
             const formattedPricesByTier =
               formattedPricesByGroup.get(group) ??
               new Map<DynamicPricingTier, Map<string, string>>()
@@ -1433,7 +1435,7 @@ function ProviderGroupPricingSection(
             header: t('Ratio'),
             className: thClass,
             cellClassName: 'text-muted-foreground py-2.5 font-mono',
-            cell: (group) => `${props.groupRatio[group] || 1}x`,
+            cell: (group) => `${props.groupRatio[group] ?? 1}x`,
           },
           ...(isTokenBased
             ? [

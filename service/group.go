@@ -132,3 +132,31 @@ func GetUserGroupRatio(userGroup, group string) float64 {
 	}
 	return ratio_setting.GetGroupRatio(group)
 }
+
+// PricingGroupRatios selects the public or signed-in quote and filters the
+// catalog's ratio snapshot. Only the viewer's own usable group can inherit
+// billing's implicit rate when there is no explicit entry in GroupRatio.
+func PricingGroupRatios(userGroup string, usable map[string]string) (string, map[string]float64) {
+	viewer := userGroup
+	if viewer == "" {
+		viewer = "default"
+	}
+	ratios := ratio_setting.GetGroupRatioCopy()
+	if _, ok := usable[viewer]; ok {
+		if _, configured := ratios[viewer]; !configured {
+			ratios[viewer] = ratio_setting.FallbackGroupRatio
+		}
+	}
+	for group := range ratios {
+		if _, ok := usable[group]; !ok {
+			delete(ratios, group)
+			continue
+		}
+		if userGroup != "" {
+			if ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group); ok {
+				ratios[group] = ratio
+			}
+		}
+	}
+	return viewer, ratios
+}

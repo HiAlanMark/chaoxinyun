@@ -2241,6 +2241,7 @@
 644 web/src/features/pricing/__tests__/sorting.test.ts
 644 web/src/features/pricing/__tests__/task-expr.test.ts
 644 web/src/features/pricing/__tests__/task-matrix-display.test.ts
+644 web/src/features/pricing/__tests__/viewer-pricing.test.tsx
 644 web/src/features/pricing/__tests__/task-matrix.test.ts
 644 web/src/features/pricing/__tests__/task-price-display.test.tsx
 644 web/src/features/pricing/api.ts

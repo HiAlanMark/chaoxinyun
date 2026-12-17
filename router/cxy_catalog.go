@@ -8,31 +8,28 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
 type modelListing struct {
-	Vendor, Summary, Endpoints, Groups, Price string
+	Vendor, Summary, Endpoints, Price string
 }
 
-// These are anonymous reference prices, calculated using the same cheapest
-// published group as the pricing page. Never flatten tiered or plugin billing.
+// The shared HTML cache must never include a signed-in viewer’s price.
 func publicPrice(m model.Pricing, ratios map[string]float64, rate float64) string {
+	if !slices.Contains(m.EnableGroup, "default") && !slices.Contains(m.EnableGroup, "all") {
+		return ""
+	}
+	ratio, ok := ratios["default"]
+	if !ok || ratio < 0 || math.IsNaN(ratio) || math.IsInf(ratio, 0) {
+		return ""
+	}
 	if m.BillingExpr != "" || m.BillingMode == "tiered_expr" || m.BillingUsageSchema != nil || len(m.BillingPluginVariants) > 0 {
 		return "按模型计费规则结算"
 	}
 	if rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
 		return ""
-	}
-	ratio := math.Inf(1)
-	for _, g := range m.EnableGroup {
-		if v, ok := ratios[g]; ok && v >= 0 && v < ratio {
-			ratio = v
-		}
-	}
-	if math.IsInf(ratio, 1) {
-		ratio = 1
 	}
 	money := func(v float64) string {
 		n := v * ratio * rate
@@ -60,7 +57,7 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 	for _, vendor := range model.GetVendors() {
 		vendors[vendor.ID] = vendor.Name
 	}
-	ratios := ratio_setting.GetGroupRatioCopy()
+	_, ratios := service.PricingGroupRatios("", service.GetUserUsableGroups(""))
 	common.OptionMapRWMutex.RLock()
 	rate := operation_setting.USDExchangeRate
 	common.OptionMapRWMutex.RUnlock()
@@ -93,7 +90,7 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 		}
 		data[m.ModelName] = modelListing{
 			Vendor: vendor, Summary: summary, Endpoints: strings.Join(endpoints, "、"),
-			Groups: strings.Join(m.EnableGroup, "、"), Price: publicPrice(m, ratios, rate),
+			Price: publicPrice(m, ratios, rate),
 		}
 	}
 	return data

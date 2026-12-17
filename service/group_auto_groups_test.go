@@ -70,3 +70,19 @@ func TestGetRequestAutoGroupsDoesNotFallBackAfterPermissionChange(t *testing.T) 
 
 	assert.Empty(t, groups)
 }
+
+func TestPricingGroupRatios(t *testing.T) {
+	configureRequestAutoGroupsTest(t)
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"vip":0.4,"free":0,"hidden":0.2}`))
+	usable := map[string]string{"default": "Standard", "vip": "VIP", "free": "Free"}
+	group, ratios := PricingGroupRatios("", usable)
+	require.Equal(t, "default", group)
+	require.Equal(t, map[string]float64{"default": 1, "vip": 0.4, "free": 0}, ratios)
+	group, ratios = PricingGroupRatios("vip", usable)
+	require.Equal(t, "vip", group)
+	require.Equal(t, GetUserGroupRatio("vip", "vip"), ratios[group])
+	delete(usable, "default")
+	_, ratios = PricingGroupRatios("", usable)
+	require.NotContains(t, ratios, "default")
+	require.False(t, ratio_setting.ContainsGroupRatio("default"))
+}

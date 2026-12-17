@@ -73,6 +73,7 @@ export function Portal({
         )}
         {page === 'market' && (
           <Market
+            pricingGroup={result.pricingGroup}
             enabled={pricing.enabled}
             entries={entries}
             blocked={blocked}

@@ -1,4 +1,8 @@
 {{define "head" -}}
+{{if or (eq .Kind "model") (eq .Kind "pricing") -}}
+<script>try{if(/(?:^|;\s*)new_api_has_session=/.test(document.cookie))document.documentElement.classList.add('cx-await-viewer')}catch{}</script>
+<style>.cx-await-viewer [data-cxy-public] .cx-cost-main{visibility:hidden}</style>
+{{end -}}
 <title>{{.Title}}</title>
 {{if eq .Kind "private"}}<meta name="robots" content="noindex, nofollow">{{else}}<meta name="robots" content="index, follow, max-image-preview:large">{{end}}
 <meta name="title" content="{{.Title}}">
@@ -126,7 +130,7 @@ JSON</code></pre></div>
 {{define "pricing" -}}
 <div class="cx-container cx-cost-main">
  <section class="cx-price-table"><div class="cx-cost-heading"><h2>模型价格表</h2></div>
- <div class="cx-cost-note">按公开分组中的最低倍率显示参考价格，实际单价取决于所选分组与计费规则。</div>
+ <div class="cx-cost-note">当前展示默认用户组的价格，登录后可查看所在用户组的价格。</div>
  <div class="cx-doc-models">{{range .Models}}{{$m := index $.Catalog .}}<div class="cx-doc-row"><div><strong>{{.}}</strong>{{if $m.Vendor}} · {{$m.Vendor}}{{end}}{{if $m.Price}}<p>{{$m.Price}}</p>{{end}}</div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>暂未公开模型价格。</p>{{end}}</div>
  </section>
  <section id="estimate" class="cx-cost-calc"><div class="cx-cost-heading"><h2>费用估算</h2><a href="/guide/billing">查看计算方式 →</a></div><p>将输入和输出的 Token 数分别换算为单价使用的单位，乘以各自的单价后相加。按次计费时，使用每次价格乘以调用次数。</p></section>
@@ -134,20 +138,16 @@ JSON</code></pre></div>
 {{- end}}
 
 {{define "model" -}}
-<section class="cx-cost-hero cx-cost-detail"><div class="cx-container"><div>
+<header class="cx-page-header cx-cost-detail"><div class="cx-container">
  <a href="/pricing" class="cx-cost-back">← 返回模型定价</a>
+ <div class="cx-model-intro"><div>
  <h1 class="cx-initial-heading">{{.Model}}</h1>
- <p>{{.Description}}</p>
- <div class="cx-price-links"><a href="/keys">创建 API 密钥</a><a href="/guide/api">API 参考 →</a></div>
-</div></div></section>
-<div class="cx-container cx-cost-main"><section class="cx-price-table"><div class="cx-cost-heading"><h2>模型详情</h2></div>
- {{with index .Catalog .Model}}
- {{if .Vendor}}<p>厂商　{{.Vendor}}</p>{{end}}
- {{if .Summary}}<p>{{.Summary}}</p>{{end}}
- {{if .Endpoints}}<p>接口协议　{{.Endpoints}}</p>{{end}}
- {{if .Groups}}<p>可用分组　{{.Groups}}</p>{{end}}
- {{if .Price}}<h2>模型定价</h2><p>{{.Price}}</p><p>以上按公开分组中的最低倍率计算，实际费用取决于所选分组和模型计费规则。</p>{{end}}
- {{end}}
+ {{with index .Catalog .Model}}<small>{{.Vendor}}{{if .Endpoints}} · {{.Endpoints}}{{end}}</small>{{end}}
+ </div><div class="cx-page-actions"><a href="/keys">创建 API 密钥</a><a href="/guide/api">接口文档 →</a></div></div>
+ {{with index .Catalog .Model}}{{if .Summary}}<p>{{.Summary}}</p>{{end}}{{end}}
+</div></header>
+<div class="cx-container cx-cost-main"><section class="cx-price-table"><div class="cx-cost-heading"><h2>模型定价 <small>默认用户组</small></h2></div>
+ {{with index .Catalog .Model}}{{if .Price}}<p>{{.Price}}</p>{{else}}<p>该用户组暂无报价</p>{{end}}{{end}}
  <p>使用模型 ID <code>{{.Model}}</code>。{{if .APIOrigin}}接口地址为 <code>{{.APIOrigin}}/v1</code>。{{end}}</p>
  <nav class="cx-initial-links"><a href="/guide/quickstart">快速开始</a><a href="/guide/billing">计费说明</a><a href="/market">模型库</a></nav>
 </section></div>

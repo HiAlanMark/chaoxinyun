@@ -21,9 +21,10 @@ import {
   displayAmount,
   estimate,
   getRates,
+  viewerRatio,
   type DisplayOptions,
 } from './lib/estimate'
-import type { PricingModel } from './types'
+import type { PricingModel, PriceType } from './types'
 
 export function PricingFrame({ children }: { children: ReactNode }) {
   return (
@@ -40,7 +41,7 @@ export function PricingBanner() {
     <PageHeader
       title={t('Model pricing')}
       summary={t(
-        'Compare live rates by model and group, then estimate the cost of your workload.'
+        'Compare model rates for your group and estimate usage costs.'
       )}
       primary={{ href: '#estimate', label: t('Cost calculator') }}
       secondary={{ href: '/guide/billing', label: t('Billing guide') }}
@@ -161,6 +162,15 @@ function CountInput({
     </label>
   )
 }
+export function PricingGroup({ group }: { group: string }) {
+  const { t } = useTranslation()
+  if (group === 'default') return <span>{t('Default user group')}</span>
+  return (
+    <span>
+      {t('Billing group')} · {group}
+    </span>
+  )
+}
 export function CalculatorPanel({
   models,
   options,
@@ -171,7 +181,7 @@ export function CalculatorPanel({
   models: PricingModel[]
   options: DisplayOptions
   selected: string
-  select: (s: string) => void
+  select?: (s: string) => void
   details?: boolean
 }) {
   const { t } = useTranslation()
@@ -194,10 +204,8 @@ export function CalculatorPanel({
       output: numberOrInvalid(output),
       requests: numberOrInvalid(requests),
     })
-  const chosen =
-    options.group === FILTER_ALL
-      ? t('Lowest available group price')
-      : options.group
+  const variable =
+    model && mode === 'variable' && viewerRatio(model, options.group) !== null
   return (
     <section className='cx-cost-calc' id='estimate'>
       <div className='cx-cost-heading'>
@@ -218,15 +226,17 @@ export function CalculatorPanel({
         <div className='cx-cost-calculator'>
           <div>
             <div className='cx-cost-fields'>
-              <div>
-                <span>{t('Model')}</span>
-                <SelectField
-                  label={t('Select a model')}
-                  value={model.model_name}
-                  options={models.map((m) => m.model_name)}
-                  onChange={select}
-                />
-              </div>
+              {!details && select && (
+                <div>
+                  <span>{t('Model')}</span>
+                  <SelectField
+                    label={t('Select a model')}
+                    value={model.model_name}
+                    options={models.map((m) => m.model_name)}
+                    onChange={select}
+                  />
+                </div>
+              )}
               {rates && mode === 'token' && (
                 <>
                   <CountInput
@@ -250,11 +260,10 @@ export function CalculatorPanel({
               )}
             </div>
             <p>
-              {rates
-                ? estimateHelp
-                : t(
-                    'See model details for variable pricing and billing rules.'
-                  )}
+              {rates && estimateHelp}
+              {variable &&
+                t('See model details for variable pricing and billing rules.')}
+              {!rates && !variable && t('No price available for this group.')}
             </p>
           </div>
           <div className='cx-cost-result' aria-live='polite'>
@@ -267,13 +276,13 @@ export function CalculatorPanel({
             )}
             {rates && value !== null && (
               <small>
-                {chosen} ·{' '}
+                <PricingGroup group={options.group} /> ·{' '}
                 {options.recharge
                   ? t('Recharge equivalent')
                   : t('Standard price')}
               </small>
             )}
-            {!rates && (
+            {variable && (
               <a
                 href={
                   details
@@ -297,7 +306,7 @@ export function UnitSwitch({
   onRecharge,
 }: {
   options: DisplayOptions
-  onUnit: (v: 'M' | 'K') => void
+  onUnit?: (v: 'M' | 'K') => void
   onRecharge: (v: boolean) => void
 }) {
   const { t } = useTranslation()
@@ -319,18 +328,20 @@ export function UnitSwitch({
           {t('Recharge equivalent')}
         </button>
       </div>
-      <div role='group' aria-label={t('Token unit')}>
-        {(['M', 'K'] as const).map((v) => (
-          <button
-            type='button'
-            key={v}
-            onClick={() => onUnit(v)}
-            aria-pressed={options.unit === v}
-          >
-            1{v}
-          </button>
-        ))}
-      </div>
+      {onUnit && (
+        <div role='group' aria-label={t('Token unit')}>
+          {(['M', 'K'] as const).map((v) => (
+            <button
+              type='button'
+              key={v}
+              onClick={() => onUnit(v)}
+              aria-pressed={options.unit === v}
+            >
+              1{v}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -341,7 +352,7 @@ export function RateCell({
 }: {
   model: PricingModel
   options: DisplayOptions
-  side: 'input' | 'output' | 'request'
+  side: PriceType | 'request'
 }) {
   const { t } = useTranslation()
   const rate = getRates(model, options)
@@ -356,7 +367,7 @@ export function RateCell({
   if (side === 'request' || rate.perRequest !== undefined) return <span>—</span>
   return (
     <span>
-      {displayAmount(rate[side] / (options.unit === 'M' ? 1 : 1000))}
+      {displayAmount(rate.tokenPrice(side) / (options.unit === 'M' ? 1 : 1000))}
       <small> / 1{options.unit} Tokens</small>
     </span>
   )

@@ -97,6 +97,8 @@ export function usePricingData(enabled = true) {
 
   return {
     models,
+    // Older replicas may briefly omit pricing_group during a rolling upgrade.
+    pricingGroup: data?.pricing_group ?? (account ? group : 'default'),
     vendors: data?.vendors ?? [],
     groupRatio: data?.group_ratio ?? {},
     usableGroup: data?.usable_group ?? {},

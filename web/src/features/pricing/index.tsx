@@ -30,18 +30,19 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  EXCLUDED_GROUPS,
-  FILTER_ALL,
-  getQuotaTypeLabels,
-  getSortLabels,
-} from './constants'
+import { FILTER_ALL, getQuotaTypeLabels, getSortLabels } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
-import { billingKind, getRates, type DisplayOptions } from './lib/estimate'
+import {
+  billingKind,
+  getRates,
+  viewerRatio,
+  type DisplayOptions,
+} from './lib/estimate'
 import { getModelQuotaType } from './lib/filters'
 import {
   CalculatorPanel,
+  PricingGroup,
   ModelLabel,
   PricingBanner,
   PricingFrame,
@@ -83,15 +84,12 @@ export function Pricing() {
   }, [])
   const rows = f.filteredModels
   const vendors = unique(models.map((m) => m.vendor_name))
-  const groups = unique(
-    Object.keys(data.usableGroup).filter((g) => !EXCLUDED_GROUPS.includes(g))
-  )
   const endpoints = unique(
     models.flatMap((m) => m.supported_endpoint_types || [])
   )
   const options: DisplayOptions = {
     unit: f.tokenUnit,
-    group: f.groupFilter,
+    group: data.pricingGroup,
     recharge: f.showRechargePrice,
     rate: data.priceRate,
     exchange: data.usdExchangeRate,
@@ -99,7 +97,6 @@ export function Pricing() {
   const costLabels = getQuotaTypeLabels(t)
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries({
-    group: f.groupFilter,
     vendor: f.vendorFilter,
     quotaType: f.quotaTypeFilter,
     endpointType: f.endpointTypeFilter,
@@ -192,13 +189,6 @@ export function Pricing() {
               onChange={f.setVendorFilter}
             />
             <SelectField
-              label={t('Group')}
-              value={f.groupFilter}
-              options={groups}
-              all={t('All groups')}
-              onChange={f.setGroupFilter}
-            />
-            <SelectField
               label={t('Billing type')}
               value={f.quotaTypeFilter}
               options={{ ...costLabels, all: t('All billing types') }}
@@ -263,9 +253,7 @@ export function Pricing() {
           )}
           <div className='cx-cost-note'>
             <span>
-              {f.groupFilter === FILTER_ALL
-                ? t('All groups show the lowest available rate per model.')
-                : t('Prices include the selected group multiplier.')}{' '}
+              {!isLoading && !error && <PricingGroup group={options.group} />}{' '}
               {t('Token rates are shown per {{amount}} tokens.', {
                 amount: `1${f.tokenUnit}`,
               })}
@@ -322,6 +310,7 @@ export function Pricing() {
                 const link = `/pricing/${encodeURIComponent(m.model_name)}${suffix}`
                 const type = getModelQuotaType(m)
                 const variable = billingKind(m) === 'variable'
+                const available = viewerRatio(m, options.group) !== null
                 const costLabel = type ? costLabels[type] : t('Details')
                 return (
                   <div role='row' className='cx-cost-row' key={m.model_name}>
@@ -333,14 +322,17 @@ export function Pricing() {
                         {variable ? t('Usage rules') : costLabel}
                       </span>
                     </div>
-                    {variable ? (
+                    {variable || !available ? (
                       <div
                         className='cx-cost-variable'
                         role='cell'
                         aria-colspan={3}
                       >
                         <a href={link}>
-                          {t('View billing rules')} <ChevronRight size={14} />
+                          {available
+                            ? t('View billing rules')
+                            : t('No price available for this group.')}{' '}
+                          <ChevronRight size={14} />
                         </a>
                       </div>
                     ) : (

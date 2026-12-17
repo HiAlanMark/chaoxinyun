@@ -1,7 +1,7 @@
 import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 
-import type { PricingModel, TokenUnit } from '../types'
-import { getDisplayGroupRatio } from './model-helpers'
+import { FILTER_ALL } from '../constants'
+import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { calculateTokenPrice, stripTrailingZeros } from './price'
 
 export type DisplayOptions = {
@@ -28,10 +28,23 @@ export function billingKind(m: PricingModel) {
 function valid(v: number | undefined | null): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0
 }
+export function viewerRatio(m: PricingModel, group: string) {
+  if (!group || group === FILTER_ALL || !Array.isArray(m.enable_groups)) {
+    return null
+  }
+  if (
+    !m.enable_groups.includes(group) &&
+    !m.enable_groups.includes(FILTER_ALL)
+  ) {
+    return null
+  }
+  const ratio = m.group_ratio?.[group]
+  return valid(ratio) ? ratio : null
+}
 export function getRates(m: PricingModel, options: DisplayOptions) {
   const mode = billingKind(m)
-  const ratio = getDisplayGroupRatio(m, options.group)
-  if (!valid(ratio)) return null
+  const ratio = viewerRatio(m, options.group)
+  if (ratio === null) return null
   if (
     options.recharge &&
     (!valid(options.rate) || !valid(options.exchange) || options.exchange === 0)
@@ -43,10 +56,13 @@ export function getRates(m: PricingModel, options: DisplayOptions) {
     return { mode, perRequest: m.model_price * ratio * scale }
   }
   if (mode === 'token' && valid(m.model_ratio) && valid(m.completion_ratio)) {
+    const tokenPrice = (side: PriceType) =>
+      calculateTokenPrice(m, side, ratio) * scale
     return {
       mode,
-      input: calculateTokenPrice(m, 'input', ratio) * scale,
-      output: calculateTokenPrice(m, 'output', ratio) * scale,
+      tokenPrice,
+      input: tokenPrice('input'),
+      output: tokenPrice('output'),
     }
   }
   return null

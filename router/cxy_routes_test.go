@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPublicRoutePolicy(t *testing.T) {
@@ -40,24 +41,31 @@ func TestPublicRoutePolicy(t *testing.T) {
 func TestPublicModelRatesAndDetails(t *testing.T) {
 	m := model.Pricing{ModelRatio: 0.5, CompletionRatio: 2, EnableGroup: []string{"vip", "default"}}
 	ratios := map[string]float64{"default": 1, "vip": 0.5, "private": 0.1}
-	if price := publicPrice(m, ratios, 7.3); price != "输入 ¥3.65，输出 ¥7.3 / 百万 Token" {
+	if price := publicPrice(m, ratios, 7.3); price != "输入 ¥7.3，输出 ¥14.6 / 百万 Token" {
 		t.Fatalf("%q", price)
 	}
 	m.QuotaType = 1
 	m.ModelPrice = 0.2
-	if price := publicPrice(m, ratios, 7.3); price != "¥0.73 / 次" {
+	if price := publicPrice(m, ratios, 7.3); price != "¥1.46 / 次" {
 		t.Fatal(price)
 	}
+	m.EnableGroup = []string{"vip"}
+	require.NotContains(t, publicPrice(m, ratios, 7.3), "¥")
+	m.EnableGroup = []string{"all"}
+	require.Equal(t, "¥1.46 / 次", publicPrice(m, ratios, 7.3))
+	require.Empty(t, publicPrice(m, nil, 7.3))
+	require.Equal(t, "¥0 / 次", publicPrice(m, map[string]float64{"default": 0}, 7.3))
 	m.BillingMode = "tiered_expr"
 	if price := publicPrice(m, ratios, 7.3); strings.Contains(price, "¥") {
 		t.Fatal("misleading flat price")
 	}
-	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true, Pricing: true, Models: []string{"test"}, Catalog: map[string]modelListing{"test": {Vendor: "厂商", Price: "¥0.73 / 次", Summary: "<script>window.exposed=1</script>", Endpoints: "openai"}}}
+	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true, Pricing: true, Models: []string{"test"}, Catalog: map[string]modelListing{"test": {Vendor: "厂商", Price: "¥1.46 / 次", Summary: "<script>window.exposed=1</script>", Endpoints: "openai"}}}
 	index, _ := os.ReadFile("../web/index.html")
 	for _, path := range []string{"/pricing", "/pricing/test"} {
 		page, _ := site.page(path)
 		html, ok := page.render(index)
-		if !ok || !strings.Contains(string(html), "¥0.73 / 次") || !strings.Contains(string(html), "厂商") || strings.Contains(string(html), "<script>window.exposed") {
+		require.NotContains(t, string(html), "最低倍率")
+		if !ok || !strings.Contains(string(html), "¥1.46 / 次") || !strings.Contains(string(html), "厂商") || strings.Contains(string(html), "<script>window.exposed") {
 			t.Fatalf("price/escaping error %s", path)
 		}
 	}

@@ -19,10 +19,11 @@ import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import {
-  formatPrice,
-  formatRequestPrice,
-  stripTrailingZeros,
-} from '@/features/pricing/lib/price'
+  billingKind,
+  displayAmount,
+  getRates,
+  viewerRatio,
+} from '@/features/pricing/lib/estimate'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
 import { filterCatalog, groupByProvider, type CatalogEntry } from './catalog'
@@ -31,24 +32,35 @@ import './library.css'
 
 import { PageHeader } from './page-header'
 
-function Price({ entry }: { entry: CatalogEntry }) {
+function Price({ entry, group }: { entry: CatalogEntry; group: string }) {
   const { t } = useTranslation()
   const m = entry.active
   if (!m) {
     return <span>{t('Pricing is available once a channel is connected.')}</span>
   }
-  if (m.billing_expr || m.billing_plugin_variants?.length || m.quota_type > 1) {
+  if (viewerRatio(m, group) === null) {
+    return <span>{t('No price available for this group.')}</span>
+  }
+  if (billingKind(m) === 'variable') {
     return <span>{t('Open model details for usage-based pricing.')}</span>
   }
-  if (m.quota_type === 1) {
+  const rates = getRates(m, {
+    group,
+    unit: 'M',
+    recharge: false,
+    rate: 1,
+    exchange: 1,
+  })
+  if (!rates) return <span>{t('No price available for this group.')}</span>
+  if (rates.perRequest !== undefined) {
     return (
       <span>
-        {t('Per request')} <b>{stripTrailingZeros(formatRequestPrice(m))}</b>
+        {t('Per request')} <b>{displayAmount(rates.perRequest)}</b>
       </span>
     )
   }
-  const input = stripTrailingZeros(formatPrice(m, 'input', 'M'))
-  const output = stripTrailingZeros(formatPrice(m, 'output', 'M'))
+  const input = displayAmount(rates.input)
+  const output = displayAmount(rates.output)
   return (
     <span>
       {t('Input')} <b>{input}</b>　{t('Output')} <b>{output}</b> / 1M tokens
@@ -59,7 +71,9 @@ function Price({ entry }: { entry: CatalogEntry }) {
 function EntryCard({
   entry,
   prices,
+  group,
 }: {
+  group: string
   entry: CatalogEntry
   prices: boolean
 }) {
@@ -96,7 +110,7 @@ function EntryCard({
         </span>
       </div>
       <div className='cx-description'>
-        {prices ? <Price entry={entry} /> : <p>{summary}</p>}
+        {prices ? <Price entry={entry} group={group} /> : <p>{summary}</p>}
       </div>
       <div className='cx-card-bottom'>
         <span
@@ -127,6 +141,7 @@ function EntryCard({
 }
 
 type Props = {
+  pricingGroup: string
   entries: CatalogEntry[]
   loading: boolean
   error: boolean
@@ -136,6 +151,7 @@ type Props = {
 }
 const customProvider = '_custom'
 export function Market({
+  pricingGroup,
   entries,
   loading,
   error,
@@ -266,7 +282,12 @@ export function Market({
         </h2>
         <div className='cx-cards'>
           {models.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} prices={prices} />
+            <EntryCard
+              group={pricingGroup}
+              key={entry.id}
+              entry={entry}
+              prices={prices}
+            />
           ))}
         </div>
       </section>

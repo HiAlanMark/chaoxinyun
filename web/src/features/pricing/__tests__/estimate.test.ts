@@ -23,7 +23,7 @@ const counts = { input: 1_000_000, output: 500_000, requests: 7 }
 it('uses actual tokens independent of the display unit and applies one group multiplier', () => {
   expect(estimate(model, options, counts)).toBe(2.5)
   expect(estimate(model, { ...options, unit: 'K' }, counts)).toBe(2.5)
-  expect(estimate(model, { ...options, group: 'all' }, counts)).toBe(1.25)
+  expect(estimate(model, { ...options, group: 'all' }, counts)).toBeNull()
   expect(
     estimate(model, { ...options, group: 'reduced', recharge: true }, counts)
   ).toBe(0.625)
@@ -38,4 +38,22 @@ it('distinguishes missing or variable rates from zero', () => {
   expect(getRates({ ...model, quota_type: 2 }, options)).toBeNull()
   expect(estimate(model, options, { ...counts, input: -1 })).toBeNull()
   expect(estimate(model, options, { ...counts, input: 1.5 })).toBeNull()
+})
+
+it('never substitutes a cheaper group or an implicit 1x when no quote is available', () => {
+  expect(getRates({ ...model, enable_groups: ['reduced'] }, options)).toBeNull()
+  expect(
+    getRates({ ...model, group_ratio: { reduced: 0.5 } }, options)
+  ).toBeNull()
+  expect(getRates({ ...model, enable_groups: ['all'] }, options)?.input).toBe(1)
+  expect(
+    getRates({ ...model, group_ratio: { default: 0 } }, options)?.input
+  ).toBe(0)
+  expect(
+    estimate(
+      { ...model, quota_type: 1, model_price: 2 },
+      { ...options, group: 'reduced' },
+      counts
+    )
+  ).toBe(7)
 })

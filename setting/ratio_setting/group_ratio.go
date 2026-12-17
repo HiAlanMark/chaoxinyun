@@ -76,11 +76,13 @@ func UpdateGroupRatioByJSONString(jsonStr string) error {
 	return types.LoadFromJsonString(groupRatioMap, jsonStr)
 }
 
+const FallbackGroupRatio = 1.0
+
 func GetGroupRatio(name string) float64 {
 	ratio, ok := groupRatioMap.Get(name)
 	if !ok {
 		common.SysLog(common.LogText("group ratio not found: %s", name))
-		return 1
+		return FallbackGroupRatio
 	}
 	return ratio
 }
