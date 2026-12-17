@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { PasswordInput } from '@/components/password-input'
-import { Turnstile } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,7 +26,9 @@ import {
   type PhoneFields,
   type AuthMode,
 } from './phone-api'
+import { PhoneCap } from './phone-cap'
 import { useCode } from './use-code'
+import { usePhoneCap } from './use-phone-cap'
 
 export function PhoneForm({
   registering,
@@ -99,7 +100,9 @@ export function PhoneForm({
     resolver: zodResolver(schema),
     defaultValues: { phone: '', password: '', code: '' },
   })
-  const sms = useCode(watch('phone'), registering ? 'register' : 'login')
+  const mobile = watch('phone')
+  const sms = useCode(mobile, registering ? 'register' : 'login')
+  const cap = usePhoneCap(mode, normalizeCNMobile(mobile))
   const busy = isSubmitting || sms.sending
   let sendLabel = sms.token || sms.expired ? t('Resend code') : t('Get code')
   if (sms.remaining > 0) {
@@ -110,6 +113,15 @@ export function PhoneForm({
   const activeError =
     sms.error ||
     (needsCode && sms.expired ? t('The code has expired. Get a new one.') : '')
+  const verification = (
+    <PhoneCap
+      cap={cap}
+      busy={busy}
+      codeSent={needsCode && !!sms.token}
+      canResend={!sms.remaining}
+      onStart={() => sms.setError('')}
+    />
+  )
   function changeMode(toCode: boolean) {
     if (busy || preferCode === toCode) return
     setPreferCode(toCode)
@@ -130,7 +142,8 @@ export function PhoneForm({
       sms.setError(t('Request a verification code for this number first.'))
       return
     }
-    if (!needsCode && !sms.turnstile.validateTurnstile()) return
+    const capToken = needsCode ? '' : cap.take()
+    if (!needsCode && !capToken) return
     try {
       const res = await phoneAccess(
         mode,
@@ -138,7 +151,7 @@ export function PhoneForm({
         sms.token,
         !!status?.password_login_encryption_enabled,
         agreed,
-        sms.turnstile.turnstileToken
+        capToken
       )
       if (!res.success) {
         sms.setError(res.message || t('Login failed'))
@@ -154,10 +167,11 @@ export function PhoneForm({
         AuthOperationError.from(err, t('Please try again later.')).message
       )
     } finally {
-      if (!needsCode) sms.clearCaptcha()
+      if (!needsCode) cap.finish()
     }
   }
   const send = async () => {
+    if (busy || smsUnavailable || sms.remaining > 0) return
     if (!normalizeCNMobile(watch('phone'))) {
       setFocus('phone')
       sms.setError(t('Enter an 11-digit mainland China mobile number.'))
@@ -168,9 +182,16 @@ export function PhoneForm({
       sms.setError(t('Please agree to the legal terms first'))
       return
     }
+    sms.setError('')
+    const capToken = cap.take()
+    if (!capToken) return
     setValue('code', '')
     clearErrors('code')
-    if (await sms.send(agreed)) setFocus('code')
+    try {
+      if (await sms.send(agreed, capToken)) setFocus('code')
+    } finally {
+      cap.finish()
+    }
   }
   return (
     <form className='cx-access-form' onSubmit={handleSubmit(submit)} noValidate>
@@ -230,6 +251,7 @@ export function PhoneForm({
           </p>
         )}
       </div>
+      {needsCode && verification}
       {needsCode && (
         <div className='cx-access-field'>
           <div className='flex items-center gap-1'>
@@ -274,7 +296,12 @@ export function PhoneForm({
               type='button'
               className='cx-access-send'
               onClick={() => void send()}
-              disabled={busy || smsUnavailable || sms.remaining > 0}
+              disabled={
+                busy ||
+                smsUnavailable ||
+                sms.remaining > 0 ||
+                cap.state === 'pending'
+              }
             >
               {sendLabel}
             </button>
@@ -284,7 +311,11 @@ export function PhoneForm({
               {errors.code.message}
             </p>
           )}
-          {smsUnavailable && <p role='status'>{smsUnavailableMessage}</p>}
+          {smsUnavailable && (
+            <p className='cx-sms-note' role='status'>
+              {smsUnavailableMessage}
+            </p>
+          )}
           {!errors.code && sms.notice && !activeError && (
             <p role='status'>{sms.notice}</p>
           )}
@@ -317,6 +348,7 @@ export function PhoneForm({
           )}
         </div>
       )}
+      {!needsCode && verification}
       <LegalConsent
         status={status}
         checked={agreed}
@@ -326,15 +358,6 @@ export function PhoneForm({
         }}
         className='cx-access-consent'
       />
-      {sms.turnstile.isTurnstileEnabled &&
-        (!needsCode || !sms.token || !sms.remaining) && (
-          <Turnstile
-            key={sms.captchaKey}
-            siteKey={sms.turnstile.turnstileSiteKey}
-            onVerify={sms.turnstile.setTurnstileToken}
-            onExpire={() => sms.turnstile.setTurnstileToken('')}
-          />
-        )}
       {activeError && (
         <p role='alert' className='cx-access-error'>
           {activeError}
@@ -343,7 +366,9 @@ export function PhoneForm({
       <Button
         type='submit'
         className='cx-access-submit'
-        disabled={busy || smsUnavailable}
+        disabled={
+          busy || smsUnavailable || (!needsCode && cap.state === 'pending')
+        }
       >
         {isSubmitting && (
           <Loader2 className='animate-spin' aria-hidden='true' />

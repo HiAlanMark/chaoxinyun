@@ -42,6 +42,8 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/reset_password",
 	"POST /api/user/reset",
 	"POST /api/user/register",
+	"POST /api/user/phone/cap/:purpose/challenge",
+	"POST /api/user/phone/cap/:purpose/redeem",
 	"POST /api/user/phone/send",
 	"POST /api/user/phone/password",
 	"POST /api/user/phone/login",

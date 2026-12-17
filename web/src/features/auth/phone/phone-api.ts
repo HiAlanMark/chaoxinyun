@@ -26,17 +26,24 @@ export function normalizeCNMobile(value: string) {
 export async function sendPhoneCode(
   phone: string,
   intent: 'login' | 'register' | 'bind',
-  turnstile: string,
+  verification: string,
   agreed = false
 ) {
   const path = intent === 'bind' ? 'bind/send' : 'send'
   const { data } = await api.post<ApiResponse<CodeChallenge>>(
     `/api/user/phone/${path}`,
-    { phone, intent, ...(intent === 'bind' ? {} : { agreed }) },
+    {
+      phone,
+      intent,
+      ...(intent === 'bind' ? {} : { agreed, cap_token: verification }),
+    },
     {
       ...authRequestOptions,
       skipAuthRefresh: intent !== 'bind',
-      params: turnstile ? { turnstile } : undefined,
+      params:
+        intent === 'bind' && verification
+          ? { turnstile: verification }
+          : undefined,
     }
   )
   return data
@@ -48,7 +55,7 @@ export async function phoneAccess(
   flowToken: string,
   encrypted: boolean,
   agreed: boolean,
-  turnstile: string
+  capToken: string
 ) {
   const requiresPassword = mode !== 'login'
   try {
@@ -65,14 +72,13 @@ export async function phoneAccess(
         ...credential,
         agreed,
         ...(mode === 'password'
-          ? {}
+          ? { cap_token: capToken }
           : { flow_token: flowToken, code: fields.code }),
         ...(mode === 'register' ? { aff_code: getAffiliateCode() } : {}),
       },
       {
         ...authRequestOptions,
         skipAuthRefresh: true,
-        params: mode === 'password' && turnstile ? { turnstile } : undefined,
       }
     )
     if (requiresPassword && encrypted && !data.success) {

@@ -59,6 +59,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/verify":                    accessTokenAnyRule,
 
 	// router/api-router.go: /api/user (self)
+	"GET /api/user/teams":                          accessTokenSessionRule,
+	"POST /api/user/teams":                         accessTokenSessionRule,
 	"GET /api/user/phone/status":                   accessTokenSessionRule,
 	"POST /api/user/phone/bind/send":               accessTokenSessionRule,
 	"POST /api/user/phone/bind":                    accessTokenSessionRule,

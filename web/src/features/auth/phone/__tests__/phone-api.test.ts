@@ -57,19 +57,24 @@ describe('Phone access requests', () => {
     await phoneAccess('password', fields, 'unrelated', false, false, 'captcha')
     expect(post).toHaveBeenCalledWith(
       '/api/user/phone/password',
-      { phone: mobile, password: fields.password, agreed: false },
+      {
+        phone: mobile,
+        password: fields.password,
+        agreed: false,
+        cap_token: 'captcha',
+      },
       expect.objectContaining({
         skipAuthRefresh: true,
-        params: { turnstile: 'captcha' },
       })
     )
+    expect(post.mock.calls[0][2].params).toBeUndefined()
   })
   it('keeps leading zeroes and excludes passwords from the SMS sign-in request', async () => {
     await phoneAccess('login', fields, 'flow', true, true, 'old')
     expect(post).toHaveBeenCalledWith(
       '/api/user/phone/login',
       { phone: mobile, flow_token: 'flow', code: '001234', agreed: true },
-      expect.objectContaining({ params: undefined, skipAuthRefresh: true })
+      expect.objectContaining({ skipAuthRefresh: true })
     )
     expect(encryptPassword).not.toHaveBeenCalled()
   })
@@ -107,10 +112,10 @@ describe('Phone access requests', () => {
         params: { turnstile: 'ticket' },
       })
     )
-    await sendPhoneCode(mobile, 'register', '', true)
+    await sendPhoneCode(mobile, 'register', 'proof', true)
     expect(post).toHaveBeenCalledWith(
       '/api/user/phone/send',
-      { phone: mobile, intent: 'register', agreed: true },
+      { phone: mobile, intent: 'register', agreed: true, cap_token: 'proof' },
       expect.objectContaining({ skipAuthRefresh: true })
     )
   })

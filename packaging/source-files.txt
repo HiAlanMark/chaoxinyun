@@ -192,6 +192,8 @@
 644 controller/checkin.go
 644 controller/codex_usage.go
 644 controller/custom_oauth.go
+644 controller/cxy_cap.go
+644 controller/cxy_cap_test.go
 644 controller/cxy_channel_summary_test.go
 644 controller/cxy_phone.go
 644 controller/cxy_settlement_test.go
@@ -350,6 +352,10 @@
 644 i18n/locales/en.yaml
 644 i18n/locales/zh-CN.yaml
 644 i18n/locales/zh-TW.yaml
+644 internal/capgate/gate.go
+644 internal/capgate/gate_test.go
+644 internal/capgate/hashwx.go
+644 internal/capgate/hashwx.wasm
 644 logger/logger.go
 644 main.go
 644 makefile
@@ -1146,6 +1152,7 @@
 644 router/chaoxinyun.go
 644 router/chaoxinyun.gohtml
 644 router/chaoxinyun_test.go
+644 router/cxy_cap_test.go
 644 router/cxy_catalog.go
 644 router/cxy_cluster.go
 644 router/cxy_cluster_test.go
@@ -1767,11 +1774,16 @@
 644 web/src/features/auth/passkey/index.ts
 644 web/src/features/auth/passkey/types.ts
 644 web/src/features/auth/phone/__tests__/phone-api.test.ts
+644 web/src/features/auth/phone/__tests__/phone-form.test.tsx
+644 web/src/features/auth/phone/__tests__/use-phone-cap.test.ts
 644 web/src/features/auth/phone/access-page.tsx
 644 web/src/features/auth/phone/access.css
+644 web/src/features/auth/phone/cap-client.ts
 644 web/src/features/auth/phone/phone-api.ts
+644 web/src/features/auth/phone/phone-cap.tsx
 644 web/src/features/auth/phone/phone-form.tsx
 644 web/src/features/auth/phone/use-code.ts
+644 web/src/features/auth/phone/use-phone-cap.ts
 644 web/src/features/auth/reset-password-confirm/index.tsx
 644 web/src/features/auth/secure-verification/__tests__/verification-api.test.ts
 644 web/src/features/auth/secure-verification/__tests__/verification-flow.test.tsx

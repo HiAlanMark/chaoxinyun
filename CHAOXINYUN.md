@@ -29,6 +29,22 @@
 - 6 位数字由密码学安全随机源生成，5 分钟有效。浏览器持有独立的随机请求标识，服务端只保存其摘要。验证码按请求、手机号、用途做 HMAC，并使用带盐的口令散列。绑定流程同时校验会话和账号版本。验证前原子扣减尝试次数，最多 5 次，验证成功后只能消费一次。再次发送同用途短信会使此前的验证码失效。绑定和更换还需操作专用安全证明，随后更新认证版本和当前会话，撤销其他设备的登录。
 - 短信申请按单号每 60 秒 1 次、每小时 5 次、每 24 小时 10 次和单 IP 每 10 分钟 10 次、每小时 40 次限流。全站每 24 小时默认最多 500 次申请，可用 `CXY_SMS_DAILY_LIMIT` 调整，0 表示停发。手机号密码登录限制为每 10 分钟每号 8 次、每 IP 50 次，另受原站通用限流约束。集群模式在同一 PostgreSQL 事务中锁定初始化记录，再检查并预留手机号及 IP 额度。生产环境请配合网关限流和供应商费用限制。
 
+### 登录前的 Cap 安全验证
+
+三个公开入口都使用本站托管的 [Cap 组件](https://capjs.js.org/guide/widget.html) 0.1.66 和 [HashWX](https://capjs.js.org/guide/hashwx.html) 模块。验证脚本只在首次点击时加载，计算在浏览器的 Worker 中完成。服务端用 Go 和 wazero 运行同一份固定的 WebAssembly 模块，按 Cap v2 协议核验。无需 Cap 云端、额外进程或独立密钥。未启用行为采集。Cap 只用于限制自动化请求，密码、短信、来源检查、频率限制和已设置的第二因素仍独立生效。
+
+| 入口 | 验证时机 | 提交时的检查 |
+| --- | --- | --- |
+| 手机号和密码 | 每次登录前 | `/api/user/phone/password` 先消费 `password` 用途的 `cap_token`，再验证密码。 |
+| 短信登录 | 每次申请登录短信前 | `/api/user/phone/send` 消费 `login` 凭证。`/api/user/phone/login` 校验带签名的短信流程和验证码。 |
+| 手机注册 | 每次申请注册短信前 | 发送时消费 `register` 凭证。`/api/user/phone/register` 和旧版 `/api/user/register` 均校验同一注册流程。 |
+
+- 验证接口为 `POST /api/user/phone/cap/{purpose}/challenge` 和 `POST /api/user/phone/cap/{purpose}/redeem`，只接受本站或配置的可信源发出的 JSON 请求。两者合计每个 IP 每分钟最多 60 次，与登录限流分别计数。验证数据通过请求正文提交，不写入网址、日志和本地持久化存储。
+- 挑战有效 3 分钟，验证凭证有效 2 分钟。挑战和凭证均使用 32 字节安全随机数，按阶段和用途分开保存摘要。Redis 通过原子删除保证并发只有一次消费成功。已配置的 Redis 不可用时拒绝验证。未使用 Redis 的单实例安装使用有容量限制的内存记录，重启后须重新验证。
+- 短信受理后，返回的 `flow_token` 以站点密钥绑定手机号、用途和一次性短信流程。同一条短信提交时无需再点 Cap。短信有效期和尝试上限保持不变。重新发短信须重新验证。升级前已打开的旧登录页需要刷新，旧短信流程须重新申请。
+- 代理应保留 `Origin` 头，以 `application/wasm` 返回 `/static/wasm/` 资源，放行同源脚本、WebAssembly 与 Blob Worker。所有副本共用相同的 Redis 与 `CRYPTO_SECRET`。构建时若升级 `@cap.js/wasm`，同步核对 `internal/capgate/hashwx.wasm` 和兼容性测试的校验值。
+- 验证参考 [OWASP ASVS 5.0.0 第六章](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md) 6.1.1、6.1.3、6.3.1、6.3.4、6.5.1、6.6.2 和 6.6.3，以及 [OWASP 认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)和 [CSRF 防护](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)。回归覆盖错误答案、跨用途、过期、并发重复使用、旧注册路径、跨站请求和存储失败。独立 PostgreSQL 测试站验证了密码登录、模拟短信登录及注册取码。未验证运营商真实投递。以上是本次变更的检查范围。
+
 ## 构建站点
 
 使用 Go 1.26.10、Bun 1.4.4 和 Python 3.10 或更新版本。在解压后的源码根目录运行下列命令。Windows 可在 Git Bash 中执行，输出文件按平台加上 .exe。构建过程需要下载外部开源依赖。运行数据库测试前，使用两个隔离、空白、可丢弃的 PostgreSQL 测试库分别设置 `TEST_POSTGRES_DSN` 和 `CXY_TEST_PG_DSN`，不要填写实际站点的数据库。渠道测试使用 `TEST_POSTGRES_DSN`，也可用 `TEST_CHANNEL_SQL_DSN` 指向另一套隔离的 PostgreSQL 测试库。测试账号需要创建模式的权限，每条渠道用例结束时会清理自己创建的模式。

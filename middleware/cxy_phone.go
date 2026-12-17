@@ -10,6 +10,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Challenge and redemption each cost one request. Keep their budget separate
+// from SMS and password attempts so completing a puzzle does not use a login.
+func PhoneCapRateLimit() gin.HandlerFunc {
+	return rateLimitFactory(60, 60, "CXCAP")
+}
+
 // Require a browser origin for both public and authenticated phone actions.
 // Accept TLS offload only via a configured canonical origin / trusted origin.
 func PhoneRequestGuard() gin.HandlerFunc {

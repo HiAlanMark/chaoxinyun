@@ -21,6 +21,7 @@ type phoneRequest struct {
 	Intent            string `json:"intent"`
 	Code              string `json:"code"`
 	FlowToken         string `json:"flow_token"`
+	CapToken          string `json:"cap_token"`
 	Password          string `json:"password"`
 	PasswordEncrypted string `json:"password_encrypted"`
 	EncryptionKeyID   string `json:"encryption_key_id"`
@@ -59,7 +60,7 @@ func phoneFailure(c *gin.Context, err error) {
 func phoneForm(c *gin.Context, consent bool) (phoneRequest, bool) {
 	var req phoneRequest
 	if !constant.Setup || common.DecodeJson(c.Request.Body, &req) != nil || len(req.Phone) > 20 ||
-		len(req.Code) > 6 || len(req.FlowToken) > 43 || len(req.AffCode) > 32 {
+		len(req.Code) > 6 || len(req.FlowToken) > sealedFlowLength || len(req.CapToken) > 43 || len(req.AffCode) > 32 {
 		phoneError(c, "PHONE_INVALID", "请检查输入内容。")
 		return req, false
 	}
@@ -91,6 +92,9 @@ func PhoneSend(c *gin.Context) {
 		phoneError(c, "PHONE_REG_DISABLED", "当前站点暂停新用户注册。")
 		return
 	}
+	if !requirePhoneCap(c, req.Intent, req.CapToken) {
+		return
+	}
 	dispatchPhone(c, req.Phone, req.Intent, model.AuthSessionIdentity{})
 }
 
@@ -108,6 +112,9 @@ func dispatchPhone(c *gin.Context, phone, intent string, id model.AuthSessionIde
 		model.CancelPhoneChallenge(token)
 		phoneFailure(c, err)
 		return
+	}
+	if intent != "bind" {
+		token = sealPhoneFlow(token, phone, intent)
 	}
 	setAuthNoStore(c)
 	common.ApiSuccess(c, gin.H{"flow_token": token, "expires_in": 300, "retry_after": 60})
@@ -139,6 +146,9 @@ func PhonePassword(c *gin.Context) {
 		phoneError(c, "PHONE_PASSWORD_DISABLED", "密码登录已停用，请使用验证码登录。")
 		return
 	}
+	if !requirePhoneCap(c, "password", req.CapToken) {
+		return
+	}
 	password, err := req.password()
 	if err != nil {
 		phoneFailure(c, err)
@@ -158,7 +168,11 @@ func PhoneLogin(c *gin.Context) {
 	if !ok {
 		return
 	}
-	user, err := model.VerifyPhoneLogin(req.Phone, req.FlowToken, req.Code)
+	flowToken, ok := openPhoneFlow(c, req, "login")
+	if !ok {
+		return
+	}
+	user, err := model.VerifyPhoneLogin(req.Phone, flowToken, req.Code)
 	if err != nil {
 		phoneFailure(c, err)
 		return
@@ -176,12 +190,16 @@ func PhoneRegister(c *gin.Context) {
 		phoneError(c, "PHONE_REG_DISABLED", "当前站点暂停新用户注册。")
 		return
 	}
+	flowToken, ok := openPhoneFlow(c, req, "register")
+	if !ok {
+		return
+	}
 	password, err := req.password()
 	if err != nil || common.ValidateNewAccountPassword(password) != nil {
 		phoneError(c, "PHONE_PASSWORD_LENGTH", "密码长度应为 8 至 128 个字符。")
 		return
 	}
-	user, err := model.RegisterPhoneUser(req.Phone, req.FlowToken, req.Code, password, req.AffCode)
+	user, err := model.RegisterPhoneUser(req.Phone, flowToken, req.Code, password, req.AffCode)
 	if err != nil {
 		if errors.Is(err, model.ErrExternalIdentityAlreadyClaimed) {
 			phoneError(c, "PHONE_USED", "手机号已注册，请直接登录。")
@@ -235,7 +253,7 @@ func PhoneBinding(c *gin.Context) {
 		if !ok {
 			return
 		}
-		if len(req.FlowToken) != 43 {
+		if len(req.FlowToken) != phoneFlowLength {
 			phoneFailure(c, model.ErrPhoneCode)
 			return
 		}

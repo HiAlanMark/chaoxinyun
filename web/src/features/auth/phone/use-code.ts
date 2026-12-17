@@ -45,13 +45,18 @@ export function useCode(
       setCaptchaKey((value) => value + 1)
     }
   }
-  async function send(agreed = false): Promise<boolean> {
+  async function send(agreed = false, capToken = ''): Promise<boolean> {
     if (sendingRef.current || remaining > 0) return false
     if (!phone) {
       setError(t('Enter an 11-digit mainland China mobile number.'))
       return false
     }
-    if (!turnstile.validateTurnstile()) return false
+    if (intent === 'bind') {
+      if (!turnstile.validateTurnstile()) return false
+    } else if (!capToken) {
+      setError(t('Please complete the security check to continue.'))
+      return false
+    }
     sendingRef.current = true
     setSending(true)
     setNotice('')
@@ -60,7 +65,7 @@ export function useCode(
       const res = await sendPhoneCode(
         phone,
         intent,
-        turnstile.turnstileToken,
+        intent === 'bind' ? turnstile.turnstileToken : capToken,
         agreed
       )
       if (!res.success || !res.data?.flow_token) {
@@ -87,7 +92,7 @@ export function useCode(
     } finally {
       sendingRef.current = false
       setSending(false)
-      clearCaptcha()
+      if (intent === 'bind') clearCaptcha()
     }
   }
   return {
