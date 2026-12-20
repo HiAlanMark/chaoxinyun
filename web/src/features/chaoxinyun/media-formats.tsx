@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { Button } from '@/components/ui/button'
 
 import { mediaFormat, mediaParameters } from './formats'
 
@@ -32,6 +33,39 @@ export function MediaLevels({
   )
 }
 
+export function ResolutionPicker({
+  id,
+  resolution,
+  onSelect,
+}: {
+  id: string
+  resolution?: string
+  onSelect: (level: string) => void
+}) {
+  const { t } = useTranslation()
+  const spec = mediaFormat(id)
+  if (!spec) return null
+  return (
+    <div
+      className='cx-spec-select'
+      role='group'
+      aria-label={t('Output resolution')}
+    >
+      {spec.levels.map((level) => (
+        <Button
+          variant='ghost'
+          size='sm'
+          key={level}
+          type='button'
+          aria-pressed={level === (resolution ?? spec.defaultResolution)}
+          onClick={() => onSelect(level)}
+        >
+          {level}
+        </Button>
+      ))}
+    </div>
+  )
+}
 export function MediaSpecs({
   id,
   resolution,
@@ -56,22 +90,11 @@ export function MediaSpecs({
     >
       <div className='cx-spec-head'>
         <h2>{t('Output specifications')}</h2>
-        <div
-          className='cx-spec-select'
-          role='group'
-          aria-label={t('Output resolution')}
-        >
-          {spec.levels.map((level) => (
-            <button
-              type='button'
-              key={level}
-              aria-pressed={level === params.resolution}
-              onClick={() => onSelect(level)}
-            >
-              {level}
-            </button>
-          ))}
-        </div>
+        <ResolutionPicker
+          id={id}
+          resolution={String(params.resolution)}
+          onSelect={onSelect}
+        />
       </div>
       <dl className='cx-spec-grid'>
         <div>
@@ -80,7 +103,7 @@ export function MediaSpecs({
         </div>
         <div>
           <dt>{seconds ? t('Video duration') : t('Image count')}</dt>
-          <dd>{seconds ? `${seconds.join('–')  } s` : `1–${  maxOutputs}`}</dd>
+          <dd>{seconds ? `${seconds.join('–')} s` : `1–${maxOutputs}`}</dd>
         </div>
         <div>
           <dt>{t('Aspect ratios')}</dt>

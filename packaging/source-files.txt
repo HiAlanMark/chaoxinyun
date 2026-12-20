@@ -1169,6 +1169,8 @@
 644 router/cxy_html_cache_test.go
 644 router/cxy_infrastructure.go
 644 router/cxy_infrastructure.json
+644 router/cxy_model_guides.go
+644 router/cxy_model_guides.json
 644 router/cxy_routes.go
 644 router/cxy_routes.json
 644 router/cxy_routes_test.go
@@ -1952,6 +1954,7 @@
 644 web/src/features/chaoxinyun/__tests__/documents.test.tsx
 644 web/src/features/chaoxinyun/__tests__/infrastructure.test.ts
 644 web/src/features/chaoxinyun/__tests__/media-formats.test.tsx
+644 web/src/features/chaoxinyun/__tests__/model-documents.test.tsx
 644 web/src/features/chaoxinyun/business.css
 644 web/src/features/chaoxinyun/business.tsx
 644 web/src/features/chaoxinyun/catalog.test.ts
@@ -1972,6 +1975,9 @@
 644 web/src/features/chaoxinyun/market.tsx
 644 web/src/features/chaoxinyun/media-formats.css
 644 web/src/features/chaoxinyun/media-formats.tsx
+644 web/src/features/chaoxinyun/model-document.css
+644 web/src/features/chaoxinyun/model-document.tsx
+644 web/src/features/chaoxinyun/model-guides.ts
 644 web/src/features/chaoxinyun/navigation.tsx
 644 web/src/features/chaoxinyun/page-header.css
 644 web/src/features/chaoxinyun/page-header.tsx
@@ -3051,6 +3057,7 @@
 644 web/src/routes/cdn.tsx
 644 web/src/routes/guide.tsx
 644 web/src/routes/guide_.$topic.tsx
+644 web/src/routes/guide_.models.$modelId.tsx
 644 web/src/routes/index.tsx
 644 web/src/routes/market.tsx
 644 web/src/routes/oauth/$provider.tsx

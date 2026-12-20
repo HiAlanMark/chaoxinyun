@@ -1,0 +1,423 @@
+import { ArrowRight, ChevronRight, Layers3 } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { CopyButton } from '@/components/copy-button'
+import { Button } from '@/components/ui/button'
+import { ComboboxInput } from '@/components/ui/combobox-input'
+import { useAPIOrigin } from '@/hooks/use-api-origin'
+import { getLobeIcon } from '@/lib/lobe-icon'
+import { modelGuideURL, modelPricingURL } from '@/lib/site-pages'
+
+import type { SdkName } from './examples'
+import { mediaFormat } from './formats'
+import { ExampleHeader } from './guide'
+import type { Inventory } from './index'
+import { ResolutionPicker } from './media-formats'
+import {
+  publishedModels,
+  modelAPIs,
+  modelExample,
+  modelFlow,
+  modelPath,
+  referenceURL,
+  selectionURL,
+  type GuideModel,
+  type ModelAPI,
+} from './model-guides'
+import { Syntax } from './syntax'
+
+import './model-document.css'
+
+export function DirectoryStatus({
+  inventory,
+  id,
+}: {
+  inventory: Inventory
+  id?: string
+}) {
+  const redirect = encodeURIComponent(id ? modelGuideURL(id) : '/guide/models')
+  if (!inventory.enabled) {
+    return (
+      <p>
+        本站未公开模型列表。请使用项目密钥
+        <a href='/guide/list-models'>查询可用模型</a>。
+      </p>
+    )
+  }
+  if (inventory.blocked) {
+    return (
+      <p>
+        请先<a href={`/sign-in?redirect=${redirect}`}>登录</a>
+        查看当前分组的模型。
+      </p>
+    )
+  }
+  if (inventory.loading) return <p role='status'>正在获取模型信息…</p>
+  if (inventory.error) {
+    return (
+      <p role='alert'>
+        模型信息获取失败。
+        <Button type='button' variant='link' onClick={inventory.retry}>
+          重新加载
+        </Button>
+      </p>
+    )
+  }
+  return (
+    <p role='status'>
+      当前分组未提供此模型。<a href='/guide/models'>查看其他模型</a>
+      或使用项目密钥<a href='/guide/list-models'>查询可用模型</a>。
+    </p>
+  )
+}
+
+export function ModelDocument({
+  id,
+  inventory,
+  fragment,
+}: {
+  id: string
+  inventory: Inventory
+  fragment: string
+}) {
+  const models = publishedModels(inventory)
+  const current = models.find((entry) => entry.id === id)
+  if (!current) return <DirectoryStatus id={id} inventory={inventory} />
+  return (
+    <ModelReference
+      key={id}
+      current={current}
+      models={models}
+      apis={modelAPIs(current, inventory.endpointMap)}
+      fragment={fragment}
+    />
+  )
+}
+
+function ModelReference({
+  current,
+  models,
+  apis,
+  fragment,
+}: {
+  current: GuideModel
+  models: GuideModel[]
+  apis: ModelAPI[]
+  fragment: string
+}) {
+  const { id } = current
+  const { t } = useTranslation()
+  const spec = mediaFormat(id)
+  const origin = useAPIOrigin()
+  const [sdk, setSdk] = useState<SdkName>('cURL')
+  const [selection, setSelection] = useState(
+    () => new URLSearchParams(window.location.search)
+  )
+  const api = apis.find((item) => item.slug === selection.get('api')) ?? apis[0]
+  const media =
+    api && ['responses', 'videos', 'images', 'image-edits'].includes(api.slug)
+      ? spec
+      : undefined
+  const level =
+    media?.levels.find((l) => l === selection.get('resolution')) ??
+    media?.defaultResolution
+  function selectedURL(operation?: ModelAPI, resolution?: string) {
+    const url = new URL(
+      selectionURL(current, apis, operation, resolution),
+      window.location.origin
+    )
+    url.hash = fragment
+    return url
+  }
+  function choose(operation: ModelAPI, resolution?: string) {
+    const url = selectedURL(operation, resolution)
+    window.history.replaceState(window.history.state, '', url)
+    setSelection(url.searchParams)
+  }
+  const share = selectedURL(api, level)
+  const pricing = modelPricingURL(id, level)
+  const subtitle = [current.brand, current.active.tags].filter(Boolean)
+  return (
+    <>
+      <div className='cx-doc-trail'>
+        <a href='/guide'>文档</a>
+        <ChevronRight size={13} />
+        <a href='/guide/models'>按模型查 API</a>
+        <CopyButton
+          value={share.href}
+          tooltip='复制页面链接'
+          className='cx-doc-link'
+          iconClassName='size-3.5'
+        >
+          复制链接
+        </CopyButton>
+      </div>
+      <div className='cx-model-doc-intro'>
+        <div className='cx-mg-icon'>
+          {getLobeIcon(current.logo, 32) || <Layers3 size={26} />}
+        </div>
+        <div>
+          <h1>{id}</h1>
+          <div className='cx-mg-provider'>
+            {subtitle.map((text) => (
+              <span key={text}>{text}</span>
+            ))}
+            <CopyButton
+              value={id}
+              tooltip='复制模型 ID'
+              size='sm'
+              className='cx-copy'
+              iconClassName='size-3.5'
+            >
+              复制模型 ID
+            </CopyButton>
+            <a href={pricing}>
+              详情与定价
+              <ArrowRight size={14} />
+            </a>
+          </div>
+        </div>
+        {models.length > 1 && (
+          <ComboboxInput
+            aria-label={t('Select model')}
+            placeholder={t('Select model')}
+            emptyText={t('No matching models.')}
+            className='cx-mg-switch'
+            popupClassName='cx-mg-switch-options'
+            options={models.map((m) => ({
+              value: m.id,
+              label: m.id,
+              description: m.brand,
+            }))}
+            onValueChange={(value) => {
+              if (value !== id && models.some((m) => m.id === value)) {
+                window.location.assign(modelGuideURL(value))
+              }
+            }}
+          />
+        )}
+      </div>
+      {api ? (
+        <Instructions
+          current={current}
+          apis={apis}
+          api={api}
+          level={level}
+          choose={choose}
+          origin={origin}
+          sdk={sdk}
+          setSdk={setSdk}
+        />
+      ) : (
+        <p>
+          该型号暂未匹配到公开接口文档。请使用项目密钥
+          <a href='/guide/list-models'>查询可用模型</a>，核对接口类型后再接入。
+        </p>
+      )}
+    </>
+  )
+}
+
+type RequestOptions = {
+  current: GuideModel
+  apis: ModelAPI[]
+  api: ModelAPI
+  level?: string
+  choose: (api: ModelAPI, level?: string) => void
+  origin: string
+  sdk: SdkName
+  setSdk: (lang: SdkName) => void
+}
+
+function Instructions({
+  current,
+  apis,
+  api,
+  level,
+  choose,
+  origin,
+  sdk,
+  setSdk,
+}: RequestOptions) {
+  const { id } = current
+  const spec = level ? mediaFormat(id) : undefined
+  const { summary, params, links } = modelFlow(current, api, level)
+  const code = modelExample(sdk, origin, current, api, level)
+  const path = modelPath(api, id)
+  const formats =
+    id.toLowerCase() === 'happywan-prime' && level === '4K'
+      ? ['MP4']
+      : spec?.formats
+  const chapter = referenceURL(id, api, level)
+  const requestLink = `${chapter}#request`
+  return (
+    <>
+      <section className='cx-mg-call' id='endpoints'>
+        <h2>可用接口</h2>
+        {apis.length > 1 && (
+          <div className='cx-mg-operations' role='group' aria-label='选择接口'>
+            {apis.map((option) => (
+              <Button
+                key={option.slug}
+                type='button'
+                variant='ghost'
+                aria-pressed={api === option}
+                onClick={() => choose(option, level)}
+              >
+                <span>{option.title}</span>
+                <code>{option.path}</code>
+              </Button>
+            ))}
+          </div>
+        )}
+        <div className='cx-doc-endpoint' aria-live='polite'>
+          <span data-method={api.method}>{api.method}</span>
+          <code>{origin + path}</code>
+          {origin ? (
+            <CopyButton
+              className='cx-copy'
+              tooltip='复制完整接口地址'
+              value={origin + path}
+              iconClassName='size-4'
+            />
+          ) : (
+            <small>尚未配置 HTTPS 地址</small>
+          )}
+        </div>
+        {spec && (
+          <div className='cx-mg-presets'>
+            <ResolutionPicker
+              id={id}
+              resolution={level}
+              onSelect={(selected) => choose(api, selected)}
+            />
+            <span>
+              {formats?.join(' / ')} ·{' '}
+              {spec.seconds
+                ? `${spec.seconds.join('–')} 秒`
+                : `1–${spec.maxOutputs} 张`}
+            </span>
+          </div>
+        )}
+        <div className='cx-doc-links'>
+          <a href={chapter}>
+            {api.title}文档
+            <ArrowRight size={14} />
+          </a>
+          <a href={`${chapter}#fields`}>请求参数</a>
+          <a href={`${chapter}#response`}>响应字段</a>
+          <a href='/guide/authentication'>鉴权配置</a>
+        </div>
+      </section>
+      <section id='request'>
+        <h2>调用示例</h2>
+        {code ? (
+          <>
+            <p>
+              先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
+              <a href={modelPricingURL(id, level)}>当前模型价格</a>
+              计费。
+            </p>
+            <div className='cx-doc-code cx-mg-code'>
+              <ExampleHeader
+                sdk={sdk}
+                setSdk={setSdk}
+                code={code}
+                origin={origin}
+                copyLabel='复制代码'
+              />
+              <Syntax code={code} />
+            </div>
+            {sdk === 'Python' && (
+              <p>
+                使用前安装依赖 <code>python -m pip install requests</code>。
+              </p>
+            )}
+            {sdk === 'Node.js' && (
+              <p>
+                将代码保存为 <code>request.mjs</code>，在支持 fetch 的 Node.js
+                环境中运行。
+              </p>
+            )}
+            {api.slug === 'image-edits' && (
+              <p>请将 image 替换为自己的 HTTPS 图片地址。</p>
+            )}
+          </>
+        ) : (
+          <p>
+            <a href={requestLink}>查看{api.title}请求示例</a>
+            ，将型号替换为本页完整模型 ID。
+          </p>
+        )}
+      </section>
+      <section id='parameters'>
+        <h2>常用参数</h2>
+        {params.length > 0 && (
+          <div
+            className='cx-doc-scroll cx-mg-fields'
+            role='region'
+            aria-label='常用参数'
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  {['字段', '类型', '必填', '本模型的用法'].map((h) => (
+                    <th key={h} scope='col'>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {params.map(([key, type, required, detail]) => (
+                  <tr key={key}>
+                    <td data-label='字段'>
+                      <a href={`${chapter}#fields-${key}`}>{key}</a>
+                    </td>
+                    <td data-label='类型'>{type}</td>
+                    <td data-label='必填'>{required}</td>
+                    <td data-label='本模型的用法'>{detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className='cx-doc-links'>
+          <a href={`${chapter}#fields`}>
+            查看全部字段与取值
+            <ArrowRight size={14} />
+          </a>
+        </div>
+      </section>
+      <section id='results'>
+        <h2>获取结果</h2>
+        <p>{summary}</p>
+        <div className='cx-doc-apis'>
+          {links.map((link) => (
+            <a
+              key={link.slug + link.fragment}
+              href={`${referenceURL(id, api, level, link.slug)}${link.fragment ? `#${link.fragment}` : ''}`}
+            >
+              {link.path && link.slug !== api.slug && (
+                <>
+                  <span data-method={link.method}>{link.method}</span>
+                  <code>{link.path}</code>
+                </>
+              )}
+              <strong>{link.title}</strong>
+              <ChevronRight size={15} />
+            </a>
+          ))}
+        </div>
+        <div className='cx-doc-links'>
+          <a href={`${chapter}#troubleshoot`}>常见错误</a>
+          <a href='/guide/limits'>限流与重试</a>
+          <a href='/guide/list-models'>核对密钥权限</a>
+        </div>
+      </section>
+    </>
+  )
+}

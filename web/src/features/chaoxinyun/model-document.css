@@ -1,0 +1,294 @@
+.cx-page-guide .cx-doc-search input[data-cxy-field='input'] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: 100%;
+  border-radius: 0;
+}
+.cx-mg-row-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 14px;
+  line-height: 1.75;
+}
+.cx-doc-article .cx-doc-row .cx-mg-row-info a {
+  font-size: 13px;
+}
+.cx-mg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+.cx-mg-filters button {
+  padding-inline: 12px;
+  border-radius: 7px;
+  color: var(--cx-night-sub, #475e7f);
+  font-weight: 500;
+}
+.cx-mg-filters button:hover,
+.cx-mg-filters button[aria-pressed='true'] {
+  color: var(--cx-night-link, #1259dd);
+  background: var(--cx-night-tint, #edf4ff);
+}
+.cx-mg-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  margin: 12px 0 16px;
+  padding: 11px 14px;
+  font-size: 14px;
+  border-radius: 8px;
+  background: var(--cx-night-tint, #f2f6ff);
+  color: var(--cx-night-sub, #475e7f);
+}
+.cx-mg-context a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 560;
+  color: var(--cx-night-link, #135bea);
+}
+.cx-mg-article {
+  --cost-line: var(--rule);
+  --cx-action: var(--cx-night-link, #125bed);
+  --cx-highlight: var(--cx-night-tint, #edf4ff);
+}
+.cx-mg-article :is(.cx-doc-trail, .cx-mg-provider) a:hover,
+.cx-doc-article .cx-doc-row a:hover,
+.cx-root a.cx-card-guide:hover {
+  color: var(--cx-night-link, #125bed);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cx-model-doc-intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(136px, 22%);
+  gap: 12px;
+  align-items: center;
+  padding-block: 21px 19px;
+  border-bottom: 1px solid var(--rule);
+}
+.cx-mg-icon {
+  display: grid;
+  place-content: center;
+  color: var(--cx-night-link, #145aec);
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--cx-night-pane, #f8faff);
+}
+.cx-doc-article .cx-model-doc-intro h1 {
+  margin: 0 0 4px;
+  font-size: clamp(22px, 2vw, 28px);
+  overflow-wrap: anywhere;
+}
+.cx-mg-provider,
+.cx-mg-provider a,
+.cx-mg-presets,
+.cx-mg-actions,
+.cx-mg-provider .cx-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cx-night-muted, #62728d);
+}
+.cx-mg-provider .cx-copy,
+.cx-mg-provider a {
+  gap: 5px;
+  width: auto;
+  padding: 0;
+  height: 24px;
+  color: var(--cx-night-link, #1259dd);
+}
+.cx-mg-switch {
+  min-width: 0;
+  background: var(--cx-night-paper, #fff);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.cx-mg-switch-options {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.cx-doc-article .cx-mg-call {
+  margin-top: 22px;
+}
+.cx-mg-operations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cx-mg-operations button {
+  display: grid;
+  gap: 3px;
+  height: auto;
+  align-content: center;
+  justify-content: stretch;
+  text-align: left;
+  padding: 12px 13px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  color: var(--cx-night-sub, #385070);
+  white-space: normal;
+  line-height: 1.5;
+}
+.cx-mg-operations button[aria-pressed='true'],
+.cx-mg-operations button:hover {
+  background: var(--cx-highlight);
+  color: var(--cx-action);
+  border-color: var(--cx-action);
+}
+.cx-mg-operations button span {
+  font-size: 15px;
+  font-weight: 600;
+}
+.cx-mg-operations button code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cx-mg-article .cx-doc-endpoint {
+  margin: 0;
+}
+.cx-mg-presets {
+  margin-top: 16px;
+  justify-content: space-between;
+}
+.cx-mg-article .cx-spec-select button {
+  height: 32px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.cx-mg-article .cx-doc-endpoint code,
+.cx-mg-article .cx-doc-apis code {
+  overflow-wrap: anywhere;
+}
+.cx-mg-article .cx-doc-apis a {
+  justify-content: space-between;
+}
+.cx-doc-article .cx-mg-fields td:first-child {
+  min-width: 106px;
+}
+.cx-mg-fields td:nth-child(2) {
+  font:
+    13px/1.6 Consolas,
+    monospace;
+}
+.cx-mg-fields td:nth-child(3) {
+  white-space: nowrap;
+}
+.cx-doc-article .cx-mg-code {
+  margin-top: 14px;
+}
+.cx-page-guide .cx-mg-code .cx-code-head {
+  height: auto;
+  min-height: 45px;
+}
+.cx-doc-article .cx-doc-row .cx-doc-id {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cx-night-ink, #122847);
+  overflow-wrap: anywhere;
+}
+.cx-mg-count {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--cx-night-muted, #64748e);
+  font-variant-numeric: tabular-nums;
+}
+.cx-mg-actions {
+  flex-shrink: 0;
+  gap: 6px 15px;
+}
+.cx-doc-article .cx-mg-actions a:last-child {
+  color: var(--cx-night-muted, #586882);
+}
+.cx-page-guide .cx-doc-article .cx-doc-models {
+  max-height: none;
+  overflow: visible;
+}
+.cx-doc-side .cx-doc-result {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1180px) {
+  .cx-doc-bar nav a svg {
+    display: none;
+  }
+}
+@media (max-width: 1024px) {
+  .cx-model-doc-intro {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cx-model-doc-intro > :nth-child(3) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 666px) {
+  .cx-mg-code .cx-code-head small {
+    display: none;
+  }
+  .cx-mg-article .cx-doc-endpoint small {
+    flex-shrink: 0;
+    max-width: 38%;
+  }
+  .cx-mg-article .cx-mg-operations:has(> :nth-child(3)) {
+    grid-template-columns: 1fr;
+  }
+  .cx-doc-article .cx-doc-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px 10px;
+    padding: 15px 0;
+  }
+  .cx-doc-row .cx-mg-actions {
+    grid-column: 2;
+  }
+  .cx-page-guide .cx-mg-code .cx-code-head {
+    padding: 0 9px;
+    gap: 4px;
+  }
+  .cx-mg-code .cx-languages {
+    gap: 14px;
+  }
+  .cx-mg-code .cx-languages button {
+    font-size: 12px;
+  }
+  .cx-mg-operations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cx-mg-operations button {
+    padding: 9px;
+  }
+  .cx-mg-operations button span {
+    font-size: 14px;
+  }
+  .cx-mg-operations button code {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .cx-mg-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .cx-mg-provider {
+    gap: 4px 9px;
+  }
+  .cx-mg-article .cx-doc-apis a:not(:has(code)) {
+    display: flex;
+  }
+  .cx-mg-article .cx-spec-select button {
+    padding-inline: 8px;
+  }
+  .cx-mg-article .cx-doc-links {
+    gap: 7px 14px;
+  }
+}

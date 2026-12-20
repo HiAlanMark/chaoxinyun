@@ -64,7 +64,7 @@ function DocumentHead() {
     const canIndex =
       !status?.self_use_mode_enabled &&
       status?.setup !== false &&
-      (!path.startsWith('/pricing') ||
+      (!(path.startsWith('/pricing') || path.startsWith('/guide/models/')) ||
         (pricing.enabled && !pricing.requireAuth))
     const update = async () => {
       const chapter = path.startsWith('/guide/')

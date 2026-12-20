@@ -436,11 +436,27 @@
     ]
   },
   {
-    "group": "入门指南",
+    "group": "模型文档",
     "slug": "models",
-    "title": "模型列表与能力",
-    "summary": "先看接口类型与任务是否匹配，再到实时列表复制模型 ID。模型库、项目密钥和具体可选参数各有自己的可用范围。",
+    "title": "按模型查 API",
+    "summary": "输入模型 ID、厂商、接口路径或分辨率，选择型号后查看对应的请求参数、代码示例和结果获取方式。",
     "sections": [
+      {
+        "id": "live",
+        "title": "选择模型",
+        "body": "实际调用权限以项目密钥查询的模型列表为准。",
+        "kind": "models",
+        "links": [
+          [
+            "项目模型列表",
+            "/guide/list-models"
+          ],
+          [
+            "模型库",
+            "/market"
+          ]
+        ]
+      },
       {
         "id": "choose",
         "title": "按目标选择接口",
@@ -527,6 +543,11 @@
             "生成图片。参考图编辑还需核对该型号是否支持 edits。"
           ],
           [
+            "image-edit",
+            "POST /v1/images/edits",
+            "编辑已有图片。请同时提供 image 原图和 prompt 编辑要求。"
+          ],
+          [
             "openai-video",
             "POST /v1/videos",
             "异步视频，收到 task_ 编号后再查状态。"
@@ -548,22 +569,6 @@
           [
             "创建视频",
             "/guide/videos"
-          ]
-        ]
-      },
-      {
-        "id": "live",
-        "title": "已接入模型与定价",
-        "body": "这里列出网站可见的型号。复制完整 ID，不要使用显示简称。实际调用范围以同一项目密钥查询的结果为准。",
-        "kind": "models",
-        "links": [
-          [
-            "项目模型列表",
-            "/guide/list-models"
-          ],
-          [
-            "模型库",
-            "/market"
           ]
         ]
       },
@@ -1222,6 +1227,11 @@
             "生成图片。参考图编辑还需核对该型号是否支持 edits。"
           ],
           [
+            "image-edit",
+            "POST /v1/images/edits",
+            "编辑已有图片。请同时提供 image 原图和 prompt 编辑要求。"
+          ],
+          [
             "openai-video",
             "POST /v1/videos",
             "异步视频，收到 task_ 编号后再查状态。"
@@ -1568,7 +1578,7 @@
         "id": "result",
         "title": "列表响应示例",
         "body": "示例只列出一项，实际项目可见的 ID 和接口类型由当前配置决定。",
-        "code": "{\n  \"success\": true,\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"qwen-image-3.0\",\n      \"object\": \"model\",\n      \"created\": 1626777600,\n      \"owned_by\": \"custom\",\n      \"supported_endpoint_types\": [\n        \"image-generation\",\n        \"openai-response\"\n      ]\n    }\n  ]\n}",
+        "code": "{\n  \"success\": true,\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"qwen-image-3.0\",\n      \"object\": \"model\",\n      \"created\": 1626777600,\n      \"owned_by\": \"custom\",\n      \"supported_endpoint_types\": [\n        \"image-generation\",\n        \"image-edit\",\n        \"openai-response\"\n      ]\n    }\n  ]\n}",
         "language": "JSON"
       },
       {
@@ -1657,6 +1667,11 @@
             "image-generation",
             "POST /v1/images/generations",
             "生成图片。参考图编辑还需核对该型号是否支持 edits。"
+          ],
+          [
+            "image-edit",
+            "POST /v1/images/edits",
+            "编辑已有图片。请同时提供 image 原图和 prompt 编辑要求。"
           ],
           [
             "openai-video",

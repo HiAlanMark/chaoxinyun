@@ -164,7 +164,7 @@ func getPricingEndpointTypesForAbility(ability AbilityWithChannel, routes pricin
 		return endpoints
 	}
 	for _, endpoint := range []constant.EndpointType{
-		constant.EndpointTypeImageGeneration, constant.EndpointTypeOpenAIVideo, constant.EndpointTypeOpenAIResponse,
+		constant.EndpointTypeImageGeneration, constant.EndpointTypeImageEdit, constant.EndpointTypeOpenAIVideo, constant.EndpointTypeOpenAIResponse,
 	} {
 		info, exists := common.GetDefaultEndpointInfo(endpoint)
 		if !exists || slices.Contains(endpoints, endpoint) {

@@ -29,6 +29,7 @@ const modelDetailsSearchSchema = z.object({
   vendor: z.string().optional(),
   quotaType: z.string().optional(),
   endpointType: z.string().optional(),
+  resolution: z.string().max(12).optional().catch(undefined),
   tag: z.string().optional(),
   tokenUnit: z.enum(['M', 'K']).optional(),
   view: z.enum(['card', 'table']).optional().catch(undefined),

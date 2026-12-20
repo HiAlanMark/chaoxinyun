@@ -133,7 +133,8 @@ func publicSiteFor(path string) publicSite {
 	}
 	common.OptionMapRWMutex.RUnlock()
 	site.Pricing = site.Enabled && middleware.HeaderNavIsPublic("pricing")
-	if site.Pricing && (path == "/" || path == "/pricing" || strings.HasPrefix(path, "/pricing/") || path == "/sitemap.xml" || path == "/market" || path == "/guide/models") {
+	modelGuide := strings.HasPrefix(path, modelGuidePrefix)
+	if site.Pricing && (path == "/" || path == "/pricing" || strings.HasPrefix(path, "/pricing/") || path == "/sitemap.xml" || path == "/market" || path == "/guide/models" || modelGuide) {
 		public := controller.PublicPricing()
 		for _, m := range public {
 			name := m.ModelName
@@ -143,7 +144,9 @@ func publicSiteFor(path string) publicSite {
 		}
 		slices.Sort(site.Models)
 		site.Models = slices.Compact(site.Models)
-		if path == "/market" || path == "/pricing" || strings.HasPrefix(path, "/pricing/") {
+		if modelGuide {
+			site.Catalog = modelGuideListing(public, strings.TrimPrefix(path, modelGuidePrefix))
+		} else if path == "/market" || path == "/pricing" || strings.HasPrefix(path, "/pricing/") {
 			site.Catalog = publicListings(public, path, site.Models[:min(len(site.Models), 120)])
 		}
 	}
@@ -161,6 +164,14 @@ func (s publicSite) page(path string) (publicPage, bool) {
 		p.Kind = "home"
 	case path == "/about" || path == "/servers" || path == "/cdn" || path == "/market":
 		p.Kind = path[1:]
+	case strings.HasPrefix(path, modelGuidePrefix) && s.Pricing:
+		p.Model = strings.TrimPrefix(path, modelGuidePrefix)
+		if _, ok := slices.BinarySearch(s.Models, p.Model); !ok || !publicPricingID(p.Model) || p.Model == ":model" {
+			return p, false
+		}
+		path = modelGuidePrefix + url.PathEscape(p.Model)
+		p.Chapter = modelGuideChapter(p.Model, s.Catalog[p.Model])
+		p.Kind = "guide"
 	case path == "/guide" || strings.HasPrefix(path, "/guide/"):
 		p.Chapter = findChapter(path)
 		if p.Chapter == nil {
@@ -246,10 +257,13 @@ func (s publicSite) sitemap() []byte {
 		if s.Pricing {
 			add("/pricing")
 			for i, name := range s.Models {
-				if i >= 50000-6-len(guideArticles) || doc.Len() > 48<<20 {
+				if 2*i+2 > 50000-6-len(guideArticles) || doc.Len() > 48<<20 {
 					break
 				}
 				add("/pricing/" + url.PathEscape(name))
+				if publicPricingID(name) && name != ":model" {
+					add(modelGuidePrefix + url.PathEscape(name))
+				}
 			}
 		}
 	}

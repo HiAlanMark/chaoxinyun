@@ -123,7 +123,7 @@ JSON</code></pre></div>
    <div class="cx-card-top"><div class="cx-card-info"><h3><a href="/pricing/{{pathID .}}">{{if eq . "qwen3-0.6b-local"}}Qwen3-0.6B{{else}}{{.}}{{end}}</a></h3><span>{{if $m.Vendor}}{{$m.Vendor}} · {{end}}已接入</span></div></div>
    <p class="cx-description">{{if $m.Summary}}{{$m.Summary}}{{else if $m.Endpoints}}支持的接口协议为 {{$m.Endpoints}}。{{else}}查看此模型支持的接口与计费方式。{{end}}</p>
    {{with modelFormat .}}<p>{{.}}</p>{{end}}
-   <code class="cx-initial-id">{{.}}</code></article>{{end}}</div>{{end}}
+   <code class="cx-initial-id">{{.}}</code> <a class="cx-card-guide" href="/guide/models/{{pathID .}}">接口文档</a></article>{{end}}</div>{{end}}
   <p class="cx-initial-text">仅展示已接入模型，按厂商与类别筛选。<a href="/guide/models">模型与分组说明</a></p>
 </section>
 {{- end}}
@@ -144,7 +144,7 @@ JSON</code></pre></div>
  <div class="cx-model-intro"><div>
  <h1 class="cx-initial-heading">{{.Model}}</h1>
  {{with index .Catalog .Model}}<small>{{.Vendor}}{{if .Endpoints}} · {{.Endpoints}}{{end}}</small>{{end}}
- </div><div class="cx-page-actions"><a href="/keys">创建 API 密钥</a><a href="/guide/api">接口文档 →</a></div></div>
+ </div><div class="cx-page-actions"><a href="/keys">创建 API 密钥</a><a href="/guide/models/{{pathID .Model}}">接口文档 →</a></div></div>
  {{with index .Catalog .Model}}{{if .Summary}}<p>{{.Summary}}</p>{{end}}{{end}}
  {{with modelFormat .Model}}<p>输出规格　{{.}}</p>{{end}}
 </div></header>
@@ -159,7 +159,7 @@ JSON</code></pre></div>
 <div class="cx-doc-width cx-doc-grid">
  <div class="cx-doc-bar"><div class="cx-doc-width">
   <a href="/guide" class="cx-doc-name">开发文档</a>
-  <nav aria-label="文档分类"><a href="/guide">入门指南</a><a href="/guide/streaming">开发指南</a><a href="/guide/api">API 参考</a><a href="/guide/faq">运维与帮助</a></nav>
+  <nav aria-label="文档分类"><a href="/guide">入门指南</a><a href="/guide/models">模型文档</a><a href="/guide/streaming">开发指南</a><a href="/guide/api">API 参考</a><a href="/guide/faq">运维与帮助</a></nav>
   <a class="cx-doc-spec" href="/cxy/openapi.json" download="chaoxinyun-openapi.json">OpenAPI</a>
  </div></div>
  <div class="cx-doc-side"><nav aria-label="文档目录">
@@ -181,13 +181,13 @@ JSON</code></pre></div>
    {{if .Body}}<p>{{.Body}}</p>{{end}}
    {{if eq .Kind "start"}}<div class="cx-doc-shortcuts">
      <a href="/guide/quickstart"><span><strong>快速开始</strong><small>创建密钥，发送第一次请求</small></span></a>
-     <a href="/guide/models"><span><strong>模型与能力</strong><small>查找模型 ID 和接口类型</small></span></a>
+     <a href="/guide/models"><span><strong>按模型查 API</strong><small>选择型号，查看接口与调用示例</small></span></a>
      <a href="/guide/api"><span><strong>API 参考</strong><small>查阅参数、示例与响应结构</small></span></a>
      <a href="/guide/billing"><span><strong>定价与用量</strong><small>估算费用，核对使用记录</small></span></a>
    </div>{{end}}
    {{if eq .Kind "base"}}<div class="cx-endpoint"><span>Base URL</span><code>{{$.APIOrigin}}/v1</code></div>{{end}}
    {{if eq .Kind "example"}}{{template "sample" $}}{{end}}
-   {{if eq .Kind "models"}}<div class="cx-doc-models">{{range $.Models}}<div class="cx-doc-row"><div><strong>{{.}}</strong></div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>用项目密钥<a href="/guide/list-models">查询可用模型</a>。</p>{{end}}</div>{{end}}
+   {{if eq .Kind "models"}}<div class="cx-doc-models">{{range $.Models}}<div class="cx-doc-row"><div><strong><a href="/guide/models/{{pathID .}}">{{.}}</a></strong>{{with modelFormat .}}<span>{{.}}</span>{{end}}</div><a href="/guide/models/{{pathID .}}">接口文档 →</a><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>用项目密钥<a href="/guide/list-models">查询可用模型</a>。</p>{{end}}</div>{{end}}
    {{if or (eq .Kind "apis") (eq .Kind "conditional-apis")}}{{$conditional := eq .Kind "conditional-apis"}}<div class="cx-doc-apis">{{$apiGroup := ""}}{{range $.Chapters}}{{if and .Method (eq .Conditional $conditional)}}{{if ne $apiGroup .Group}}<h3>{{.Group}}</h3>{{$apiGroup = .Group}}{{end}}<a href="{{.URL}}"><span data-method="{{.Method}}">{{.Method}}</span><code>{{.Path}}</code><strong>{{.Title}}</strong></a>{{end}}{{end}}</div>{{end}}
    {{if eq .Kind "download"}}<a class="cx-doc-download" href="/cxy/openapi.json" download="chaoxinyun-openapi.json">下载 OpenAPI JSON</a>{{end}}
    {{if eq .Kind "download"}}<div class="cx-source-info"><span>Frontend design and development by <a href="https://github.com/QuantumNous/new-api" target="_blank" rel="noopener noreferrer">New API</a> contributors. · <a href="/cxy/source.zip" download>站点源码</a> · <a href="/cxy/license.txt">AGPL-3.0</a></span></div>{{end}}

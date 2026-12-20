@@ -26,6 +26,7 @@ import {
 } from '@/features/pricing/lib/estimate'
 import { UsageQuote } from '@/features/pricing/usage-quote'
 import { getLobeIcon } from '@/lib/lobe-icon'
+import { modelGuideURL, modelPricingURL } from '@/lib/site-pages'
 
 import { filterCatalog, groupByProvider, type CatalogEntry } from './catalog'
 import { levels, mediaFormat } from './formats'
@@ -81,14 +82,16 @@ function EntryCard({
   entry,
   prices,
   group,
+  resolution,
 }: {
   group: string
+  resolution?: string
   entry: CatalogEntry
   prices: boolean
 }) {
   const { t } = useTranslation()
   const logo = entry.logo && getLobeIcon(entry.logo, 36)
-  const link = `/pricing/${encodeURIComponent(entry.id || '')}`
+  const link = modelPricingURL(entry.id || '', resolution)
   let summary = entry.active?.description || ''
   if (!summary && entry.hint) summary = t(entry.hint)
   if (!summary) summary = t('View supported endpoints and pricing.')
@@ -123,12 +126,14 @@ function EntryCard({
         <MediaLevels id={entry.id} showDuration />
       </div>
       <div className='cx-card-bottom'>
-        <span
-          className='cx-label'
-          title={entry.active?.supported_endpoint_types?.join(' · ')}
-        >
-          {entry.active?.supported_endpoint_types?.[0] || kinds[entry.kind]}
-        </span>
+        {entry.id && (
+          <a
+            className='cx-label cx-card-guide'
+            href={modelGuideURL(entry.id, { resolution })}
+          >
+            {t('API reference')}
+          </a>
+        )}
         {entry.id && (
           <CopyButton
             className='cx-copy-id'
@@ -329,6 +334,7 @@ export function Market({
           {models.map((entry) => (
             <EntryCard
               group={pricingGroup}
+              resolution={resolution}
               key={entry.id}
               entry={entry}
               prices={prices}

@@ -999,3 +999,11 @@
 .cx-root.cx-footer-only {
   min-height: 0;
 }
+.cx-languages button {
+  height: auto;
+  border-radius: 0;
+}
+.cx-languages button:hover {
+  background: transparent;
+  color: white;
+}

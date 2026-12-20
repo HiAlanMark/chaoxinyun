@@ -30,7 +30,7 @@ import {
   Sparkles,
   Timer,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -108,12 +108,25 @@ import type {
 } from '../types'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
-import { ModelDetailsApi } from './model-details-api'
+import type { ModelApiProps } from './model-details-api'
 import { ModelDetailsPerformance } from './model-details-performance'
 
 // ----------------------------------------------------------------------------
 // Local UI helpers
 // ----------------------------------------------------------------------------
+
+// Keep the handbook and code highlighter out of the initial pricing view.
+const LazyModelDetailsApi = lazy(async () => ({
+  default: (await import('./model-details-api')).ModelDetailsApi,
+}))
+
+export function PricingApiTab(props: ModelApiProps) {
+  return (
+    <Suspense fallback={<Skeleton className='h-52 w-full' />}>
+      <LazyModelDetailsApi {...props} />
+    </Suspense>
+  )
+}
 
 function SectionTitle(props: { children: React.ReactNode }) {
   return (
@@ -1636,10 +1649,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
         </TabsContent>
 
         <TabsContent value='api' className='outline-none'>
-          <ModelDetailsApi
-            model={props.model}
-            endpointMap={props.endpointMap}
-          />
+          <PricingApiTab model={props.model} endpointMap={props.endpointMap} />
         </TabsContent>
       </Tabs>
     </div>

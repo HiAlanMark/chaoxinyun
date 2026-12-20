@@ -19,13 +19,16 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 import { toIntlLocale } from '@/i18n/languages'
 import { getLobeIcon } from '@/lib/lobe-icon'
+import { guideModelID } from '@/lib/site-pages'
 
 import { mediaFormat } from './formats'
 import { Example, Endpoint } from './guide'
@@ -41,6 +44,15 @@ import {
   searchHandbook,
 } from './handbook'
 import { Portal, type Inventory } from './index'
+import { DirectoryStatus, ModelDocument } from './model-document'
+import {
+  guideModels,
+  modelDestinations,
+  modelChapter,
+  publishedModels,
+  modelAPIs,
+  articleContext,
+} from './model-guides'
 import { OpenSourceNotice } from './navigation'
 import { Syntax } from './syntax'
 
@@ -54,8 +66,8 @@ const shortcuts = [
   {
     icon: Layers3,
     href: '/guide/models',
-    title: '模型与能力',
-    body: '查找模型 ID 和接口类型',
+    title: '按模型查 API',
+    body: '选择型号，查看接口与调用示例',
   },
   {
     icon: Code2,
@@ -72,25 +84,42 @@ const shortcuts = [
 ]
 const sections = [
   { title: '入门指南', url: '/guide', icon: BookOpen },
+  { title: '模型文档', url: '/guide/models', icon: Layers3 },
   { title: '开发指南', url: '/guide/streaming', icon: FileText },
   { title: 'API 参考', url: '/guide/api', icon: Code2 },
   { title: '运维与帮助', url: '/guide/faq', icon: MessagesSquare },
 ]
-function GuideMenu({ page }: { page?: Chapter }) {
+function GuideMenu({
+  page,
+  inventory,
+}: {
+  page?: Chapter
+  inventory: Inventory
+}) {
   const { t } = useTranslation()
   const field = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLElement>(null)
   const [term, setTerm] = useState('')
   const [open, setOpen] = useState(false)
   const matches = searchHandbook(term)
-  const active =
-    page?.method || page?.conditional || page?.slug === 'api'
-      ? 2
-      : Math.max(
-          0,
-          sections.findIndex((s) => s.title === page?.group)
-        )
+  const isModel = page?.slug === 'models' || page?.slug.startsWith('models/')
+  let category = page?.group
+  if (page?.method || page?.conditional || page?.slug === 'api') {
+    category = 'API 参考'
+  }
+  if (isModel) category = '模型文档'
+  const active = Math.max(
+    0,
+    sections.findIndex((s) => s.title === category)
+  )
   const searching = !!term.trim()
+  const modelMatches = searching
+    ? guideModels(publishedModels(inventory), inventory.endpointMap, term)
+    : []
+  const jumpToModel =
+    modelMatches[0] &&
+    (!matches[0] ||
+      modelMatches[0].id.toLowerCase().startsWith(term.trim().toLowerCase()))
   useEffect(() => {
     if (!searching && menu.current) {
       const anchor = menu.current.querySelector<HTMLElement>(
@@ -181,17 +210,28 @@ function GuideMenu({ page }: { page?: Chapter }) {
             ref={field}
             placeholder={t('Search APIs or parameters')}
             aria-label='搜索文档'
-            onChange={(e) => setTerm(e.target.value)}
+            onChange={(e) => {
+              setTerm(e.target.value)
+              inventory.requestInventory?.()
+            }}
             onKeyDown={(e) => {
               if (
                 e.key === 'Enter' &&
                 !e.nativeEvent.isComposing &&
                 searching &&
-                matches[0]
+                (matches[0] || jumpToModel)
               ) {
                 setOpen(false)
                 field.current?.blur()
-                window.location.assign(matchURL(matches[0], term))
+                window.location.assign(
+                  jumpToModel
+                    ? modelDestinations(
+                        modelMatches[0],
+                        inventory.endpointMap,
+                        term
+                      ).href
+                    : matchURL(matches[0], term)
+                )
               }
             }}
           />
@@ -200,10 +240,39 @@ function GuideMenu({ page }: { page?: Chapter }) {
         <nav aria-label='文档目录' ref={menu}>
           {searching ? (
             <>
+              {modelMatches.length > 0 && (
+                <>
+                  <h3>模型文档 · {modelMatches.length}</h3>
+                  {modelMatches.slice(0, 6).map((m) => (
+                    <a
+                      key={m.id}
+                      href={
+                        modelDestinations(m, inventory.endpointMap, term).href
+                      }
+                      onClick={() => setOpen(false)}
+                      className='cx-doc-result'
+                    >
+                      {m.id}
+                      <span>
+                        {modelAPIs(m, inventory.endpointMap)
+                          .map((api) => api.title)
+                          .join(' · ')}
+                      </span>
+                    </a>
+                  ))}
+                  {modelMatches.length > 6 && (
+                    <a
+                      href={`/guide/models?q=${encodeURIComponent(term.trim())}`}
+                    >
+                      查看全部匹配型号
+                    </a>
+                  )}
+                </>
+              )}
               <h3 role='status'>
                 {matches.length
                   ? `找到 ${matches.length} 篇文档`
-                  : '没有匹配的文档'}
+                  : !modelMatches.length && '没有匹配的文档'}
               </h3>
               {matches.map((p) => (
                 <a
@@ -220,7 +289,7 @@ function GuideMenu({ page }: { page?: Chapter }) {
                   </span>
                 </a>
               ))}
-              {!matches.length && (
+              {!matches.length && !modelMatches.length && (
                 <button
                   type='button'
                   className='cx-clear-query'
@@ -239,7 +308,11 @@ function GuideMenu({ page }: { page?: Chapter }) {
                     href={documentURL(p)}
                     onClick={() => setOpen(false)}
                     key={p.slug}
-                    aria-current={p === page ? 'page' : undefined}
+                    aria-current={
+                      p === page || (p.slug === 'models' && isModel)
+                        ? 'page'
+                        : undefined
+                    }
                   >
                     {p.title}
                     {p.method && <span data-method={p.method}>{p.method}</span>}
@@ -317,72 +390,83 @@ function DocTable({
 function DocModels({ inventory }: { inventory: Inventory }) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const [query, setQuery] = useState('')
-  const { enabled, blocked, loading, error, entries, retry } = inventory
-  const models = entries.filter((m) => m.active && m.id)
-  if (!enabled) {
-    return (
-      <p>
-        本站未公开模型价格。可使用项目密钥查询{' '}
-        <a href='/guide/list-models'>模型列表</a>。
-      </p>
-    )
-  }
-  if (blocked) {
-    return (
-      <p>
-        请先<a href='/sign-in?redirect=%2Fguide%2Fmodels'>登录</a>
-        查看分组可用的模型。
-      </p>
-    )
-  }
-  if (loading) return <p role='status'>正在获取模型信息…</p>
-  if (error) {
-    return (
-      <p role='alert'>
-        模型信息获取失败。
-        <button type='button' onClick={retry}>
-          重新加载
-        </button>
-      </p>
-    )
-  }
-  if (!models.length) {
-    return (
-      <p>
-        暂无相关模型。<a href='/market'>查看模型库</a>
-      </p>
-    )
-  }
-  const filtered = models.filter((m) =>
-    [
-      m.id,
-      m.name,
-      m.brand,
-      ...(mediaFormat(m.id)?.levels ?? []),
-      ...(m.active?.supported_endpoint_types ?? []),
-    ].some((v) => v?.toLowerCase().includes(query.trim().toLowerCase()))
+  const [query, setQuery] = useState(
+    () => new URLSearchParams(window.location.search).get('q') ?? ''
+  )
+  const [category, setCategory] = useState('all')
+  const models = publishedModels(inventory)
+  if (!models.length) return <DirectoryStatus inventory={inventory} />
+  const kinds = new Set<string>(models.map((model) => model.kind))
+  const categories = [
+    { key: 'all', label: t('All models') },
+    { key: 'chat', label: t('Language models') },
+    { key: 'image', label: t('Image generation') },
+    { key: 'video', label: t('Video generation') },
+    { key: 'embedding', label: t('Embeddings') },
+    { key: 'audio', label: t('Speech and audio') },
+  ].filter(({ key }) => key === 'all' || kinds.has(key))
+  const selected = kinds.has(category) ? category : 'all'
+  const filtered = guideModels(models, inventory.endpointMap, query).filter(
+    (model) => selected === 'all' || model.kind === selected
   )
   return (
     <>
-      {models.length > 6 && (
-        <label className='cx-doc-search'>
-          <Search size={16} />
-          <input
-            type='search'
-            value={query}
-            placeholder={t('Search by model, provider, resolution or API')}
-            aria-label='搜索模型'
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
+      <label className='cx-doc-search'>
+        <Search size={16} />
+        <Input
+          type='search'
+          value={query}
+          placeholder={t('Search by model, provider, resolution or API')}
+          aria-label='搜索模型'
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              filtered[0]
+            ) {
+              window.location.assign(
+                modelDestinations(filtered[0], inventory.endpointMap, query)
+                  .href
+              )
+            }
+            if (e.key === 'Escape') setQuery('')
+          }}
+        />
+        <span role='status' className='cx-mg-count'>
+          {filtered.length} / {models.length}
+        </span>
+      </label>
+      {categories.length > 2 && (
+        <div
+          className='cx-mg-filters'
+          role='group'
+          aria-label={t('Model category')}
+        >
+          {categories.map(({ key, label }) => (
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              key={key}
+              aria-pressed={selected === key}
+              onClick={() => setCategory(key)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
       )}
       <div className='cx-doc-models'>
         {filtered.map((m) => {
           const meta = m.active
+          const { href, links, pricing } = modelDestinations(
+            m,
+            inventory.endpointMap,
+            query
+          )
           const info = [
             m.brand,
-            meta?.supported_endpoint_types?.join(' / '),
             mediaFormat(m.id)?.levels.join(' · '),
             meta?.context_length
               ? `上下文 ${meta.context_length.toLocaleString(locale)} tokens`
@@ -396,7 +480,9 @@ function DocModels({ inventory }: { inventory: Inventory }) {
               {getLobeIcon(m.logo, 28) || <Layers3 size={26} />}
               <div>
                 <strong>
-                  {m.id || m.name}
+                  <a className='cx-doc-id' href={href}>
+                    {m.id}
+                  </a>
                   {m.id && (
                     <CopyButton
                       value={m.id}
@@ -406,17 +492,32 @@ function DocModels({ inventory }: { inventory: Inventory }) {
                     />
                   )}
                 </strong>
-                <span>{info.join(' · ')}</span>
+                <div className='cx-mg-row-info'>
+                  <span>{info.join(' · ')}</span>
+                  {links.map((operation) => (
+                    <a
+                      key={operation.path}
+                      title={operation.path}
+                      href={operation.href}
+                    >
+                      {operation.title}
+                    </a>
+                  ))}
+                </div>
                 {(meta?.description || m.hint) && (
                   <small>{meta?.description || t(m.hint)}</small>
                 )}
               </div>
-              {m.id ? (
-                <a href={`/pricing/${encodeURIComponent(m.id)}`}>
+              <nav className='cx-mg-actions' aria-label={m.id}>
+                <a href={href}>
+                  接口文档
+                  <ChevronRight size={15} />
+                </a>
+                <a href={pricing}>
                   详情与定价
                   <ChevronRight size={15} />
                 </a>
-              ) : null}
+              </nav>
             </div>
           )
         })}
@@ -595,18 +696,25 @@ function Contents({
     </aside>
   )
 }
-function useChapterIndex() {
-  const slug = useLocation({
-    select: (location) =>
-      location.pathname.replace(/^\/guide\/?/, '').replace(/\/$/, ''),
-  })
-  return handbook.findIndex((p) => p.slug === slug)
+function useDocument() {
+  const path = useLocation({ select: (location) => location.pathname })
+  return useMemo(() => {
+    const modelId = guideModelID(path)
+    const slug = path.replace(/^\/guide\/?/, '').replace(/\/$/, '')
+    const index = handbook.findIndex((p) => p.slug === slug)
+    const page = modelId ? modelChapter(modelId) : handbook[index]
+    return { modelId, index, page }
+  }, [path])
 }
 function Reader(inventory: Inventory) {
   const { t } = useTranslation()
   const origin = useAPIOrigin()
-  const index = useChapterIndex()
-  const page = handbook[index]
+  const { modelId, index, page } = useDocument()
+  const context = articleContext(page, inventory, window.location.search)
+  const endpoint = context?.endpoint ?? page?.path
+  const active =
+    modelId && publishedModels(inventory).find((m) => m.id === modelId)
+  const ready = !!active && modelAPIs(active, inventory.endpointMap).length > 0
   const prev = handbook[index - 1]
   const next = handbook[index + 1]
   const article = useRef<HTMLElement>(null)
@@ -630,10 +738,29 @@ function Reader(inventory: Inventory) {
       cancelAnimationFrame(frame)
       window.removeEventListener('hashchange', focusLink)
     }
-  }, [page])
+  }, [page, ready, context?.id])
+  if (modelId) {
+    return (
+      <div className='cx-doc-width cx-doc-grid'>
+        <GuideMenu page={page} inventory={inventory} />
+        <article
+          ref={article}
+          className='cx-doc-article cx-mg-article'
+          key={modelId}
+        >
+          <ModelDocument
+            id={modelId}
+            inventory={inventory}
+            fragment={fragment}
+          />
+        </article>
+        {ready && <Contents page={page} article={article} />}
+      </div>
+    )
+  }
   return (
     <div className='cx-doc-width cx-doc-grid'>
-      <GuideMenu page={page} />
+      <GuideMenu page={page} inventory={inventory} />
       {page ? (
         <>
           <article className='cx-doc-article' ref={article} key={page.slug}>
@@ -642,7 +769,7 @@ function Reader(inventory: Inventory) {
               <ChevronRight size={13} />
               <span>{page.group}</span>
               <CopyButton
-                value={`${window.location.origin}${documentURL(page)}${fragment ? `#${fragment}` : ''}`}
+                value={`${window.location.origin}${context?.href ?? documentURL(page)}${fragment ? `#${fragment}` : ''}`}
                 tooltip='复制页面链接'
                 className='cx-doc-link'
                 iconClassName='size-3.5'
@@ -651,17 +778,30 @@ function Reader(inventory: Inventory) {
               </CopyButton>
             </div>
             <h1>{page.title}</h1>
+            {context && (
+              <div className='cx-mg-context'>
+                <a href={context.url}>
+                  <ArrowLeft size={14} />
+                  返回 {context.id}
+                </a>
+                {context.request && (
+                  <span>
+                    首个请求示例已使用该型号。下方参数表涵盖此接口的多种型号。
+                  </span>
+                )}
+              </div>
+            )}
             <p className='cx-doc-lede'>{page.summary}</p>
-            {page.path && (
+            {endpoint && (
               <div className='cx-doc-endpoint'>
                 <span data-method={page.method}>{page.method}</span>
-                <code>{page.path}</code>
+                <code>{endpoint}</code>
                 {origin ? (
                   <CopyButton
                     className='cx-copy'
                     tooltip='复制完整接口地址'
                     iconClassName='size-4'
-                    value={origin + page.path}
+                    value={origin + endpoint}
                   />
                 ) : (
                   <small>尚未配置 HTTPS 地址</small>
@@ -713,7 +853,16 @@ function Reader(inventory: Inventory) {
             {page.sections.map((item) => (
               <DocBlock
                 key={item.id}
-                item={item}
+                item={
+                  context?.request && item.id === 'request'
+                    ? {
+                        ...item,
+                        body: '以下请求将使用当前型号。执行前请确认密钥权限和模型定价。',
+                        language: 'cURL',
+                        code: context.request,
+                      }
+                    : item
+                }
                 inventory={inventory}
                 fragment={fragment}
               />
@@ -753,9 +902,10 @@ function Reader(inventory: Inventory) {
   )
 }
 export function GuidePage() {
-  const page = handbook[useChapterIndex()]
+  const { page, modelId } = useDocument()
   const needsInventory =
-    page?.sections.some((s) => s.kind === 'models' || s.kind === 'example') ??
-    false
+    !!modelId ||
+    new URLSearchParams(window.location.search).has('model') ||
+    page?.sections.some((s) => s.kind === 'models' || s.kind === 'example')
   return <Portal page='guide' reader={Reader} needsInventory={needsInventory} />
 }

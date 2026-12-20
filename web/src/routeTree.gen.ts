@@ -64,6 +64,7 @@ import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_aut
 import { Route as AuthenticatedUsageLogsAuditRouteImport } from './routes/_authenticated/usage-logs/audit'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedWalletIndexRouteImport } from './routes/_authenticated/wallet/index'
+import { Route as GuideModelsModelIdRouteImport } from './routes/guide_.models.$modelId'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
 import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './routes/_authenticated/system-settings/auth/index'
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
@@ -378,6 +379,11 @@ const AuthenticatedWalletIndexRoute =
     path: '/wallet/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const GuideModelsModelIdRoute = GuideModelsModelIdRouteImport.update({
+  id: '/guide_/models/$modelId',
+  path: '/guide/models/$modelId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PricingModelIdIndexRoute = PricingModelIdIndexRouteImport.update({
   id: '/pricing/$modelId/',
   path: '/pricing/$modelId/',
@@ -523,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/services/quickstart': typeof AuthenticatedServicesQuickstartRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/guide/models/$modelId': typeof GuideModelsModelIdRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
@@ -595,6 +602,7 @@ export interface FileRoutesByTo {
   '/services/quickstart': typeof AuthenticatedServicesQuickstartRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/guide/models/$modelId': typeof GuideModelsModelIdRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
@@ -671,6 +679,7 @@ export interface FileRoutesById {
   '/_authenticated/services/quickstart': typeof AuthenticatedServicesQuickstartRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/guide_/models/$modelId': typeof GuideModelsModelIdRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
@@ -746,6 +755,7 @@ export interface FileRouteTypes {
     | '/services/quickstart'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/guide/models/$modelId'
     | '/channels/'
     | '/dashboard/'
     | '/keys/'
@@ -818,6 +828,7 @@ export interface FileRouteTypes {
     | '/services/quickstart'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/guide/models/$modelId'
     | '/channels'
     | '/dashboard'
     | '/keys'
@@ -893,6 +904,7 @@ export interface FileRouteTypes {
     | '/_authenticated/services/quickstart'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
+    | '/guide_/models/$modelId'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/keys/'
@@ -951,6 +963,7 @@ export interface RootRouteChildren {
   PricingIndexRoute: typeof PricingIndexRoute
   RankingsIndexRoute: typeof RankingsIndexRoute
   SetupIndexRoute: typeof SetupIndexRoute
+  GuideModelsModelIdRoute: typeof GuideModelsModelIdRoute
   PricingModelIdIndexRoute: typeof PricingModelIdIndexRoute
 }
 
@@ -1341,6 +1354,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/guide_/models/$modelId': {
+      id: '/guide_/models/$modelId'
+      path: '/guide/models/$modelId'
+      fullPath: '/guide/models/$modelId'
+      preLoaderRoute: typeof GuideModelsModelIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pricing/$modelId/': {
       id: '/pricing/$modelId/'
       path: '/pricing/$modelId'
@@ -1647,6 +1667,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingIndexRoute: PricingIndexRoute,
   RankingsIndexRoute: RankingsIndexRoute,
   SetupIndexRoute: SetupIndexRoute,
+  GuideModelsModelIdRoute: GuideModelsModelIdRoute,
   PricingModelIdIndexRoute: PricingModelIdIndexRoute,
 }
 export const routeTree = rootRouteImport

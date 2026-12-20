@@ -15,11 +15,11 @@ export function pagePath(raw: string) {
   if (raw.includes('//') || raw.includes('\\')) return ''
   return raw === '/' ? raw : raw.replace(/\/$/, '')
 }
-function modelSegment(path: string) {
-  if (!path.startsWith('/pricing/')) return ''
+function modelSegment(path: string, prefix = '/pricing/') {
+  if (!path.startsWith(prefix)) return ''
   // A provider/model ID is a single URL segment. Keep the router and the
   // server's publicPricingID validation in sync after exactly one decode.
-  const encoded = path.slice('/pricing/'.length)
+  const encoded = path.slice(prefix.length)
   if (encoded.includes('/')) return ''
   try {
     const model = decodeURIComponent(encoded)
@@ -36,6 +36,35 @@ function modelSegment(path: string) {
     return ''
   }
 }
+export function modelPricingURL(id: string, resolution?: string) {
+  const path = `/pricing/${encodeURIComponent(id)}`
+  return resolution
+    ? `${path}?resolution=${encodeURIComponent(resolution)}`
+    : path
+}
+
+export function modelGuideURL(
+  id: string,
+  selection?: { api?: string; resolution?: string }
+) {
+  const path = `/guide/models/${encodeURIComponent(id)}`
+  if (!selection) return path
+  const params = new URLSearchParams()
+  if (selection.api) params.set('api', selection.api)
+  if (selection.resolution) params.set('resolution', selection.resolution)
+  return params.size ? `${path}?${params}` : path
+}
+
+export const guideModelID = (path: string) =>
+  modelSegment(pagePath(path), '/guide/models/')
+
+export function modelChapterMeta(id: string): ChapterMeta {
+  return {
+    title: `${id} 接入指南`,
+    group: '模型文档',
+    summary: `查看 ${id} 的可用接口、请求参数、调用示例和结果获取方式。`,
+  }
+}
 function pluginCallback(path: string) {
   return /^\/oauth\/plugin\/[a-zA-Z0-9._-]+\/callback$/.test(path)
 }
@@ -45,6 +74,7 @@ export function availablePath(pathname: string) {
     Object.hasOwn(appPages, path) ||
     (path !== '/pricing/:model' && Object.hasOwn(publicPages, path)) ||
     /^\/guide\/[a-z0-9-]+$/.test(path) ||
+    !!guideModelID(path) ||
     !!modelSegment(path) ||
     pluginCallback(path)
   )
@@ -57,6 +87,8 @@ export function pageMeta(
 ): PageMeta {
   const path = pagePath(pathname)
   const model = modelSegment(path)
+  const guideID = guideModelID(path)
+  if (guideID) chapter = modelChapterMeta(guideID)
   const item = publicPages[model ? '/pricing/:model' : path]
   if (item && path !== '/pricing/:model') {
     const format = (text: string) =>

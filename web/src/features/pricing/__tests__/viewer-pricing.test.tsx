@@ -14,11 +14,11 @@ import { PublicModelDetails } from '../detail-page'
 import { Pricing } from '../index'
 import type { PricingData } from '../types'
 
-const params = vi.hoisted(() => ({ modelId: 'example' }))
+const params = vi.hoisted(() => ({ modelId: 'example', resolution: '' }))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original<typeof import('@tanstack/react-router')>()),
   useParams: () => params,
-  useSearch: () => ({ group: 'cheap' }),
+  useSearch: () => ({ group: 'cheap', resolution: params.resolution }),
 }))
 vi.mock('@/features/chaoxinyun/navigation', () => ({
   Navigation: () => null,
@@ -79,6 +79,7 @@ function show(Page: typeof Pricing) {
 }
 afterEach(() => {
   params.modelId = 'example'
+  params.resolution = ''
   client.clear()
   useAuthStore.getState().auth.setUser(null)
   useSystemConfigStore.getState().setConfig({ currency: originalCurrency })
@@ -176,9 +177,10 @@ it('shows actual task unit prices for the active group and links to encoded prov
 })
 
 it.each([
-  ['happywan-prime', '/guide/videos'],
-  ['doubao-seedance-2-5-260628', '/guide/videos'],
-  ['qwen-image-3.0', '/guide/images'],
+  ['happywan-prime', '/guide/models/happywan-prime'],
+  ['doubao-seedance-2-5-260628', '/guide/models/doubao-seedance-2-5-260628'],
+  ['qwen-image-3.0', '/guide/models/qwen-image-3.0'],
+  ['vendor/test', '/guide/models/vendor%2Ftest'],
 ])('links %s directly to its request documentation', async (id, href) => {
   const data = response()
   params.modelId = id
@@ -237,6 +239,32 @@ it('keeps supported levels visible next to the model in pricing', async () => {
   expect(table.getByText('720P')).toBeVisible()
   expect(table.queryByText('4K')).not.toBeInTheDocument()
 })
+
+it.each([
+  ['4K', '4K'],
+  ['17K', '720P'],
+])(
+  'keeps only an advertised resolution from a model guide (%s)',
+  async (input, expected) => {
+    const data = response()
+    params.modelId = 'happywan-prime'
+    params.resolution = input
+    data.data[0].model_name = params.modelId
+    vi.mocked(getPricing).mockResolvedValue(data)
+    show(PublicModelDetails)
+    expect(
+      await screen.findByRole('button', { name: expected })
+    ).toHaveAttribute('aria-pressed', 'true')
+    const link = screen
+      .getByRole('link', { name: 'API reference' })
+      .getAttribute('href')
+    expect(link).toBe(
+      input === '4K'
+        ? '/guide/models/happywan-prime?resolution=4K'
+        : '/guide/models/happywan-prime'
+    )
+  }
+)
 
 function videoPricing() {
   const data = response('premium')

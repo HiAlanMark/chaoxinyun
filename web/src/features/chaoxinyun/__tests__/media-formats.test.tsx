@@ -64,6 +64,14 @@ it('filters live entries by exact output level in the library, including the pri
   state.filters = { resolution: '4K' }
   view.rerender(<Market {...page.props} />)
   expect(getRows()).toHaveLength(2)
+  for (const card of getRows()) {
+    expect(
+      within(card).getByRole('link', { name: 'API reference' })
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/guide\/models\/[^?]+\?resolution=4K$/)
+    )
+  }
   await user.click(screen.getByRole('button', { name: 'Pricing' }))
   for (const row of getRows()) expect(within(row).getByText('4K')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Clear filters' }))

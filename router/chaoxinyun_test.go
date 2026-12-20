@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pluginkit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -155,12 +157,11 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 	var result struct {
 		URLs []sitemapURL `xml:"url"`
 	}
-	if err = xml.Unmarshal(site.sitemap(), &result); err != nil || len(result.URLs) != 8+len(guideArticles) {
+	if err = xml.Unmarshal(site.sitemap(), &result); err != nil || len(result.URLs) != 6+2*len(site.Models)+len(guideArticles) {
 		t.Fatalf("invalid sitemap: %v", err)
 	}
-	if result.URLs[len(result.URLs)-2].Location != "https://cloud.example/pricing/a&b" {
-		t.Fatalf("bad XML escaping %q", result.URLs[len(result.URLs)-2].Location)
-	}
+	assert.Contains(t, result.URLs, sitemapURL{Location: "https://cloud.example/pricing/a&b"})
+	assert.Contains(t, result.URLs, sitemapURL{Location: "https://cloud.example/guide/models/a&b"})
 	site.Pricing = false
 	if _, ok := site.page("/pricing"); ok || strings.Contains(string(site.sitemap()), "/pricing") {
 		t.Fatal("login-only prices indexed")
@@ -247,6 +248,68 @@ func TestPublicMetadataCustomBrand(t *testing.T) {
 			t.Errorf("custom identity not respected for %s %s", item.name, item.logo)
 		}
 	}
+}
+
+func TestHandbookMatchesOnlyAdvertisedPostPaths(t *testing.T) {
+	item := model.Pricing{SupportedEndpointTypes: []constant.EndpointType{"async", "first", "second", "third", "fourth", "down"}}
+	paths := map[string]common.EndpointInfo{
+		"async":  {Path: "/v1/responses", Method: "POST"},
+		"first":  {Path: "/v1/videos", Method: "POST"},
+		"second": {Path: "/v1/videos", Method: "POST"},
+		"third":  {Path: "/v1/images/edits", Method: "GET"},
+		"fourth": {Path: "https://example.com/v1/chat/completions", Method: "POST"},
+		"unused": {Path: "/v1/messages", Method: "POST"},
+	}
+	assert.Equal(t, []string{"videos", "responses"}, modelGuideAPIs(item, paths))
+	for slug, flow := range modelGuideFlows {
+		require.NotNil(t, findChapter("/guide/"+slug))
+		for _, link := range flow.Links {
+			require.Len(t, link, 3)
+			doc := findChapter("/guide/" + link[0])
+			require.NotNil(t, doc)
+			if link[1] != "" {
+				found := false
+				for _, section := range doc.Sections {
+					if section.ID == link[1] {
+						found = true
+					}
+				}
+				assert.True(t, found, link)
+			}
+		}
+	}
+}
+
+func TestHandbookPerModelPermalinks(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	require.NoError(t, err)
+	site := publicSite{
+		Name: "超信云", Origin: "https://cloud.example", Enabled: true, Pricing: true,
+		Models:  []string{"MiniMax-H3", "vendor/chat"},
+		Catalog: map[string]modelListing{"MiniMax-H3": {GuideAPIs: []string{"videos"}}, "vendor/chat": {GuideAPIs: []string{"chat"}}},
+	}
+	page, ok := site.page("/guide/models/MiniMax-H3")
+	require.True(t, ok)
+	require.Equal(t, "https://cloud.example/guide/models/MiniMax-H3", page.Canonical)
+	assert.Contains(t, page.Title, "MiniMax-H3")
+	assert.Equal(t, "TechArticle", page.Schema["@type"])
+	body, rendered := page.render(index)
+	require.True(t, rendered)
+	assert.Contains(t, string(body), "768P")
+	assert.Contains(t, string(body), "POST /v1/videos")
+	assert.Contains(t, string(body), "/guide/video-status")
+	assert.NotContains(t, string(body), "POST /v1/chat/completions")
+	assert.Contains(t, string(body), "/pricing/MiniMax-H3")
+	ns, ok := site.page("/guide/models/vendor/chat")
+	require.True(t, ok)
+	assert.Equal(t, "https://cloud.example/guide/models/vendor%2Fchat", ns.Canonical)
+	assert.Contains(t, string(site.sitemap()), ns.Canonical)
+	_, ok = site.page("/guide/models/disabled")
+	assert.False(t, ok)
+	site.Pricing = false
+	_, ok = site.page("/guide/models/MiniMax-H3")
+	assert.False(t, ok)
+	assert.NotContains(t, string(site.sitemap()), "/guide/models/MiniMax-H3")
 }
 
 func TestHandbookPublicOnly(t *testing.T) {

@@ -3,6 +3,7 @@ import { type ComponentType, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
+import type { PricingData } from '@/features/pricing/types'
 import { useStatus } from '@/hooks/use-status'
 import { getModuleAccessFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
@@ -15,6 +16,8 @@ import { Navigation, SiteFooter, type Page } from './navigation'
 
 export type Inventory = {
   entries: CatalogEntry[]
+  endpointMap?: PricingData['supported_endpoint']
+  requestInventory?: () => void
   loading: boolean
   blocked: boolean
   enabled: boolean
@@ -35,8 +38,9 @@ export function Portal({
   const authed = useAuthStore((s) => !!s.auth.user)
   const pricing = getModuleAccessFromStatus(status, 'pricing')
   const blocked = pricing.requireAuth && !authed
+  const [requested, setRequested] = useState(false)
   const priced =
-    needsInventory &&
+    (needsInventory || requested) &&
     !['about', 'servers', 'cdn'].includes(page) &&
     !loading &&
     !!status &&
@@ -88,6 +92,8 @@ export function Portal({
         {Reader && (
           <Reader
             entries={entries}
+            endpointMap={result.endpointMap}
+            requestInventory={() => setRequested(true)}
             enabled={pricing.enabled}
             blocked={blocked}
             loading={loading || result.isLoading}

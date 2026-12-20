@@ -405,3 +405,12 @@
     display: none;
   }
 }
+.cx-root .cx-card-guide {
+  color: var(--cx-night-link, #1357d9);
+  background: var(--cx-night-tint, #edf4ff);
+  font-size: 13px;
+  font-weight: 540;
+  padding: 2px 9px;
+  white-space: nowrap;
+  border-radius: 6px;
+}

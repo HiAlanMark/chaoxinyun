@@ -15,6 +15,7 @@ import (
 
 type modelListing struct {
 	Vendor, Summary, Endpoints, Price string
+	GuideAPIs                         []string `json:",omitempty"`
 }
 
 // The interactive catalogue imports the same data. Only look up formats for

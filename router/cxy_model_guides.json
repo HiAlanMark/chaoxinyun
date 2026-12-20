@@ -1,0 +1,27 @@
+{
+  "chat": {
+    "summary": "发送多轮消息。一次性返回时从 choices[0].message.content 读取回复，开启流式输出后逐段读取增量。",
+    "fields": ["messages", "stream", "max_tokens"],
+    "links": [["chat", "choices", "读取对话回复"], ["streaming", "", "流式输出与中断处理"], ["chat", "usage", "核对 Token 用量"]]
+  },
+  "videos": {
+    "summary": "提交后先保存任务 id。使用同一把项目密钥查询进度，状态变为 completed 后再下载。不要把任务编号当作文件地址。",
+    "fields": ["prompt", "seconds", "resolution", "ratio"],
+    "links": [["video-status", "", "查询视频进度"], ["video-content", "", "下载第一条视频"], ["artifacts", "", "列出结果文件"], ["artifact-content", "", "下载指定结果文件"], ["video-workflow", "", "轮询与下载示例"]]
+  },
+  "images": {
+    "summary": "同步请求在当前连接中返回图片。检查 data 数组，按每一项实际返回的 url 或 b64_json 保存文件。",
+    "fields": ["prompt", "resolution", "ratio", "n", "image", "response_format"],
+    "links": [["images", "image-data", "读取图片结果"], ["image-workflow", "sync", "保存图片示例"]]
+  },
+  "image-edits": {
+    "summary": "把示例图片地址替换为可访问的素材地址。保存 data 中的输出，并核对返回张数。",
+    "fields": ["prompt", "image", "resolution", "ratio", "n", "response_format"],
+    "links": [["image-edits", "image-data", "读取编辑结果"], ["image-workflow", "edit", "保存编辑后的图片"]]
+  },
+  "responses": {
+    "summary": "后台模式先返回 resp_ 开头的响应 id。用该 id 查询响应，完成后读取 output。需要通过任务接口下载时，请使用返回的 task_ 编号。",
+    "fields": ["input", "background", "stream", "seconds", "resolution", "ratio", "n"],
+    "links": [["get-response", "", "按 ID 查询响应"], ["responses", "output", "读取输出内容"], ["responses", "events", "处理流式事件"], ["task", "", "查询通用任务"], ["artifacts", "", "列出结果文件"], ["artifact-content", "", "下载指定结果文件"]]
+  }
+}

@@ -12,14 +12,16 @@ import { useTranslation } from 'react-i18next'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { catalog } from '@/features/chaoxinyun/catalog'
+import { mediaFormat } from '@/features/chaoxinyun/formats'
 import { MediaSpecs } from '@/features/chaoxinyun/media-formats'
+import { modelGuideURL } from '@/lib/site-pages'
 
 import {
   GroupPricingSection,
+  PricingApiTab,
   ModelBackendQuickStats,
   ModelBackendSignalsSection,
 } from './components/model-details'
-import { ModelDetailsApi } from './components/model-details-api'
 import { ModelDetailsPerformance } from './components/model-details-performance'
 import { usePricingData } from './hooks/use-pricing-data'
 import { hasDynamicTokenPrices } from './lib/dynamic-price'
@@ -49,7 +51,12 @@ export function PublicModelDetails() {
   const [unit, setUnit] = useState<'K' | 'M'>(search.tokenUnit ?? 'M')
   const [recharge, changeRecharge] = useState(search.rechargePrice ?? false)
   const [selection, selectFormat] = useState<{ id: string; level: string }>()
-  const resolution = selection?.id === modelId ? selection.level : undefined
+  const resolution =
+    selection?.id === modelId
+      ? selection.level
+      : mediaFormat(modelId)?.levels.find(
+          (level) => level === search.resolution
+        )
   const group = data.pricingGroup
   const options: DisplayOptions = {
     unit,
@@ -60,6 +67,7 @@ export function PublicModelDetails() {
   }
   const params = new URLSearchParams(window.location.search)
   params.delete('group')
+  params.delete('resolution')
   const source = params.size ? `?${params}` : ''
   const back = (
     <a href={`/pricing${source}`} className='cx-cost-back'>
@@ -90,9 +98,7 @@ export function PublicModelDetails() {
   const summary =
     model.description || (item.hint ? t(item.hint) : model.vendor_description)
   const kind = billingKind(model)
-  let guide = '/guide/api'
-  if (item.kind === 'video') guide = '/guide/videos'
-  if (item.kind === 'image') guide = '/guide/images'
+  const guide = modelGuideURL(modelId, { resolution })
   const ratio = viewerRatio(model, group)
   const rates = getRates(model, options)
   const variable = kind === 'variable' && ratio !== null
@@ -215,15 +221,10 @@ export function PublicModelDetails() {
               <ModelBackendSignalsSection model={model} />
             </TabsContent>
             <TabsContent value='api'>
-              <ModelDetailsApi
+              <PricingApiTab
                 model={scoped}
                 resolution={resolution}
-                endpointMap={
-                  data.endpointMap as Record<
-                    string,
-                    { path?: string; method?: string }
-                  >
-                }
+                endpointMap={data.endpointMap}
               />
             </TabsContent>
             <TabsContent value='performance'>

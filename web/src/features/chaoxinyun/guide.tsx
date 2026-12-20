@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CloudSelect } from '@/components/cloud-select'
 import { CopyButton } from '@/components/copy-button'
+import { Button } from '@/components/ui/button'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 
 import type { CatalogEntry } from './catalog'
@@ -28,6 +29,50 @@ export function Endpoint() {
         <CopyButton
           value={base}
           tooltip={t('Copy API address')}
+          className='cx-copy'
+          iconClassName='size-4'
+        />
+      ) : (
+        <small>{t('HTTPS address not configured')}</small>
+      )}
+    </div>
+  )
+}
+
+export function ExampleHeader({
+  sdk,
+  setSdk,
+  code,
+  origin,
+  copyLabel,
+}: {
+  sdk: SdkName
+  setSdk: (lang: SdkName) => void
+  code: string
+  origin: string
+  copyLabel?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className='cx-code-head'>
+      <div className='cx-languages'>
+        {sdkNames.map((lang) => (
+          <Button
+            variant='ghost'
+            size='sm'
+            type='button'
+            key={lang}
+            aria-pressed={sdk === lang}
+            onClick={() => setSdk(lang)}
+          >
+            {lang}
+          </Button>
+        ))}
+      </div>
+      {origin ? (
+        <CopyButton
+          value={code}
+          tooltip={copyLabel ?? t('Copy code')}
           className='cx-copy'
           iconClassName='size-4'
         />
@@ -62,30 +107,7 @@ export function Example({ entries }: { entries: CatalogEntry[] }) {
   }
   return (
     <div className='cx-example'>
-      <div className='cx-code-head'>
-        <div className='cx-languages'>
-          {sdkNames.map((lang) => (
-            <button
-              type='button'
-              key={lang}
-              aria-pressed={sdk === lang}
-              onClick={() => setSdk(lang)}
-            >
-              {lang}
-            </button>
-          ))}
-        </div>
-        {origin ? (
-          <CopyButton
-            value={code}
-            tooltip={t('Copy code')}
-            className='cx-copy'
-            iconClassName='size-4'
-          />
-        ) : (
-          <small>{t('HTTPS address not configured')}</small>
-        )}
-      </div>
+      <ExampleHeader sdk={sdk} setSdk={setSdk} code={code} origin={origin} />
       <div className='cx-code-config'>
         {model ? (
           <label>

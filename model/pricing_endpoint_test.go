@@ -123,14 +123,14 @@ func TestPricingBoundTaskPluginEndpoints(t *testing.T) {
 		model   string
 		want    []constant.EndpointType
 	}{
-		{801, "picture", []constant.EndpointType{constant.EndpointTypeImageGeneration}},
-		{801, "poster", []constant.EndpointType{constant.EndpointTypeImageGeneration}},
+		{801, "picture", []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeImageEdit}},
+		{801, "poster", []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeImageEdit}},
 		{801, "MOVIE", []constant.EndpointType{constant.EndpointTypeOpenAIVideo}},
-		{802, "movie", []constant.EndpointType{constant.EndpointTypeImageGeneration}},
+		{802, "movie", []constant.EndpointType{constant.EndpointTypeImageGeneration, constant.EndpointTypeImageEdit}},
 		{802, "picture", nil},
 		{801, "answer", []constant.EndpointType{constant.EndpointTypeOpenAIResponse}},
 		{801, "repeated", []constant.EndpointType{constant.EndpointTypeOpenAIResponse}},
-		{801, "both", []constant.EndpointType{constant.EndpointTypeOpenAI, constant.EndpointTypeImageGeneration}},
+		{801, "both", []constant.EndpointType{constant.EndpointTypeOpenAI, constant.EndpointTypeImageGeneration, constant.EndpointTypeImageEdit}},
 	} {
 		ability := AbilityWithChannel{ChannelType: constant.ChannelTypeTaskPlugin, Ability: Ability{Model: tc.model, ChannelId: tc.channel}}
 		configs := loadPricingAdvancedCustomConfigs([]AbilityWithChannel{ability}, generation)

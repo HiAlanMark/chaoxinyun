@@ -70,6 +70,7 @@
                       "owned_by": "custom",
                       "supported_endpoint_types": [
                         "image-generation",
+                        "image-edit",
                         "openai-response"
                       ]
                     }

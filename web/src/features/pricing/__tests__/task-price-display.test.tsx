@@ -99,6 +99,62 @@ const model: PricingModel = {
     },
   },
 }
+it('uses the documented chat parameters and key, with no invented limits on the model API tab', async () => {
+  const user = userEvent.setup()
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ModelDetailsApi
+        model={{
+          ...model,
+          model_name: 'qwen3-0.6b-local',
+          supported_endpoint_types: ['openai'],
+        }}
+        endpointMap={{
+          openai: { path: '/v1/chat/completions', method: 'POST' },
+        }}
+      />
+    </QueryClientProvider>
+  )
+  expect(
+    await screen.findByRole('link', { name: 'API reference' })
+  ).toHaveAttribute('href', '/guide/models/qwen3-0.6b-local')
+  expect(screen.queryByText('Rate limits')).toBeNull()
+  expect(screen.getByRole('link', { name: 'messages' })).toHaveAttribute(
+    'href',
+    expect.stringContaining(
+      '/guide/chat?model=qwen3-0.6b-local&api=chat#fields-messages'
+    )
+  )
+  await user.click(screen.getByRole('tab', { name: 'Python' }))
+  expect(container.textContent).toContain('os.environ["OPENAI_API_KEY"]')
+  expect(container.textContent).not.toContain('YOUR_API_KEY')
+})
+
+it('does not show a fabricated chat example or an upstream URL for unknown endpoint types', async () => {
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ModelDetailsApi
+        model={{
+          ...model,
+          model_name: 'private-media',
+          supported_endpoint_types: ['custom'],
+        }}
+        endpointMap={{
+          custom: {
+            path: 'https://upstream.invalid/v1/chat/completions',
+            method: 'POST',
+          },
+        }}
+      />
+    </QueryClientProvider>
+  )
+  expect(
+    await screen.findByRole('link', { name: 'API reference' })
+  ).toHaveAttribute('href', '/guide/models/private-media')
+  expect(container.textContent).not.toContain('upstream.invalid')
+  expect(container.textContent).not.toContain('curl')
+})
+
 const clients: QueryClient[] = []
 
 it('shows nested task conditions and prices in detail and group tables without ambiguous log matches', () => {
@@ -211,70 +267,41 @@ it.each([
       </QueryClientProvider>
     )
     await screen.findByRole('link', { name: 'API reference' })
-    expect(container.textContent).toContain(`"resolution": "${  want  }"`)
+    expect(container.textContent).toContain(`"resolution": "${want}"`)
     expect(container.textContent).toContain('"ratio": "16:9"')
     expect(container.textContent).toContain('"seconds": 5')
   }
 )
 
 it.each([
+  ['qwen-image-3.0', 'image-edit', '/v1/images/edits', 'image-edits', 'image'],
   [
     'Wonder-Image-2.5-Fast',
     'image-generation',
     '/v1/images/generations',
-    'images#yike',
+    'images',
     'prompt',
   ],
-  [
-    'happywan-prime',
-    'openai-video',
-    '/v1/videos',
-    'videos#video-models',
-    'seconds',
-  ],
-  [
-    'MiniMax-H3',
-    'openai-video',
-    '/v1/videos',
-    'videos#video-models',
-    'seconds',
-  ],
+  ['happywan-prime', 'openai-video', '/v1/videos', 'videos', 'seconds'],
+  ['MiniMax-H3', 'openai-video', '/v1/videos', 'videos', 'seconds'],
   [
     'tcs-seedance-2.5',
     'openai-response',
     '/v1/responses',
-    'videos#video-models',
+    'responses',
     'input',
   ],
-  [
-    'wan3.0-video',
-    'openai-video',
-    '/v1/videos',
-    'videos#video-models',
-    'seconds',
-  ],
+  ['wan3.0-video', 'openai-video', '/v1/videos', 'videos', 'seconds'],
   [
     'qwen-image-3.0',
     'image-generation',
     '/v1/images/generations',
-    'images#yike',
+    'images',
     'prompt',
   ],
-  ['Wonder-Ultra-Flash', 'openai-video', '/v1/videos', 'videos#yike', 'prompt'],
-  [
-    'WonderVSR-Pro',
-    'openai-video',
-    '/v1/videos',
-    'videos#yike-vsr',
-    'input_video',
-  ],
-  [
-    'Wonder-Image-2',
-    'openai-response',
-    '/v1/responses',
-    'responses#yike',
-    'input',
-  ],
+  ['Wonder-Ultra-Flash', 'openai-video', '/v1/videos', 'videos', 'prompt'],
+  ['WonderVSR-Pro', 'openai-video', '/v1/videos', 'videos', 'input_video'],
+  ['Wonder-Image-2', 'openai-response', '/v1/responses', 'responses', 'input'],
 ])(
   'shows the real %s task fields without chat examples or simulated rate limits',
   async (name, type, path, guide, field) => {
@@ -293,7 +320,10 @@ it.each([
     )
     expect(
       await screen.findByRole('link', { name: 'API reference' })
-    ).toHaveAttribute('href', `/guide/${guide}`)
+    ).toHaveAttribute(
+      'href',
+      `/guide/models/${encodeURIComponent(name)}?api=${guide}`
+    )
     const text = container.textContent
     expect(text).toContain(name)
     expect(text).toContain(path)
