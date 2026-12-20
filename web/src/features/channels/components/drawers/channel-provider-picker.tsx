@@ -36,6 +36,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AutoGroupFlowBorder } from '@/features/keys/components/auto-group-visuals'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
+import { localizedPluginName } from '@/features/task-plugins/lib/plugin-name'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { resolveLocalizedText } from '@/lib/localized-text'
 
@@ -120,16 +121,23 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
           continue
         }
         for (const plugin of props.plugins) {
+          const name = localizedPluginName(plugin, i18n.language)
           entries.push({
             id: `plugin:${plugin.key}`,
-            label: plugin.name,
+            label: name,
             target: { kind: 'plugin', key: plugin.key },
             plugin,
             description: resolveLocalizedText(
               plugin.description,
               i18n.language
             ),
-            searchText: `${plugin.name} ${plugin.key} ${pluginAliases.get(plugin.key) ?? ''}`,
+            searchText: [
+              name,
+              plugin.name,
+              plugin.key,
+              pluginAliases.get(plugin.key),
+              ...plugin.models,
+            ].join(' '),
           })
         }
       } else if (filter !== 'plugin') {
@@ -244,7 +252,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         className='flex min-h-0 flex-1 flex-col gap-4'
       >
         <Command
-          label={t('Search providers, plugins, or type numbers')}
+          label={t('Search by provider, plugin, model ID, or type number')}
           defaultValue={currentProviderId}
           shouldFilter={false}
           className='min-h-0 flex-1 bg-transparent p-0'
@@ -254,8 +262,12 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
             className='placeholder:text-muted-foreground'
             value={search}
             onValueChange={setSearch}
-            placeholder={t('Search providers, plugins, or type numbers')}
-            aria-label={t('Search providers, plugins, or type numbers')}
+            placeholder={t(
+              'Search by provider, plugin, model ID, or type number'
+            )}
+            aria-label={t(
+              'Search by provider, plugin, model ID, or type number'
+            )}
           />
           <CommandList className='mt-3 max-h-none min-h-0 flex-1'>
             <CommandEmpty>{t('No matching provider')}</CommandEmpty>

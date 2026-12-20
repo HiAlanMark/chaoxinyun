@@ -26,6 +26,28 @@ describe('public documentation', () => {
     expect(searchHandbook('POST audio/speech')[0].slug).toBe('speech')
     expect(searchHandbook('1234nonexistent')).toHaveLength(0)
   })
+  it.each([
+    ['images', 'yike', 'Wonder-Image-2.5-Pro', 'prompt'],
+    ['image-edits', 'yike', 'Wonder-Image-2.5-Fast', 'image'],
+    ['videos', 'yike', 'Wonder-Ultra', 'prompt'],
+    ['videos', 'yike-vsr', 'WonderVSR-Pro', 'input_video'],
+    ['responses', 'yike', 'Wonder-Image-2', 'input'],
+  ])(
+    'documents the %s request for %s with a gateway key',
+    (slug, id, model, field) => {
+      const chapter = handbook.find((item) => item.slug === slug)
+      const example = chapter?.sections.find((s) => s.id === id)?.code ?? ''
+      expect(example).toContain(`{{origin}}${chapter?.path}`)
+      expect(example).toContain('$OPENAI_API_KEY')
+      expect(example).not.toContain('AccessKey')
+      const payload = JSON.parse(
+        example.split("<<'JSON'\n")[1].split('\nJSON')[0]
+      )
+      expect(payload.model).toBe(model)
+      expect(payload[field]).toBeTruthy()
+      expect(searchHandbook(model)).toContain(chapter)
+    }
+  )
   it('matches the public OpenAPI contract and omits unimplemented handlers', () => {
     const pages = apiGroups.flatMap((g) => g.pages)
     const paths = Object.entries(spec.paths)

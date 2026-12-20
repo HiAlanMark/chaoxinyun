@@ -54,6 +54,41 @@ const migratedProviders = [
   { type: 54, label: 'Doubao', key: 'doubao' },
   { type: 55, label: 'Sora', key: 'sora' },
 ]
+
+test('an administrator can find and bind Yike by its advertised model ID', async () => {
+  const language = createInstance()
+  await language.init({ lng: 'zh', resources: { zh: { translation: {} } } })
+  const user = userEvent.setup()
+  const select = vi.fn()
+  const yike = {
+    key: 'yike',
+    name: 'Alibaba Cloud Yike',
+    name_i18n: { en: 'Alibaba Cloud Yike', zh: '阿里云万镜一刻' },
+    models: ['Wonder-Image-2.5-Pro', 'Wonder-Ultra', 'WonderVSR-Pro'],
+  }
+  render(
+    <I18nextProvider i18n={language}>
+      <ChannelProviderPicker
+        isCreating
+        plugins={[...plugins, yike]}
+        canBindPlugin
+        loading={false}
+        failed={false}
+        disabled={false}
+        onRetry={vi.fn()}
+        onSelect={select}
+      />
+    </I18nextProvider>
+  )
+  await user.click(screen.getByRole('tab', { name: 'Plugins' }))
+  await user.type(screen.getByRole('combobox'), 'wonder-image')
+  const plugin = screen.getByRole('option', {
+    name: '阿里云万镜一刻 Plugin yike',
+  })
+  await user.click(plugin)
+  expect(select).toHaveBeenCalledWith({ kind: 'plugin', key: 'yike' })
+})
+
 const migratedPlugins = migratedProviders.map((provider) => ({
   key: provider.key,
   name: `${provider.label} Tasks`,

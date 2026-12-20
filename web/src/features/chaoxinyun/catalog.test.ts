@@ -70,6 +70,38 @@ describe('Connected model library', () => {
     expect(filterCatalog([entry], 'image', '')).toEqual([])
   })
 
+  it('only lists connected Yike models, with their real IDs and media types', () => {
+    const images = [
+      'Wonder-Image-2.5-Pro',
+      'Wonder-Image-2.5-Fast',
+      'Wonder-Image-2',
+    ]
+    const videos = [
+      'Wonder-Ultra',
+      'Wonder-Ultra-Flash',
+      'Wonder-Pro',
+      'Wonder-Standard',
+      'Wonder-Select-Standard',
+      'Wonder-Select-Prime',
+      'WonderVSR-Pro',
+    ]
+    const models = [...images, ...videos].map((model_name) => ({
+      ...local,
+      model_name,
+    }))
+    const entries = catalog(models)
+    expect(entries).toHaveLength(models.length)
+    expect(filterCatalog(entries, 'image', '').map((m) => m.id)).toEqual(images)
+    expect(filterCatalog(entries, 'video', '').map((m) => m.id)).toEqual(videos)
+    expect(filterCatalog(entries, 'chat', '')).toEqual([])
+    expect(groupByProvider(entries).map((g) => g.brand)).toEqual([
+      '阿里云万镜一刻',
+    ])
+    expect(entries.every((m) => m.logo === 'AlibabaCloud.Color')).toBe(true)
+    expect(catalog([models[0]])).toEqual([entries[0]])
+    expect(catalog([{ ...local, model_name: 'wonderland' }])[0].brand).toBe('')
+  })
+
   it.each([
     ['gpt-image-1', 'image'],
     ['whisper-1', 'audio'],

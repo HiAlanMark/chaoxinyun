@@ -215,24 +215,27 @@ func CacheUpdateChannelKey(id int, key string) {
 	channelsIDM[id] = &updated
 }
 
-// channelRelayConfig returns the relay routes of a task plugin channel's
-// plugin that are on for the channel, nil for any other channel. It reads the
-// settings without GetSetting or GetOtherSettings, which clear a stored
-// setting when it is invalid, so a pricing read never writes the channel.
 func channelRelayConfig(ch *Channel) *dto.AdvancedCustomConfig {
+	return channelPluginRoutes(ch, jsplugin.DefaultRegistry.Generation()).relay
+}
+
+// Read the binding and enabled routes from the same generation. Avoid
+// GetSetting and GetOtherSettings, which clear a stored
+// setting when it is invalid, so a pricing read never writes the channel.
+func channelPluginRoutes(ch *Channel, generation *jsplugin.RoutingGeneration) pricingChannelRoutes {
 	var setting dto.ChannelSettings
 	if ch.Type != constant.ChannelTypeTaskPlugin || ch.Setting == nil || common.UnmarshalJsonStr(*ch.Setting, &setting) != nil {
-		return nil
+		return pricingChannelRoutes{}
 	}
-	plugin, ok := jsplugin.DefaultRegistry.Get(setting.TaskPluginKey)
+	plugin, ok := generation.Get(setting.TaskPluginKey)
 	if !ok {
-		return nil
+		return pricingChannelRoutes{}
 	}
 	var otherSettings dto.ChannelOtherSettings
 	if ch.OtherSettings != "" {
 		_ = common.UnmarshalJsonStr(ch.OtherSettings, &otherSettings)
 	}
-	return plugin.Meta.ChannelRelayConfig(nil, otherSettings.PluginRoutes)
+	return pricingChannelRoutes{plugin: plugin, relay: plugin.Meta.ChannelRelayConfig(nil, otherSettings.PluginRoutes)}
 }
 
 // UpdateScheduledChannelLocked persists a completed scheduled result. update

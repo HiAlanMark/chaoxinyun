@@ -1,0 +1,363 @@
+package plugins_test
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	"github.com/QuantumNous/new-api/pluginkit"
+	builtinplugins "github.com/QuantumNous/new-api/plugins"
+	"github.com/QuantumNous/new-api/relay"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	yikeBase = "https://yike.cn-shanghai.aliyuncs.com"
+	yikeKey  = "exampleID|exampleSecret"
+)
+
+// Check the RPC descriptor and sign hook together, using
+// independent Go implementations of the ACS3 encoding and MAC.
+func yikeRPC(t *testing.T, plugin *jsplugin.LoadedPlugin, hook string, ctx map[string]any, action string) url.Values {
+	t.Helper()
+	req, err := plugin.CallRequestDescriptor(t.Context(), hook, ctx)
+	require.NoError(t, err)
+	target, err := url.Parse(req.URL)
+	require.NoError(t, err)
+	assert.Equal(t, yikeBase+"/", target.Scheme+"://"+target.Host+target.Path)
+	assert.Equal(t, http.MethodPost, req.Method)
+	assert.Empty(t, req.Body)
+	assert.NotContains(t, req.URL, "exampleSecret")
+	query := target.Query()
+	canonicalQuery := strings.ReplaceAll(query.Encode(), "+", "%20")
+	payloadHash := fmt.Sprintf("%x", sha256.Sum256(nil))
+	signed, err := plugin.CallSignRequest(t.Context(), jsplugin.CredentialContext{BaseURL: yikeBase, APIKey: yikeKey}, req.Method, req.URL, req.Headers, payloadHash)
+	require.NoError(t, err)
+	require.Empty(t, signed.Query)
+	headers := make(http.Header)
+	for _, fields := range []map[string]string{req.Headers, signed.Headers} {
+		for key, value := range fields {
+			headers.Set(key, value)
+		}
+	}
+	headers.Set("Host", target.Host)
+	assert.Equal(t, action, headers.Get("X-Acs-Action"))
+	assert.Equal(t, "2026-07-07", headers.Get("X-Acs-Version"))
+	assert.Equal(t, payloadHash, headers.Get("X-Acs-Content-Sha256"))
+	assert.NotEmpty(t, headers.Get("X-Acs-Signature-Nonce"))
+	assert.NotEmpty(t, headers.Get("X-Acs-Date"))
+	names := []string{"host"}
+	for key := range headers {
+		if strings.HasPrefix(key, "X-Acs-") || key == "Content-Type" || key == "Content-Md5" {
+			names = append(names, strings.ToLower(key))
+		}
+	}
+	slices.Sort(names)
+	var block strings.Builder
+	for _, name := range names {
+		fmt.Fprintf(&block, "%s:%s\n", name, strings.TrimSpace(headers.Get(name)))
+	}
+	signedNames := strings.Join(names, ";")
+	canonical := strings.Join([]string{req.Method, "/", canonicalQuery, block.String(), signedNames, payloadHash}, "\n")
+	mac := hmac.New(sha256.New, []byte("exampleSecret"))
+	fmt.Fprintf(mac, "ACS3-HMAC-SHA256\n%x", sha256.Sum256([]byte(canonical)))
+	assert.Equal(t, fmt.Sprintf("ACS3-HMAC-SHA256 Credential=exampleID,SignedHeaders=%s,Signature=%x", signedNames, mac.Sum(nil)), headers.Get("Authorization"))
+	return query
+}
+
+func TestYikePlugin(t *testing.T) {
+	source, err := builtinplugins.Source("yike")
+	require.NoError(t, err)
+	registry := jsplugin.NewRegistry()
+	plugin, err := registry.RegisterFactory(source, jsplugin.Options{Key: "yike"})
+	require.NoError(t, err)
+
+	t.Run("published models have media and Responses routes", func(t *testing.T) {
+		for _, model := range []string{
+			"Wonder-Image-2", "Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast",
+			"Wonder-Ultra", "Wonder-Ultra-Flash", "Wonder-Pro", "Wonder-Standard",
+			"Wonder-Select-Standard", "Wonder-Select-Prime", "WonderVSR-Pro",
+		} {
+			image := strings.HasPrefix(model, "Wonder-Image")
+			for path, want := range map[string]bool{
+				"/v1/images/generations": image, "/v1/images/edits": image,
+				"/v1/videos": !image, "/v1/responses": true,
+			} {
+				binding, found := registry.Generation().LookupEndpoint(http.MethodPost, path, model)
+				require.Equal(t, want, found, "%s %s", model, path)
+				if found {
+					assert.Same(t, plugin, binding.Plugin)
+				}
+			}
+		}
+	})
+
+	driver := func(model string, body map[string]any) map[string]any {
+		return map[string]any{
+			"baseUrl": yikeBase, "apiKey": yikeKey, "upstream": map[string]any{"kind": "vendor"},
+			"model": model, "upstreamModel": model, "requestBody": body,
+			"config": map[string]any{"oss_prefix": "oss://example/inputs/"},
+		}
+	}
+	decode := func(t *testing.T, path, model string, input map[string]any) map[string]any {
+		t.Helper()
+		protocol, operation, found := pluginkit.LookupHostProtocolOperation(http.MethodPost, path)
+		require.True(t, found)
+		clientModel, ok := input["model"].(string)
+		require.True(t, ok)
+		request := pluginkit.ProtocolRequestContext{
+			Protocol: protocol, Operation: operation.Name, Model: clientModel,
+			RouteRequestContext: pluginkit.RouteRequestContext{
+				Method: http.MethodPost, Path: path, Body: map[string]any{"kind": "json", "value": input},
+			},
+		}
+		if model != clientModel {
+			request.UpstreamModel = model
+		}
+		decoded, err := plugin.CallProtocolDecode(t.Context(), 0, protocol, request)
+		require.NoError(t, err)
+		require.Equal(t, clientModel, decoded.Result["model"])
+		body, ok := decoded.Result["requestBody"].(map[string]any)
+		require.True(t, ok)
+		ctx := driver(model, body)
+		ctx["model"] = clientModel
+		ctx["action"] = decoded.Result["action"]
+		return ctx
+	}
+
+	t.Run("image edit preserves prompt and references and settles only delivered images", func(t *testing.T) {
+		const model = "Wonder-Image-2.5-Pro"
+		input := map[string]any{"model": model, "prompt": "蓝天 + 海 & 风!", "image": "https://cdn.example/a.png?x=1&y=2", "n": 3, "resolution": "2K"}
+		ctx := decode(t, "/v1/images/edits", model, input)
+		q := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitImageGenerationJob")
+		assert.Equal(t, "image_to_image", q.Get("JobType"))
+		assert.Equal(t, "3", q.Get("N"))
+		assert.Equal(t, "2K", q.Get("Resolution"))
+		assert.Len(t, q.Get("ClientToken"), 32)
+		assert.JSONEq(t, `{"Prompt":"蓝天 + 海 & 风!","Medias":[{"Type":"image","URL":"https://cdn.example/a.png?x=1&y=2"}]}`, q.Get("Input"))
+		usage, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+		require.NoError(t, err)
+		assert.EqualValues(t, 3, usage["image_count"])
+
+		job := map[string]any{
+			"Status": "Finished", "N": "2", "Output": `{"Medias":[{"OutputUrl":"https://cdn.example/a.jpg"},{"MediaId":"no-url"},{"OutputUrl":"https://cdn.example/b.jpg"}]}`,
+		}
+		result := map[string]any{"ImageGenerationJob": job}
+		query := map[string]any{"model": model, "upstreamModel": model}
+		usage, err = plugin.CallUsage(t.Context(), "extractUsageOnComplete", query, map[string]any{"status": "SUCCESS"}, result)
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, usage["image_count"])
+		view := map[string]any{"status": "SUCCESS", "data": result, "created_at": 10}
+		rendered, err := plugin.Engine.CallPath(t.Context(), "protocols", []string{"openai_image", "render"}, map[string]any{}, view)
+		require.NoError(t, err)
+		data := decodePluginValue(t, rendered)["data"]
+		assert.Equal(t, []any{map[string]any{"url": "https://cdn.example/a.jpg"}, map[string]any{"url": "https://cdn.example/b.jpg"}}, data)
+		invalid := maps.Clone(job)
+		invalid["N"] = "99"
+		usage, err = plugin.CallUsage(t.Context(), "extractUsageOnComplete", query, map[string]any{"status": "SUCCESS"}, map[string]any{"ImageGenerationJob": invalid})
+		require.NoError(t, err)
+		assert.NotContains(t, usage, "image_count", "invalid upstream count must leave the reservation intact")
+	})
+
+	t.Run("mapped adaptive video reserves per output then polls by private job ID", func(t *testing.T) {
+		const model = "Wonder-Select-Prime"
+		ctx := decode(t, "/v1/videos", model, map[string]any{
+			"model": "video-alias", "prompt": "night", "job_type": "video_edit", "seconds": -1, "n": 2,
+			"medias": []any{map[string]any{"type": "video", "url": "https://cdn.example/in.mp4"}},
+		})
+		q := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitVideoGenerationJob")
+		assert.Equal(t, model, q.Get("Model"))
+		assert.Equal(t, "-1", q.Get("Duration"))
+		assert.Equal(t, "2", q.Get("N"))
+		usage, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+		require.NoError(t, err)
+		assert.EqualValues(t, 90, usage["seconds"])
+		submit, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"JobId": "ag_private"}})
+		require.NoError(t, err)
+		query := map[string]any{
+			"model": "video-alias", "upstreamModel": model, "taskId": submit.TaskID, "publicTaskId": "task_public",
+			"baseUrl": yikeBase, "apiKey": yikeKey, "upstream": ctx["upstream"], "data": submit.TaskData, "state": submit.State,
+		}
+		q = yikeRPC(t, plugin, "buildQueryRequest", query, "GetVideoGenerationJob")
+		assert.Equal(t, "ag_private", q.Get("JobId"))
+		for status, want := range map[string]string{"Queuing": "QUEUED", "Executing": "IN_PROGRESS", "Failed": "FAILURE", "Unrecognized": "UNKNOWN", "Finished": "SUCCESS"} {
+			body := map[string]any{"VideoGenerationJob": map[string]any{
+				"JobId": "ag_private", "Status": status, "Duration": "6", "N": 2,
+				"Output": `{"Medias":[{"OutputUrl":"https://cdn.example/a.mp4"},{"OutputUrl":"https://cdn.example/b.mp4"}]}`,
+			}}
+			result, err := plugin.CallParseTaskResult(t.Context(), query, body, map[string]any{"status": 200})
+			require.NoError(t, err)
+			assert.Equal(t, want, result.Status, status)
+			if status == "Finished" {
+				actual, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", query, map[string]any{"status": result.Status}, body)
+				require.NoError(t, err)
+				assert.EqualValues(t, 12, actual["seconds"])
+			}
+		}
+	})
+
+	t.Run("Responses maps typed input and does not forward arbitrary RPC parameters", func(t *testing.T) {
+		ctx := decode(t, "/v1/responses", "Wonder-Ultra", map[string]any{
+			"model": "Wonder-Ultra", "seconds": 30, "enable_audio": false,
+			"input": []any{map[string]any{"role": "user", "content": []any{
+				map[string]any{"type": "input_text", "text": "animate"},
+				map[string]any{"type": "input_image", "image_url": "https://cdn.example/cover.jpg"},
+			}}},
+			"metadata": map[string]any{"N": 99, "Duration": 99, "UserData": "untrusted"},
+			"Output":   "untrusted", "Action": "untrusted",
+		})
+		ctx["publicTaskId"] = "task_public"
+		q := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitVideoGenerationJob")
+		assert.Equal(t, "image_to_video", q.Get("JobType"))
+		assert.Equal(t, "30", q.Get("Duration"))
+		assert.Equal(t, "1", q.Get("N"))
+		assert.JSONEq(t, `{"EnableAudio":false}`, q.Get("JobParameters"))
+		assert.NotContains(t, q, "UserData")
+		assert.NotContains(t, q, "Output")
+		retry := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitVideoGenerationJob")
+		assert.Equal(t, q.Get("ClientToken"), retry.Get("ClientToken"), "retry should be idempotent")
+	})
+
+	t.Run("renderers preserve all videos and publish only gateway links", func(t *testing.T) {
+		body := map[string]any{"VideoGenerationJob": map[string]any{
+			"JobId": "ag_private", "Status": "Finished", "Duration": "10", "N": 2,
+			// The GetVideoGenerationJob example retains an extra layer of escaping.
+			"Output": `{\"Medias\":[{\"OutputUrl\":\"https://cdn.example/a.mp4\"},{\"OutputUrl\":\"https://cdn.example/b.mp4\"}]}`,
+		}}
+		task := map[string]any{"task_id": "task_public", "status": "SUCCESS", "data": body, "created_at": 10, "updated_at": 20}
+		artifacts, err := plugin.CallListArtifacts(t.Context(), task)
+		require.NoError(t, err)
+		require.Len(t, artifacts, 2)
+		links := map[string]any{}
+		for i, artifact := range artifacts {
+			links[artifact.Key] = map[string]any{"key": artifact.Key, "type": artifact.Type, "url": fmt.Sprintf("https://gateway.example/%d", i)}
+		}
+		ctx := map[string]any{"model": "Wonder-Pro", "artifacts": links}
+		for _, path := range [][]string{{"openai_video", "render"}, {"openai_responses", "renderFinal"}, {"openai_responses", "renderEvents"}} {
+			rendered, err := plugin.Engine.CallPath(t.Context(), "protocols", path, ctx, task)
+			require.NoError(t, err)
+			switch path[1] {
+			case "renderFinal":
+				machine := relay.NewPluginResponsesMachine("task_public", "Wonder-Pro", 10, relay.DefaultPluginProtocolLimits())
+				_, err := machine.FinalResponse(rendered, "SUCCESS")
+				require.NoError(t, err)
+			case "renderEvents":
+				stream, err := relay.DecodePluginProtocolEventResult(rendered, relay.DefaultPluginProtocolLimits())
+				require.NoError(t, err)
+				assert.True(t, stream.Done)
+			}
+			raw, err := common.Marshal(rendered)
+			require.NoError(t, err)
+			assert.Contains(t, string(raw), "https://gateway.example/0", path)
+			assert.Contains(t, string(raw), "https://gateway.example/1", path)
+			assert.NotContains(t, string(raw), "cdn.example", path)
+			assert.NotContains(t, string(raw), "ag_private", path)
+		}
+	})
+
+	t.Run("malformed and unrelated completions never deliver success", func(t *testing.T) {
+		query := map[string]any{"model": "Wonder-Pro", "taskId": "ag_expected"}
+		for _, job := range []map[string]any{
+			{"Status": "Finished", "JobId": "ag_expected", "Output": "invalid"},
+			{"Status": "Finished", "JobId": "ag_expected", "Output": `{"Medias":[{"MediaId":"no-url"}]}`},
+			{"Status": "Finished", "JobId": "ag_other", "Output": `{"Medias":[{"OutputUrl":"https://cdn.example/a.mp4"}]}`},
+		} {
+			body := map[string]any{"VideoGenerationJob": job}
+			result, err := plugin.CallParseTaskResult(t.Context(), query, body, map[string]any{"status": 200})
+			require.NoError(t, err)
+			assert.NotEqual(t, "SUCCESS", result.Status)
+			assert.Empty(t, result.URL)
+		}
+		for _, job := range []map[string]any{
+			{"Duration": "16", "N": 1},
+			{"Duration": "5", "N": 2},
+		} {
+			job["Output"] = `{"Medias":[{"OutputUrl":"https://cdn.example/a.mp4"}]}`
+			actual, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", query, map[string]any{"status": "SUCCESS"}, map[string]any{"VideoGenerationJob": job})
+			require.NoError(t, err)
+			assert.NotContains(t, actual, "seconds", "invalid duration or inconsistent N must preserve the reservation")
+		}
+	})
+
+	t.Run("enhancement only reads the configured OSS prefix", func(t *testing.T) {
+		ctx := decode(t, "/v1/videos", "WonderVSR-Pro", map[string]any{
+			"model": "WonderVSR-Pro", "input_video": "oss://example/inputs/safe.mp4", "target_short_edge": 1080,
+		})
+		q := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitVideoEnhanceJob")
+		assert.JSONEq(t, `{"Type":"OSS","Media":"oss://example/inputs/safe.mp4"}`, q.Get("Input"))
+		assert.JSONEq(t, `{"Type":"Auto"}`, q.Get("Output"))
+		assert.Equal(t, "1080", q.Get("TargetShortEdge"))
+		usage, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+		require.NoError(t, err)
+		assert.EqualValues(t, 1, usage["task_count"])
+		unconfigured := maps.Clone(ctx)
+		delete(unconfigured, "config")
+		_, err = plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", unconfigured)
+		require.Error(t, err)
+	})
+
+	t.Run("enhancement upgrades legacy signed OSS results to HTTPS", func(t *testing.T) {
+		query := map[string]any{"model": "WonderVSR-Pro", "taskId": "ag_private"}
+		body := map[string]any{"Job": map[string]any{
+			"JobId": "ag_private", "Status": "Success",
+			"EnhanceResult": map[string]any{"SignedUrl": "http://example.oss-cn-shanghai.aliyuncs.com/a.mp4?Signature=example"},
+		}}
+		result, err := plugin.CallParseTaskResult(t.Context(), query, body, map[string]any{"status": 200})
+		require.NoError(t, err)
+		require.Equal(t, "https://example.oss-cn-shanghai.aliyuncs.com/a.mp4?Signature=example", result.URL)
+	})
+
+	t.Run("enhanced video download uses the signed URL without channel credentials", func(t *testing.T) {
+		const signedURL = "https://cdn.example/video.mp4?Signature=fake"
+		body := map[string]any{"Job": map[string]any{
+			"JobId": "ag_private", "Status": "Success",
+			"EnhanceResult": map[string]any{"OutputUrl": "https://cdn.example/video.mp4", "SignedUrl": signedURL},
+		}}
+		query := map[string]any{"model": "WonderVSR-Pro", "taskId": "ag_private"}
+		result, err := plugin.CallParseTaskResult(t.Context(), query, body, map[string]any{"status": 200})
+		require.NoError(t, err)
+		require.Equal(t, "SUCCESS", result.Status)
+		task := map[string]any{"taskId": "task_public", "status": result.Status, "data": body}
+		artifacts, err := plugin.CallListArtifacts(t.Context(), task)
+		require.NoError(t, err)
+		require.Len(t, artifacts, 1)
+		assert.Equal(t, "video", artifacts[0].Type)
+		request := maps.Clone(task)
+		request["artifactKey"] = artifacts[0].Key
+		request["apiKey"] = yikeKey
+		request["clientRequest"] = map[string]any{"method": "GET"}
+		download, err := plugin.CallRequestDescriptor(t.Context(), "buildContentRequest", request)
+		require.NoError(t, err)
+		assert.Equal(t, signedURL, download.URL)
+		assert.True(t, download.Credentialless)
+		assert.Empty(t, download.Headers)
+	})
+
+	t.Run("invalid or out of scope requests cannot be sent", func(t *testing.T) {
+		for _, ctx := range []map[string]any{
+			driver("Wonder-Pro", map[string]any{"prompt": "a", "seconds": 16}),
+			driver("Wonder-Image-2", map[string]any{"prompt": "a", "n": 5}),
+			driver("Wonder-Standard", map[string]any{"prompt": "a", "n": 1.5}),
+			driver("Wonder-Image-2", map[string]any{"prompt": "a", "image": "file:///private/a.png"}),
+			driver("WonderVSR-Pro", map[string]any{"input_video": "oss://example/inputs-other/file.mp4"}),
+			driver("WonderVSR-Pro", map[string]any{"input_video": "oss://example/inputs/../private/file.mp4"}),
+		} {
+			_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+			assert.Error(t, err, "%v", ctx["requestBody"])
+		}
+		ctx := driver("Wonder-Pro", map[string]any{"prompt": "a"})
+		ctx["baseUrl"] = yikeBase + ".example"
+		_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "exampleSecret")
+	})
+}

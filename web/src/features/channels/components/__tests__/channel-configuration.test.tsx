@@ -428,6 +428,83 @@ test('model mapping help supports keyboard activation and wraps long model names
   expect(trigger).toHaveAttribute('aria-expanded', 'false')
 })
 
+test('Yike preselects generation models and requires a dedicated OSS prefix to enable WonderVSR', async () => {
+  const generation = [
+    'Wonder-Image-2.5-Pro',
+    'Wonder-Image-2.5-Fast',
+    'Wonder-Image-2',
+    'Wonder-Ultra',
+    'Wonder-Ultra-Flash',
+    'Wonder-Pro',
+    'Wonder-Standard',
+    'Wonder-Select-Standard',
+    'Wonder-Select-Prime',
+  ]
+  pluginOptions = [
+    {
+      key: 'yike',
+      name: 'Alibaba Cloud Yike',
+      baseUrl: 'https://yike.cn-shanghai.aliyuncs.com',
+      task: true,
+      provider: false,
+      models: [...generation, 'WonderVSR-Pro'],
+      channelConfig: {
+        type: 'object',
+        properties: {
+          oss_prefix: {
+            type: 'string',
+            title: { en: 'Video enhancement input directory' },
+          },
+        },
+      },
+    },
+  ]
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  render(<ConfigurationHarness />)
+  await user.click(
+    await screen.findByRole('option', { name: /Alibaba Cloud Yike/ })
+  )
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'test-id|test-secret' },
+  })
+  await user.click(
+    screen.getByRole('combobox', { name: 'Select models or add custom ones' })
+  )
+  const enhancement = screen.getByRole('option', { name: 'WonderVSR-Pro' })
+  expect(enhancement).toHaveAttribute('aria-selected', 'false')
+  await user.click(enhancement)
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+  const message =
+    'Enter a dedicated OSS directory such as oss://bucket/input/ or deselect WonderVSR-Pro.'
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(post).not.toHaveBeenCalled()
+  const directory = screen.getByRole('textbox', {
+    name: 'Video enhancement input directory',
+  })
+  fireEvent.change(directory, { target: { value: 'oss://bucket/' } })
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(post).not.toHaveBeenCalled()
+  fireEvent.change(directory, { target: { value: 'oss://bucket/input/' } })
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+  await waitFor(() => expect(post).toHaveBeenCalledOnce())
+  const { channel } = post.mock.calls[0][1] as {
+    channel: { type: number; setting: string; settings: string; models: string }
+  }
+  expect(channel.type).toBe(61)
+  expect(JSON.parse(channel.setting).task_plugin_key).toBe('yike')
+  expect(JSON.parse(channel.settings).plugin_config).toEqual({
+    oss_prefix: 'oss://bucket/input/',
+  })
+  expect(channel.models.split(',').sort()).toEqual(
+    [...generation, 'WonderVSR-Pro'].sort()
+  )
+})
+
 test('selecting a plugin opens a prefilled channel and creates its explicit binding', async () => {
   const post = vi
     .spyOn(api, 'post')
@@ -436,7 +513,7 @@ test('selecting a plugin opens a prefilled channel and creates its explicit bind
   render(<ConfigurationHarness />)
   expect(
     screen.getByRole('combobox', {
-      name: 'Search providers, plugins, or type numbers',
+      name: 'Search by provider, plugin, model ID, or type number',
     })
   ).toBeVisible()
   expect(

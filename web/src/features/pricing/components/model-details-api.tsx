@@ -38,6 +38,7 @@ import {
 } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { yikeTask } from '@/features/chaoxinyun/catalog'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 
 import {
@@ -80,6 +81,69 @@ type SampleContext = {
   modelName: string
   endpointType: string
   endpointPath: string
+}
+
+function yikeGuide(task: ReturnType<typeof yikeTask>, path: string) {
+  if (!task) return
+  if (path === '/v1/responses') return '/guide/responses#yike'
+  if (task === 'image') {
+    if (path === '/v1/images/edits') return '/guide/image-edits#yike'
+    if (path === '/v1/images/generations') return '/guide/images#yike'
+  } else if (path === '/v1/videos') {
+    return task === 'enhancement'
+      ? '/guide/videos#yike-vsr'
+      : '/guide/videos#yike'
+  }
+}
+
+function buildYikeSample(lang: Lang, ctx: SampleContext): string {
+  const url = `${ctx.baseUrl}${ctx.endpointPath}`
+  const payload: Record<string, string | number> = { model: ctx.modelName }
+  const prompt = 'A small boat crosses a misty lake at sunrise.'
+  if (yikeTask(ctx.modelName) === 'enhancement') {
+    payload.input_video = 'oss://your-bucket/your-prefix/video.mp4'
+    payload.target_short_edge = 1080
+  } else if (ctx.endpointPath === '/v1/responses') {
+    payload.input = prompt
+  } else {
+    payload.prompt = prompt
+    if (ctx.endpointPath === '/v1/images/edits') {
+      payload.image = 'https://example.com/lake.png'
+    }
+  }
+  const body = JSON.stringify(payload, null, 2)
+  if (lang === 'curl') {
+    return [
+      `curl -fsS "${url}" \\`,
+      `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
+      '  -H "Content-Type: application/json" \\',
+      "  --data-binary @- <<'JSON'",
+      body,
+      'JSON',
+    ].join('\n')
+  }
+  if (lang === 'python') {
+    return [
+      'import os, requests',
+      '',
+      `response = requests.post("${url}",`,
+      `    headers={"Authorization": "Bearer " + os.environ["${ctx.apiKeyEnv}"]},`,
+      `    json=${body.replaceAll('\n', '\n    ')})`,
+      'response.raise_for_status()',
+      'print(response.json())',
+    ].join('\n')
+  }
+  return [
+    `const response = await fetch('${url}', {`,
+    "  method: 'POST',",
+    '  headers: {',
+    `    Authorization: 'Bearer ' + process.env.${ctx.apiKeyEnv},`,
+    "    'Content-Type': 'application/json',",
+    '  },',
+    `  body: JSON.stringify(${body.replaceAll('\n', '\n  ')}),`,
+    '})',
+    'console.log(await response.json())',
+  ].join('\n')
 }
 
 function buildChatSample(lang: Lang, ctx: SampleContext): string {
@@ -447,6 +511,7 @@ function CodeSamplesSection(props: {
 }) {
   const { t } = useTranslation()
   const baseUrl = useAPIOrigin()
+  const task = yikeTask(props.model.model_name)
 
   const endpoints = useMemo(() => {
     const types = props.model.supported_endpoint_types || []
@@ -459,8 +524,8 @@ function CodeSamplesSection(props: {
         }
         return { type, path, method: info.method || 'POST' }
       })
-      .filter((e) => Boolean(e.path))
-  }, [props.model, props.endpointMap])
+      .filter((e) => e.path && (!task || yikeGuide(task, e.path)))
+  }, [props.model, props.endpointMap, task])
 
   const [endpointType, setEndpointType] = useState<string>(
     endpoints[0]?.type ?? ''
@@ -475,13 +540,17 @@ function CodeSamplesSection(props: {
     return null
   }
 
-  const code = buildSample(lang, activeEndpoint.type, {
+  const ctx = {
     baseUrl,
-    apiKeyEnv: 'NEW_API_KEY',
+    apiKeyEnv: task ? 'OPENAI_API_KEY' : 'NEW_API_KEY',
     modelName: props.model.model_name || '',
     endpointType: activeEndpoint.type,
     endpointPath: activeEndpoint.path,
-  })
+  }
+  const guide = yikeGuide(task, activeEndpoint.path)
+  const code = guide
+    ? buildYikeSample(lang, ctx)
+    : buildSample(lang, activeEndpoint.type, ctx)
 
   return (
     <section>
@@ -529,13 +598,24 @@ function CodeSamplesSection(props: {
         </CodeBlock>
       </div>
 
-      <p className='text-muted-foreground mt-2 text-xs'>
-        {t('Replace')}{' '}
-        <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
-          {'<YOUR_API_KEY>'}
-        </code>{' '}
-        {t('with the API key from your token settings.')}
-      </p>
+      {guide ? (
+        <p className='mt-2 flex flex-wrap items-center gap-2'>
+          {t(
+            'Save the key in the OPENAI_API_KEY environment variable on your server.'
+          )}
+          <a href={guide} className='cx-textlink'>
+            {t('API reference')}
+          </a>
+        </p>
+      ) : (
+        <p className='text-muted-foreground mt-2 text-xs'>
+          {t('Replace')}{' '}
+          <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
+            {'<YOUR_API_KEY>'}
+          </code>{' '}
+          {t('with the API key from your token settings.')}
+        </p>
+      )}
     </section>
   )
 }
@@ -757,9 +837,13 @@ export function ModelDetailsApi(props: {
   return (
     <div className='space-y-6'>
       <CodeSamplesSection model={props.model} endpointMap={props.endpointMap} />
-      <AuthSection />
-      <SupportedParametersSection model={props.model} />
-      <RateLimitsSection model={props.model} />
+      {!yikeTask(props.model.model_name) && (
+        <>
+          <AuthSection />
+          <SupportedParametersSection model={props.model} />
+          <RateLimitsSection model={props.model} />
+        </>
+      )}
     </div>
   )
 }

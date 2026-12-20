@@ -67,10 +67,7 @@ import {
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
 } from '../constants'
-import {
-  useChannelBalanceQueryable,
-  useChannelModelFetchable,
-} from '../hooks/use-task-plugin-option'
+import { useChannelCapabilities } from '../hooks/use-task-plugin-option'
 import {
   formatRelativeTime,
   formatResponseTime,
@@ -130,7 +127,7 @@ function parseIonetMeta(otherInfo: string | null | undefined): null | {
  */
 function UpstreamUpdateTags({ channel }: { channel: Channel }) {
   const { upstream, setCurrentRow } = useChannels()
-  const modelFetchable = useChannelModelFetchable(channel)
+  const { modelFetchable } = useChannelCapabilities(channel)
   if (!modelFetchable) {
     return null
   }
@@ -353,7 +350,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const isTagRow = isTagAggregateRow(channel)
   const balance = channel.balance || 0
   const usedQuota = channel.used_quota || 0
-  const balanceQueryable = useChannelBalanceQueryable(channel)
+  const { balanceQueryable } = useChannelCapabilities(channel)
   const detail = channel.balance_detail
   const usedPercent = getChannelBalanceUsedPercent(detail?.windows)
   const ownCurrency =

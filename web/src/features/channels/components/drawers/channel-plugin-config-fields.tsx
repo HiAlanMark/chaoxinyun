@@ -51,6 +51,7 @@ export function ChannelPluginConfigFields(
     name: ['plugin_config', 'plugin_config_draft'],
   })
   const submitted = form.formState.submitCount > 0
+  const channelError = form.formState.errors.plugin_config?.oss_prefix?.message
   const draft = useMemo<RequestPluginConfigDraft>(() => {
     if (typed) return typed
     // A switch cannot show "not set", so an unset one shows its default.
@@ -62,10 +63,13 @@ export function ChannelPluginConfigFields(
     }
     return toRequestPluginConfigDraft(props.schema, { ...values, ...config })
   }, [typed, config, props.schema])
-  const errors = useMemo(
-    () => fromRequestPluginConfigDraft(props.schema, draft).errors,
-    [props.schema, draft]
-  )
+  const errors = useMemo(() => {
+    const validation = fromRequestPluginConfigDraft(props.schema, draft)
+    if (props.pluginKey === 'yike' && typeof channelError === 'string') {
+      validation.errors.oss_prefix = { message: channelError }
+    }
+    return validation.errors
+  }, [props.schema, props.pluginKey, draft, channelError])
 
   return (
     <RequestPluginConfigForm
@@ -76,9 +80,10 @@ export function ChannelPluginConfigFields(
       showAllErrors={submitted}
       models={props.models}
       disabled={props.disabled}
-      onChange={(next) =>
+      onChange={(next) => {
+        if (channelError) form.clearErrors('plugin_config')
         form.setValue('plugin_config_draft', next, { shouldDirty: true })
-      }
+      }}
     />
   )
 }

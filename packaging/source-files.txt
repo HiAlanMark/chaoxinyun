@@ -688,12 +688,14 @@
 644 plugins/tasks/vertex-ai/plugin.js
 644 plugins/tasks/vidu/plugin.js
 644 plugins/tasks/xai/plugin.js
+644 plugins/tasks/yike/plugin.js
 644 plugins/veo_poll_test.go
 644 plugins/vertex_ai_region_test.go
 644 plugins/vertex_ai_responses_test.go
 644 plugins/video_responses_test_helpers_test.go
 644 plugins/vidu_responses_test.go
 644 plugins/xai_responses_test.go
+644 plugins/yike_test.go
 644 relay/alpha_search_handler.go
 644 relay/alpha_search_handler_test.go
 644 relay/audio_handler.go

@@ -31,6 +31,7 @@ import {
 import { DynamicPricingBreakdown } from '../components/dynamic-pricing-breakdown'
 import { ModelCard } from '../components/model-card'
 import { ModelDetailsContent } from '../components/model-details'
+import { ModelDetailsApi } from '../components/model-details-api'
 import { ModelPriceCell } from '../components/model-price-cell'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import {
@@ -187,6 +188,58 @@ const imageModel: PricingModel = {
     },
   },
 }
+
+it.each([
+  [
+    'Wonder-Image-2.5-Fast',
+    'image-generation',
+    '/v1/images/generations',
+    'images#yike',
+    'prompt',
+  ],
+  ['Wonder-Ultra-Flash', 'openai-video', '/v1/videos', 'videos#yike', 'prompt'],
+  [
+    'WonderVSR-Pro',
+    'openai-video',
+    '/v1/videos',
+    'videos#yike-vsr',
+    'input_video',
+  ],
+  [
+    'Wonder-Image-2',
+    'openai-response',
+    '/v1/responses',
+    'responses#yike',
+    'input',
+  ],
+])(
+  'shows the real %s task fields without chat examples or simulated rate limits',
+  async (name, type, path, guide, field) => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: {} } })
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ModelDetailsApi
+          model={{
+            ...imageModel,
+            model_name: name,
+            supported_endpoint_types: [type],
+          }}
+          endpointMap={{ [type]: { path } }}
+        />
+      </QueryClientProvider>
+    )
+    expect(
+      await screen.findByRole('link', { name: 'API reference' })
+    ).toHaveAttribute('href', `/guide/${guide}`)
+    const text = container.textContent
+    expect(text).toContain(name)
+    expect(text).toContain(path)
+    expect(text).toContain('OPENAI_API_KEY')
+    expect(text).toContain(field)
+    expect(text).not.toContain('messages')
+    expect(text).not.toContain('Rate limits')
+  }
+)
 
 it.each([false, true])(
   'shows localized image labels and units in base and group pricing when configured=%s',

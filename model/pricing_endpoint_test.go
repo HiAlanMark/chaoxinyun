@@ -3,9 +3,11 @@ package model
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -76,6 +78,67 @@ func pricingEndpointTypesFromPricing(pricings []Pricing) map[string][]constant.E
 		byModel[pricing.ModelName] = pricing.SupportedEndpointTypes
 	}
 	return byModel
+}
+
+func TestPricingBoundTaskPluginEndpoints(t *testing.T) {
+	registry := jsplugin.NewRegistry()
+	require.NoError(t, registry.ReplaceOverrides([]*jsplugin.LoadedPlugin{
+		{Meta: jsplugin.Meta{
+			Key: "media", Models: []string{"picture", "movie", "answer", "both", "repeated"},
+			Protocols: []jsplugin.ProtocolClaim{
+				{Name: "openai_image", Models: []string{"picture", "both"}},
+				{Name: "openai_video", Models: []string{"movie"}},
+				{Name: "openai_responses", Models: []string{"answer", "repeated"}, Supports: []string{"sync"}},
+			},
+			Relay: []dto.AdvancedCustomRoute{
+				{IncomingPath: "/v1/chat/completions", UpstreamPath: "/chat", Models: []string{"both"}},
+				{IncomingPath: "/v1/responses", UpstreamPath: "/responses", Models: []string{"repeated"}},
+			},
+		}},
+		{Meta: jsplugin.Meta{
+			Key: "alternate", Models: []string{"movie"},
+			Protocols: []jsplugin.ProtocolClaim{{Name: "openai_image"}},
+		}},
+	}))
+	generation := registry.Generation()
+	priorAliases := taskAliasViewPtr.Swap(&taskAliasView{
+		generation: generation.Number,
+		expiresAt:  time.Now().Add(taskAliasViewTTL),
+		byFold:     map[string]TaskAliasTarget{"poster": {Alias: "poster", Declared: "picture", PluginKey: "media"}},
+	})
+	priorCache, priorChannels, priorConfigs := common.MemoryCacheEnabled, channelsIDM, channel2advancedCustomConfig
+	t.Cleanup(func() {
+		taskAliasViewPtr.Store(priorAliases)
+		common.MemoryCacheEnabled, channelsIDM, channel2advancedCustomConfig = priorCache, priorChannels, priorConfigs
+	})
+	common.MemoryCacheEnabled, channel2advancedCustomConfig = true, nil
+	channelsIDM = map[int]*Channel{}
+	for id, key := range map[int]string{801: "media", 802: "alternate"} {
+		channel := &Channel{Id: id, Type: constant.ChannelTypeTaskPlugin}
+		channel.SetSetting(dto.ChannelSettings{TaskPluginKey: key})
+		channelsIDM[id] = channel
+	}
+	for _, tc := range []struct {
+		channel int
+		model   string
+		want    []constant.EndpointType
+	}{
+		{801, "picture", []constant.EndpointType{constant.EndpointTypeImageGeneration}},
+		{801, "poster", []constant.EndpointType{constant.EndpointTypeImageGeneration}},
+		{801, "MOVIE", []constant.EndpointType{constant.EndpointTypeOpenAIVideo}},
+		{802, "movie", []constant.EndpointType{constant.EndpointTypeImageGeneration}},
+		{802, "picture", nil},
+		{801, "answer", []constant.EndpointType{constant.EndpointTypeOpenAIResponse}},
+		{801, "repeated", []constant.EndpointType{constant.EndpointTypeOpenAIResponse}},
+		{801, "both", []constant.EndpointType{constant.EndpointTypeOpenAI, constant.EndpointTypeImageGeneration}},
+	} {
+		ability := AbilityWithChannel{ChannelType: constant.ChannelTypeTaskPlugin, Ability: Ability{Model: tc.model, ChannelId: tc.channel}}
+		configs := loadPricingAdvancedCustomConfigs([]AbilityWithChannel{ability}, generation)
+		assert.Equal(t, tc.want, getPricingEndpointTypesForAbility(ability, configs[tc.channel], generation), "channel %d, model %s", tc.channel, tc.model)
+	}
+	info, ok := common.GetDefaultEndpointInfo(constant.EndpointTypeOpenAIVideo)
+	require.True(t, ok)
+	assert.Equal(t, common.EndpointInfo{Path: "/v1/videos", Method: "POST"}, info)
 }
 
 func TestPricingAdvancedCustomUsesConfiguredEndpointTypes(t *testing.T) {

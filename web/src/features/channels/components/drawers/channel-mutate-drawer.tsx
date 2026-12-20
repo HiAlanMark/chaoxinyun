@@ -108,6 +108,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import type { PluginIconInput } from '@/features/task-plugins/lib/plugin-icon'
+import { localizedPluginName } from '@/features/task-plugins/lib/plugin-name'
 import { fromRequestPluginConfigDraft } from '@/features/task-plugins/lib/request-plugins'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useHiddenClickUnlock } from '@/hooks/use-hidden-click-unlock'
@@ -843,10 +844,10 @@ export function ChannelMutateDrawer({
           (item) => item.key === currentTaskPluginKey
         )
       : undefined
-  const providerLabel =
-    boundTaskPlugin?.name ||
-    (currentType === CHANNEL_TYPE_TASK_PLUGIN && currentTaskPluginKey) ||
-    t(currentTypeLabel)
+  const providerLabel = boundTaskPlugin
+    ? localizedPluginName(boundTaskPlugin, i18n.language)
+    : (currentType === CHANNEL_TYPE_TASK_PLUGIN && currentTaskPluginKey) ||
+      t(currentTypeLabel)
   // Credentials of a plugin with its own login come from that login, so a
   // credential panel replaces the key input.
   const pluginLogin = boundTaskPlugin?.login === true
@@ -917,10 +918,15 @@ export function ChannelMutateDrawer({
           form.setValue('multi_key_mode', 'single', { shouldDirty: true })
         }
         if (!isEditing && !providerTarget && !form.getValues('name').trim()) {
-          form.setValue('name', plugin.name)
+          form.setValue('name', localizedPluginName(plugin, i18n.language))
         }
         if (plugin.models.length) {
-          form.setValue('models', formatModelsArray(plugin.models), {
+          // A VSR job reads a shared OSS directory. It is opt-in per channel.
+          const defaults =
+            plugin.key === 'yike'
+              ? plugin.models.filter((model) => model !== 'WonderVSR-Pro')
+              : plugin.models
+          form.setValue('models', formatModelsArray(defaults), {
             shouldDirty: true,
           })
         }
@@ -961,6 +967,7 @@ export function ChannelMutateDrawer({
       isEditing,
       form,
       t,
+      i18n.language,
       taskPluginOptionsQuery.data,
     ]
   )
@@ -1076,6 +1083,7 @@ export function ChannelMutateDrawer({
       modelMappingGuardrail.entries.map((entry) => [entry.source, entry.target])
     )
     const allModels = new Set([
+      ...(boundTaskPlugin?.models ?? []),
       ...allModelsList,
       ...currentModelsArray,
       ...pluginExtensions.flatMap((plugin) => plugin.models),
@@ -1092,6 +1100,7 @@ export function ChannelMutateDrawer({
     })
   }, [
     allModelsList,
+    boundTaskPlugin,
     currentModelsArray,
     pluginExtensions,
     modelMappingGuardrail.entries,
@@ -1454,11 +1463,11 @@ export function ChannelMutateDrawer({
         .filter(supportsNewAPIUpstream)
         .map((plugin) => ({
           value: plugin.key,
-          label: plugin.name,
+          label: localizedPluginName(plugin, i18n.language),
           hint: plugin.key,
           icon: <PluginIcon plugin={plugin} size={16} />,
         })),
-    [taskPluginOptionsQuery.data]
+    [i18n.language, taskPluginOptionsQuery.data]
   )
 
   // Binding an upstream plugin publishes its models like the type-61 prefill;
@@ -1853,6 +1862,39 @@ export function ChannelMutateDrawer({
         }
       }
 
+      if (
+        data.type === CHANNEL_TYPE_TASK_PLUGIN &&
+        data.task_plugin_key === 'yike'
+      ) {
+        const targets = new Map(
+          modelMappingGuardrail.entries.map(({ source, target }) => [
+            source,
+            target,
+          ])
+        )
+        const enhance = parseModelsString(data.models).some(
+          (id) => (targets.get(id) || id) === 'WonderVSR-Pro'
+        )
+        const directory = data.plugin_config?.oss_prefix
+        if (
+          enhance &&
+          (typeof directory !== 'string' ||
+            !/^oss:\/\/[a-z0-9][a-z0-9-]+[a-z0-9]\/(?:[A-Za-z0-9_-]+\/)+$/.test(
+              directory
+            ))
+        ) {
+          form.setError('plugin_config.oss_prefix', {
+            type: 'manual',
+            message: t(
+              'Enter a dedicated OSS directory such as oss://bucket/input/ or deselect WonderVSR-Pro.'
+            ),
+          })
+          setConfigurationSection('connection')
+          setPendingErrorFocus('plugin_config')
+          return
+        }
+      }
+
       // A login plugin never takes a typed key, even one left over from
       // another provider.
       const loginPlugin = pluginLogin ? boundTaskPlugin : undefined
@@ -1876,6 +1918,7 @@ export function ChannelMutateDrawer({
       pluginLogin,
       boundTaskPlugin,
       pluginConfigSchema,
+      modelMappingGuardrail.entries,
       providerTarget,
       canEditSensitive,
       sensitiveLocked,

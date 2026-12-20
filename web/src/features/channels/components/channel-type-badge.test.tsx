@@ -32,7 +32,10 @@ vi.mock('@/lib/lobe-icon', () => ({
   getLobeIcon: (name: string) => <svg data-testid={name} />,
 }))
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'zhCN' },
+  }),
 }))
 
 const originalAuth = useAuthStore.getState().auth
@@ -70,6 +73,21 @@ test('identifies a bound plugin by its metadata and retains the task-plugin type
   expect(screen.getByText('IA')).toBeInTheDocument()
   expect(screen.getByText('Task Plugin')).toBeInTheDocument()
   expect(screen.queryByTestId('OpenAI.Color')).not.toBeInTheDocument()
+})
+
+test('uses Yike’s localized name and provider logo for a bound task channel', async () => {
+  vi.mocked(getTaskPluginOptions).mockResolvedValue([
+    {
+      key: 'yike',
+      name: 'Alibaba Cloud Yike',
+      name_i18n: { en: 'Alibaba Cloud Yike', zh: '阿里云万镜一刻' },
+      icon: 'AlibabaCloud.Color',
+      models: ['Wonder-Pro'],
+    },
+  ])
+  render(<ChannelTypeHarness pluginKey='yike' />)
+  expect(await screen.findByText('阿里云万镜一刻')).toBeVisible()
+  expect(screen.getByTestId('AlibabaCloud.Color')).toBeInTheDocument()
 })
 
 test.each([

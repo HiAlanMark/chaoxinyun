@@ -1408,6 +1408,19 @@
         "language": "cURL"
       },
       {
+        "id": "yike",
+        "title": "万镜一刻多媒体任务",
+        "body": "如果当前密钥可以调用对应模型，可用 input 提交创作指令。需要异步执行时，设置 background 为 true，保存返回的 id 并查询响应状态。需要流式事件时使用 stream。",
+        "code": "curl -fsS \"{{origin}}/v1/responses\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Image-2\",\n  \"input\": \"创作一张杭州西湖的水彩明信片，留白处可写寄语。\"\n}\nJSON",
+        "language": "cURL",
+        "links": [
+          [
+            "查询响应",
+            "/guide/get-response"
+          ]
+        ]
+      },
+      {
         "id": "response",
         "title": "响应说明",
         "body": "按类型遍历 output，在 message 条目的 content 中提取 output_text。部分 SDK 提供 output_text 聚合属性。previous_response_id 需要渠道支持。",
@@ -2331,6 +2344,23 @@
         "language": "cURL"
       },
       {
+        "id": "yike",
+        "title": "万镜一刻图像生成",
+        "body": "请先通过模型列表确认可用的模型 ID。Wonder-Image-2.5-Pro、Wonder-Image-2.5-Fast 和 Wonder-Image-2 支持图像生成。响应中的 data[].url 是图片地址，请及时保存。",
+        "code": "curl -fsS \"{{origin}}/v1/images/generations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Image-2.5-Pro\",\n  \"prompt\": \"一张清晨杭州西湖的水彩明信片，远处有一叶小舟。\",\n  \"n\": 1\n}\nJSON",
+        "language": "cURL",
+        "links": [
+          [
+            "查询可用模型",
+            "/guide/list-models"
+          ],
+          [
+            "编辑参考图",
+            "/guide/image-edits"
+          ]
+        ]
+      },
+      {
         "id": "response",
         "title": "响应说明",
         "body": "检查 data[].url 或 data[].b64_json，及时保存生成的图片。使用异步插件时请按插件返回的任务结构处理。",
@@ -2444,6 +2474,13 @@
         "language": "cURL"
       },
       {
+        "id": "yike",
+        "title": "万镜一刻图片编辑",
+        "body": "使用 JSON 传入原图的 HTTPS 地址，请将示例地址换成可访问的图片。多张参考图可通过 image 数组传入，数量上限以模型为准。",
+        "code": "curl -fsS \"{{origin}}/v1/images/edits\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Image-2.5-Fast\",\n  \"image\": \"https://example.com/lake.png\",\n  \"prompt\": \"保留原图构图，把季节换成初冬，远山覆盖薄雪。\"\n}\nJSON",
+        "language": "cURL"
+      },
+      {
         "id": "response",
         "title": "响应说明",
         "body": "检查 data 中的图像内容。如果提供遮罩，确认原图与遮罩的尺寸、透明通道等满足模型要求。",
@@ -2543,6 +2580,54 @@
         "body": "在 Bash 中设置 OPENAI_API_KEY。将 YOUR_ 开头的占位值替换为实际 ID。上传文件时请检查当前目录和文件名。",
         "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -F 'model=YOUR_VIDEO_MODEL' \\\n  -F 'prompt=清晨的杭州西湖，远处有一叶小舟，水彩风格' \\\n  -F 'seconds=4'",
         "language": "cURL"
+      },
+      {
+        "id": "yike",
+        "title": "万镜一刻视频生成",
+        "body": "请先确认模型权限。视频模型包括 Wonder-Ultra、Wonder-Ultra-Flash、Wonder-Pro、Wonder-Standard、Wonder-Select-Standard 和 Wonder-Select-Prime。提交后保存 id，使用同一密钥查询任务，避免重复提交。",
+        "table": [
+          [
+            "可选参数",
+            "用途"
+          ],
+          [
+            "seconds",
+            "视频时长，单位为秒。"
+          ],
+          [
+            "resolution、aspect_ratio",
+            "指定分辨率和画面宽高比，取值由模型决定。"
+          ],
+          [
+            "medias",
+            "传入素材，例如 [{\"type\":\"image\",\"url\":\"https://example.com/lake.png\"}]。"
+          ]
+        ],
+        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Ultra\",\n  \"prompt\": \"镜头缓慢推向湖中的小舟，晨光透过薄雾，水面泛起细纹。\"\n}\nJSON",
+        "language": "cURL",
+        "links": [
+          [
+            "查询视频任务",
+            "/guide/video-status"
+          ],
+          [
+            "查询可用模型",
+            "/guide/list-models"
+          ]
+        ]
+      },
+      {
+        "id": "yike-vsr",
+        "title": "万镜一刻视频增强",
+        "body": "WonderVSR-Pro 处理已有视频。请先确认该服务已开通，再将 input_video 换成获授权目录内的 OSS 文件地址。target_short_edge 表示输出视频短边的像素数。提交后凭 id 查询任务。",
+        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"WonderVSR-Pro\",\n  \"input_video\": \"oss://your-bucket/your-prefix/video.mp4\",\n  \"target_short_edge\": 1080\n}\nJSON",
+        "language": "cURL",
+        "links": [
+          [
+            "查询视频任务",
+            "/guide/video-status"
+          ]
+        ]
       },
       {
         "id": "response",

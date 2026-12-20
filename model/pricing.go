@@ -133,23 +133,50 @@ func GetModelSupportEndpointTypes(model string) []constant.EndpointType {
 	return make([]constant.EndpointType, 0)
 }
 
-func getPricingEndpointTypesForAbility(ability AbilityWithChannel, advancedCustomConfigs map[int]*dto.AdvancedCustomConfig) []constant.EndpointType {
-	if !pricingUsesRelayRoutes(ability.ChannelType) {
-		return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
-	}
-	if config := advancedCustomConfigs[ability.ChannelId]; config != nil {
-		endpoints := config.SupportedEndpointTypesForModel(ability.Model)
-		// A task plugin channel also serves the task models of its plugin,
-		// which its relay routes may leave out.
-		if len(endpoints) > 0 || ability.ChannelType == constant.ChannelTypeAdvancedCustom {
-			return endpoints
-		}
-	}
-	return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
+type pricingChannelRoutes struct {
+	relay  *dto.AdvancedCustomConfig
+	plugin *jsplugin.LoadedPlugin
 }
 
-// pricingUsesRelayRoutes reports a channel type whose endpoints come from its
-// relay routes: Advanced Custom settings, or a task plugin's meta.relay.
+func getPricingEndpointTypesForAbility(ability AbilityWithChannel, routes pricingChannelRoutes, generation *jsplugin.RoutingGeneration) []constant.EndpointType {
+	if ability.ChannelType == constant.ChannelTypeAdvancedCustom && routes.relay != nil {
+		return routes.relay.SupportedEndpointTypesForModel(ability.Model)
+	}
+	if ability.ChannelType != constant.ChannelTypeTaskPlugin || routes.plugin == nil {
+		return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
+	}
+
+	endpoints := routes.relay.SupportedEndpointTypesForModel(ability.Model)
+	if len(routes.plugin.Meta.Protocols) == 0 {
+		if len(endpoints) == 0 {
+			return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
+		}
+		return endpoints
+	}
+	// A model can have both relay routes and task protocols. Keep relay
+	// priority and check the same model bindings as the request router.
+	_, declared, ok := ResolveTaskPluginModel(generation, ability.Model, routes.plugin.Meta.Models)
+	if !ok {
+		return endpoints
+	}
+	for _, endpoint := range []constant.EndpointType{
+		constant.EndpointTypeImageGeneration, constant.EndpointTypeOpenAIVideo, constant.EndpointTypeOpenAIResponse,
+	} {
+		info, exists := common.GetDefaultEndpointInfo(endpoint)
+		if !exists || slices.Contains(endpoints, endpoint) {
+			continue
+		}
+		for _, candidate := range generation.LookupEndpointCandidates(info.Method, info.Path, declared) {
+			if candidate.Plugin == routes.plugin {
+				endpoints = append(endpoints, endpoint)
+				break
+			}
+		}
+	}
+	return endpoints
+}
+
+// These channel types depend on the channel's routes or plugin binding.
 func pricingUsesRelayRoutes(channelType int) bool {
 	return channelType == constant.ChannelTypeAdvancedCustom || channelType == constant.ChannelTypeTaskPlugin
 }
@@ -162,7 +189,7 @@ func pricingUsesRelayRoutes(channelType int) bool {
 // The returned configs are pointers shared with the channel cache; they are
 // replaced wholesale on update and never mutated in place, so reading them after
 // RUnlock is safe.
-func loadPricingAdvancedCustomConfigs(enableAbilities []AbilityWithChannel) map[int]*dto.AdvancedCustomConfig {
+func loadPricingAdvancedCustomConfigs(enableAbilities []AbilityWithChannel, generation *jsplugin.RoutingGeneration) map[int]pricingChannelRoutes {
 	channelIDs := make([]int, 0)
 	seen := make(map[int]struct{})
 	for _, ability := range enableAbilities {
@@ -179,17 +206,15 @@ func loadPricingAdvancedCustomConfigs(enableAbilities []AbilityWithChannel) map[
 		return nil
 	}
 
-	configs := make(map[int]*dto.AdvancedCustomConfig, len(channelIDs))
+	configs := make(map[int]pricingChannelRoutes, len(channelIDs))
 	if common.MemoryCacheEnabled {
 		channelSyncLock.RLock()
 		defer channelSyncLock.RUnlock()
 		for _, channelID := range channelIDs {
 			if config := channel2advancedCustomConfig[channelID]; config != nil {
-				configs[channelID] = config
+				configs[channelID] = pricingChannelRoutes{relay: config}
 			} else if channel := channelsIDM[channelID]; channel != nil {
-				if config := channelRelayConfig(channel); config != nil {
-					configs[channelID] = config
-				}
+				configs[channelID] = channelPluginRoutes(channel, generation)
 			}
 		}
 		return configs
@@ -201,15 +226,11 @@ func loadPricingAdvancedCustomConfigs(enableAbilities []AbilityWithChannel) map[
 			common.SysLog(common.LogText("load advanced custom channel settings error: channel_id=%d, error=%v", channelID, err))
 			continue
 		}
-		if config := channelRelayConfig(channel); config != nil {
-			configs[channelID] = config
-			continue
-		}
-		if channel.Type != constant.ChannelTypeAdvancedCustom {
-			continue
-		}
-		if config := channel.GetOtherSettings().AdvancedCustom; config != nil {
-			configs[channelID] = config
+		switch channel.Type {
+		case constant.ChannelTypeTaskPlugin:
+			configs[channelID] = channelPluginRoutes(channel, generation)
+		case constant.ChannelTypeAdvancedCustom:
+			configs[channelID] = pricingChannelRoutes{relay: channel.GetOtherSettings().AdvancedCustom}
 		}
 	}
 	return configs
@@ -286,12 +307,12 @@ func updatePricing() {
 
 	//这里使用切片而不是Set，因为一个模型可能支持多个端点类型，并且第一个端点是优先使用端点
 	modelSupportEndpointsStr := make(map[string][]string)
-	advancedCustomConfigs := loadPricingAdvancedCustomConfigs(enableAbilities)
+	channelRoutes := loadPricingAdvancedCustomConfigs(enableAbilities, pluginGeneration)
 
 	// 先根据已有能力填充原生端点
 	for _, ability := range enableAbilities {
 		endpoints := modelSupportEndpointsStr[ability.Model]
-		channelTypes := getPricingEndpointTypesForAbility(ability, advancedCustomConfigs)
+		channelTypes := getPricingEndpointTypesForAbility(ability, channelRoutes[ability.ChannelId], pluginGeneration)
 		for _, channelType := range channelTypes {
 			if !common.StringsContains(endpoints, string(channelType)) {
 				endpoints = append(endpoints, string(channelType))

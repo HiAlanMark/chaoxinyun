@@ -16,9 +16,44 @@ export type CatalogEntry = Omit<Family, 'match'> & {
   active?: PricingModel
 }
 
+const yikeImages = /^Wonder-Image-(?:2|2\.5-(?:Pro|Fast))$/i
+const yikeVideos =
+  /^Wonder-(?:Ultra(?:-Flash)?|Pro|Standard|Select-(?:Standard|Prime))$/i
+const yikeEnhancement = /^WonderVSR-Pro$/i
+
+export function yikeTask(modelName: string) {
+  if (yikeImages.test(modelName)) return 'image'
+  if (yikeVideos.test(modelName)) return 'video'
+  if (yikeEnhancement.test(modelName)) return 'enhancement'
+}
+
 // The reference library is kept separate from the live channel inventory.
 // An example never provides a model ID, endpoint setting or price to a client.
 const families: Family[] = [
+  {
+    match: yikeImages,
+    brand: '阿里云万镜一刻',
+    logo: 'AlibabaCloud.Color',
+    kind: 'image',
+    name: 'Wonder Image',
+    hint: 'Create and edit images with text instructions',
+  },
+  {
+    match: yikeVideos,
+    brand: '阿里云万镜一刻',
+    logo: 'AlibabaCloud.Color',
+    kind: 'video',
+    name: 'Wonder',
+    hint: 'Create motion from a prompt or a still image',
+  },
+  {
+    match: yikeEnhancement,
+    brand: '阿里云万镜一刻',
+    logo: 'AlibabaCloud.Color',
+    kind: 'video',
+    name: 'WonderVSR',
+    hint: 'Increase video resolution and restore fine details',
+  },
   {
     match: /deepseek/i,
     brand: 'DeepSeek',

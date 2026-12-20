@@ -36,6 +36,14 @@ const originalAuth = useAuthStore.getState().auth
 const pluginOptions: TaskPluginOption[] = [
   { key: 'with-balance', name: 'With balance', models: [], balance: true },
   { key: 'no-balance', name: 'No balance', models: [], balance: false },
+  {
+    key: 'yike',
+    name: '阿里云万镜一刻',
+    models: ['Wonder-Ultra'],
+    task: true,
+    provider: false,
+  },
+  { key: 'hybrid', name: 'Hybrid', models: [], task: true, provider: true },
 ]
 
 beforeEach(() => {
@@ -74,6 +82,19 @@ test.each([
     shown: false,
   },
   {
+    name: 'a task-only plugin',
+    type: 61,
+    plugin: 'yike',
+    shown: false,
+    taskOnly: true,
+  },
+  {
+    name: 'a task and provider plugin',
+    type: 61,
+    plugin: 'hybrid',
+    shown: false,
+  },
+  {
     // Without the bind permission the plugin is unknown; the server answers.
     name: 'a plugin, to an admin who cannot read plugins',
     type: 61,
@@ -88,6 +109,7 @@ test.each([
     plugin: string
     shown: boolean
     admin?: boolean
+    taskOnly?: boolean
   }) => {
     if (item.admin) {
       useAuthStore.setState({
@@ -128,9 +150,24 @@ test.each([
     }
 
     await user.click(screen.getByRole('button', { name: 'Open menu' }))
-    expect(
-      await screen.findByRole('menuitem', { name: 'Test Connection' })
-    ).toBeVisible()
+    if (item.taskOnly) {
+      expect(
+        await screen.findByRole('menuitem', { name: 'Copy Channel' })
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Test Connection' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('menuitem', { name: 'Test Connection' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('menuitem', { name: 'Fetch Models' })
+      ).not.toBeInTheDocument()
+    } else {
+      expect(
+        await screen.findByRole('menuitem', { name: 'Test Connection' })
+      ).toBeVisible()
+    }
     if (item.shown) {
       expect(
         await screen.findByRole('menuitem', { name: 'Query Balance' })

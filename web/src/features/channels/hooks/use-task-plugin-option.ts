@@ -56,13 +56,10 @@ export function useTaskPluginOption(pluginKey?: string) {
   return query.data?.find((item) => item.key === pluginKey)
 }
 
-/**
- * Whether a saved channel can list its upstream models: a fetchable channel
- * type, or a plugin channel whose plugin has relay routes. Without the bind
- * permission a plugin's routes are unknown, so the action stays and the
- * server answers whether the plugin can list models.
+/** Use the plugin capabilities shared by the channel table and its actions.
+ * Without bind permission the server remains the authority for the action.
  */
-export function useChannelModelFetchable(
+export function useChannelCapabilities(
   channel: Pick<Channel, 'type' | 'setting'>
 ) {
   const canBind = useCanBindTaskPlugins()
@@ -71,29 +68,17 @@ export function useChannelModelFetchable(
       ? parseChannelSettings(channel.setting)?.task_plugin_key
       : undefined
   const plugin = useTaskPluginOption(pluginKey)
-  if (MODEL_FETCHABLE_TYPES.has(channel.type)) return true
-  if (!pluginKey) return false
-  return !canBind || plugin?.provider === true
-}
-
-/**
- * Whether a channel's balance can be queried: always for a built-in channel
- * type, which the server answers for, and for a plugin channel only when its
- * plugin can query one. Without the bind permission the plugin's abilities
- * are unknown, so the action stays and the server answers.
- */
-export function useChannelBalanceQueryable(
-  channel: Pick<Channel, 'type' | 'setting'>
-) {
-  const canBind = useCanBindTaskPlugins()
-  const pluginKey =
-    channel.type === CHANNEL_TYPE_TASK_PLUGIN
-      ? parseChannelSettings(channel.setting)?.task_plugin_key
-      : undefined
-  const plugin = useTaskPluginOption(pluginKey)
-  return (
-    channel.type !== CHANNEL_TYPE_TASK_PLUGIN ||
-    !canBind ||
-    plugin?.balance === true
-  )
+  const taskOnly = plugin?.task === true && !plugin.provider
+  return {
+    // A task submission can incur charges. The synchronous test and model
+    // discovery endpoints require relay routes, absent on task-only plugins.
+    relayActions: !pluginKey || !canBind || (Boolean(plugin) && !taskOnly),
+    modelFetchable:
+      MODEL_FETCHABLE_TYPES.has(channel.type) ||
+      (Boolean(pluginKey) && (!canBind || plugin?.provider === true)),
+    balanceQueryable:
+      channel.type !== CHANNEL_TYPE_TASK_PLUGIN ||
+      !canBind ||
+      plugin?.balance === true,
+  }
 }
