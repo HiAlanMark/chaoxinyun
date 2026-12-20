@@ -32,6 +32,7 @@ export function UsageQuote({
     return getDynamicPricingSummary(model, {
       tokenUnit: options.unit,
       showTokenRanges: true,
+      scaleTaskTokens: true,
       groupRatioMultiplier: ratio,
       showRechargePrice: options.recharge,
       priceRate: options.rate,
@@ -60,7 +61,8 @@ export function UsageQuote({
   return (
     <span className='cx-usage-quote'>
       {rows.map((row) => {
-        const key = getDynamicPriceUnitLabelKey(row)
+        const key =
+          row.unit === 'token' ? null : getDynamicPriceUnitLabelKey(row)
         const unit = taskUsageUnitLabel(
           row,
           i18n.language,

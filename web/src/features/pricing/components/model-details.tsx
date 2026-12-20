@@ -1002,6 +1002,7 @@ function getDynamicFormattedPricesByTier(
 
 type GroupPricingSectionProps = {
   model: PricingModel
+  viewerPricing?: boolean
   groupRatio: Record<string, number>
   usableGroup: Record<string, { desc: string; ratio: number }>
   autoGroups: string[]
@@ -1211,6 +1212,7 @@ function ProviderGroupPricingSection(
           getDynamicFormattedPricesByTier(dynamicTiers, {
             modelName: props.model.model_name,
             tokenUnit: props.tokenUnit,
+            scaleTaskTokens: props.viewerPricing,
             showRechargePrice,
             priceRate: props.priceRate,
             usdExchangeRate: props.usdExchangeRate,
@@ -1236,12 +1238,14 @@ function ProviderGroupPricingSection(
 
             return (
               <div key={group} className='overflow-hidden rounded-lg border'>
-                <div className='bg-muted/20 flex items-center justify-between gap-3 border-b px-3 py-2'>
-                  <GroupBadge group={group} size='sm' />
-                  <span className='text-muted-foreground font-mono text-xs'>
-                    {ratio}x
-                  </span>
-                </div>
+                {(!props.viewerPricing || availableGroups.length > 1) && (
+                  <div className='bg-muted/20 flex items-center justify-between gap-3 border-b px-3 py-2'>
+                    <GroupBadge group={group} size='sm' />
+                    <span className='text-muted-foreground font-mono text-xs'>
+                      {ratio}x
+                    </span>
+                  </div>
+                )}
                 <StaticDataTable
                   className='rounded-none border-0'
                   tableClassName='text-sm'
@@ -1293,7 +1297,11 @@ function ProviderGroupPricingSection(
                         i18n.language,
                         unitLabelKey ? t(unitLabelKey) : ''
                       )
-                      if (!unitLabel && hasRequestPrice) {
+                      const viewerTokenRate =
+                        props.viewerPricing &&
+                        fieldEntry.unit === 'token' &&
+                        !fieldEntry.variable
+                      if (viewerTokenRate || (!unitLabel && hasRequestPrice)) {
                         unitLabel = t('{{unit}} tokens', {
                           unit: tokenUnitLabel,
                         })

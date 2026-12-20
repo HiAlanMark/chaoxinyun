@@ -28,6 +28,8 @@ describe('public documentation', () => {
   })
   it.each([
     ['images', 'yike', 'qwen-image-3.0', 'prompt'],
+    ['image-edits', 'request', 'qwen-image-2.0', 'image'],
+    ['videos', 'request', 'minimax-h3', 'seconds'],
     ['image-edits', 'yike', 'qwen-image-2.0-pro', 'image'],
     ['videos', 'yike', 'wan3.0-video', 'prompt'],
     ['videos', 'video-models', 'happywan', 'seconds'],
@@ -46,6 +48,24 @@ describe('public documentation', () => {
       expect(payload.model).toBe(model)
       expect(payload[field]).toBeTruthy()
       expect(searchHandbook(model)).toContain(chapter)
+    }
+  )
+  it.each(['/v1/videos', '/v1/images/edits'] as const)(
+    'describes the JSON transport and HTTPS references for %s',
+    (path) => {
+      const operation = spec.paths[path].post
+      expect(operation.requestBody.content).toHaveProperty(['application/json'])
+      expect(operation.requestBody.content).toHaveProperty([
+        'multipart/form-data',
+      ])
+      const chapter = handbook.find((item) => item.path === path)
+      expect(chapter?.sections.find((s) => s.id === 'auth')?.body).toContain(
+        'application/json'
+      )
+      expect(JSON.stringify(chapter)).not.toContain('@input.png')
+      const fields = chapter?.sections.find((s) => s.id === 'fields')?.table
+      const field = path === '/v1/videos' ? 'input_reference' : 'image'
+      expect(fields?.find(([key]) => key === field)?.[3]).toContain('HTTPS')
     }
   )
   it('matches the public OpenAPI contract and omits unimplemented handlers', () => {

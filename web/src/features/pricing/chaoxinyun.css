@@ -702,6 +702,39 @@
 .cx-model-quote .cx-cost-units {
   flex-wrap: wrap;
 }
+.cx-model-quote [data-slot='static-data-table'] :is(th, td) {
+  padding: 13px var(--cx-s4);
+  line-height: 1.6;
+}
+.cx-model-quote [data-slot='static-data-table'] th {
+  background: var(--cx-night-pane, #f5f8fc);
+  color: var(--cost-muted);
+  font-size: var(--cx-caption-size);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  text-wrap: balance;
+}
+.cx-model-quote [data-slot='static-data-table'] td {
+  color: var(--cost-text);
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.cx-model-quote td:is([data-column-id='tier'], [data-column-id='spec']) {
+  font-weight: 400;
+  color: var(--cost-muted);
+}
+.cx-model-quote
+  :is([data-column-id='tier'], [data-column-id='spec'])
+  .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cx-model-quote section p {
+  color: var(--cost-muted);
+  font-size: var(--cx-caption-size);
+}
 .cx-model-rates,
 .cx-model-specs {
   display: grid;
@@ -952,7 +985,28 @@
   }
 }
 @media (max-width: 720px) {
-  .cx-page-pricing {
+  .cx-model-quote [data-slot='static-data-table'] :is(th, td) {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+  .cx-model-quote [data-slot='static-data-table'] th {
+    font-size: 12px;
+  }
+  .cx-model-quote table:not(:has(th:nth-child(4))) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .cx-model-quote th[data-column-id='tier']:has(+ th:last-child) {
+    width: 55%;
+  }
+  .cx-model-quote th[data-column-id='tier']:has(+ th + th:last-child) {
+    width: 40%;
+  }
+  .cx-model-quote table:has(th:nth-child(4)) th {
+    min-width: 96px;
+  }
+  .cx-model-quote table:has(th:nth-child(4)) th[data-column-id='tier'] {
+    min-width: 148px;
   }
   .cx-price-art > span:last-child {
     display: none;

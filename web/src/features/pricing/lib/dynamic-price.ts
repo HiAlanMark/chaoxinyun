@@ -42,7 +42,7 @@ import {
   type CachePricingMode,
 } from './cache-pricing'
 import { getDisplayGroupRatio } from './model-helpers'
-import { withPluginPricing } from './plugin-pricing'
+import { withOrdinaryPricing, withPluginPricing } from './plugin-pricing'
 import {
   evaluateTaskVisualConfig,
   getTaskNumberFields,
@@ -62,6 +62,8 @@ export type DynamicPriceOptions = {
   usageSchema?: BillingUsageSchema
   /** Catalog listings quote the full range. A selected tier still uses its own unit prices. */
   showTokenRanges?: boolean
+  /** Public quotes use the selected unit. Task editors keep their native per-million prices. */
+  scaleTaskTokens?: boolean
   now?: Date
 }
 
@@ -168,6 +170,28 @@ export function isTaskUsagePricingModel(model: PricingModel): boolean {
   return model.billing_mode === 'tiered_expr' && hasTaskUsageSchema(model)
 }
 
+export function hasDynamicTokenPrices(model: PricingModel): boolean {
+  if (model.billing_plugin_variants?.length) {
+    if (
+      model.ordinary_pricing &&
+      hasDynamicTokenPrices(withOrdinaryPricing(model))
+    ) {
+      return true
+    }
+    return model.billing_plugin_variants.some((variant) =>
+      hasDynamicTokenPrices(withPluginPricing(model, variant))
+    )
+  }
+  if (isTaskUsagePricingModel(model)) {
+    return getTaskNumberFields(model.billing_usage_schema).some(
+      ([, field]) => field.unit === 'token'
+    )
+  }
+  return getDynamicPricingTiers(model).some(
+    (tier) => !isTaskPricingTier(tier) && tier.billingUnit !== 'request'
+  )
+}
+
 export function isUnconfiguredTaskUsageModel(model: PricingModel): boolean {
   if (model.billing_plugin_variants?.length) {
     return model.billing_plugin_variants.every((variant) =>
@@ -230,6 +254,18 @@ export function formatDynamicUnitPrice(
     digitsSmall: 6,
     abbreviate: false,
   })
+}
+
+// Scale only a unit price, never a task's already evaluated example total.
+function formatUsageRate(
+  value: number,
+  unit: DynamicPriceEntry['unit'],
+  options: DynamicPriceOptions
+) {
+  if (unit === 'token' && options.scaleTaskTokens) {
+    return formatDynamicUnitPrice(value, options)
+  }
+  return formatTaskUsageUnitPrice(value, options)
 }
 
 export function formatTaskUsageUnitPrice(
@@ -326,7 +362,7 @@ export function getDynamicPriceEntries(
           shortLabel: field,
           labelKind: 'schema',
           value,
-          formatted: formatTaskUsageUnitPrice(value, options),
+          formatted: formatUsageRate(value, definition.unit, options),
           unit: definition.unit,
           unitLabel: definition.unitLabel,
           description: definition.description,
@@ -450,11 +486,11 @@ export function getDynamicPricingSummary(
       value: min,
       minValue: min,
       maxValue: max,
-      formatted: formatTaskUsageUnitPrice(min, options),
+      formatted: formatUsageRate(min, entry.unit, options),
       formattedRange:
         min === max
           ? undefined
-          : `${formatTaskUsageUnitPrice(min, options)} – ${formatTaskUsageUnitPrice(max, options)}`,
+          : `${formatUsageRate(min, entry.unit, options)} – ${formatUsageRate(max, entry.unit, options)}`,
     }))
     const primaryKeys = new Set(
       summaries.flatMap((summary) =>
@@ -593,7 +629,7 @@ export function getDynamicPricingSummary(
         formattedRange:
           range.min === range.max
             ? undefined
-            : `${formatTaskUsageUnitPrice(range.min, options)} – ${formatTaskUsageUnitPrice(range.max, options)}`,
+            : `${formatUsageRate(range.min, entry.unit, options)} – ${formatUsageRate(range.max, entry.unit, options)}`,
       }
     })
   }

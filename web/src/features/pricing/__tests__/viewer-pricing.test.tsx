@@ -14,9 +14,10 @@ import { PublicModelDetails } from '../detail-page'
 import { Pricing } from '../index'
 import type { PricingData } from '../types'
 
+const params = vi.hoisted(() => ({ modelId: 'example' }))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original<typeof import('@tanstack/react-router')>()),
-  useParams: () => ({ modelId: 'example' }),
+  useParams: () => params,
   useSearch: () => ({ group: 'cheap' }),
 }))
 vi.mock('@/features/chaoxinyun/navigation', () => ({
@@ -32,11 +33,12 @@ vi.mock('../components/model-details-performance', () => ({
 vi.mock('../components/model-details-api', () => ({
   ModelDetailsApi: () => null,
 }))
-vi.mock('../components/model-details', () => ({
+vi.mock('../components/model-details', async (original) => ({
+  ...(await original<typeof import('../components/model-details')>()),
   ModelBackendQuickStats: () => null,
   ModelBackendSignalsSection: () => null,
-  GroupPricingSection: () => null,
 }))
+vi.mock('@visactor/react-vchart', () => ({ VChart: () => null }))
 vi.mock('../api', () => ({ getPricing: vi.fn() }))
 
 const originalCurrency = useSystemConfigStore.getState().config.currency
@@ -76,6 +78,7 @@ function show(Page: typeof Pricing) {
   )
 }
 afterEach(() => {
+  params.modelId = 'example'
   client.clear()
   useAuthStore.getState().auth.setUser(null)
   useSystemConfigStore.getState().setConfig({ currency: originalCurrency })
@@ -124,6 +127,98 @@ it('shows actual task unit prices for the active group and links to encoded prov
   )
   expect(table.getByText(/¥0\.5/)).toBeVisible()
 })
+
+it.each([
+  ['happywan-prime', '/guide/videos'],
+  ['doubao-seedance-2-5-260628', '/guide/videos'],
+  ['qwen-image-3.0', '/guide/images'],
+])('links %s directly to its request documentation', async (id, href) => {
+  const data = response()
+  params.modelId = id
+  data.data[0].model_name = id
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  expect(
+    await screen.findByRole('link', { name: 'API reference' })
+  ).toHaveAttribute('href', href)
+})
+
+function videoPricing() {
+  const data = response('premium')
+  data.data[0] = {
+    ...data.data[0],
+    billing_mode: 'tiered_expr',
+    billing_expr:
+      'u("quality") == "4K" ? tier("4K", u("tokens") * 10 / 1000000) : tier("HD", u("tokens") * 5 / 1000000)',
+    billing_usage_schema: {
+      quality: { enum: ['HD', '4K'] },
+      tokens: { type: 'number', unit: 'token', description: { en: 'Video' } },
+    },
+    billing_usage_examples: [
+      { label: 'HD clip', facts: { quality: 'HD', tokens: 100000 } },
+    ],
+  }
+  return data
+}
+
+it('scales video token prices for the selected group without scaling the example total', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getPricing).mockResolvedValue(videoPricing())
+  show(PublicModelDetails)
+  const quote = within(
+    await screen.findByRole('region', { name: 'Model pricing' })
+  )
+  expect(quote.getByText('¥40')).toBeVisible()
+  expect(quote.getByText('¥20')).toBeVisible()
+  expect(quote.getByText('≈ ¥2')).toBeVisible()
+  await user.click(quote.getByRole('button', { name: '1K' }))
+  expect(quote.getByRole('columnheader', { name: /1K token/i })).toBeVisible()
+  expect(quote.getByText('¥0.04')).toBeVisible()
+  expect(quote.getByText('¥0.02')).toBeVisible()
+  expect(quote.getByText('≈ ¥2')).toBeVisible()
+  expect(quote.queryByText('0.5x')).not.toBeInTheDocument()
+  await user.click(quote.getByRole('button', { name: 'Recharge equivalent' }))
+  expect(quote.getByText('¥0.01')).toBeVisible()
+  expect(quote.getByText('≈ ¥1')).toBeVisible()
+})
+
+it('scales the full task price range and unit together in the price list', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getPricing).mockResolvedValue(videoPricing())
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(table.getByText('¥20 – ¥40')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: '1K' }))
+  expect(table.getByText('¥0.02 – ¥0.04')).toBeVisible()
+  expect(table.getByText(/1K token/i)).toBeVisible()
+})
+
+it.each(['second', 'count'] as const)(
+  'omits token controls for %s prices',
+  async (unit) => {
+    const data = response()
+    data.data[0] = {
+      ...data.data[0],
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", u("quantity") * 0.125)',
+      billing_usage_schema: { quantity: { type: 'number', unit } },
+    }
+    vi.mocked(getPricing).mockResolvedValue(data)
+    show(PublicModelDetails)
+    const quote = within(
+      await screen.findByRole('region', { name: 'Model pricing' })
+    )
+    expect(quote.getByText('¥1')).toBeVisible()
+    expect(
+      quote.queryByRole('group', { name: 'Token unit' })
+    ).not.toBeInTheDocument()
+    expect(
+      quote.getByRole('button', { name: 'Recharge equivalent' })
+    ).toBeVisible()
+  }
+)
 
 it('uses only the viewer quote for unit prices, cache and estimates across sign-in and sign-out', async () => {
   const user = userEvent.setup()

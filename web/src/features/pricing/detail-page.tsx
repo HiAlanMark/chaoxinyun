@@ -21,6 +21,7 @@ import {
 import { ModelDetailsApi } from './components/model-details-api'
 import { ModelDetailsPerformance } from './components/model-details-performance'
 import { usePricingData } from './hooks/use-pricing-data'
+import { hasDynamicTokenPrices } from './lib/dynamic-price'
 import {
   getRates,
   viewerRatio,
@@ -86,9 +87,14 @@ export function PublicModelDetails() {
   const summary =
     model.description || (item.hint ? t(item.hint) : model.vendor_description)
   const kind = billingKind(model)
+  let guide = '/guide/api'
+  if (item.kind === 'video') guide = '/guide/videos'
+  if (item.kind === 'image') guide = '/guide/images'
   const ratio = viewerRatio(model, group)
   const rates = getRates(model, options)
   const variable = kind === 'variable' && ratio !== null
+  const showTokenUnits =
+    kind === 'token' || (variable && hasDynamicTokenPrices(model))
   const scoped = { ...model, enable_groups: ratio === null ? [] : [group] }
   return (
     <PricingFrame>
@@ -102,7 +108,7 @@ export function PublicModelDetails() {
                 <KeyRound size={17} />
                 {t('Create an API key')}
               </a>
-              <a href='/guide/api'>
+              <a href={guide}>
                 <BookOpen size={17} />
                 {t('API reference')}
               </a>
@@ -128,7 +134,7 @@ export function PublicModelDetails() {
               {(rates || variable) && (
                 <UnitSwitch
                   options={options}
-                  onUnit={kind === 'request' ? undefined : setUnit}
+                  onUnit={showTokenUnits ? setUnit : undefined}
                   onRecharge={changeRecharge}
                 />
               )}
@@ -137,6 +143,7 @@ export function PublicModelDetails() {
             {variable && (
               <GroupPricingSection
                 hideTitle
+                viewerPricing
                 model={scoped}
                 groupRatio={{ [group]: ratio }}
                 usableGroup={{ [group]: { desc: group, ratio } }}

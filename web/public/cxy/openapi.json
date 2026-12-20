@@ -554,7 +554,7 @@
           "图像与视频"
         ],
         "summary": "编辑图像",
-        "description": "上传待编辑的原图及文字指令。示例使用当前目录的 input.png。",
+        "description": "通过 HTTPS 地址提供一张或多张原图，用文字描述需要修改的内容。",
         "security": [
           {
             "BearerAuth": []
@@ -563,6 +563,16 @@
         "requestBody": {
           "required": true,
           "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageEditRequest"
+              },
+              "example": {
+                "model": "qwen-image-2.0",
+                "image": "https://example.com/input.png",
+                "prompt": "将背景换成清晨的湖畔，保留主体。"
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/ImageEditRequest"
@@ -601,7 +611,7 @@
           "图像与视频"
         ],
         "summary": "创建视频任务",
-        "description": "向支持 OpenAI 视频协议的渠道提交生成任务。可选时长和参考图格式因模型而异。",
+        "description": "提交视频生成任务，按任务 ID 查询进度并下载视频。",
         "security": [
           {
             "BearerAuth": []
@@ -610,6 +620,17 @@
         "requestBody": {
           "required": true,
           "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CxyVideo"
+              },
+              "example": {
+                "model": "minimax-h3",
+                "prompt": "清晨的杭州西湖，远处有一叶小舟，水彩风格。",
+                "seconds": 5,
+                "size": "1344x768"
+              }
+            },
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/CxyVideo"
@@ -2704,17 +2725,32 @@
       "ImageEditRequest": {
         "type": "object",
         "required": [
-          "image",
-          "prompt"
+          "model",
+          "prompt",
+          "image"
         ],
         "properties": {
           "image": {
-            "type": "string",
-            "format": "binary"
-          },
-          "mask": {
-            "type": "string",
-            "format": "binary"
+            "description": "原图的 HTTPS 地址，可传多张参考图。",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://",
+                "description": "可直接访问的 HTTPS 素材地址"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://",
+                  "description": "可直接访问的 HTTPS 素材地址"
+                },
+                "minItems": 1,
+                "maxItems": 9
+              }
+            ]
           },
           "prompt": {
             "type": "string"
@@ -2723,13 +2759,20 @@
             "type": "string"
           },
           "n": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "default": 1
           },
           "size": {
             "type": "string"
           },
           "response_format": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "url",
+              "b64_json"
+            ]
           }
         }
       },
@@ -2745,17 +2788,34 @@
             "type": "string"
           },
           "seconds": {
-            "description": "时长，以秒为单位",
-            "type": "string"
+            "description": "视频时长，单位为秒。可用时长以模型为准。",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]+$"
+              }
+            ]
           },
           "size": {
             "description": "视频宽度和高度，由模型决定",
             "type": "string"
           },
           "input_reference": {
-            "description": "本地参考图",
             "type": "string",
-            "format": "binary"
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "首帧图片的 HTTPS 地址"
+          },
+          "resolution": {
+            "type": "string",
+            "description": "输出分辨率，例如 720P。支持的选项取决于模型。"
+          },
+          "ratio": {
+            "type": "string",
+            "description": "画面宽高比，例如 16:9。指定 size 时应与其一致。"
           }
         },
         "required": [
