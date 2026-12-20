@@ -264,6 +264,7 @@ func ListModels(c *gin.Context, modelType int) {
 		}
 	}
 	models := service.GetGroupsEnabledModels(ownerGroups)
+	var taskPrices map[string]bool
 	for _, modelName := range models {
 		if modelLimitEnable {
 			matchingName := ratio_setting.RoutingMatchModelName(modelName)
@@ -272,7 +273,12 @@ func ListModels(c *gin.Context, modelType int) {
 			}
 		}
 		if !acceptUnsetRatioModel && !helper.HasModelBillingConfig(modelName) {
-			continue
+			if taskPrices == nil {
+				taskPrices = pricedTaskModels(model.GetPricing(), ownerGroups)
+			}
+			if !taskPrices[modelName] {
+				continue
+			}
 		}
 		userModelNames = append(userModelNames, modelName)
 	}

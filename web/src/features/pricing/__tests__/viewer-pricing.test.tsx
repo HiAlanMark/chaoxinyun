@@ -81,6 +81,50 @@ afterEach(() => {
   useSystemConfigStore.getState().setConfig({ currency: originalCurrency })
   vi.resetAllMocks()
 })
+it('shows the full input and output range for a context-tiered model', async () => {
+  const data = response('premium')
+  data.data[0] = {
+    ...data.data[0],
+    billing_mode: 'tiered_expr',
+    billing_expr:
+      'len <= 524288 ? tier("standard", p * 1 + c * 4) : tier("long", p * 2 + c * 8)',
+  }
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(table.getByText('¥4 – ¥8')).toBeVisible()
+  expect(table.getByText('¥16 – ¥32')).toBeVisible()
+})
+
+it('shows actual task unit prices for the active group and links to encoded provider IDs', async () => {
+  const data = response('premium')
+  data.data[0] = {
+    ...data.data[0],
+    model_name: 'vendor/video-01',
+    billing_mode: 'tiered_expr',
+    billing_expr: 'tier("base", u("seconds") * 0.125)',
+    billing_usage_schema: {
+      seconds: {
+        type: 'number',
+        unit: 'second',
+        description: { en: 'Output' },
+      },
+    },
+  }
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(table.getByRole('link', { name: 'vendor/video-01' })).toHaveAttribute(
+    'href',
+    '/pricing/vendor%2Fvideo-01'
+  )
+  expect(table.getByText(/¥0\.5/)).toBeVisible()
+})
+
 it('uses only the viewer quote for unit prices, cache and estimates across sign-in and sign-out', async () => {
   const user = userEvent.setup()
   vi.mocked(getPricing)

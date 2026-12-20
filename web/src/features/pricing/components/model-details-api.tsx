@@ -38,7 +38,7 @@ import {
 } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { yikeTask } from '@/features/chaoxinyun/catalog'
+import { mediaTask } from '@/features/chaoxinyun/catalog'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 
 import {
@@ -83,8 +83,14 @@ type SampleContext = {
   endpointPath: string
 }
 
-function yikeGuide(task: ReturnType<typeof yikeTask>, path: string) {
+function mediaGuide(task: ReturnType<typeof mediaTask>, path: string) {
   if (!task) return
+  if (task === 'video-generation') {
+    if (path === '/v1/videos' || path === '/v1/responses') {
+      return '/guide/videos#video-models'
+    }
+    return
+  }
   if (path === '/v1/responses') return '/guide/responses#yike'
   if (task === 'image') {
     if (path === '/v1/images/edits') return '/guide/image-edits#yike'
@@ -96,11 +102,13 @@ function yikeGuide(task: ReturnType<typeof yikeTask>, path: string) {
   }
 }
 
-function buildYikeSample(lang: Lang, ctx: SampleContext): string {
+function buildMediaSample(lang: Lang, ctx: SampleContext): string {
   const url = `${ctx.baseUrl}${ctx.endpointPath}`
   const payload: Record<string, string | number> = { model: ctx.modelName }
   const prompt = 'A small boat crosses a misty lake at sunrise.'
-  if (yikeTask(ctx.modelName) === 'enhancement') {
+  const task = mediaTask(ctx.modelName)
+  if (task === 'video-generation') payload.seconds = 5
+  if (task === 'enhancement') {
     payload.input_video = 'oss://your-bucket/your-prefix/video.mp4'
     payload.target_short_edge = 1080
   } else if (ctx.endpointPath === '/v1/responses') {
@@ -511,7 +519,7 @@ function CodeSamplesSection(props: {
 }) {
   const { t } = useTranslation()
   const baseUrl = useAPIOrigin()
-  const task = yikeTask(props.model.model_name)
+  const task = mediaTask(props.model.model_name)
 
   const endpoints = useMemo(() => {
     const types = props.model.supported_endpoint_types || []
@@ -524,7 +532,7 @@ function CodeSamplesSection(props: {
         }
         return { type, path, method: info.method || 'POST' }
       })
-      .filter((e) => e.path && (!task || yikeGuide(task, e.path)))
+      .filter((e) => e.path && (!task || mediaGuide(task, e.path)))
   }, [props.model, props.endpointMap, task])
 
   const [endpointType, setEndpointType] = useState<string>(
@@ -547,9 +555,9 @@ function CodeSamplesSection(props: {
     endpointType: activeEndpoint.type,
     endpointPath: activeEndpoint.path,
   }
-  const guide = yikeGuide(task, activeEndpoint.path)
+  const guide = mediaGuide(task, activeEndpoint.path)
   const code = guide
-    ? buildYikeSample(lang, ctx)
+    ? buildMediaSample(lang, ctx)
     : buildSample(lang, activeEndpoint.type, ctx)
 
   return (
@@ -837,7 +845,7 @@ export function ModelDetailsApi(props: {
   return (
     <div className='space-y-6'>
       <CodeSamplesSection model={props.model} endpointMap={props.endpointMap} />
-      {!yikeTask(props.model.model_name) && (
+      {!mediaTask(props.model.model_name) && (
         <>
           <AuthSection />
           <SupportedParametersSection model={props.model} />

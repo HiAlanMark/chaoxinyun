@@ -65,7 +65,7 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 	modelID, detail := strings.CutPrefix(path, "/pricing/")
 	for _, m := range entries {
 		if detail {
-			if modelID != m.ModelName || !publicModelID(modelID) {
+			if modelID != m.ModelName || !publicPricingID(modelID) {
 				continue
 			}
 		} else if _, ok := slices.BinarySearch(listed, m.ModelName); !ok {

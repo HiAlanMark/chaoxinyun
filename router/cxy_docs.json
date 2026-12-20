@@ -1411,7 +1411,7 @@
         "id": "yike",
         "title": "万镜一刻多媒体任务",
         "body": "如果当前密钥可以调用对应模型，可用 input 提交创作指令。需要异步执行时，设置 background 为 true，保存返回的 id 并查询响应状态。需要流式事件时使用 stream。",
-        "code": "curl -fsS \"{{origin}}/v1/responses\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Image-2\",\n  \"input\": \"创作一张杭州西湖的水彩明信片，留白处可写寄语。\"\n}\nJSON",
+        "code": "curl -fsS \"{{origin}}/v1/responses\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"qwen-image-3.0\",\n  \"input\": \"创作一张杭州西湖的水彩明信片，留白处可写寄语。\"\n}\nJSON",
         "language": "cURL",
         "links": [
           [
@@ -2346,8 +2346,8 @@
       {
         "id": "yike",
         "title": "万镜一刻图像生成",
-        "body": "请先通过模型列表确认可用的模型 ID。Wonder-Image-2.5-Pro、Wonder-Image-2.5-Fast 和 Wonder-Image-2 支持图像生成。响应中的 data[].url 是图片地址，请及时保存。",
-        "code": "curl -fsS \"{{origin}}/v1/images/generations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Image-2.5-Pro\",\n  \"prompt\": \"一张清晨杭州西湖的水彩明信片，远处有一叶小舟。\",\n  \"n\": 1\n}\nJSON",
+        "body": "可通过模型列表查询已开通的型号，包括 qwen-image-3.0、qwen-image-2.0-pro、qwen-image-2.0 和 wan2.7-image。结果地址在 data[].url 中，请及时保存。",
+        "code": "curl -fsS \"{{origin}}/v1/images/generations\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"qwen-image-3.0\",\n  \"prompt\": \"一张清晨杭州西湖的水彩明信片，远处有一叶小舟。\",\n  \"n\": 1\n}\nJSON",
         "language": "cURL",
         "links": [
           [
@@ -2477,7 +2477,7 @@
         "id": "yike",
         "title": "万镜一刻图片编辑",
         "body": "使用 JSON 传入原图的 HTTPS 地址，请将示例地址换成可访问的图片。多张参考图可通过 image 数组传入，数量上限以模型为准。",
-        "code": "curl -fsS \"{{origin}}/v1/images/edits\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Image-2.5-Fast\",\n  \"image\": \"https://example.com/lake.png\",\n  \"prompt\": \"保留原图构图，把季节换成初冬，远山覆盖薄雪。\"\n}\nJSON",
+        "code": "curl -fsS \"{{origin}}/v1/images/edits\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"qwen-image-2.0-pro\",\n  \"image\": \"https://example.com/lake.png\",\n  \"prompt\": \"保留原图构图，把季节换成初冬，远山覆盖薄雪。\"\n}\nJSON",
         "language": "cURL"
       },
       {
@@ -2582,9 +2582,47 @@
         "language": "cURL"
       },
       {
+        "id": "video-models",
+        "title": "按模型提交视频",
+        "body": "先查询当前密钥可用的模型。选择一个模型，向 /v1/videos 提交 JSON，保存响应中的 id，通过 GET /v1/videos/{id} 查询。状态为 completed 后使用相同密钥下载 /v1/videos/{id}/content。查询无需重复创建任务。也可使用 /v1/responses，把提示词放在 input 字段。",
+        "table": [
+          [
+            "模型 ID",
+            "使用说明"
+          ],
+          [
+            "happywan、happywan-prime",
+            "seconds 为 2 至 45 秒，-1 表示智能时长。resolution 可选 480P、720P、1080P。Prime 另支持 4K 和 dynamic_range 为 hdr 的 4K 输出。输入视频和输出视频分别按秒计费。"
+          ],
+          [
+            "wan3.0、wan3.0-video、wan3.0-video-prime",
+            "支持 480P、720P、1080P，最长 30 秒。可用 input_reference 传入首帧图片的 HTTPS 地址。跨渠道通用时长为 4 至 30 秒。"
+          ],
+          [
+            "minimax-h3、minimax-h3-fast",
+            "使用 size 指定画幅，例如 1344x768 或 768x1344。标准版 4 至 15 秒。Fast 版 5 至 15 秒，选择 15 秒时按 14 秒计费。"
+          ],
+          [
+            "tcs-seedance-2.0、tcs-seedance-2.5、tcs-seedance-2-5-bety",
+            "用 seconds 和 ratio 分别设置时长与比例，提示词只需描述画面。可用 generate_audio 控制配音。"
+          ],
+          [
+            "seedance-2-0、seedance-2-5、doubao-seedance-2-0-260128、doubao-seedance-2-5-260628",
+            "支持文本、首帧和多模态参考。示例参数为 seconds 取 5，size 取 1280x720。Seedance 按视频 Token 计费，输入视频与纯文本、图片的单价不同。"
+          ]
+        ],
+        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"happywan\",\n  \"prompt\": \"镜头从湖边的柳枝移向水面，远处的小舟穿过晨雾。\",\n  \"seconds\": 5,\n  \"resolution\": \"720P\",\n  \"ratio\": \"16:9\"\n}\nJSON",
+        "language": "cURL",
+        "links": [
+          ["查询视频任务", "/guide/video-status"],
+          ["查询可用模型", "/guide/list-models"],
+          ["模型定价", "/pricing"]
+        ]
+      },
+      {
         "id": "yike",
         "title": "万镜一刻视频生成",
-        "body": "请先确认模型权限。视频模型包括 Wonder-Ultra、Wonder-Ultra-Flash、Wonder-Pro、Wonder-Standard、Wonder-Select-Standard 和 Wonder-Select-Prime。提交后保存 id，使用同一密钥查询任务，避免重复提交。",
+        "body": "万镜一刻支持按原模型 ID 提交 wan3.0-video、wan3.0-video-prime、happyhorse-1.1、happyhorse-1.0 和 wan2.7。实际可用型号以当前密钥的模型列表为准。",
         "table": [
           [
             "可选参数",
@@ -2603,7 +2641,7 @@
             "传入素材，例如 [{\"type\":\"image\",\"url\":\"https://example.com/lake.png\"}]。"
           ]
         ],
-        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"Wonder-Ultra\",\n  \"prompt\": \"镜头缓慢推向湖中的小舟，晨光透过薄雾，水面泛起细纹。\"\n}\nJSON",
+        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"wan3.0-video\",\n  \"prompt\": \"镜头缓慢推向湖中的小舟，晨光透过薄雾，水面泛起细纹。\"\n}\nJSON",
         "language": "cURL",
         "links": [
           [
@@ -2613,19 +2651,6 @@
           [
             "查询可用模型",
             "/guide/list-models"
-          ]
-        ]
-      },
-      {
-        "id": "yike-vsr",
-        "title": "万镜一刻视频增强",
-        "body": "WonderVSR-Pro 处理已有视频。请先确认该服务已开通，再将 input_video 换成获授权目录内的 OSS 文件地址。target_short_edge 表示输出视频短边的像素数。提交后凭 id 查询任务。",
-        "code": "curl -fsS \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"WonderVSR-Pro\",\n  \"input_video\": \"oss://your-bucket/your-prefix/video.mp4\",\n  \"target_short_edge\": 1080\n}\nJSON",
-        "language": "cURL",
-        "links": [
-          [
-            "查询视频任务",
-            "/guide/video-status"
           ]
         ]
       },

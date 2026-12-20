@@ -83,11 +83,13 @@ func TestYikePlugin(t *testing.T) {
 
 	t.Run("published models have media and Responses routes", func(t *testing.T) {
 		for _, model := range []string{
-			"Wonder-Image-2", "Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast",
+			"Wonder-Image-2", "Wonder-Image-Pro", "Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast",
 			"Wonder-Ultra", "Wonder-Ultra-Flash", "Wonder-Pro", "Wonder-Standard",
 			"Wonder-Select-Standard", "Wonder-Select-Prime", "WonderVSR-Pro",
+			"qwen-image-3.0", "qwen-image-2.0-pro", "qwen-image-2.0", "wan2.7-image",
+			"wan3.0-video", "wan3.0-video-prime", "happyhorse-1.1", "happyhorse-1.0", "wan2.7",
 		} {
-			image := strings.HasPrefix(model, "Wonder-Image")
+			image := strings.Contains(strings.ToLower(model), "-image")
 			for path, want := range map[string]bool{
 				"/v1/images/generations": image, "/v1/images/edits": image,
 				"/v1/videos": !image, "/v1/responses": true,
@@ -133,6 +135,100 @@ func TestYikePlugin(t *testing.T) {
 		ctx["action"] = decoded.Result["action"]
 		return ctx
 	}
+
+	t.Run("API key uses raw Authorization for eligible RPC calls only", func(t *testing.T) {
+		const key = "ALSCYIKEexampleForTestOnly00000000"
+		for _, model := range []string{"Wonder-Pro", "Wonder-Image-2", "wan3.0-video", "qwen-image-3.0"} {
+			ctx := driver(model, map[string]any{"prompt": "test"})
+			ctx["apiKey"] = key
+			ctx["taskId"] = "job_abc"
+			for _, hook := range []string{"buildSubmitRequest", "buildQueryRequest"} {
+				req, err := plugin.CallRequestDescriptor(t.Context(), hook, ctx)
+				require.NoError(t, err)
+				assert.NotContains(t, req.URL, key)
+				parsed, err := url.Parse(req.URL)
+				require.NoError(t, err)
+				assert.Equal(t, "JSON", parsed.Query().Get("Format"))
+				signed, err := plugin.CallSignRequest(t.Context(), jsplugin.CredentialContext{BaseURL: yikeBase, APIKey: key}, req.Method, req.URL, req.Headers, fmt.Sprintf("%x", sha256.Sum256(nil)))
+				require.NoError(t, err)
+				assert.Equal(t, key, signed.Headers["Authorization"])
+				assert.NotEmpty(t, signed.Headers["x-acs-date"])
+				assert.Empty(t, signed.Headers["x-acs-signature-nonce"])
+				assert.Empty(t, signed.Headers["x-acs-security-token"])
+			}
+		}
+		international := driver("Wonder-Image-Pro", map[string]any{"prompt": "sea", "aspect_ratio": "3:2", "images": slices.Repeat([]string{"https://cdn.example/a"}, 14)})
+		international["baseUrl"] = "https://yike.ap-southeast-1.aliyuncs.com"
+		international["apiKey"] = key
+		_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", international)
+		require.NoError(t, err)
+		international["requestBody"].(map[string]any)["images"] = slices.Repeat([]string{"https://cdn.example/a"}, 15)
+		_, err = plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", international)
+		require.Error(t, err)
+		international["baseUrl"] = "https://external.example"
+		international["taskId"] = "job_abcd"
+		_, err = plugin.CallRequestDescriptor(t.Context(), "buildQueryRequest", international)
+		require.Error(t, err)
+		for _, bad := range []string{key + "\nheader", "Bearer " + key, "sk-other", "ALSCYIKE"} {
+			ctx := driver("Wonder-Pro", map[string]any{"prompt": "test"})
+			ctx["apiKey"] = bad
+			_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), key)
+		}
+		ctx := driver("WonderVSR-Pro", map[string]any{"input_video": "oss://example/inputs/a.mp4", "target_short_edge": 1080})
+		ctx["apiKey"] = key
+		ctx["taskId"] = "job_abc"
+		for _, hook := range []string{"buildSubmitRequest", "buildQueryRequest"} {
+			_, err := plugin.CallRequestDescriptor(t.Context(), hook, ctx)
+			require.Error(t, err)
+		}
+	})
+
+	t.Run("Yike direct model identifiers keep provider validation and usage", func(t *testing.T) {
+		ctx := decode(t, "/v1/videos", "wan3.0-video-prime", map[string]any{
+			"model": "wan3.0-video-prime", "prompt": "sea", "seconds": 30, "aspect_ratio": "adaptive", "resolution": "480P", "prompt_extend": false,
+		})
+		ctx["apiKey"] = "exampleID:exampleSecret"
+		q := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitVideoGenerationJob")
+		assert.Equal(t, "wan3.0-video-prime", q.Get("Model"))
+		assert.Equal(t, "30", q.Get("Duration"))
+		assert.Equal(t, "adaptive", q.Get("AspectRatio"))
+		assert.JSONEq(t, `{"PromptExtend":false}`, q.Get("JobParameters"))
+		assert.Empty(t, q.Get("Format"))
+		rates, _ := plugin.Meta.UsageForModel("happyhorse-1.0")
+		assert.Equal(t, []string{"720P", "1080P"}, rates["resolution"].Enum)
+		rates, _ = plugin.Meta.UsageForModel("wan3.0-video")
+		assert.Equal(t, "second", rates["input_seconds"].Unit)
+		wanFacts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+		require.NoError(t, err)
+		assert.EqualValues(t, 0, wanFacts["input_seconds"])
+		job := map[string]any{"Duration": "5", "N": 1, "Output": `{"Medias":[{"OutputUrl":"https://cdn.example/a.mp4"}]}`, "Usage": map[string]any{"InputVideoDuration": 2.5}}
+		settle := func() map[string]any {
+			facts, e := plugin.CallUsage(t.Context(), "extractUsageOnComplete", ctx, map[string]any{"status": "SUCCESS"}, map[string]any{"VideoGenerationJob": job})
+			require.NoError(t, e)
+			return facts
+		}
+		assert.EqualValues(t, 2.5, settle()["input_seconds"])
+		delete(job, "Usage")
+		assert.EqualValues(t, 0, settle()["input_seconds"])
+		img := driver("qwen-image-3.0", map[string]any{"prompt": "sea", "n": 2, "image": "https://cdn.example/ref.jpg", "aspect_ratio": "4:5"})
+		usage, err := plugin.CallUsage(t.Context(), "extractUsage", img)
+		require.NoError(t, err)
+		assert.EqualValues(t, 1, usage["input_images"])
+		assert.EqualValues(t, 2, usage["image_count"])
+		for _, invalid := range []map[string]any{
+			driver("happyhorse-1.1", map[string]any{"prompt": "rain", "resolution": "480P"}),
+			driver("wan2.7", map[string]any{"prompt": "rain", "seconds": 16}),
+			driver("wan3.0-video", map[string]any{"prompt": "rain", "seconds": 31}),
+			driver("wan3.0-video-prime", map[string]any{"prompt": "rain", "aspect_ratio": "21:9"}),
+			driver("qwen-image-2.0", map[string]any{"prompt": "rain", "aspect_ratio": "4:5"}),
+			driver("wan3.0-video", map[string]any{"prompt": "rain", "images": slices.Repeat([]string{"https://cdn.example/file"}, 11)}),
+		} {
+			_, err = plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", invalid)
+			require.Error(t, err)
+		}
+	})
 
 	t.Run("image edit preserves prompt and references and settles only delivered images", func(t *testing.T) {
 		const model = "Wonder-Image-2.5-Pro"

@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -39,17 +40,76 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 	return filtered
 }
 
+func servesTaskGroup(p model.Pricing, provider, group string) bool {
+	return slices.Contains(p.TaskProviders[group], provider) || slices.Contains(p.TaskProviders["all"], provider)
+}
+
+// Provider-specific task rates are valid without a model-wide price. Only
+// include an override in /v1/models if an enabled channel can actually use it.
+func pricedTaskModels(rows []model.Pricing, groups []string) map[string]bool {
+	result := make(map[string]bool)
+	for _, p := range rows {
+		for _, v := range p.BillingPluginVariants {
+			if v.BillingExpr != "" && slices.ContainsFunc(groups, func(g string) bool {
+				return servesTaskGroup(p, v.PluginKey, g)
+			}) {
+				result[p.ModelName] = true
+				break
+			}
+		}
+	}
+	return result
+}
+
+// The registry can contain many implementations of the same model. Show a
+// viewer only the implementations actually routed for their account. The
+// administration view keeps the complete registry via model.GetPricing.
+func customerPricing(pricing []model.Pricing, usable map[string]string, viewer string) []model.Pricing {
+	rows := filterPricingByUsableGroups(pricing, usable)
+	for i := range rows {
+		p := &rows[i]
+		if len(p.TaskProviders) == 0 || len(p.BillingPluginVariants) == 0 || p.OrdinaryPricing {
+			continue
+		}
+		active := make([]model.PricingPluginVariant, 0, len(p.BillingPluginVariants))
+		for _, variant := range p.BillingPluginVariants {
+			if servesTaskGroup(*p, variant.PluginKey, viewer) {
+				active = append(active, variant)
+			}
+		}
+		if len(active) == 0 {
+			p.BillingPluginVariants = nil
+			p.BillingMode, p.BillingExpr = "tiered_expr", ""
+			p.BillingUsageSchema, p.BillingUsageExamples = nil, nil
+			continue
+		}
+		// A failover route with exactly the same formula is not an
+		// additional customer price. Leave differing variants distinct.
+		if len(active) == 1 || (active[0].BillingExpr != "" && !slices.ContainsFunc(active[1:], func(other model.PricingPluginVariant) bool {
+			return other.BillingMode != active[0].BillingMode || other.BillingExpr != active[0].BillingExpr
+		})) {
+			v := active[0]
+			p.BillingMode, p.BillingExpr = v.BillingMode, v.BillingExpr
+			p.BillingUsageSchema, p.BillingUsageExamples = v.BillingUsageSchema, v.BillingUsageExamples
+			p.BillingPluginVariants = nil
+		} else {
+			p.BillingPluginVariants = active
+		}
+	}
+	return rows
+}
+
 // PublicPricing is also the sole input to anonymous HTML. Keep the same
 // usable-group filter as the anonymous pricing API and never read sessions.
 func PublicPricing() []model.Pricing {
-	return filterPricingByUsableGroups(model.GetPricing(), service.GetUserUsableGroups(""))
+	return customerPricing(model.GetPricing(), service.GetUserUsableGroups(""), "default")
 }
 
 func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
-	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
 	pricingGroup, groupRatio := service.PricingGroupRatios(userGroup, usableGroup)
+	pricing := customerPricing(model.GetPricing(), usableGroup, pricingGroup)
 	c.JSON(200, gin.H{
 		"success":            true,
 		"pricing_group":      pricingGroup,

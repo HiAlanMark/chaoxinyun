@@ -60,6 +60,8 @@ export type DynamicPriceOptions = {
   usdExchangeRate?: number
   groupRatioMultiplier?: number
   usageSchema?: BillingUsageSchema
+  /** Catalog listings quote the full range. A selected tier still uses its own unit prices. */
+  showTokenRanges?: boolean
   now?: Date
 }
 
@@ -537,6 +539,33 @@ export function getDynamicPricingSummary(
         ...getDynamicPriceEntries(requestTier, priceOptions),
       ]
     }
+  }
+  if (
+    options.showTokenRanges &&
+    !isTaskUsage &&
+    !isMixedBilling &&
+    summaryTiers.length > 1
+  ) {
+    const tierEntries = summaryTiers.flatMap((item) =>
+      getDynamicPriceEntries(item, priceOptions)
+    )
+    entries = entries.map((entry) => {
+      const values = tierEntries
+        .filter((item) => item.field === entry.field && item.unit === 'token')
+        .map((item) => item.value)
+      if (values.length < 2) return entry
+      const min = Math.min(...values)
+      const max = Math.max(...values)
+      if (min === max) return entry
+      return {
+        ...entry,
+        minValue: min,
+        maxValue: max,
+        formattedRange: [min, max]
+          .map((value) => formatDynamicUnitPrice(value, options))
+          .join(' – '),
+      }
+    })
   }
   if (isTaskUsage) {
     const priceRanges = new Map<string, { min: number; max: number }>()

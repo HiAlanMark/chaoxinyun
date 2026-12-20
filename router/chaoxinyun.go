@@ -106,6 +106,20 @@ func publicModelID(id string) bool {
 		!strings.ContainsAny(id, "/\\?#%") && strings.IndexFunc(id, unicode.IsControl) == -1
 }
 
+// Namespaced model IDs are one URL component (the slash is encoded as %2F).
+// Keep the stricter single-segment validation for plugin and auth routes.
+func publicPricingID(id string) bool {
+	if len(id) > 200 {
+		return false
+	}
+	for _, part := range strings.Split(id, "/") {
+		if !publicModelID(part) {
+			return false
+		}
+	}
+	return true
+}
+
 func publicSiteFor(path string) publicSite {
 	common.OptionMapRWMutex.RLock()
 	site := publicSite{
@@ -122,7 +136,7 @@ func publicSiteFor(path string) publicSite {
 		public := controller.PublicPricing()
 		for _, m := range public {
 			name := m.ModelName
-			if publicModelID(name) {
+			if publicPricingID(name) {
 				site.Models = append(site.Models, name)
 			}
 		}

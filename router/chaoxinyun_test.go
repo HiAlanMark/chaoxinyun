@@ -91,6 +91,27 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 	}
 }
 
+func TestPublicProviderModelLinks(t *testing.T) {
+	const name = "moonshotai/kimi-k3.1-pro"
+	const href = "https://cloud.example/pricing/moonshotai%2Fkimi-k3.1-pro"
+	if !publicPricingID(name) || publicModelID(name) {
+		t.Fatal("only model links may contain a provider prefix")
+	}
+	for _, invalid := range []string{"/chat", "a/", "a//b", "a/./b", "a/../b", "a/%2f", "a/b#link", "a/b?search", "a\\b", strings.Repeat("a", 200) + "/b"} {
+		if publicPricingID(invalid) {
+			t.Errorf("accepted invalid public model: %q", invalid)
+		}
+	}
+	site := publicSite{Name: "超信云", Enabled: true, Pricing: true, Origin: "https://cloud.example", Models: []string{name}}
+	page, ok := site.page("/pricing/" + name)
+	if !ok || page.Canonical != href || !strings.Contains(string(site.sitemap()), href) {
+		t.Fatal("provider-scoped model must keep one encoded path segment")
+	}
+	if _, ok := site.page("/pricing/moonshotai/unlisted"); ok {
+		t.Fatal("unlisted models must remain unavailable")
+	}
+}
+
 func TestPublicMetadataEscaping(t *testing.T) {
 	for _, origin := range []string{"", "javascript:alert(1)", "https://user:secret@host", "https://cloud.example/?arg=x", "https://cloud.example/subpath", "//evil", "https://cloud.example/#anchor", "https://cloud.example/\nfoo"} {
 		if publicOrigin(origin) != "" {

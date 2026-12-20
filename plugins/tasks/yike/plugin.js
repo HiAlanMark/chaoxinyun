@@ -1,10 +1,20 @@
 // Yike RPC 2026-07-07. Keep the model sets identical across routing, conversion and billing.
 // https://api.aliyun.com/product/Yike
-const images = ["Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast", "Wonder-Image-2"];
-const videos = ["Wonder-Ultra", "Wonder-Ultra-Flash", "Wonder-Pro", "Wonder-Standard", "Wonder-Select-Standard", "Wonder-Select-Prime"];
+// Direct model identifiers published in the Yike CLI are not interchangeable
+// with the Wonder line. Forward them unchanged on Yike, never on DashScope.
+const directImages = ["qwen-image-3.0", "qwen-image-2.0-pro", "qwen-image-2.0", "wan2.7-image"];
+const wan3 = ["wan3.0-video", "wan3.0-video-prime"];
+const directVideos = wan3.concat(["happyhorse-1.1", "happyhorse-1.0", "wan2.7"]);
+const images = ["Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast", "Wonder-Image-2", "Wonder-Image-Pro"].concat(directImages);
+const videos = ["Wonder-Ultra", "Wonder-Ultra-Flash", "Wonder-Pro", "Wonder-Standard", "Wonder-Select-Standard", "Wonder-Select-Prime"].concat(directVideos);
 const enhance = "WonderVSR-Pro";
 const imageSizes = ["1K", "2K", "4K"];
 const videoSizes = ["480P", "720P", "1080P"];
+const videoRate = { type: "number", unit: "second", description: { en: "Video generation unit price", zh: "视频生成单价" } };
+const videoInput = { type: "boolean", description: { en: "Whether the input contains video", zh: "是否输入视频" } };
+function videoResolution(values) {
+  return { enum: values, description: { en: "Output video resolution", zh: "输出视频分辨率" } };
+}
 const ratios = ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"];
 
 export const meta = {
@@ -13,13 +23,13 @@ export const meta = {
   name: { en: "Alibaba Cloud Yike", zh: "阿里云万镜一刻" },
   icon: "AlibabaCloud.Color",
   description: { en: "Alibaba Cloud Yike image generation, video generation and video enhancement", zh: "阿里云万镜一刻图片生成、视频生成与视频增强" },
-  version: "1.0.0",
+  version: "1.1.0",
   author: { name: "超信云", url: "https://chaoxinyun.com" },
   website: "https://api.aliyun.com/product/Yike",
   baseUrl: "https://yike.cn-shanghai.aliyuncs.com",
   keyHint: {
-    en: "Yike RAM AccessKeyId|AccessKeySecret or AccessKeyId|AccessKeySecret|SecurityToken. Use the Shanghai or Singapore Yike endpoint.",
-    zh: "填写万镜一刻专用 RAM 凭据 AccessKeyId|AccessKeySecret，临时凭据末尾追加 |SecurityToken。默认上海，新加坡请将渠道地址改为 https://yike.ap-southeast-1.aliyuncs.com",
+    en: "Yike API Key (ALSCYIKE…) or RAM AccessKeyId|AccessKeySecret[|SecurityToken]. Match the region to the key. Video enhancement requires RAM.",
+    zh: "按地域填写万镜一刻 API Key（ALSCYIKE 开头）。RAM 凭据用 AccessKeyId|AccessKeySecret 或冒号分隔，临时凭据追加 |SecurityToken。视频增强仅支持 RAM。",
   },
   channelConfig: {
     type: "object",
@@ -44,20 +54,47 @@ export const meta = {
     { name: "openai_image", models: images },
     { name: "openai_video", models: videos.concat([enhance]) },
   ],
-  usageSchema: {
-    seconds: { type: "number", unit: "second", description: { en: "Video generation unit price", zh: "视频生成单价" } },
-    resolution: { enum: videoSizes, description: { en: "Output video resolution", zh: "输出视频分辨率" } },
-    video_input: { type: "boolean", description: { en: "Whether the input contains video", zh: "是否输入视频" } },
-  },
+  usageSchema: { seconds: videoRate, resolution: videoResolution(videoSizes), video_input: videoInput },
   usageProfiles: [
     {
-      models: images,
+      models: wan3,
+      schema: {
+        seconds: videoRate,
+        input_seconds: { type: "number", unit: "second", description: { en: "Input video", zh: "输入视频单价" } },
+        resolution: videoResolution(videoSizes),
+        video_input: videoInput,
+      },
+    },
+    {
+      models: directVideos.filter((model) => !wan3.includes(model)),
+      schema: { seconds: videoRate, resolution: videoResolution(["720P", "1080P"]), video_input: videoInput },
+    },
+    {
+      models: images.filter((name) => name !== "qwen-image-3.0"),
       schema: {
         image_count: {
           type: "number",
           unit: "count",
           unitLabel: { en: "image", zh: "张" },
           description: { en: "Image generation unit price", zh: "图片生成单价" },
+        },
+        resolution: { enum: imageSizes, description: { en: "Output image resolution", zh: "输出图片分辨率" } },
+      },
+    },
+    {
+      models: ["qwen-image-3.0"],
+      schema: {
+        image_count: {
+          type: "number",
+          unit: "count",
+          unitLabel: { en: "image", zh: "张" },
+          description: { en: "Output image unit price", zh: "图片生成单价" },
+        },
+        input_images: {
+          type: "number",
+          unit: "count",
+          unitLabel: { en: "image", zh: "张" },
+          description: { en: "Input image unit price", zh: "图片输入单价" },
         },
         resolution: { enum: imageSizes, description: { en: "Output image resolution", zh: "输出图片分辨率" } },
       },
@@ -141,7 +178,11 @@ function references(req) {
   return result;
 }
 
-function dimensions(req, image, adaptive) {
+function dimensions(req, image, adaptive, model) {
+  let aspects = ratios;
+  if (model === "qwen-image-3.0") aspects = aspects.concat(["4:5", "5:4", "2:3", "3:2"]);
+  if (model === "Wonder-Image-2" || model === "Wonder-Image-Pro") aspects = ["16:9", "9:16", "4:3", "3:4", "5:4", "4:5", "2:3", "3:2", "1:1"];
+  if (directVideos.includes(model)) aspects = aspects.filter((ratio) => ratio !== "21:9");
   let size = text(req.size).toUpperCase();
   let ratio = req.aspect_ratio ?? req.ratio;
   let resolution = req.resolution;
@@ -150,7 +191,7 @@ function dimensions(req, image, adaptive) {
     if (pair) {
       const w = Number(pair[1]),
         h = Number(pair[2]);
-      const aspect = ratios.find((r) => {
+      const aspect = aspects.find((r) => {
         const sides = r.split(":");
         return w * Number(sides[1]) === h * Number(sides[0]);
       });
@@ -169,11 +210,12 @@ function dimensions(req, image, adaptive) {
     requireValue(!resolution || text(resolution).toUpperCase() === size, "conflicting resolution and size");
     resolution = size;
   }
-  const sizes = image ? imageSizes : videoSizes;
+  let sizes = image ? imageSizes : videoSizes;
+  if (directVideos.includes(model) && !wan3.includes(model)) sizes = ["720P", "1080P"];
   const defaultSize = image ? "1K" : "720P";
   return {
     Resolution: select(text(resolution ?? defaultSize).toUpperCase(), sizes, "resolution"),
-    AspectRatio: select(ratio ?? "16:9", adaptive ? ratios.concat(["adaptive"]) : ratios, "aspect_ratio"),
+    AspectRatio: select(ratio ?? "16:9", adaptive ? aspects.concat(["adaptive"]) : aspects, "aspect_ratio"),
   };
 }
 
@@ -239,11 +281,23 @@ function yikeEndpoint(baseUrl) {
   return "";
 }
 
+function apiKeyAuth(key) {
+  return typeof key === "string" && /^ALSCYIKE[A-Za-z0-9_.-]{16,512}$/.test(key);
+}
+
+function ramParts(key) {
+  if (typeof key !== "string" || key.startsWith("ALSCYIKE")) return [];
+  if (key.includes("|")) return key.split("|");
+  const parts = key.split(":");
+  return parts.length === 2 ? parts : [];
+}
+
 export function checkKey(ctx, key) {
   if (ctx.baseUrl && !yikeEndpoint(ctx.baseUrl)) {
     return { error: { en: "Use the Yike HTTPS endpoint for Shanghai or Singapore", zh: "请使用万镜一刻上海或新加坡的 HTTPS 公网地址" } };
   }
-  const parts = typeof key === "string" ? key.split("|") : [];
+  if (apiKeyAuth(key)) return;
+  const parts = ramParts(key);
   if (
     (parts.length !== 2 && parts.length !== 3) ||
     !/^[a-zA-Z0-9_-]+$/.test(parts[0]) ||
@@ -252,8 +306,8 @@ export function checkKey(ctx, key) {
   ) {
     return {
       error: {
-        en: "Enter AccessKeyId|AccessKeySecret or AccessKeyId|AccessKeySecret|SecurityToken",
-        zh: "请填写 AccessKeyId|AccessKeySecret 或 AccessKeyId|AccessKeySecret|SecurityToken",
+        en: "Enter a Yike API Key or AccessKeyId|AccessKeySecret[|SecurityToken]",
+        zh: "请填写万镜一刻 API Key 或 AccessKeyId|AccessKeySecret[|SecurityToken]",
       },
     };
   }
@@ -271,12 +325,16 @@ function rpc(ctx, action, params) {
   const fields = yikeRPCFields[action];
   if (!Array.isArray(fields)) throw new Error("不支持该万镜一刻操作");
   const query = [];
+  if (apiKeyAuth(ctx.apiKey)) {
+    requireValue(!action.endsWith("VideoEnhanceJob"), "Yike enhancement requires a RAM credential");
+    query.push("Format=JSON");
+  }
   for (const name of Object.keys(params).sort()) {
     if (!fields.includes(name)) throw new Error("请求中包含该操作不支持的参数");
     const value = params[name];
     if (value === undefined || value === null) continue;
-    const text = typeof value === "object" ? JSON.stringify(value) : String(value);
-    query.push(name + "=" + yikeEscape(text));
+    const encoded = typeof value === "object" ? JSON.stringify(value) : String(value);
+    query.push(name + "=" + yikeEscape(encoded));
   }
   return {
     method: "POST",
@@ -292,7 +350,6 @@ export function signRequest(ctx, request) {
   if (!base || checkKey(ctx, ctx.apiKey) || request.method !== "POST" || !request.url.startsWith(base + "/?") || request.bodySha256 !== utils.sha256("")) {
     throw new Error("万镜一刻请求不符合签名要求");
   }
-  const [id, secret, token] = ctx.apiKey.split("|");
   const headers = {};
   for (const key of Object.keys(request.headers)) {
     const name = key.toLowerCase();
@@ -306,6 +363,13 @@ export function signRequest(ctx, request) {
     throw new Error("万镜一刻操作或版本不正确");
   }
   headers["x-acs-date"] = new Date(utils.unixNow() * 1000).toISOString().slice(0, 19) + "Z";
+  if (apiKeyAuth(ctx.apiKey)) {
+    requireValue(!headers["x-acs-action"].endsWith("VideoEnhanceJob") && request.url.startsWith(base + "/?Format=JSON&"), "invalid Yike API Key operation");
+    // Yike expects the raw API key. No Bearer prefix or ACS3 signature.
+    headers.Authorization = ctx.apiKey;
+    return { headers };
+  }
+  const [id, secret, token] = ramParts(ctx.apiKey);
   headers["x-acs-signature-nonce"] = utils.uuid();
   headers["x-acs-content-sha256"] = request.bodySha256;
   if (token) headers["x-acs-security-token"] = token;
@@ -358,6 +422,7 @@ function inferJob(req, model, media) {
 }
 
 function maxSeconds(model) {
+  if (wan3.includes(model)) return 30;
   if (model.startsWith("Wonder-Select-")) return 45;
   return model.startsWith("Wonder-Ultra") ? 30 : 15;
 }
@@ -382,17 +447,21 @@ function generate(req, model, media) {
     Scene: "general",
     Input: JSON.stringify(input),
     N: n,
-    ...dimensions(req, image, selectModel && edit),
+    ...dimensions(req, image, (selectModel && edit) || wan3.includes(model), model),
   };
   const options = {};
   let usage;
   if (image) {
     select(kind, ["text_to_image", "image_to_image"], "job_type");
-    requireValue(onlyImages && media.length <= 9 && (kind === "image_to_image") === media.length > 0, "invalid image references");
+    const maxImages = { "Wonder-Image-2": 16, "Wonder-Image-Pro": 14 };
+    requireValue(onlyImages && media.length <= (maxImages[model] || 9) && (kind === "image_to_image") === media.length > 0, "invalid image references");
     if (req.prompt_extend !== undefined) options.PromptExtend = flag(req.prompt_extend, "prompt_extend");
-    if (req.prompt_extend_mode !== undefined)
+    if (req.prompt_extend_mode !== undefined) {
+      requireValue(!directImages.includes(model) || model === "qwen-image-3.0", "prompt_extend_mode requires qwen-image-3.0");
       options.PromptExtendMode = select(req.prompt_extend_mode, media.length ? ["direct"] : ["direct", "agent"], "prompt_extend_mode");
+    }
     usage = { image_count: n, resolution: params.Resolution };
+    if (model === "qwen-image-3.0") usage.input_images = media.length;
   } else {
     select(kind, ["text_to_video", "image_to_video", "first_last_frame", "reference_to_video", "last_frame", "auto", "video_extend", "video_edit"], "job_type");
     requireValue(selectModel || (kind !== "last_frame" && kind !== "auto"), "job_type requires Select");
@@ -401,7 +470,15 @@ function generate(req, model, media) {
     if (kind === "reference_to_video") requireValue(media.length, "missing references");
     if (["image_to_video", "last_frame", "first_last_frame"].includes(kind))
       requireValue(onlyImages && media.length === (kind === "first_last_frame" ? 2 : 1), "invalid frame references");
-    if (selectModel) {
+    if (directVideos.includes(model)) {
+      if (wan3.includes(model)) {
+        requireValue(
+          media.length <= 20 && videoCount <= 5 && media.filter((m) => m.Type === "audio").length <= 5 && media.filter((m) => m.Type === "image").length <= 10,
+          "too many Wan 3 references"
+        );
+        if (req.prompt_extend !== undefined) options.PromptExtend = flag(req.prompt_extend, "prompt_extend");
+      } else requireValue(media.length <= 9, "too many media references");
+    } else if (selectModel) {
       requireValue(
         videoCount <= 10 && media.filter((m) => m.Type === "audio").length <= 10 && media.filter((m) => m.Type === "image").length <= 50,
         "too many media references"
@@ -421,6 +498,7 @@ function generate(req, model, media) {
     videoOptions(req, params, options, ultra || selectModel, selectModel);
     // video_edit adapts to the source. Reserve the model maximum per output.
     usage = { seconds: n * (adaptive ? maximum : seconds), resolution: params.Resolution, video_input: videoCount > 0 };
+    if (wan3.includes(model)) usage.input_seconds = 0;
   }
   if (Object.keys(options).length) params.JobParameters = JSON.stringify(options);
   return { params, usage };
@@ -538,7 +616,13 @@ export function extractUsageOnComplete(task, result, body) {
   const model = modelName(task);
   const maximum = maxSeconds(model);
   if (!Number.isInteger(duration) || duration < 1 || duration > maximum) return null;
-  return { seconds: duration * count };
+  const facts = { seconds: duration * count };
+  if (wan3.includes(model)) {
+    const value = job.Usage?.InputVideoDuration ?? body.usage?.input_video_duration;
+    const input = typeof value === "string" && /^\d+(\.\d+)?$/.test(value) ? Number(value) : value;
+    facts.input_seconds = Number.isFinite(input) && input >= 0 && input <= 15 ? input : 0;
+  }
+  return facts;
 }
 
 function artifacts(task) {

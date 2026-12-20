@@ -70,8 +70,29 @@ describe('Connected model library', () => {
     expect(filterCatalog([entry], 'image', '')).toEqual([])
   })
 
+  it.each([
+    ['happywan', 'Alibaba Cloud', 'video'],
+    ['wan3.0', 'Alibaba Cloud', 'video'],
+    ['wan3.0-video-prime', 'Alibaba Cloud', 'video'],
+    ['wan2.7-image', 'Alibaba Cloud', 'image'],
+    ['happyhorse-1.1', 'Alibaba Cloud', 'video'],
+    ['MiniMax-H3', 'MiniMax', 'video'],
+    ['minimax-h3-fast', 'MiniMax', 'video'],
+    ['minimax/minimax-m3.1-flash', 'MiniMax', 'chat'],
+    ['zai-org/glm-5.3-flashX', 'Z.ai', 'chat'],
+    ['tcs-seedance-2-5-bety', 'ByteDance', 'video'],
+  ])(
+    'classifies the published model %s without changing its ID',
+    (id, brand, kind) => {
+      const [entry] = catalog([{ ...local, model_name: id }])
+      expect(entry).toMatchObject({ id, brand, kind })
+      expect(entry.logo).toBeTruthy()
+    }
+  )
+
   it('only lists connected Yike models, with their real IDs and media types', () => {
     const images = [
+      'Wonder-Image-Pro',
       'Wonder-Image-2.5-Pro',
       'Wonder-Image-2.5-Fast',
       'Wonder-Image-2',

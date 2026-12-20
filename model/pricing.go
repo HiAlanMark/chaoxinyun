@@ -27,6 +27,9 @@ type PricingPluginVariant struct {
 }
 
 type Pricing struct {
+	// Populated from enabled channel bindings, never from the list of installed
+	// plugins. This is for viewer selection, not part of the public contract.
+	TaskProviders          map[string][]string                  `json:"-"`
 	BillingPluginVariants  []PricingPluginVariant               `json:"billing_plugin_variants,omitempty"`
 	ModelName              string                               `json:"model_name"`
 	Description            string                               `json:"description,omitempty"`
@@ -308,10 +311,21 @@ func updatePricing() {
 	//这里使用切片而不是Set，因为一个模型可能支持多个端点类型，并且第一个端点是优先使用端点
 	modelSupportEndpointsStr := make(map[string][]string)
 	channelRoutes := loadPricingAdvancedCustomConfigs(enableAbilities, pluginGeneration)
+	activeProviders := make(map[string]map[string][]string)
 
 	// 先根据已有能力填充原生端点
 	for _, ability := range enableAbilities {
 		endpoints := modelSupportEndpointsStr[ability.Model]
+		if plugin := channelRoutes[ability.ChannelId].plugin; plugin != nil && ability.ChannelType == constant.ChannelTypeTaskPlugin {
+			byGroup := activeProviders[ability.Model]
+			if byGroup == nil {
+				byGroup = make(map[string][]string)
+				activeProviders[ability.Model] = byGroup
+			}
+			if !slices.Contains(byGroup[ability.Group], plugin.Meta.Key) {
+				byGroup[ability.Group] = append(byGroup[ability.Group], plugin.Meta.Key)
+			}
+		}
 		channelTypes := getPricingEndpointTypesForAbility(ability, channelRoutes[ability.ChannelId], pluginGeneration)
 		for _, channelType := range channelTypes {
 			if !common.StringsContains(endpoints, string(channelType)) {
@@ -393,6 +407,7 @@ func updatePricing() {
 	pricingMap = make([]Pricing, 0)
 	for model, groups := range modelGroupsMap {
 		pricing := Pricing{
+			TaskProviders:          activeProviders[model],
 			ModelName:              model,
 			EnableGroup:            groups.Items(),
 			SupportedEndpointTypes: modelSupportEndpointTypes[model],

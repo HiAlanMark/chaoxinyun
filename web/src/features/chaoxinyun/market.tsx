@@ -24,6 +24,7 @@ import {
   getRates,
   viewerRatio,
 } from '@/features/pricing/lib/estimate'
+import { UsageQuote } from '@/features/pricing/usage-quote'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
 import { filterCatalog, groupByProvider, type CatalogEntry } from './catalog'
@@ -42,7 +43,13 @@ function Price({ entry, group }: { entry: CatalogEntry; group: string }) {
     return <span>{t('No price available for this group.')}</span>
   }
   if (billingKind(m) === 'variable') {
-    return <span>{t('Open model details for usage-based pricing.')}</span>
+    return (
+      <UsageQuote
+        model={m}
+        options={{ group, unit: 'M', recharge: false, rate: 1, exchange: 1 }}
+        fallback={t('Open model details for usage-based pricing.')}
+      />
+    )
   }
   const rates = getRates(m, {
     group,

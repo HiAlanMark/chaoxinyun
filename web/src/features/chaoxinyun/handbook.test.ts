@@ -27,11 +27,11 @@ describe('public documentation', () => {
     expect(searchHandbook('1234nonexistent')).toHaveLength(0)
   })
   it.each([
-    ['images', 'yike', 'Wonder-Image-2.5-Pro', 'prompt'],
-    ['image-edits', 'yike', 'Wonder-Image-2.5-Fast', 'image'],
-    ['videos', 'yike', 'Wonder-Ultra', 'prompt'],
-    ['videos', 'yike-vsr', 'WonderVSR-Pro', 'input_video'],
-    ['responses', 'yike', 'Wonder-Image-2', 'input'],
+    ['images', 'yike', 'qwen-image-3.0', 'prompt'],
+    ['image-edits', 'yike', 'qwen-image-2.0-pro', 'image'],
+    ['videos', 'yike', 'wan3.0-video', 'prompt'],
+    ['videos', 'video-models', 'happywan', 'seconds'],
+    ['responses', 'yike', 'qwen-image-3.0', 'input'],
   ])(
     'documents the %s request for %s with a gateway key',
     (slug, id, model, field) => {

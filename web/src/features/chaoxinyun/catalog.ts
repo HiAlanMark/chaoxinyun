@@ -16,10 +16,31 @@ export type CatalogEntry = Omit<Family, 'match'> & {
   active?: PricingModel
 }
 
-const yikeImages = /^Wonder-Image-(?:2|2\.5-(?:Pro|Fast))$/i
+const yikeImages = /^Wonder-Image-(?:2|Pro|2\.5-(?:Pro|Fast))$/i
 const yikeVideos =
   /^Wonder-(?:Ultra(?:-Flash)?|Pro|Standard|Select-(?:Standard|Prime))$/i
 const yikeEnhancement = /^WonderVSR-Pro$/i
+const aliyunVideo =
+  /^(?:happywan(?:-prime)?|wan3\.0(?:-video(?:-prime)?)?|wan2\.7|happyhorse-1\.[01])$/i
+const minimaxVideo = /^minimax-h3(?:-fast)?$/i
+const seedanceVideo =
+  /^(?:tcs-seedance-(?:2\.[05]|2-5-bety)|seedance-2-[05]|doubao-seedance-2-(?:0-260128|5-260628))$/i
+
+export function mediaTask(modelName: string) {
+  if (
+    aliyunVideo.test(modelName) ||
+    minimaxVideo.test(modelName) ||
+    seedanceVideo.test(modelName)
+  ) {
+    return 'video-generation'
+  }
+  if (
+    /^(?:qwen-image-(?:3\.0|2\.0(?:-pro)?)|wan2\.7-image)$/i.test(modelName)
+  ) {
+    return 'image'
+  }
+  return yikeTask(modelName)
+}
 
 export function yikeTask(modelName: string) {
   if (yikeImages.test(modelName)) return 'image'
@@ -53,6 +74,38 @@ const families: Family[] = [
     kind: 'video',
     name: 'WonderVSR',
     hint: 'Increase video resolution and restore fine details',
+  },
+  {
+    match: aliyunVideo,
+    brand: 'Alibaba Cloud',
+    logo: 'AlibabaCloud.Color',
+    kind: 'video',
+    name: 'HappyWan · Wan',
+    hint: 'Create motion from a prompt or a still image',
+  },
+  {
+    match: /^wan2\.7-image$/i,
+    brand: 'Alibaba Cloud',
+    logo: 'AlibabaCloud.Color',
+    kind: 'image',
+    name: 'Wan Image',
+    hint: 'Create and edit images with text instructions',
+  },
+  {
+    match: minimaxVideo,
+    brand: 'MiniMax',
+    logo: 'Minimax.Color',
+    kind: 'video',
+    name: 'MiniMax H3',
+    hint: 'Generate video clips from scene descriptions',
+  },
+  {
+    match: /^(?:minimax\/)?minimax-m3/i,
+    brand: 'MiniMax',
+    logo: 'Minimax.Color',
+    kind: 'chat',
+    name: 'MiniMax M3',
+    hint: 'Reasoning, code generation and technical Q&A',
   },
   {
     match: /deepseek/i,
@@ -151,7 +204,7 @@ const families: Family[] = [
     hint: 'Extract key facts from long documents',
   },
   {
-    match: /^glm|zhipu/i,
+    match: /^(?:zai-org\/)?glm|zhipu/i,
     brand: 'Z.ai',
     logo: 'Zhipu.Color',
     kind: 'chat',

@@ -413,6 +413,24 @@
 .cx-cost-variable a {
   display: inline-flex;
   align-items: center;
+  gap: var(--cx-s2);
+  max-width: 100%;
+}
+.cx-usage-quote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px var(--cx-s4);
+  align-items: baseline;
+  min-width: 0;
+  color: var(--cx-sub);
+  font-size: var(--cx-caption-size);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.cx-usage-quote b {
+  color: var(--blue);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .cx-cost-data.is-grid {
   display: grid;

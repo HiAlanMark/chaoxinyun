@@ -196,6 +196,7 @@
 644 controller/cxy_cap_test.go
 644 controller/cxy_channel_summary_test.go
 644 controller/cxy_phone.go
+644 controller/cxy_pricing_test.go
 644 controller/cxy_settlement_test.go
 644 controller/cxy_team.go
 644 controller/deployment.go
@@ -656,6 +657,7 @@
 644 plugins/alibaba_responses_test.go
 644 plugins/alibaba_wan3_test.go
 644 plugins/builtin_plugins_test.go
+644 plugins/cxy_video_test.go
 644 plugins/doubao_responses_test.go
 644 plugins/embed.go
 644 plugins/google_responses_test.go
@@ -670,6 +672,7 @@
 644 plugins/tasks/auto-reasoning/plugin.js
 644 plugins/tasks/content-moderation/icon.svg
 644 plugins/tasks/content-moderation/plugin.js
+644 plugins/tasks/cxy-video/plugin.js
 644 plugins/tasks/doubao/plugin.js
 644 plugins/tasks/google/plugin.js
 644 plugins/tasks/hailuo/plugin.js
@@ -2311,6 +2314,7 @@
 644 web/src/features/pricing/lib/tier-expr.ts
 644 web/src/features/pricing/pricing-elements.tsx
 644 web/src/features/pricing/types.ts
+644 web/src/features/pricing/usage-quote.tsx
 644 web/src/features/profile/__tests__/settings.test.tsx
 644 web/src/features/profile/api.ts
 644 web/src/features/profile/components/checkin-calendar-card.tsx

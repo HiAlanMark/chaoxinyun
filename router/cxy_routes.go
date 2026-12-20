@@ -113,7 +113,7 @@ func servePrivateDocument(c *gin.Context, index []byte) {
 			title = strings.ReplaceAll(title, "{site}", site.Name)
 		} else if strings.HasPrefix(path, "/guide/") && !site.Enabled && findChapter(path) != nil {
 			title = findChapter(path).Title
-		} else if id, ok := strings.CutPrefix(path, "/pricing/"); ok && id != ":model" && publicModelID(id) && !site.Pricing && middleware.HeaderNavEnabled("pricing") {
+		} else if id, ok := strings.CutPrefix(path, "/pricing/"); ok && id != ":model" && publicPricingID(id) && !site.Pricing && middleware.HeaderNavEnabled("pricing") {
 			title = "模型详情"
 		} else {
 			status = http.StatusNotFound

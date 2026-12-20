@@ -50,6 +50,7 @@ import {
   SelectField,
   UnitSwitch,
 } from './pricing-elements'
+import { UsageQuote } from './usage-quote'
 
 function unique(values: (string | undefined)[]) {
   return [
@@ -329,9 +330,15 @@ export function Pricing() {
                         aria-colspan={3}
                       >
                         <a href={link}>
-                          {available
-                            ? t('View billing rules')
-                            : t('No price available for this group.')}{' '}
+                          {available ? (
+                            <UsageQuote
+                              model={m}
+                              options={options}
+                              fallback={t('View billing rules')}
+                            />
+                          ) : (
+                            t('No price available for this group.')
+                          )}{' '}
                           <ChevronRight size={14} />
                         </a>
                       </div>
