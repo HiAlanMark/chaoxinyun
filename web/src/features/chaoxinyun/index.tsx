@@ -24,9 +24,11 @@ export type Inventory = {
 export function Portal({
   page = 'home',
   reader: Reader,
+  needsInventory = true,
 }: {
   page?: Page
   reader?: ComponentType<Inventory>
+  needsInventory?: boolean
 }) {
   const { status, loading } = useStatus()
   const { t } = useTranslation()
@@ -34,6 +36,7 @@ export function Portal({
   const pricing = getModuleAccessFromStatus(status, 'pricing')
   const blocked = pricing.requireAuth && !authed
   const priced =
+    needsInventory &&
     !['about', 'servers', 'cdn'].includes(page) &&
     !loading &&
     !!status &&

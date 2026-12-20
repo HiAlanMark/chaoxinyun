@@ -2,8 +2,10 @@ package router
 
 import (
 	_ "embed"
-	"github.com/QuantumNous/new-api/common"
+	"regexp"
 	"strings"
+
+	"github.com/QuantumNous/new-api/common"
 )
 
 // Keep the reader, initial HTML, OpenAPI directory, and sitemap on one set
@@ -25,13 +27,29 @@ type guideSection struct {
 }
 
 type guideArticle struct {
-	Group    string         `json:"group"`
-	Slug     string         `json:"slug"`
-	Title    string         `json:"title"`
-	Summary  string         `json:"summary"`
-	Path     string         `json:"path"`
-	Method   string         `json:"method"`
-	Sections []guideSection `json:"sections"`
+	Conditional bool           `json:"conditional"`
+	Group       string         `json:"group"`
+	Slug        string         `json:"slug"`
+	Title       string         `json:"title"`
+	Summary     string         `json:"summary"`
+	Path        string         `json:"path"`
+	Method      string         `json:"method"`
+	Sections    []guideSection `json:"sections"`
+}
+
+var guideParameterName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_.\[\]-]*$`)
+
+// Keep the same public fragment as parameterID in the interactive reader.
+func (s guideSection) ParameterID(name string) string {
+	if len(s.Table) == 0 || len(s.Table[0]) == 0 || !guideParameterName.MatchString(name) {
+		return ""
+	}
+	switch s.Table[0][0] {
+	case "参数", "字段", "请求头", "响应头":
+		return s.ID + "-" + strings.ReplaceAll(strings.ReplaceAll(name, "[]", ""), ".", "-")
+	default:
+		return ""
+	}
 }
 
 func (a guideArticle) URL() string {
@@ -41,7 +59,7 @@ func (a guideArticle) URL() string {
 	return "/guide/" + a.Slug
 }
 func (a guideArticle) Tab() string {
-	if a.Method != "" || a.Slug == "api" {
+	if a.Method != "" || a.Conditional || a.Slug == "api" {
 		return "API 参考"
 	}
 	return a.Group

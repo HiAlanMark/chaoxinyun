@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   Code2,
   Download,
@@ -18,14 +19,15 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
+import { toIntlLocale } from '@/i18n/languages'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
-import { documentedFamilies } from './catalog'
+import { mediaFormat } from './formats'
 import { Example, Endpoint } from './guide'
 import {
   type Chapter,
@@ -34,6 +36,8 @@ import {
   documentURL,
   grouped,
   handbook,
+  matchURL,
+  parameterID,
   searchHandbook,
 } from './handbook'
 import { Portal, type Inventory } from './index'
@@ -73,13 +77,14 @@ const sections = [
   { title: '运维与帮助', url: '/guide/faq', icon: MessagesSquare },
 ]
 function GuideMenu({ page }: { page?: Chapter }) {
+  const { t } = useTranslation()
   const field = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLElement>(null)
   const [term, setTerm] = useState('')
   const [open, setOpen] = useState(false)
   const matches = searchHandbook(term)
   const active =
-    page?.method || page?.slug === 'api'
+    page?.method || page?.conditional || page?.slug === 'api'
       ? 2
       : Math.max(
           0,
@@ -174,7 +179,7 @@ function GuideMenu({ page }: { page?: Chapter }) {
             type='search'
             value={term}
             ref={field}
-            placeholder='搜索文档'
+            placeholder={t('Search APIs or parameters')}
             aria-label='搜索文档'
             onChange={(e) => setTerm(e.target.value)}
             onKeyDown={(e) => {
@@ -184,7 +189,9 @@ function GuideMenu({ page }: { page?: Chapter }) {
                 searching &&
                 matches[0]
               ) {
-                window.location.assign(documentURL(matches[0]))
+                setOpen(false)
+                field.current?.blur()
+                window.location.assign(matchURL(matches[0], term))
               }
             }}
           />
@@ -200,13 +207,17 @@ function GuideMenu({ page }: { page?: Chapter }) {
               </h3>
               {matches.map((p) => (
                 <a
-                  href={documentURL(p)}
+                  href={matchURL(p, term)}
+                  onClick={() => setOpen(false)}
                   key={p.slug}
                   className='cx-doc-result'
                   aria-current={p === page ? 'page' : undefined}
                 >
                   {p.title}
-                  <span>{p.path || p.group}</span>
+                  <span>
+                    {p.conditional && `${t('Compatibility reference')} · `}
+                    {p.path || p.group}
+                  </span>
                 </a>
               ))}
               {!matches.length && (
@@ -226,6 +237,7 @@ function GuideMenu({ page }: { page?: Chapter }) {
                 {pages.map((p) => (
                   <a
                     href={documentURL(p)}
+                    onClick={() => setOpen(false)}
                     key={p.slug}
                     aria-current={p === page ? 'page' : undefined}
                   >
@@ -250,9 +262,22 @@ function GuideMenu({ page }: { page?: Chapter }) {
   )
 }
 
-function DocTable({ data }: { data: string[][] }) {
+function DocTable({
+  section,
+  fragment,
+}: {
+  section: Section
+  fragment: string
+}) {
+  const data = section.table
+  if (!data) return null
   return (
-    <div className='cx-doc-scroll' tabIndex={0}>
+    <div
+      className='cx-doc-scroll'
+      tabIndex={0}
+      role='region'
+      aria-label={section.title}
+    >
       <table>
         <thead>
           <tr>
@@ -264,64 +289,63 @@ function DocTable({ data }: { data: string[][] }) {
           </tr>
         </thead>
         <tbody>
-          {data.slice(1).map((row) => (
-            <tr key={row.join('\u0000')}>
-              {row.map((text, j) => (
-                <td key={data[0][j]} data-label={data[0][j]}>
-                  {text}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {data.slice(1).map((row) => {
+            const anchor = parameterID(section, row[0])
+            return (
+              <tr
+                key={row.join('\u0000')}
+                id={anchor}
+                data-current={anchor && anchor === fragment ? true : undefined}
+              >
+                {row.map((text, j) => (
+                  <td key={data[0][j]} data-label={data[0][j]}>
+                    {j === 0 && anchor ? (
+                      <a href={`#${anchor}`}>{text}</a>
+                    ) : (
+                      text
+                    )}
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
   )
 }
-function DocModels({
-  inventory,
-  families,
-}: {
-  inventory: Inventory
-  families: boolean
-}) {
-  const { t } = useTranslation()
+function DocModels({ inventory }: { inventory: Inventory }) {
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [query, setQuery] = useState('')
   const { enabled, blocked, loading, error, entries, retry } = inventory
-  const provider = families
-    ? new URLSearchParams(window.location.search).get('provider')
-    : null
-  const models = (families ? documentedFamilies : entries).filter((m) =>
-    families ? !provider || m.brand === provider : !!m.active
-  )
-  if (!families) {
-    if (!enabled) {
-      return (
-        <p>
-          本站未公开模型价格。可使用项目密钥查询{' '}
-          <a href='/guide/list-models'>模型列表</a>。
-        </p>
-      )
-    }
-    if (blocked) {
-      return (
-        <p>
-          请先<a href='/sign-in?redirect=%2Fguide%2Fmodels'>登录</a>
-          查看分组可用的模型。
-        </p>
-      )
-    }
-    if (loading) return <p role='status'>正在获取模型信息…</p>
-    if (error) {
-      return (
-        <p role='alert'>
-          模型信息获取失败。
-          <button type='button' onClick={retry}>
-            重新加载
-          </button>
-        </p>
-      )
-    }
+  const models = entries.filter((m) => m.active && m.id)
+  if (!enabled) {
+    return (
+      <p>
+        本站未公开模型价格。可使用项目密钥查询{' '}
+        <a href='/guide/list-models'>模型列表</a>。
+      </p>
+    )
+  }
+  if (blocked) {
+    return (
+      <p>
+        请先<a href='/sign-in?redirect=%2Fguide%2Fmodels'>登录</a>
+        查看分组可用的模型。
+      </p>
+    )
+  }
+  if (loading) return <p role='status'>正在获取模型信息…</p>
+  if (error) {
+    return (
+      <p role='alert'>
+        模型信息获取失败。
+        <button type='button' onClick={retry}>
+          重新加载
+        </button>
+      </p>
+    )
   }
   if (!models.length) {
     return (
@@ -331,9 +355,13 @@ function DocModels({
     )
   }
   const filtered = models.filter((m) =>
-    [m.id, m.name, m.brand].some((v) =>
-      v?.toLowerCase().includes(query.trim().toLowerCase())
-    )
+    [
+      m.id,
+      m.name,
+      m.brand,
+      ...(mediaFormat(m.id)?.levels ?? []),
+      ...(m.active?.supported_endpoint_types ?? []),
+    ].some((v) => v?.toLowerCase().includes(query.trim().toLowerCase()))
   )
   return (
     <>
@@ -343,7 +371,7 @@ function DocModels({
           <input
             type='search'
             value={query}
-            placeholder='搜索模型 ID 或供应商'
+            placeholder={t('Search by model, provider, resolution or API')}
             aria-label='搜索模型'
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -355,11 +383,12 @@ function DocModels({
           const info = [
             m.brand,
             meta?.supported_endpoint_types?.join(' / '),
+            mediaFormat(m.id)?.levels.join(' · '),
             meta?.context_length
-              ? `上下文 ${meta.context_length.toLocaleString()} tokens`
+              ? `上下文 ${meta.context_length.toLocaleString(locale)} tokens`
               : '',
             meta?.max_output_tokens
-              ? `最大输出 ${meta.max_output_tokens.toLocaleString()} tokens`
+              ? `最大输出 ${meta.max_output_tokens.toLocaleString(locale)} tokens`
               : '',
           ].filter(Boolean)
           return (
@@ -387,19 +416,12 @@ function DocModels({
                   详情与定价
                   <ChevronRight size={15} />
                 </a>
-              ) : (
-                <span>可接入</span>
-              )}
+              ) : null}
             </div>
           )
         })}
         {!filtered.length && <p>没有匹配的模型。</p>}
       </div>
-      {provider && (
-        <a className='cx-doc-more' href='/guide/channels#channels'>
-          查看全部系列 <ArrowRight size={15} />
-        </a>
-      )}
     </>
   )
 }
@@ -429,9 +451,11 @@ function DocCode({ section }: { section: Section }) {
 function DocBlock({
   item,
   inventory,
+  fragment,
 }: {
   item: Section
   inventory: Inventory
+  fragment: string
 }) {
   return (
     <section id={item.id}>
@@ -460,24 +484,28 @@ function DocBlock({
       )}
       {item.kind === 'base' && <Endpoint />}
       {item.kind === 'example' && <Example entries={inventory.entries} />}
-      {(item.kind === 'models' || item.kind === 'families') && (
-        <DocModels inventory={inventory} families={item.kind === 'families'} />
-      )}
-      {item.kind === 'apis' && (
+      {item.kind === 'models' && <DocModels inventory={inventory} />}
+      {(item.kind === 'apis' || item.kind === 'conditional-apis') && (
         <div className='cx-doc-apis'>
-          {apiGroups.map(({ group, pages }) => (
-            <div key={group}>
-              <h3>{group}</h3>
-              {pages.map((p) => (
-                <a href={documentURL(p)} key={p.slug}>
-                  <span data-method={p.method}>{p.method}</span>
-                  <code>{p.path}</code>
-                  <strong>{p.title}</strong>
-                  <ChevronRight size={15} />
-                </a>
-              ))}
-            </div>
-          ))}
+          {apiGroups
+            .filter(
+              ({ pages }) =>
+                Boolean(pages[0].conditional) ===
+                (item.kind === 'conditional-apis')
+            )
+            .map(({ group, pages }) => (
+              <div key={group}>
+                <h3>{group}</h3>
+                {pages.map((p) => (
+                  <a href={documentURL(p)} key={p.slug}>
+                    <span data-method={p.method}>{p.method}</span>
+                    <code>{p.path}</code>
+                    <strong>{p.title}</strong>
+                    <ChevronRight size={15} />
+                  </a>
+                ))}
+              </div>
+            ))}
         </div>
       )}
       {item.kind === 'download' && (
@@ -491,7 +519,7 @@ function DocBlock({
         </a>
       )}
       {item.kind === 'download' && <OpenSourceNotice />}
-      {item.table && <DocTable data={item.table} />}
+      {item.table && <DocTable section={item} fragment={fragment} />}
       {item.code && <DocCode section={item} />}
       {item.links && (
         <div className='cx-doc-links'>
@@ -506,28 +534,45 @@ function DocBlock({
     </section>
   )
 }
-function Contents({ page }: { page: Chapter }) {
+function Contents({
+  page,
+  article,
+}: {
+  page: Chapter
+  article: RefObject<HTMLElement | null>
+}) {
   const [current, setCurrent] = useState(page.sections[0]?.id)
+  const rail = useRef<HTMLElement>(null)
   useEffect(() => {
-    const nodes = page.sections.map((item) =>
-      document.querySelector(`#${CSS.escape(item.id)}`)
-    )
+    const panel = rail.current
+    const selected = panel?.querySelector('[aria-current="location"]')
+    if (!panel?.clientHeight || !selected) return
+    const outer = panel.getBoundingClientRect()
+    const inner = selected.getBoundingClientRect()
+    if (inner.top < outer.top || inner.bottom > outer.bottom) {
+      panel.scrollTop += inner.top - outer.top - panel.clientHeight / 3
+    }
+  }, [current])
+  useEffect(() => {
+    // The server snapshot can still have identical ids during the first commit.
+    const nodes = [...(article.current?.querySelectorAll('section[id]') ?? [])]
     const update = () => {
       const visible = nodes.filter(
         (node) => node && node.getBoundingClientRect().top < 185
       )
       setCurrent(visible.at(-1)?.id || page.sections[0]?.id)
     }
-    update()
+    const frame = requestAnimationFrame(update)
     window.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', update)
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
-  }, [page])
+  }, [page, article])
   return (
-    <aside className='cx-doc-toc'>
+    <aside className='cx-doc-toc' ref={rail}>
       <h3>
         <List size={16} />
         本页目录
@@ -550,24 +595,40 @@ function Contents({ page }: { page: Chapter }) {
     </aside>
   )
 }
-function Reader(inventory: Inventory) {
-  const origin = useAPIOrigin()
+function useChapterIndex() {
   const slug = useLocation({
     select: (location) =>
       location.pathname.replace(/^\/guide\/?/, '').replace(/\/$/, ''),
   })
-  const index = handbook.findIndex((p) => p.slug === slug)
+  return handbook.findIndex((p) => p.slug === slug)
+}
+function Reader(inventory: Inventory) {
+  const { t } = useTranslation()
+  const origin = useAPIOrigin()
+  const index = useChapterIndex()
   const page = handbook[index]
   const prev = handbook[index - 1]
   const next = handbook[index + 1]
+  const article = useRef<HTMLElement>(null)
+  const [fragment, setFragment] = useState('')
   useEffect(() => {
     if (!page) return
-    const anchor = window.location.hash.slice(1)
-    if (anchor && page.sections.some((s) => s.id === anchor)) {
-      const frame = requestAnimationFrame(() =>
-        document.querySelector(`#${anchor}`)?.scrollIntoView()
-      )
-      return () => cancelAnimationFrame(frame)
+    let frame = 0
+    const focusLink = () => {
+      cancelAnimationFrame(frame)
+      const hash = window.location.hash.slice(1)
+      const anchor =
+        hash && article.current?.querySelector(`#${CSS.escape(hash)}`)
+      setFragment(anchor ? hash : '')
+      if (anchor) {
+        frame = requestAnimationFrame(() => anchor.scrollIntoView())
+      }
+    }
+    focusLink()
+    window.addEventListener('hashchange', focusLink)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('hashchange', focusLink)
     }
   }, [page])
   return (
@@ -575,13 +636,13 @@ function Reader(inventory: Inventory) {
       <GuideMenu page={page} />
       {page ? (
         <>
-          <article className='cx-doc-article' key={page.slug}>
+          <article className='cx-doc-article' ref={article} key={page.slug}>
             <div className='cx-doc-trail'>
               <a href='/guide'>文档</a>
               <ChevronRight size={13} />
               <span>{page.group}</span>
               <CopyButton
-                value={window.location.origin + documentURL(page)}
+                value={`${window.location.origin}${documentURL(page)}${fragment ? `#${fragment}` : ''}`}
                 tooltip='复制页面链接'
                 className='cx-doc-link'
                 iconClassName='size-3.5'
@@ -607,7 +668,20 @@ function Reader(inventory: Inventory) {
                 )}
               </div>
             )}
-            {page.method && (
+            {page.conditional && (
+              <div className='cx-doc-hint' data-conditional='true'>
+                <BookOpen size={16} />
+                <span>
+                  {t(
+                    'This protocol requires a compatible model or tool permission.'
+                  )}{' '}
+                  <a href='/guide/models'>
+                    {t('Check available capabilities')}
+                  </a>
+                </span>
+              </div>
+            )}
+            {page.method && !page.conditional && (
               <div className='cx-doc-hint'>
                 <Check size={16} />
                 <span>
@@ -617,8 +691,32 @@ function Reader(inventory: Inventory) {
                 </span>
               </div>
             )}
+            <details className='cx-doc-index'>
+              <summary>
+                <List size={16} />
+                {t('On this page')}
+                <ChevronDown size={16} />
+              </summary>
+              {page.sections.map((s) => (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  onClick={(event) => {
+                    const container = event.currentTarget.closest('details')
+                    if (container) container.open = false
+                  }}
+                >
+                  {s.title}
+                </a>
+              ))}
+            </details>
             {page.sections.map((item) => (
-              <DocBlock key={item.id} item={item} inventory={inventory} />
+              <DocBlock
+                key={item.id}
+                item={item}
+                inventory={inventory}
+                fragment={fragment}
+              />
             ))}
             <div className='cx-doc-neighbors'>
               {prev && (
@@ -641,7 +739,7 @@ function Reader(inventory: Inventory) {
               )}
             </div>
           </article>
-          <Contents page={page} />
+          <Contents page={page} article={article} />
         </>
       ) : (
         <article className='cx-doc-article'>
@@ -655,5 +753,9 @@ function Reader(inventory: Inventory) {
   )
 }
 export function GuidePage() {
-  return <Portal page='guide' reader={Reader} />
+  const page = handbook[useChapterIndex()]
+  const needsInventory =
+    page?.sections.some((s) => s.kind === 'models' || s.kind === 'example') ??
+    false
+  return <Portal page='guide' reader={Reader} needsInventory={needsInventory} />
 }

@@ -7,7 +7,91 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pluginkit"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+func TestHandbookMediaContractsFollowRegisteredRoutes(t *testing.T) {
+	raw, err := os.ReadFile("../web/public/cxy/openapi.json")
+	require.NoError(t, err)
+	var spec struct {
+		Paths map[string]map[string]struct {
+			RequestBody struct {
+				Content map[string]any `json:"content"`
+			} `json:"requestBody"`
+		} `json:"paths"`
+	}
+	require.NoError(t, common.Unmarshal(raw, &spec))
+	for _, protocol := range pluginkit.HostProtocols() {
+		for _, operation := range protocol.Operations {
+			parts := strings.Split(operation.Path, "/")
+			for i, part := range parts {
+				if name, ok := strings.CutPrefix(part, ":"); ok {
+					parts[i] = "{" + name + "}"
+				}
+			}
+			path := strings.Join(parts, "/")
+			for _, method := range operation.Methods {
+				contract, ok := spec.Paths[path][strings.ToLower(method)]
+				require.True(t, ok, "%s %s", method, path)
+				var want, got []string
+				for _, kind := range operation.BodyKinds {
+					switch kind {
+					case pluginkit.BodyJSON:
+						want = append(want, "application/json")
+					case pluginkit.BodyMultipart:
+						want = append(want, "multipart/form-data")
+					case pluginkit.BodyNone:
+					default:
+						t.Fatalf("undocumented request body %s on %s", kind, path)
+					}
+				}
+				for mediaType := range contract.RequestBody.Content {
+					got = append(got, mediaType)
+				}
+				assert.ElementsMatch(t, want, got, "%s %s", method, path)
+			}
+		}
+	}
+}
+
+func TestHandbookParameterLinksAndAvailability(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	require.NoError(t, err)
+	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true}
+	for _, tc := range []struct {
+		path string
+		want []string
+	}{
+		{"/guide/videos", []string{`id="fields-dynamic_range"`, `href="#fields-dynamic_range"`, "https://cloud.example/v1/videos"}},
+		{"/guide/chat", []string{`id="functions-tools-function-name"`, "max_completion_tokens"}},
+		{"/guide/artifact-content", []string{`id="params-artifact_key"`, "If-Range", "HEAD"}},
+		{"/guide/video-content", []string{`id="headers-If-Range"`, `href="#headers-If-Range"`, "Content-Length"}},
+		{"/guide/embeddings", []string{`data-conditional="true"`, "兼容参考"}},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			page, ok := site.page(tc.path)
+			require.True(t, ok)
+			body, ok := page.render(index)
+			require.True(t, ok)
+			for _, want := range tc.want {
+				assert.Contains(t, string(body), want)
+			}
+		})
+	}
+	page, ok := site.page("/guide/api")
+	require.True(t, ok)
+	body, ok := page.render(index)
+	require.True(t, ok)
+	_, article, ok := strings.Cut(string(body), `<section id="catalog">`)
+	require.True(t, ok)
+	core, other, ok := strings.Cut(article, `<section id="optional">`)
+	require.True(t, ok)
+	assert.Contains(t, core, "/v1/videos")
+	assert.NotContains(t, core, "/v1/embeddings")
+	assert.Contains(t, other, "/v1/embeddings")
+}
 
 func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 	index, err := os.ReadFile("../web/index.html")

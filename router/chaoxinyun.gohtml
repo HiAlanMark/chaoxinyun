@@ -171,7 +171,10 @@ JSON</code></pre></div>
  <div class="cx-doc-trail"><a href="/guide">文档</a> › {{.Chapter.Group}}</div>
  <h1>{{.Chapter.Title}}</h1>
  <p class="cx-doc-lede">{{.Chapter.Summary}}</p>
- {{if .Chapter.Method}}<div class="cx-doc-endpoint"><span data-method="{{.Chapter.Method}}">{{.Chapter.Method}}</span><code>{{.Chapter.Path}}</code></div><div class="cx-doc-hint">调用前请确认模型与分组支持此接口，并完成密钥配置。</div>{{end}}
+ {{if .Chapter.Method}}<div class="cx-doc-endpoint"><span data-method="{{.Chapter.Method}}">{{.Chapter.Method}}</span><code>{{.Chapter.Path}}</code></div>{{end}}
+ {{if .Chapter.Conditional}}<div class="cx-doc-hint" data-conditional="true">兼容参考。此功能需要对应的模型或工具权限，请先<a href="/guide/models">核对可用能力</a>。</div>
+ {{else if .Chapter.Method}}<div class="cx-doc-hint">调用前请确认模型与分组支持此接口，并完成密钥配置。</div>{{end}}
+ <details class="cx-doc-index"><summary>本页目录</summary>{{range .Chapter.Sections}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</details>
  {{range .Chapter.Sections}}
   <section id="{{.ID}}">
    <h2><a href="#{{.ID}}">{{.Title}}</a></h2>
@@ -185,13 +188,12 @@ JSON</code></pre></div>
    {{if eq .Kind "base"}}<div class="cx-endpoint"><span>Base URL</span><code>{{$.APIOrigin}}/v1</code></div>{{end}}
    {{if eq .Kind "example"}}{{template "sample" $}}{{end}}
    {{if eq .Kind "models"}}<div class="cx-doc-models">{{range $.Models}}<div class="cx-doc-row"><div><strong>{{.}}</strong></div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>用项目密钥<a href="/guide/list-models">查询可用模型</a>。</p>{{end}}</div>{{end}}
-   {{if eq .Kind "families"}}<p><a href="/market">查看模型库</a></p>{{end}}
-   {{if eq .Kind "apis"}}<div class="cx-doc-apis">{{range $.Chapters}}{{if .Method}}<a href="{{.URL}}"><span data-method="{{.Method}}">{{.Method}}</span><code>{{.Path}}</code><strong>{{.Title}}</strong></a>{{end}}{{end}}</div>{{end}}
+   {{if or (eq .Kind "apis") (eq .Kind "conditional-apis")}}{{$conditional := eq .Kind "conditional-apis"}}<div class="cx-doc-apis">{{$apiGroup := ""}}{{range $.Chapters}}{{if and .Method (eq .Conditional $conditional)}}{{if ne $apiGroup .Group}}<h3>{{.Group}}</h3>{{$apiGroup = .Group}}{{end}}<a href="{{.URL}}"><span data-method="{{.Method}}">{{.Method}}</span><code>{{.Path}}</code><strong>{{.Title}}</strong></a>{{end}}{{end}}</div>{{end}}
    {{if eq .Kind "download"}}<a class="cx-doc-download" href="/cxy/openapi.json" download="chaoxinyun-openapi.json">下载 OpenAPI JSON</a>{{end}}
    {{if eq .Kind "download"}}<div class="cx-source-info"><span>Frontend design and development by <a href="https://github.com/QuantumNous/new-api" target="_blank" rel="noopener noreferrer">New API</a> contributors. · <a href="/cxy/source.zip" download>站点源码</a> · <a href="/cxy/license.txt">AGPL-3.0</a></span></div>{{end}}
-   {{if .Table}}<div class="cx-doc-scroll"><table>
+   {{if .Table}}<div class="cx-doc-scroll" tabindex="0" role="region" aria-label="{{.Title}}"><table>
     {{$heading := index .Table 0}}<thead><tr>{{range $heading}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
-    <tbody>{{range $row, $cells := .Table}}{{if $row}}<tr>{{range $col,$cell := $cells}}<td data-label="{{index $heading $col}}">{{$cell}}</td>{{end}}</tr>{{end}}{{end}}</tbody>
+    {{$section := .}}<tbody>{{range $row, $cells := .Table}}{{if $row}}{{$id := $section.ParameterID (index $cells 0)}}<tr{{if $id}} id="{{$id}}"{{end}}>{{range $col,$cell := $cells}}<td data-label="{{index $heading $col}}">{{if and $id (eq $col 0)}}<a href="#{{$id}}">{{$cell}}</a>{{else}}{{$cell}}{{end}}</td>{{end}}</tr>{{end}}{{end}}</tbody>
    </table></div>{{end}}
    {{if .Code}}<div class="cx-doc-code"><div class="cx-code-head">{{.Language}}</div><pre><code>{{$.Code .Code}}</code></pre></div>{{end}}
    {{if .Links}}<div class="cx-doc-links">{{range .Links}}<a href="{{index . 1}}">{{index . 0}} →</a>{{end}}</div>{{end}}

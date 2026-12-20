@@ -2,7 +2,186 @@ import { describe, expect, it } from 'vitest'
 
 import profiles from '../../../../router/cxy_formats.json'
 import spec from '../../../public/cxy/openapi.json'
-import { apiGroups, documentURL, handbook, searchHandbook } from './handbook'
+import {
+  apiGroups,
+  documentURL,
+  handbook,
+  searchHandbook,
+  matchURL,
+  parameterID,
+} from './handbook'
+
+type Schema = {
+  properties?: Record<string, { description?: string }>
+  required?: string[]
+}
+
+describe('customer-facing API contracts', () => {
+  it('documents headers, download checks and form examples alongside the JSON fields', () => {
+    for (const page of handbook.filter((item) => item.method)) {
+      if (page.slug === 'artifact-content') continue
+      const headers =
+        page.sections.find((section) => section.id === 'auth')?.table ?? []
+      expect(
+        headers.some(([name]) =>
+          ['Authorization', 'x-api-key', 'x-goog-api-key'].includes(name)
+        ),
+        page.slug
+      ).toBe(true)
+      if (page.method === 'POST') {
+        expect(
+          headers.some(([name]) => name === 'Content-Type'),
+          page.slug
+        ).toBe(true)
+      }
+    }
+    expect(
+      spec.paths['/v1/images/generations'].post.requestBody.content
+    ).not.toHaveProperty(['multipart/form-data'])
+    for (const slug of ['image-edits', 'videos']) {
+      const code =
+        handbook
+          .find((p) => p.slug === slug)
+          ?.sections.find((s) => s.id === 'form')?.code ?? ''
+      expect(code, slug).toContain('--form-string')
+      expect(code).toContain('$OPENAI_API_KEY')
+    }
+    for (const [slug, term, hash] of [
+      ['video-content', 'If-Range', 'headers-If-Range'],
+      ['chat-options', 'stop_regex', 'sample-stop_regex'],
+      [
+        'chat-options',
+        'return_related_questions',
+        'compat-return_related_questions',
+      ],
+    ]) {
+      const article = handbook.find((p) => p.slug === slug)
+      expect(article && matchURL(article, term)).toBe(`/guide/${slug}#${hash}`)
+    }
+  })
+  it('lists every documented body field with a type, requirement, and usage guidance on its endpoint', () => {
+    const schemas: Record<string, Schema> = spec.components.schemas as Record<
+      string,
+      Schema
+    >
+    for (const [path, operation] of Object.entries(spec.paths)) {
+      if (!('post' in operation)) continue
+      const article = handbook.find((p) => p.path === path)
+      const fields = article?.sections.find((s) => s.id === 'fields')?.table
+      for (const { schema } of Object.values(
+        operation.post.requestBody.content
+      )) {
+        const name = schema.$ref.replace('#/components/schemas/', '')
+        for (const [key, prop] of Object.entries(
+          schemas[name].properties ?? {}
+        )) {
+          const hint = `${path} ${key}`
+          const row = fields?.find(([field]) => field === key)
+          expect(row, hint).toBeDefined()
+          expect(row?.[1], hint).toBeTruthy()
+          expect(row?.[2], hint).toBeTruthy()
+          if (schemas[name].required?.includes(key)) {
+            expect(row?.[2], hint).toBe('是')
+          }
+          expect(row?.[3]?.length, hint).toBeGreaterThan(6)
+          expect(prop.description, hint).toBeTruthy()
+        }
+      }
+    }
+  })
+  it('describes real media submissions, asynchronous recovery and all outputs', () => {
+    const schemas = spec.components.schemas
+    for (const field of [
+      'media',
+      'medias',
+      'reference_task_type',
+      'job_type',
+      'seed',
+      'enable_audio_removal',
+      'generate_audio',
+    ]) {
+      expect(schemas.CxyVideo.properties).toHaveProperty(field)
+    }
+    expect(schemas.ImageGenerationRequest.required).toContain('model')
+    expect(schemas.ImageGenerationRequest.properties).not.toHaveProperty(
+      'quality'
+    )
+    expect(schemas.ImageEditRequest.properties).toHaveProperty(
+      'prompt_extend_mode'
+    )
+    expect(schemas.ResponsesRequest.properties).toHaveProperty('background')
+    expect(schemas.ResponsesResponse.properties).toHaveProperty('metadata')
+    expect(schemas.OpenAIVideo.properties).toHaveProperty('outputs')
+    for (const path of [
+      '/v1/tasks/{task_id}',
+      '/v1/tasks/{task_id}/artifacts',
+      '/v1/tasks/{task_id}/artifacts/{artifact_key}/content',
+    ]) {
+      expect(spec.paths).toHaveProperty([path])
+      expect(handbook.find((p) => p.path === path)?.method).toBe('GET')
+    }
+    for (const slug of [
+      'images',
+      'videos',
+      'responses',
+      'video-status',
+      'chat',
+    ]) {
+      const sections = handbook.find((p) => p.slug === slug)?.sections ?? []
+      expect(
+        JSON.parse(sections.find((s) => s.id === 'result')?.code ?? 'null'),
+        slug
+      ).toBeTruthy()
+      expect(
+        sections.find((s) => s.id === 'troubleshoot')?.table?.length,
+        slug
+      ).toBeGreaterThan(2)
+    }
+  })
+  it('distinguishes optional protocols from available examples and links search to specific fields', () => {
+    for (const slug of [
+      'embeddings',
+      'speech',
+      'messages',
+      'gemini',
+      'video-remix',
+    ]) {
+      expect(handbook.find((p) => p.slug === slug)?.conditional, slug).toBe(
+        true
+      )
+    }
+    for (const [term, slug] of [
+      ['dynamic_range', 'videos'],
+      ['max_completion_tokens', 'chat'],
+      ['prompt_extend_mode', 'images'],
+    ]) {
+      const page = searchHandbook(term)[0]
+      expect(page.slug).toBe(slug)
+      expect(matchURL(page, term)).toBe(`/guide/${slug}#fields-${term}`)
+    }
+    expect(matchURL(searchHandbook('videos 4K')[0], 'videos 4K')).toContain(
+      '/guide/videos#'
+    )
+    const tools = searchHandbook('tool_calls')[0]
+    expect(tools.slug).toBe('chat')
+  })
+  it('has unique field anchors and example responses that parse as JSON', () => {
+    for (const page of handbook) {
+      const ids = new Set(page.sections.map((s) => s.id))
+      for (const section of page.sections) {
+        if (section.language === 'JSON' && section.code) {
+          expect(JSON.parse(section.code)).toBeTruthy()
+        }
+        for (const row of section.table?.slice(1) ?? []) {
+          const anchor = parameterID(section, row[0])
+          if (!anchor) continue
+          expect(ids.has(anchor), `${page.slug}#${anchor}`).toBe(false)
+          ids.add(anchor)
+        }
+      }
+    }
+  })
+})
 
 describe('public documentation', () => {
   it('documents the actual resolution tiers and durations for every connected media family', () => {
@@ -16,7 +195,7 @@ describe('public documentation', () => {
       for (const model of p.models) {
         const row = table?.find((r) => r[0].split('、').includes(model))
         expect(row?.[1], model).toBe(p.levels.join('、'))
-        if (p.seconds) expect(row?.[2], model).toBe(`${p.seconds.join('–')  } 秒`)
+        if (p.seconds) expect(row?.[2], model).toBe(`${p.seconds.join('–')} 秒`)
       }
     }
   })
@@ -42,7 +221,18 @@ describe('public documentation', () => {
           for (const row of s.table) expect(row.length).toBe(s.table[0].length)
         }
         for (const [, target] of s.links || []) {
-          if (target.startsWith('/guide/')) expect(urls).toContain(target)
+          if (target.startsWith('/guide/')) {
+            const [url, hash] = target.split('#')
+            expect(urls).toContain(url)
+            if (hash) {
+              expect(
+                handbook
+                  .find((x) => documentURL(x) === url)
+                  ?.sections.some((s) => s.id === hash),
+                target
+              ).toBe(true)
+            }
+          }
         }
       }
     }
@@ -56,7 +246,7 @@ describe('public documentation', () => {
   it.each([
     ['images', 'yike', 'qwen-image-3.0', 'prompt'],
     ['image-edits', 'request', 'qwen-image-2.0', 'image'],
-    ['videos', 'request', 'minimax-h3', 'seconds'],
+    ['videos', 'request', 'MiniMax-H3', 'seconds'],
     ['image-edits', 'yike', 'qwen-image-2.0-pro', 'image'],
     ['videos', 'yike', 'wan3.0-video', 'prompt'],
     ['videos', 'video-models', 'happywan', 'seconds'],
@@ -96,6 +286,17 @@ describe('public documentation', () => {
     }
   )
   it('matches the public OpenAPI contract and omits unimplemented handlers', () => {
+    for (const path of [
+      '/v1/videos/{task_id}/content',
+      '/v1/tasks/{task_id}/artifacts/{artifact_key}/content',
+    ]) {
+      expect(spec.paths).toHaveProperty([path, 'head', 'responses', '200'])
+      expect(
+        handbook
+          .find((p) => p.path === path)
+          ?.sections.some((s) => s.id === 'head')
+      ).toBe(true)
+    }
     const pages = apiGroups.flatMap((g) => g.pages)
     const paths = Object.entries(spec.paths)
     expect(paths).toHaveLength(pages.length)

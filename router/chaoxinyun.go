@@ -133,7 +133,7 @@ func publicSiteFor(path string) publicSite {
 	}
 	common.OptionMapRWMutex.RUnlock()
 	site.Pricing = site.Enabled && middleware.HeaderNavIsPublic("pricing")
-	if site.Pricing && (path == "/" || path == "/pricing" || strings.HasPrefix(path, "/pricing/") || path == "/sitemap.xml" || path == "/market" || path == "/guide" || path == "/guide/models") {
+	if site.Pricing && (path == "/" || path == "/pricing" || strings.HasPrefix(path, "/pricing/") || path == "/sitemap.xml" || path == "/market" || path == "/guide/models") {
 		public := controller.PublicPricing()
 		for _, m := range public {
 			name := m.ModelName

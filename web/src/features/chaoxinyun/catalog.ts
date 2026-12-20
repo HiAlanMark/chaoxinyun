@@ -278,9 +278,6 @@ export function catalog(models: PricingModel[]): CatalogEntry[] {
       }
     })
 }
-// Compatibility notes belong to the handbook, never to the live catalog.
-export const documentedFamilies: CatalogEntry[] = families
-
 export function groupByProvider(entries: CatalogEntry[]) {
   const providers = new Map<string, CatalogEntry[]>()
   for (const entry of entries) {

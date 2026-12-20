@@ -1949,6 +1949,7 @@
 644 web/src/features/channels/lib/upstream-update-utils.ts
 644 web/src/features/channels/types.ts
 644 web/src/features/chaoxinyun/__tests__/brand.test.tsx
+644 web/src/features/chaoxinyun/__tests__/documents.test.tsx
 644 web/src/features/chaoxinyun/__tests__/infrastructure.test.ts
 644 web/src/features/chaoxinyun/__tests__/media-formats.test.tsx
 644 web/src/features/chaoxinyun/business.css
