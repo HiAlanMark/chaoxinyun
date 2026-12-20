@@ -1,6 +1,7 @@
 package router
 
 import (
+	_ "embed"
 	"math"
 	"slices"
 	"strconv"
@@ -15,6 +16,39 @@ import (
 type modelListing struct {
 	Vendor, Summary, Endpoints, Price string
 }
+
+// The interactive catalogue imports the same data. Only look up formats for
+// an already visible model, never use this file as a list of enabled routes.
+//
+//go:embed cxy_formats.json
+var publicFormatData []byte
+
+var formatByModel = func() map[string]string {
+	var groups []struct {
+		Models     []string `json:"models"`
+		Levels     []string `json:"levels"`
+		Seconds    []int    `json:"seconds"`
+		Formats    []string `json:"formats"`
+		MaxOutputs int      `json:"maxOutputs"`
+	}
+	if err := common.Unmarshal(publicFormatData, &groups); err != nil {
+		panic(err)
+	}
+	specs := make(map[string]string)
+	for _, group := range groups {
+		count := "1–" + strconv.Itoa(group.MaxOutputs) + " 张"
+		if len(group.Seconds) == 2 {
+			count = strconv.Itoa(group.Seconds[0]) + "–" + strconv.Itoa(group.Seconds[1]) + " 秒"
+		}
+		brief := strings.Join(group.Levels, "、") + " · " + count + " · " + strings.Join(group.Formats, " / ")
+		for _, m := range group.Models {
+			specs[strings.ToLower(m)] = brief
+		}
+	}
+	return specs
+}()
+
+func publicModelFormat(id string) string { return formatByModel[strings.ToLower(id)] }
 
 // The shared HTML cache must never include a signed-in viewer’s price.
 func publicPrice(m model.Pricing, ratios map[string]float64, rate float64) string {

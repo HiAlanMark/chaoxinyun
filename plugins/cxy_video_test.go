@@ -146,6 +146,108 @@ func TestCXYVideo(t *testing.T) {
 			assert.EqualValues(t, 110125, facts["tokens"])
 		}
 	})
+	t.Run("Ark v3 preserves a prefixed gateway path and the exact Seedance model IDs", func(t *testing.T) {
+		const root = base + "/jhApi/api/v3"
+		const tasks = root + "/contents/generations/tasks"
+		for suffix, max := range map[string]int{
+			"0-260128": 15, "0-260128-betydance": 15,
+			"0-fast-260128": 15, "0-fast-260129-betydance": 15,
+			"0-mini-260615": 15, "0-mini-260616-betydance": 15,
+			"5-260628": 30, "5-betydance": 30,
+			"5-flash-261115": 30, "5-flash-261115-betydance": 30,
+		} {
+			m := "doubao-seedance-2-" + suffix
+			params := map[string]any{"prompt": "morning", "seconds": 4, "ratio": "1:1", "resolution": "480P"}
+			ctx := decode(t, "/v1/videos", m, root+"/", params)
+			body := build(t, ctx, tasks)
+			assert.Equal(t, m, body["model"])
+			assert.Equal(t, "480p", body["resolution"])
+			assert.EqualValues(t, 4, body["duration"])
+			assert.Equal(t, "1:1", body["ratio"])
+			assert.Contains(t, body, "content")
+			assert.NotContains(t, body, "size")
+			query(t, ctx, tasks+"/job_private")
+			_, err := plugin.CallUsage(t.Context(), "extractUsage", driver(m, root, map[string]any{"prompt": "morning", "seconds": max + 1}))
+			require.Error(t, err)
+		}
+	})
+	t.Run("Ark 2.5 can request MOV and does not silently downgrade unsupported formats", func(t *testing.T) {
+		for _, model := range []string{"doubao-seedance-2-5-260628", "doubao-seedance-2-5-flash-261115-betydance"} {
+			ctx := decode(t, "/v1/videos", model, base+"/v3", map[string]any{"prompt": "sunrise", "seconds": 4, "resolution": "720P", "output_format": "mov"})
+			body := build(t, ctx, base+"/v3/contents/generations/tasks")
+			assert.Equal(t, "mov", body["output_format"])
+		}
+		for _, model := range []string{"doubao-seedance-2-0-260128", "MiniMax-H3", "tcs-seedance-2.5"} {
+			ctx := driver(model, base+"/v3", map[string]any{"prompt": "sunrise", "output_format": "mov"})
+			_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+			require.Error(t, err)
+		}
+	})
+	t.Run("lower resolution models must reject unsupported tiers before billing", func(t *testing.T) {
+		for _, m := range []string{"doubao-seedance-2-0-fast-260128", "doubao-seedance-2-0-mini-260616-betydance", "doubao-seedance-2-5-flash-261115"} {
+			for _, size := range []string{"480P", "720P", "1080P", "4K", "1920x1080", "3840x2160"} {
+				ctx := driver(m, base+"/v3", map[string]any{"prompt": "test", "size": size})
+				_, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+				if size == "480P" || size == "720P" {
+					require.NoError(t, err)
+				} else {
+					require.Error(t, err)
+				}
+			}
+		}
+	})
+	t.Run("GoodPut uses five seconds minimum and may return a padded video ID", func(t *testing.T) {
+		for _, m := range []string{"MiniMax-H3", "minimax-h3-fast"} {
+			ctx := driver(m, base, map[string]any{"prompt": "morning", "seconds": 5})
+			for _, id := range []string{"video_abcDEF_0123=", "video_abcDEF_01=="} {
+				got, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": id, "status": "queued"}})
+				require.NoError(t, err)
+				assert.Equal(t, id, got.TaskID)
+				ctx["taskId"] = id
+				query(t, ctx, base+"/v1/videos/"+id)
+			}
+			for _, bad := range []string{"../test", "video/a", "video=part", "video===clip", "video?secret", "video#id"} {
+				ctx["taskId"] = bad
+				_, err := plugin.CallRequestDescriptor(t.Context(), "buildQueryRequest", ctx)
+				require.Error(t, err)
+			}
+			_, err := plugin.CallUsage(t.Context(), "extractUsage", driver(m, base, map[string]any{"prompt": "hi", "seconds": 4}))
+			require.Error(t, err)
+		}
+	})
+	t.Run("TCS authenticates only the exact download endpoint for the submitted job", func(t *testing.T) {
+		m := "tcs-seedance-2.5"
+		_, err := plugin.CallUsage(t.Context(), "extractUsage", driver(m, base, map[string]any{"prompt": "sunrise", "seconds": 4}))
+		require.Error(t, err)
+		ctx := driver(m, base+"/v1", map[string]any{"prompt": "sunrise", "seconds": 5, "resolution": "480P"})
+		ack, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": "job_private", "status": "queued"}})
+		require.NoError(t, err)
+		var state map[string]any
+		require.NoError(t, common.Unmarshal(ack.State, &state))
+		const download = base + ark + "/job_private/content"
+		ctx["artifactKey"] = "video"
+		ctx["upstreamTaskId"] = "job_private"
+		ctx["state"] = state
+		delete(ctx, "model")
+		delete(ctx, "upstreamModel")
+		for _, method := range []string{"GET", "HEAD"} {
+			ctx["clientRequest"] = map[string]any{"method": method}
+			for _, target := range []string{download, download + "?x=1", video, base + ark + "/other/content", "https://gateway.example.invalid" + ark + "/job_private/content"} {
+				ctx["data"] = map[string]any{"id": "job_private", "status": "succeeded", "content": map[string]any{"video_url": target}}
+				req, err := plugin.CallRequestDescriptor(t.Context(), "buildContentRequest", ctx)
+				require.NoError(t, err)
+				assert.Equal(t, target, req.URL)
+				assert.Equal(t, method, req.Method)
+				if target == download {
+					assert.False(t, req.Credentialless)
+					assert.Equal(t, "Bearer "+key, req.Headers["Authorization"])
+				} else {
+					assert.True(t, req.Credentialless)
+					assert.Empty(t, req.Headers)
+				}
+			}
+		}
+	})
 	t.Run("H3 Fast caps a 15s request using GoodPut billing seconds", func(t *testing.T) {
 		ctx := driver("minimax-h3-fast", base, map[string]any{"prompt": "horizon", "seconds": 15})
 		usage, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)

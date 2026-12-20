@@ -6,8 +6,18 @@ const wan = ["wan3.0", "wan3.0-video", "wan3.0-video-prime"];
 // The registry already declares MiniMax-H3 in the Hailuo adaptor. Use its
 // canonical spelling for the shared binding and preserve the client's alias.
 const h3 = ["MiniMax-H3", "minimax-h3-fast"];
-const seed20 = ["tcs-seedance-2.0", "seedance-2-0", "doubao-seedance-2-0-260128"];
-const seed25 = ["tcs-seedance-2.5", "tcs-seedance-2-5-bety", "seedance-2-5", "doubao-seedance-2-5-260628"];
+// Keep the gateway's published suffixes verbatim, including the separate
+// version dates on the betydance routes.
+const seed20Small = [
+  "doubao-seedance-2-0-fast-260128",
+  "doubao-seedance-2-0-fast-260129-betydance",
+  "doubao-seedance-2-0-mini-260615",
+  "doubao-seedance-2-0-mini-260616-betydance",
+];
+const seed25Small = ["doubao-seedance-2-5-flash-261115", "doubao-seedance-2-5-flash-261115-betydance"];
+const limited = seed20Small.concat(seed25Small);
+const seed20 = ["tcs-seedance-2.0", "seedance-2-0", "doubao-seedance-2-0-260128", "doubao-seedance-2-0-260128-betydance"].concat(seed20Small);
+const seed25 = ["tcs-seedance-2.5", "tcs-seedance-2-5-bety", "seedance-2-5", "doubao-seedance-2-5-260628", "doubao-seedance-2-5-betydance"].concat(seed25Small);
 const seed = seed20.concat(seed25);
 const models = happy.concat(wan, h3, seed);
 const upstreamNames = {
@@ -24,17 +34,30 @@ const inputRate = { type: "number", unit: "second", description: { en: "Input vi
 function resolutions(values) {
   return { enum: values, description: { en: "Output resolution", zh: "输出分辨率" } };
 }
+const hd = ["480P", "720P"];
+const full = standard.concat(["4K"]);
+function seedProfile(names, levels) {
+  return {
+    models: names,
+    schema: {
+      tokens: { type: "number", unit: "token", description: { en: "Video token price", zh: "视频 Token 单价" } },
+      resolution: resolutions(levels),
+      video_input: { type: "boolean", description: { en: "Video input", zh: "包含输入视频" } },
+    },
+    examples: [{ label: "720P · 5s · 16:9", facts: { tokens: 108000, resolution: "720P", video_input: false } }],
+  };
+}
 export const meta = {
   apiVersion: 1,
   key: "cxy-video",
-  version: "1.0.0",
+  version: "1.1.0",
   name: { en: "Chaoxinyun Video", zh: "超信云视频生成" },
   icon: "text:视频",
-  description: { en: "Video tasks for DashScope, CoVect, GoodPut, TCS, Weilan and Millu", zh: "百炼、CoVect、GoodPut、tcsToken、科汇和 Millu 的视频任务" },
+  description: { en: "DashScope, CoVect, GoodPut, TCS, Weilan, Millu and Ark v3 video tasks", zh: "百炼、CoVect、GoodPut、tcsToken、科汇、Millu 和杭州电信视频任务" },
   author: { name: "超信云", url: "https://chaoxinyun.com" },
   keyHint: {
-    en: "Enter the upstream API key without Bearer. Use the HTTPS channel address and select only its available models.",
-    zh: "填写上游密钥，无需 Bearer。使用对应渠道的 HTTPS 地址，只勾选该渠道可用的模型。",
+    en: "Enter the key without Bearer. Use an HTTPS address ending in /v3 for Ark v3, or /v1 for OpenAI Videos.",
+    zh: "填写上游密钥，无需 Bearer。方舟 v3 地址以 /v3 结尾，OpenAI 视频地址以 /v1 结尾。仅选择已授权的模型。",
   },
   models,
   fetchMode: "per_task",
@@ -44,15 +67,8 @@ export const meta = {
   usageProfiles: [
     { models: ["happywan-prime"], schema: { seconds: output, input_seconds: inputRate, resolution: resolutions(standard.concat(["4K", "4K HDR"])) } },
     { models: h3, schema: { seconds: output } },
-    {
-      models: seed,
-      schema: {
-        tokens: { type: "number", unit: "token", description: { en: "Video token price", zh: "视频 Token 单价" } },
-        resolution: resolutions(standard.concat(["4K"])),
-        video_input: { type: "boolean", description: { en: "Video input", zh: "包含输入视频" } },
-      },
-      examples: [{ label: "720P · 5s · 16:9", facts: { tokens: 108000, resolution: "720P", video_input: false } }],
-    },
+    seedProfile(seed.filter((m) => !limited.includes(m)), full),
+    seedProfile(limited, hd),
   ],
 };
 
@@ -82,8 +98,10 @@ function modelName(ctx) {
   check(model, "invalid video model");
   return model;
 }
-function mode(model) {
+function mode(model, ctx) {
   if (happy.includes(model) || model === "wan3.0") return "dashscope";
+  // Decode and usage hooks run before the host supplies channel credentials.
+  if (seed.includes(model) && ctx.baseUrl && baseURL(ctx).endsWith("/v3")) return "ark";
   if (model.startsWith("tcs-")) return "ark";
   return "videos";
 }
@@ -109,8 +127,10 @@ function headers(ctx) {
 }
 function endpoint(ctx, model, job) {
   const base = baseURL(ctx);
-  if (mode(model) === "dashscope") return job ? base + "/api/v1/tasks/" + job : base + synthesis;
-  const path = mode(model) === "ark" ? "/v1/contents/generations/tasks" : "/v1/videos";
+  const protocol = mode(model, ctx);
+  if (protocol === "dashscope") return job ? base + "/api/v1/tasks/" + job : base + synthesis;
+  const version = base.endsWith("/v3") ? "" : "/v1";
+  const path = protocol === "ark" ? version + "/contents/generations/tasks" : "/v1/videos";
   return base + path + (job ? "/" + job : "");
 }
 
@@ -129,10 +149,11 @@ function sizes(model, resolution) {
   if (model === "minimax-h3-fast") return canvas["768P"].slice(0, 2);
   return canvas[resolution];
 }
-function dimensions(model, req) {
+function dimensions(model, req, protocol) {
   let allowed = standard;
   if (h3.includes(model)) allowed = ["768P"];
-  if (model === "happywan-prime" || seed.includes(model)) allowed = standard.concat(["4K"]);
+  if (model === "happywan-prime" || seed.includes(model)) allowed = full;
+  if (limited.includes(model)) allowed = hd;
   let resolution = text(req.resolution).toUpperCase();
   let ratio = req.ratio ?? req.aspect_ratio;
   if (req.ratio != null && req.aspect_ratio != null) check(req.ratio === req.aspect_ratio, "conflicting ratios");
@@ -149,21 +170,21 @@ function dimensions(model, req) {
   }
   if (!resolution) resolution = h3.includes(model) ? "768P" : "720P";
   choose(resolution, allowed, "resolution");
-  const adaptive = mode(model) !== "videos" && ratio === "adaptive";
+  const adaptive = protocol !== "videos" && ratio === "adaptive";
   const index = ratios.indexOf(adaptive ? "16:9" : (ratio ?? "16:9"));
   const size = sizes(model, resolution)[index];
   check(size, "unsupported ratio");
   return { resolution, ratio: adaptive ? "adaptive" : ratios[index], size };
 }
-function seconds(model, req) {
+function seconds(model, req, protocol) {
   if (req.duration != null && req.seconds != null) check(String(req.duration) === String(req.seconds), "conflicting duration");
   const duration = req.seconds ?? req.duration ?? 5;
   if (happy.includes(model) || wan.includes(model)) {
-    if ((duration === -1 || duration === "-1") && mode(model) === "dashscope") return -1;
+    if ((duration === -1 || duration === "-1") && protocol === "dashscope") return -1;
     return integer(duration, 2, happy.includes(model) ? 45 : 30, "duration");
   }
   const max = h3.includes(model) || seed20.includes(model) ? 15 : 30;
-  return integer(duration, model === "minimax-h3-fast" ? 5 : 4, max, "duration");
+  return integer(duration, h3.includes(model) || model === "tcs-seedance-2.5" ? 5 : 4, max, "duration");
 }
 function safeLink(url) {
   return typeof url === "string" && /^https:\/\/[a-z0-9.-]+(?::[0-9]+)?\/[^\s\\#]+$/i.test(url);
@@ -233,14 +254,19 @@ function prepare(ctx) {
     req = ctx.requestBody;
   check(req && typeof req === "object" && !Array.isArray(req), "missing request");
   const upstream = upstreamNames[model] || model;
-  const protocol = mode(model);
+  const protocol = mode(model, ctx);
   const prompt = text(req.prompt);
   const media = references(model, req);
   const video = media.some((entry) => entry.type === "reference_video");
   check(prompt || (happy.includes(model) && media.length), "missing prompt");
   check(req.n === undefined || integer(req.n, 1, 1, "n") === 1, "only one output is supported");
-  const duration = seconds(model, req);
-  const { size, resolution, ratio } = dimensions(model, req);
+  const duration = seconds(model, req, protocol);
+  const { size, resolution, ratio } = dimensions(model, req, protocol);
+  if (req.output_format !== undefined && !happy.includes(model)) {
+    const mov = seed25.includes(model) && !model.startsWith("tcs-") && (!ctx.baseUrl || protocol === "ark");
+    choose(req.output_format, mov ? ["mp4", "mov"] : ["mp4"], "output_format");
+  }
+  if (req.dynamic_range !== undefined) check(model === "happywan-prime", "dynamic_range requires HappyWan Prime");
   const audio = req.generate_audio ?? req.audio;
   const seedValue = req.seed === undefined ? undefined : integer(req.seed, model === "minimax-h3-fast" ? 0 : -1, 2147483647, "seed");
   let body, usage;
@@ -271,6 +297,7 @@ function prepare(ctx) {
   } else if (protocol === "ark") {
     const content = [{ type: "text", text: prompt }].concat(arkMedia(media));
     body = { model: upstream, content, duration, ratio, resolution: resolution.toLowerCase() };
+    if (req.output_format === "mov") body.output_format = "mov";
     if (audio !== undefined) body.generate_audio = bool(audio, "generate_audio");
     if (req.watermark !== undefined) body.watermark = bool(req.watermark, "watermark");
     if (seedValue !== undefined) body.seed = seedValue;
@@ -313,12 +340,13 @@ export function buildSubmitRequest(ctx) {
   const body = prepare(ctx).body;
   const h = headers(ctx);
   h["Content-Type"] = "application/json";
-  if (mode(model) === "dashscope") h["X-DashScope-Async"] = "enable";
-  if (mode(model) === "videos" && ctx.publicTaskId) h["Idempotency-Key"] = utils.sha256(ctx.publicTaskId);
+  const protocol = mode(model, ctx);
+  if (protocol === "dashscope") h["X-DashScope-Async"] = "enable";
+  if (protocol === "videos" && ctx.publicTaskId) h["Idempotency-Key"] = utils.sha256(ctx.publicTaskId);
   return { url: endpoint(ctx, model), method: "POST", headers: h, body };
 }
 function jobId(value) {
-  check(typeof value === "string" && /^[a-zA-Z0-9_-][a-zA-Z0-9._~-]{0,190}$/.test(value), "invalid upstream task ID");
+  check(typeof value === "string" && /^[a-zA-Z0-9_-][a-zA-Z0-9._~-]{0,190}={0,2}$/.test(value), "invalid upstream task ID");
   return value;
 }
 function unwrap(body) {
@@ -337,10 +365,10 @@ export function parseSubmitResponse(ctx, resp) {
   check(accepted(resp.body) && accepted(body), "video task rejected");
   const taskId = jobId(idOf(body));
   const state = {};
-  // The artifact context has no model fields. Keep H3's content endpoint
-  // eligibility in private task state, never in client-controlled fields.
+  // The artifact context has no model fields. Remember the download
+  // contract in private task state, never in client-controlled fields.
   const model = modelName(ctx);
-  if (h3.includes(model)) state.contentModel = model;
+  if (h3.includes(model) || model.startsWith("tcs-")) state.contentModel = model;
   if (body.receipt_id && !body.id) state.receipt = taskId;
   if (ctx.requestBody && ctx.requestBody.prompt !== undefined) {
     const { usage } = prepare(ctx);
@@ -446,8 +474,14 @@ export function buildContentRequest(ctx) {
   check(ctx.artifactKey === "video", "unknown artifact");
   const method = choose(ctx.clientRequest.method, ["GET", "HEAD"], "request method");
   const url = mediaUrl(ctx.data);
-  if (url) return { method, url, credentialless: true };
   const model = ctx.state && ctx.state.contentModel;
+  // An Ark-compatible gateway may return its own authenticated download
+  // URL. Never send a channel key to a URL taken from the result body.
+  if (seed.includes(model) && model.startsWith("tcs-")) {
+    const expected = endpoint(ctx, model, jobId(ctx.upstreamTaskId)) + "/content";
+    if (url === expected) return { method, url: expected, headers: headers(ctx) };
+  }
+  if (url) return { method, url, credentialless: true };
   check(h3.includes(model), "missing video");
   return { method, url: endpoint(ctx, model, jobId(ctx.upstreamTaskId)) + "/content", headers: headers(ctx) };
 }

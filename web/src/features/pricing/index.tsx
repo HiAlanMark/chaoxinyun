@@ -30,6 +30,8 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MediaLevels } from '@/features/chaoxinyun/media-formats'
+
 import { FILTER_ALL, getQuotaTypeLabels, getSortLabels } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
@@ -317,6 +319,7 @@ export function Pricing() {
                   <div role='row' className='cx-cost-row' key={m.model_name}>
                     <div role='cell'>
                       <ModelLabel model={m} href={link} />
+                      <MediaLevels id={m.model_name} />
                     </div>
                     <div data-label={columns[1]} role='cell'>
                       <span className='cx-cost-badge'>

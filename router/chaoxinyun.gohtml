@@ -122,6 +122,7 @@ JSON</code></pre></div>
   {{if .Models}}<div class="cx-cards">{{range .Models}}{{$m := index $.Catalog .}}<article class="cx-card">
    <div class="cx-card-top"><div class="cx-card-info"><h3><a href="/pricing/{{pathID .}}">{{if eq . "qwen3-0.6b-local"}}Qwen3-0.6B{{else}}{{.}}{{end}}</a></h3><span>{{if $m.Vendor}}{{$m.Vendor}} · {{end}}已接入</span></div></div>
    <p class="cx-description">{{if $m.Summary}}{{$m.Summary}}{{else if $m.Endpoints}}支持的接口协议为 {{$m.Endpoints}}。{{else}}查看此模型支持的接口与计费方式。{{end}}</p>
+   {{with modelFormat .}}<p>{{.}}</p>{{end}}
    <code class="cx-initial-id">{{.}}</code></article>{{end}}</div>{{end}}
   <p class="cx-initial-text">仅展示已接入模型，按厂商与类别筛选。<a href="/guide/models">模型与分组说明</a></p>
 </section>
@@ -131,7 +132,7 @@ JSON</code></pre></div>
 <div class="cx-container cx-cost-main">
  <section class="cx-price-table"><div class="cx-cost-heading"><h2>模型价格表</h2></div>
  <div class="cx-cost-note">当前展示默认用户组的价格，登录后可查看所在用户组的价格。</div>
- <div class="cx-doc-models">{{range .Models}}{{$m := index $.Catalog .}}<div class="cx-doc-row"><div><strong>{{.}}</strong>{{if $m.Vendor}} · {{$m.Vendor}}{{end}}{{if $m.Price}}<p>{{$m.Price}}</p>{{end}}</div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>暂未公开模型价格。</p>{{end}}</div>
+ <div class="cx-doc-models">{{range .Models}}{{$m := index $.Catalog .}}<div class="cx-doc-row"><div><strong>{{.}}</strong>{{if $m.Vendor}} · {{$m.Vendor}}{{end}}{{with modelFormat .}}<p>{{.}}</p>{{end}}{{if $m.Price}}<p>{{$m.Price}}</p>{{end}}</div><a href="/pricing/{{pathID .}}">详情与定价 →</a></div>{{else}}<p>暂未公开模型价格。</p>{{end}}</div>
  </section>
  <section id="estimate" class="cx-cost-calc"><div class="cx-cost-heading"><h2>费用估算</h2><a href="/guide/billing">查看计算方式 →</a></div><p>将输入和输出的 Token 数分别换算为单价使用的单位，乘以各自的单价后相加。按次计费时，使用每次价格乘以调用次数。</p></section>
 </div>
@@ -145,6 +146,7 @@ JSON</code></pre></div>
  {{with index .Catalog .Model}}<small>{{.Vendor}}{{if .Endpoints}} · {{.Endpoints}}{{end}}</small>{{end}}
  </div><div class="cx-page-actions"><a href="/keys">创建 API 密钥</a><a href="/guide/api">接口文档 →</a></div></div>
  {{with index .Catalog .Model}}{{if .Summary}}<p>{{.Summary}}</p>{{end}}{{end}}
+ {{with modelFormat .Model}}<p>输出规格　{{.}}</p>{{end}}
 </div></header>
 <div class="cx-container cx-cost-main"><section class="cx-price-table"><div class="cx-cost-heading"><h2>模型定价 <small>默认用户组</small></h2></div>
  {{with index .Catalog .Model}}{{if .Price}}<p>{{.Price}}</p>{{else}}<p>该用户组暂无报价</p>{{end}}{{end}}

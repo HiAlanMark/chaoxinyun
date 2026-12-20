@@ -81,6 +81,9 @@ describe('Connected model library', () => {
     ['minimax/minimax-m3.1-flash', 'MiniMax', 'chat'],
     ['zai-org/glm-5.3-flashX', 'Z.ai', 'chat'],
     ['tcs-seedance-2-5-bety', 'ByteDance', 'video'],
+    ['doubao-seedance-2-0-mini-260616-betydance', 'ByteDance', 'video'],
+    ['doubao-seedance-2-5-flash-261115', 'ByteDance', 'video'],
+    ['doubao-seedance-2-0-fast-260128', 'ByteDance', 'video'],
   ])(
     'classifies the published model %s without changing its ID',
     (id, brand, kind) => {

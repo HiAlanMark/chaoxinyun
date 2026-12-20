@@ -27,7 +27,8 @@ import (
 var publicHTML string
 
 var publicTemplates = template.Must(template.New("public").Funcs(template.FuncMap{
-	"pathID": url.PathEscape,
+	"pathID":      url.PathEscape,
+	"modelFormat": publicModelFormat,
 }).Parse(publicHTML))
 
 type publicSite struct {

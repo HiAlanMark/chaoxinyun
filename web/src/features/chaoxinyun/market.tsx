@@ -28,6 +28,8 @@ import { UsageQuote } from '@/features/pricing/usage-quote'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
 import { filterCatalog, groupByProvider, type CatalogEntry } from './catalog'
+import { levels, mediaFormat } from './formats'
+import { MediaLevels } from './media-formats'
 
 import './library.css'
 
@@ -118,6 +120,7 @@ function EntryCard({
       </div>
       <div className='cx-description'>
         {prices ? <Price entry={entry} group={group} /> : <p>{summary}</p>}
+        <MediaLevels id={entry.id} showDuration />
       </div>
       <div className='cx-card-bottom'>
         <span
@@ -185,6 +188,21 @@ export function Market({
   const [expanded, setExpanded] = useState(false)
   const providers = useMemo(() => groupByProvider(entries), [entries])
   const { vendor } = criteria
+  const supported = useMemo(() => {
+    const subset = filterCatalog(
+      entries,
+      category,
+      '',
+      vendor === customProvider ? '' : vendor
+    )
+    return levels.filter((level) =>
+      subset.some((entry) => mediaFormat(entry.id)?.levels.includes(level))
+    )
+  }, [category, entries, vendor])
+  const resolution =
+    criteria.resolution && supported.includes(criteria.resolution)
+      ? criteria.resolution
+      : undefined
   const filtered = useMemo(
     () =>
       filterCatalog(
@@ -192,8 +210,11 @@ export function Market({
         category,
         query,
         vendor === customProvider ? '' : vendor
+      ).filter(
+        (entry) =>
+          !resolution || mediaFormat(entry.id)?.levels.includes(resolution)
       ),
-    [category, entries, query, vendor]
+    [category, entries, query, vendor, resolution]
   )
   const groups = useMemo(() => groupByProvider(filtered), [filtered])
   const visible = useMemo(
@@ -206,12 +227,26 @@ export function Market({
     : providers.filter(
         (group, i) => i < 7 || (group.brand || customProvider) === vendor
       )
-  function update(nextCategory?: string, nextVendor?: string, text = query) {
+  function update(
+    nextCategory?: string,
+    nextVendor?: string,
+    text = query,
+    level: typeof resolution | null = resolution
+  ) {
     setLimit(24)
+    const nextLevels =
+      level &&
+      filterCatalog(
+        entries,
+        nextCategory || 'all',
+        '',
+        nextVendor === customProvider ? '' : nextVendor
+      ).some((entry) => mediaFormat(entry.id)?.levels.includes(level))
     void navigate({
       search: {
         category: nextCategory === 'all' ? undefined : nextCategory,
         vendor: nextVendor,
+        resolution: nextLevels && level ? level : undefined,
         q: text.trim() || undefined,
       },
       replace: true,
@@ -220,10 +255,13 @@ export function Market({
   }
   function reset() {
     setQuery('')
-    update(undefined, undefined, '')
+    update(undefined, undefined, '', null)
   }
   const hasFilters =
-    query.length > 0 || category !== 'all' || vendor !== undefined
+    query.length > 0 ||
+    category !== 'all' ||
+    vendor !== undefined ||
+    resolution !== undefined
   function renderModels() {
     if (blocked || !enabled) {
       return (
@@ -384,6 +422,34 @@ export function Market({
                 ))}
               </div>
             </div>
+            {supported.length > 0 && (
+              <div className='cx-library-row'>
+                <span>{t('Output resolution')}</span>
+                <div
+                  className='cx-filters'
+                  role='group'
+                  aria-label={t('Filter by resolution')}
+                >
+                  <button
+                    type='button'
+                    aria-pressed={!resolution}
+                    onClick={() => update(category, vendor, query, null)}
+                  >
+                    {t('All resolutions')}
+                  </button>
+                  {supported.map((level) => (
+                    <button
+                      type='button'
+                      key={level}
+                      aria-pressed={level === resolution}
+                      onClick={() => update(category, vendor, query, level)}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
         {enabled && !blocked && (

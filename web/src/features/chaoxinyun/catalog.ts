@@ -1,5 +1,7 @@
 import type { PricingModel } from '@/features/pricing/types'
 
+import { mediaFormat } from './formats'
+
 export type Category = 'chat' | 'image' | 'video' | 'embedding' | 'audio'
 
 type Family = {
@@ -23,22 +25,9 @@ const yikeEnhancement = /^WonderVSR-Pro$/i
 const aliyunVideo =
   /^(?:happywan(?:-prime)?|wan3\.0(?:-video(?:-prime)?)?|wan2\.7|happyhorse-1\.[01])$/i
 const minimaxVideo = /^minimax-h3(?:-fast)?$/i
-const seedanceVideo =
-  /^(?:tcs-seedance-(?:2\.[05]|2-5-bety)|seedance-2-[05]|doubao-seedance-2-(?:0-260128|5-260628))$/i
-
 export function mediaTask(modelName: string) {
-  if (
-    aliyunVideo.test(modelName) ||
-    minimaxVideo.test(modelName) ||
-    seedanceVideo.test(modelName)
-  ) {
-    return 'video-generation'
-  }
-  if (
-    /^(?:qwen-image-(?:3\.0|2\.0(?:-pro)?)|wan2\.7-image)$/i.test(modelName)
-  ) {
-    return 'image'
-  }
+  const spec = mediaFormat(modelName)
+  if (spec) return spec.seconds ? 'video-generation' : 'image'
   return yikeTask(modelName)
 }
 

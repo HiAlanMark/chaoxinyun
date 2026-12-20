@@ -10,7 +10,7 @@ COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY ./web ./
 COPY --from=source /build/web/public/cxy/source.zip ./public/cxy/source.zip
-COPY ./router/cxy_docs.json ./router/cxy_routes.json ./router/cxy_infrastructure.json /build/router/
+COPY ./router/cxy_docs.json ./router/cxy_routes.json ./router/cxy_infrastructure.json ./router/cxy_formats.json /build/router/
 COPY ./VERSION /build/VERSION
 RUN DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$(cat /build/VERSION) bun run build
 

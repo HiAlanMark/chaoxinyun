@@ -39,6 +39,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { mediaTask } from '@/features/chaoxinyun/catalog'
+import { mediaParameters } from '@/features/chaoxinyun/formats'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 
 import {
@@ -76,6 +77,7 @@ const LANG_HIGHLIGHT: Record<Lang, BundledLanguage> = {
 }
 
 type SampleContext = {
+  resolution?: string
   baseUrl: string
   apiKeyEnv: string
   modelName: string
@@ -107,7 +109,7 @@ function buildMediaSample(lang: Lang, ctx: SampleContext): string {
   const payload: Record<string, string | number> = { model: ctx.modelName }
   const prompt = 'A small boat crosses a misty lake at sunrise.'
   const task = mediaTask(ctx.modelName)
-  if (task === 'video-generation') payload.seconds = 5
+  Object.assign(payload, mediaParameters(ctx.modelName, ctx.resolution))
   if (task === 'enhancement') {
     payload.input_video = 'oss://your-bucket/your-prefix/video.mp4'
     payload.target_short_edge = 1080
@@ -514,6 +516,7 @@ function buildSample(
 // ---------------------------------------------------------------------------
 
 function CodeSamplesSection(props: {
+  resolution?: string
   model: PricingModel
   endpointMap: Record<string, { path?: string; method?: string }>
 }) {
@@ -550,6 +553,7 @@ function CodeSamplesSection(props: {
 
   const ctx = {
     baseUrl,
+    resolution: props.resolution,
     apiKeyEnv: task ? 'OPENAI_API_KEY' : 'NEW_API_KEY',
     modelName: props.model.model_name || '',
     endpointType: activeEndpoint.type,
@@ -839,12 +843,17 @@ function AuthSection() {
 // ---------------------------------------------------------------------------
 
 export function ModelDetailsApi(props: {
+  resolution?: string
   model: PricingModel
   endpointMap: Record<string, { path?: string; method?: string }>
 }) {
   return (
     <div className='space-y-6'>
-      <CodeSamplesSection model={props.model} endpointMap={props.endpointMap} />
+      <CodeSamplesSection
+        model={props.model}
+        endpointMap={props.endpointMap}
+        resolution={props.resolution}
+      />
       {!mediaTask(props.model.model_name) && (
         <>
           <AuthSection />

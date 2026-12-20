@@ -1,0 +1,123 @@
+import { useTranslation } from 'react-i18next'
+
+import { CopyButton } from '@/components/copy-button'
+
+import { mediaFormat, mediaParameters } from './formats'
+
+import './media-formats.css'
+
+export function MediaLevels({
+  id,
+  showDuration = false,
+}: {
+  id?: string
+  showDuration?: boolean
+}) {
+  const spec = mediaFormat(id)
+  const { t } = useTranslation()
+  if (!spec) return null
+  return (
+    <div
+      className='cx-media-levels'
+      role='group'
+      aria-label={t('Output resolution')}
+    >
+      {spec.levels.map((level) => (
+        <span key={level}>{level}</span>
+      ))}
+      {showDuration && spec.seconds && (
+        <small>{spec.seconds.join('–')} s</small>
+      )}
+    </div>
+  )
+}
+
+export function MediaSpecs({
+  id,
+  resolution,
+  onSelect,
+}: {
+  id: string
+  resolution?: string
+  onSelect: (level: string) => void
+}) {
+  const { t } = useTranslation()
+  const spec = mediaFormat(id)
+  const params = mediaParameters(id, resolution)
+  if (!spec || !params) return null
+  const { seconds, maxOutputs, ratios } = spec
+  const prime4k =
+    id.toLowerCase() === 'happywan-prime' && params.resolution === '4K'
+  const choices = prime4k ? ['MP4'] : spec.formats
+  return (
+    <section
+      className='cx-price-table cx-media-spec'
+      aria-label={t('Output specifications')}
+    >
+      <div className='cx-spec-head'>
+        <h2>{t('Output specifications')}</h2>
+        <div
+          className='cx-spec-select'
+          role='group'
+          aria-label={t('Output resolution')}
+        >
+          {spec.levels.map((level) => (
+            <button
+              type='button'
+              key={level}
+              aria-pressed={level === params.resolution}
+              onClick={() => onSelect(level)}
+            >
+              {level}
+            </button>
+          ))}
+        </div>
+      </div>
+      <dl className='cx-spec-grid'>
+        <div>
+          <dt>{t('File format')}</dt>
+          <dd>{choices.join(' / ')}</dd>
+        </div>
+        <div>
+          <dt>{seconds ? t('Video duration') : t('Image count')}</dt>
+          <dd>{seconds ? `${seconds.join('–')  } s` : `1–${  maxOutputs}`}</dd>
+        </div>
+        <div>
+          <dt>{t('Aspect ratios')}</dt>
+          <dd>
+            {ratios.map((r) => (
+              <span key={r}>{r}</span>
+            ))}
+          </dd>
+        </div>
+      </dl>
+      <div className='cx-spec-code'>
+        <code aria-live='polite'>
+          {JSON.stringify(params).replaceAll('":', '": ').replaceAll(',', ', ')}
+        </code>
+        <CopyButton
+          value={JSON.stringify(params, null, 2)}
+          aria-label={t('Copy parameters')}
+          size='sm'
+        >
+          {t('Copy parameters')}
+        </CopyButton>
+      </div>
+      {prime4k && (
+        <p>
+          {t(
+            'For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.'
+          )}
+        </p>
+      )}
+      {id.toLowerCase() === 'minimax-h3-fast' && (
+        <p>{t('A 15-second request is billed as 14 seconds.')}</p>
+      )}
+      <p>
+        {t(
+          'The selected resolution is used in the API example. Pixel dimensions vary by model and aspect ratio.'
+        )}
+      </p>
+    </section>
+  )
+}

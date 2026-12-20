@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { catalog } from '@/features/chaoxinyun/catalog'
+import { MediaSpecs } from '@/features/chaoxinyun/media-formats'
 
 import {
   GroupPricingSection,
@@ -47,6 +48,8 @@ export function PublicModelDetails() {
   const item = model ? catalog([model])[0] : null
   const [unit, setUnit] = useState<'K' | 'M'>(search.tokenUnit ?? 'M')
   const [recharge, changeRecharge] = useState(search.rechargePrice ?? false)
+  const [selection, selectFormat] = useState<{ id: string; level: string }>()
+  const resolution = selection?.id === modelId ? selection.level : undefined
   const group = data.pricingGroup
   const options: DisplayOptions = {
     unit,
@@ -118,6 +121,11 @@ export function PublicModelDetails() {
         </div>
       </header>
       <div className='cx-container cx-cost-main'>
+        <MediaSpecs
+          id={modelId}
+          resolution={resolution}
+          onSelect={(level) => selectFormat({ id: modelId, level })}
+        />
         <div className='cx-model-quote'>
           <section
             className='cx-price-table'
@@ -209,6 +217,7 @@ export function PublicModelDetails() {
             <TabsContent value='api'>
               <ModelDetailsApi
                 model={scoped}
+                resolution={resolution}
                 endpointMap={
                   data.endpointMap as Record<
                     string,

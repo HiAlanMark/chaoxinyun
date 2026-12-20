@@ -11,6 +11,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestPublicMediaFormatHTML(t *testing.T) {
+	index, err := os.ReadFile("../web/index.html")
+	require.NoError(t, err)
+	for _, id := range []string{"doubao-seedance-2-5-flash-261115", "happywan-prime", "qwen-image-3.0"} {
+		site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true, Pricing: true, Models: []string{id}, Catalog: map[string]modelListing{id: {}}}
+		for _, path := range []string{"/market", "/pricing", "/pricing/" + id} {
+			page, found := site.page(path)
+			require.True(t, found)
+			html, ok := page.render(index)
+			require.True(t, ok)
+			s := string(html)
+			switch id {
+			case "happywan-prime":
+				require.Contains(t, s, "480P、720P、1080P、4K")
+				require.Contains(t, s, "2–45 秒")
+			case "qwen-image-3.0":
+				require.Contains(t, s, "1K、2K、4K")
+			default:
+				require.Contains(t, s, "480P、720P")
+				require.NotContains(t, s, "1080P")
+				require.Contains(t, s, "4–30 秒")
+			}
+		}
+	}
+}
+
 func TestPublicRoutePolicy(t *testing.T) {
 	index, err := os.ReadFile("../web/index.html")
 	if err != nil {

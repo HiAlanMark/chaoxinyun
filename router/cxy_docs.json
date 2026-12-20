@@ -2344,6 +2344,26 @@
         "language": "cURL"
       },
       {
+        "id": "output-formats",
+        "title": "图片分辨率与画幅",
+        "body": "使用 resolution 选择 1K、2K 或 4K，使用 ratio 选择 16:9、9:16、4:3、3:4、1:1 或 21:9。qwen-image-3.0 还可选 4:5、5:4、2:3 和 3:2。默认为 1K、16:9，n 默认为 1。档位表示输出规模，实际像素由模型和画幅决定。选择档位和画幅时可省略 size。",
+        "table": [
+          ["模型 ID", "分辨率", "张数", "输出格式"],
+          ["qwen-image-3.0", "1K、2K、4K", "1–4 张", "PNG"],
+          ["qwen-image-2.0-pro、qwen-image-2.0、wan2.7-image", "1K、2K、4K", "1–4 张", "PNG"]
+        ],
+        "links": [
+          [
+            "筛选图片模型",
+            "/market?category=image"
+          ],
+          [
+            "编辑参考图",
+            "/guide/image-edits"
+          ]
+        ]
+      },
+      {
         "id": "yike",
         "title": "万镜一刻图像生成",
         "body": "可通过模型列表查询已开通的型号，包括 qwen-image-3.0、qwen-image-2.0-pro、qwen-image-2.0 和 wan2.7-image。结果地址在 data[].url 中，请及时保存。",
@@ -2588,6 +2608,50 @@
         "language": "cURL"
       },
       {
+        "id": "output-formats",
+        "title": "视频分辨率与时长",
+        "body": "先在模型库确认当前分组已开放的模型。resolution 选择输出档位，ratio 指定宽高比，seconds 指定整数秒。超信云默认生成 5 秒视频，默认画幅为 16:9。除 H3 系列固定 768P 外，默认分辨率为 720P。档位并不等同于固定宽高，例如 480P 的 1:1 视频可以是 640×640 像素。",
+        "table": [
+          ["模型 ID", "分辨率", "时长", "输出格式"],
+          ["wan3.0-video、wan3.0-video-prime", "480P、720P、1080P", "4–30 秒", "MP4"],
+          ["happyhorse-1.1、happyhorse-1.0、wan2.7", "720P、1080P", "4–15 秒", "MP4"],
+          ["happywan", "480P、720P、1080P", "2–45 秒", "MP4 / MOV"],
+          ["happywan-prime", "480P、720P、1080P、4K", "2–45 秒", "MP4，非 4K 也可选 MOV"],
+          ["wan3.0", "480P、720P、1080P", "2–30 秒", "MP4"],
+          ["MiniMax-H3", "768P", "5–15 秒", "MP4"],
+          ["minimax-h3-fast", "768P", "5–15 秒", "MP4"],
+          ["doubao-seedance-2-0-mini-260615、doubao-seedance-2-0-mini-260616-betydance、doubao-seedance-2-0-fast-260128、doubao-seedance-2-0-fast-260129-betydance", "480P、720P", "4–15 秒", "MP4"],
+          ["doubao-seedance-2-5-flash-261115、doubao-seedance-2-5-flash-261115-betydance", "480P、720P", "4–30 秒", "MP4 / MOV"],
+          ["doubao-seedance-2-0-260128、doubao-seedance-2-0-260128-betydance、seedance-2-0、tcs-seedance-2.0", "480P、720P、1080P、4K", "4–15 秒", "MP4"],
+          ["doubao-seedance-2-5-260628、doubao-seedance-2-5-betydance、seedance-2-5", "480P、720P、1080P、4K", "4–30 秒", "MP4 / MOV"],
+          ["tcs-seedance-2-5-bety", "480P、720P、1080P、4K", "4–30 秒", "MP4"],
+          ["tcs-seedance-2.5", "480P、720P、1080P、4K", "5–30 秒", "MP4"]
+        ],
+        "links": [
+          [
+            "按分辨率筛选模型",
+            "/market?category=video"
+          ],
+          [
+            "图片输出规格",
+            "/guide/images"
+          ]
+        ]
+      },
+      {
+        "id": "video-aspects",
+        "title": "画幅、素材与编码",
+        "body": "图像、视频、音频参考素材均使用可公开读取的 HTTPS 地址。使用 input_reference 提供首帧。使用 size 指定像素尺寸时，请保持 resolution 和 ratio 与其一致。输出默认为 MP4，支持 MOV 的型号可传 output_format 为 mov。",
+        "table": [
+          ["系列", "画幅和参考素材"],
+          ["Seedance", "16:9、9:16、1:1、4:3、3:4、21:9。使用 content 传入 image_url、video_url、audio_url 素材。相同分辨率下，有无输入视频对应不同 Token 单价。"],
+          ["HappyWan、wan3.0", "16:9、9:16、1:1、4:3、3:4、21:9 或 adaptive。使用 media 传入素材。仅 happywan-prime 支持将 resolution 设为 4K、dynamic_range 设为 hdr，4K 输出仅支持 MP4。"],
+          ["wan3.0-video、wan3.0-video-prime、HappyHorse、wan2.7", "16:9、9:16、1:1、4:3、3:4。前两个型号还可用 adaptive。使用 medias 传入参考素材。"],
+          ["MiniMax-H3", "16:9、9:16、1:1、4:3、3:4、21:9。使用 media 传入参考素材。"],
+          ["minimax-h3-fast", "16:9 或 9:16。选择 15 秒时按 14 秒计费。"]
+        ]
+      },
+      {
         "id": "video-models",
         "title": "按模型提交视频",
         "body": "先查询当前密钥可用的模型。选择一个模型，向 /v1/videos 提交 JSON，保存响应中的 id，通过 GET /v1/videos/{id} 查询。状态为 completed 后使用相同密钥下载 /v1/videos/{id}/content。查询无需重复创建任务。也可使用 /v1/responses，把提示词放在 input 字段。",
@@ -2606,11 +2670,11 @@
           ],
           [
             "minimax-h3、minimax-h3-fast",
-            "使用 size 指定画幅，例如 1344x768 或 768x1344。标准版 4 至 15 秒。Fast 版 5 至 15 秒，选择 15 秒时按 14 秒计费。"
+            "固定为 768P。可用 size 指定画幅，例如 1344x768 或 768x1344。两个版本均可生成 5 至 15 秒视频，Fast 版选择 15 秒时按 14 秒计费。"
           ],
           [
             "tcs-seedance-2.0、tcs-seedance-2.5、tcs-seedance-2-5-bety",
-            "用 seconds 和 ratio 分别设置时长与比例，提示词只需描述画面。可用 generate_audio 控制配音。"
+            "用 seconds 和 ratio 分别设置时长与比例，提示词只需描述画面。可用 generate_audio 控制配音。tcs-seedance-2.5 从 5 秒起。"
           ],
           [
             "seedance-2-0、seedance-2-5、doubao-seedance-2-0-260128、doubao-seedance-2-5-260628",
@@ -2636,11 +2700,11 @@
           ],
           [
             "seconds",
-            "视频时长，单位为秒。"
+            "默认为 5 秒。wan3.0-video 与 wan3.0-video-prime 为 4 至 30 秒，HappyHorse 与 wan2.7 为 4 至 15 秒。"
           ],
           [
             "resolution、aspect_ratio",
-            "指定分辨率和画面宽高比，取值由模型决定。"
+            "720P 或 1080P。wan3.0-video 与 wan3.0-video-prime 还支持 480P。默认画幅为 16:9。"
           ],
           [
             "medias",

@@ -664,6 +664,7 @@
 644 plugins/hailuo_responses_test.go
 644 plugins/jimeng_responses_test.go
 644 plugins/kling_responses_test.go
+644 plugins/media_contract_test.go
 644 plugins/request_plugins_test.go
 644 plugins/sora_responses_test.go
 644 plugins/sunoapi_responses_test.go
@@ -1162,6 +1163,7 @@
 644 router/cxy_cluster.go
 644 router/cxy_cluster_test.go
 644 router/cxy_docs.json
+644 router/cxy_formats.json
 644 router/cxy_handbook.go
 644 router/cxy_html_cache.go
 644 router/cxy_html_cache_test.go
@@ -1948,6 +1950,7 @@
 644 web/src/features/channels/types.ts
 644 web/src/features/chaoxinyun/__tests__/brand.test.tsx
 644 web/src/features/chaoxinyun/__tests__/infrastructure.test.ts
+644 web/src/features/chaoxinyun/__tests__/media-formats.test.tsx
 644 web/src/features/chaoxinyun/business.css
 644 web/src/features/chaoxinyun/business.tsx
 644 web/src/features/chaoxinyun/catalog.test.ts
@@ -1955,6 +1958,7 @@
 644 web/src/features/chaoxinyun/documents.css
 644 web/src/features/chaoxinyun/documents.tsx
 644 web/src/features/chaoxinyun/examples.ts
+644 web/src/features/chaoxinyun/formats.ts
 644 web/src/features/chaoxinyun/guide.tsx
 644 web/src/features/chaoxinyun/handbook.test.ts
 644 web/src/features/chaoxinyun/handbook.ts
@@ -1965,6 +1969,8 @@
 644 web/src/features/chaoxinyun/infrastructure.ts
 644 web/src/features/chaoxinyun/library.css
 644 web/src/features/chaoxinyun/market.tsx
+644 web/src/features/chaoxinyun/media-formats.css
+644 web/src/features/chaoxinyun/media-formats.tsx
 644 web/src/features/chaoxinyun/navigation.tsx
 644 web/src/features/chaoxinyun/page-header.css
 644 web/src/features/chaoxinyun/page-header.tsx

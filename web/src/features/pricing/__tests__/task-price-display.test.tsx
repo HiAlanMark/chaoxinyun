@@ -190,6 +190,34 @@ const imageModel: PricingModel = {
 }
 
 it.each([
+  ['happywan-prime', '4K', '4K'],
+  ['doubao-seedance-2-5-flash-261115', '480P', '480P'],
+  ['doubao-seedance-2-0-mini-260615', '4K', '720P'],
+])(
+  'copies valid %s parameters for the selected %s tier',
+  async (name, level, want) => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: {} } })
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ModelDetailsApi
+          resolution={level}
+          model={{
+            ...imageModel,
+            model_name: name,
+            supported_endpoint_types: ['openai-video'],
+          }}
+          endpointMap={{ 'openai-video': { path: '/v1/videos' } }}
+        />
+      </QueryClientProvider>
+    )
+    await screen.findByRole('link', { name: 'API reference' })
+    expect(container.textContent).toContain(`"resolution": "${  want  }"`)
+    expect(container.textContent).toContain('"ratio": "16:9"')
+    expect(container.textContent).toContain('"seconds": 5')
+  }
+)
+
+it.each([
   [
     'Wonder-Image-2.5-Fast',
     'image-generation',

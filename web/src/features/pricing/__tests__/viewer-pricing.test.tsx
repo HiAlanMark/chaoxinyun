@@ -190,6 +190,54 @@ it.each([
   ).toHaveAttribute('href', href)
 })
 
+it.each([
+  ['doubao-seedance-2-5-flash-261115-betydance', ['480P', '720P'], '4–30 s'],
+  ['doubao-seedance-2-0-mini-260616-betydance', ['480P', '720P'], '4–15 s'],
+  ['doubao-seedance-2-0-260128', ['480P', '720P', '1080P', '4K'], '4–15 s'],
+  ['MiniMax-H3', ['768P'], '5–15 s'],
+  ['happywan-prime', ['480P', '720P', '1080P', '4K'], '2–45 s'],
+  ['qwen-image-3.0', ['1K', '2K', '4K'], '1–4'],
+] as const)(
+  'shows exact output options on %s without other tiers',
+  async (id, levels, duration) => {
+    const data = response()
+    params.modelId = id
+    data.data[0].model_name = id
+    vi.mocked(getPricing).mockResolvedValue(data)
+    show(PublicModelDetails)
+    const specs = within(
+      await screen.findByRole('region', { name: 'Output specifications' })
+    )
+    expect(specs.getByText(duration)).toBeVisible()
+    for (const level of ['480P', '720P', '768P', '1080P', '1K', '2K', '4K']) {
+      const btn = specs.queryByRole('button', { name: level })
+      if ((levels as readonly string[]).includes(level)) {
+        expect(btn).toBeVisible()
+      } else {
+        expect(btn).not.toBeInTheDocument()
+      }
+    }
+    await userEvent.click(specs.getByRole('button', { name: levels[0] }))
+    expect(specs.getByRole('button', { name: levels[0] })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  }
+)
+
+it('keeps supported levels visible next to the model in pricing', async () => {
+  const data = response()
+  data.data[0].model_name = 'doubao-seedance-2-5-flash-261115'
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(table.getByText('480P')).toBeVisible()
+  expect(table.getByText('720P')).toBeVisible()
+  expect(table.queryByText('4K')).not.toBeInTheDocument()
+})
+
 function videoPricing() {
   const data = response('premium')
   data.data[0] = {
