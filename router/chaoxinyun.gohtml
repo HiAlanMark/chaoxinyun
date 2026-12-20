@@ -208,59 +208,68 @@ JSON</code></pre></div>
 {{define "company" -}}
 <div class="cx-business cx-company-profile">
 <header class="cx-company-hero">
-<img src="/cxy/company/campus.webp" width="1672" height="941" alt="办公楼外景示意" fetchpriority="high" />
+<img src="/cxy/company/reception.webp" width="2022" height="778" alt="超信云前台与品牌标志" fetchpriority="high" />
 <div class="cx-container">
 <h1>关于超信云</h1>
 <p>边缘计算、安全云、数据中心与人工智能服务</p>
-<nav class="cx-page-actions" aria-label="企业信息">
+<nav class="cx-company-anchors" aria-label="企业信息">
 <a href="#company">公司简介 ↓</a>
-<a href="#credentials">经营资质 </a>
+<a href="#credentials">经营资质 ↓</a>
 </nav>
 </div>
 </header>
 <dl class="cx-container cx-company-figures">
-<div><dt>边缘安全节点</dt><dd>150+</dd></div>
-<div><dt>网络安全防护能力</dt><dd>10 <small>Tbps</small><span>+</span></dd></div>
-<div><dt>专业团队成员</dt><dd>100+</dd></div>
-<div><dt>技术人员占比</dt><dd>70%<span>+</span></dd></div>
-</dl>
-<section class="cx-container cx-company-story" id="company">
 <div>
-<h2>公司简介</h2>
+<dt>边缘安全节点</dt>
+<dd>150<span>+</span></dd>
+</div>
+<div>
+<dt>网络安全防护能力</dt>
+<dd>10 <small>Tbps</small><span>+</span></dd>
+</div>
+<div>
+<dt>专业团队成员</dt>
+<dd>100<span>+</span></dd>
+</div>
+<div>
+<dt>技术人员占比</dt>
+<dd>70%<span>+</span></dd>
+</div>
+</dl>
+<section class="cx-container cx-company-story" id="company" aria-labelledby="company-title">
+<div class="cx-company-intro">
+<h2 id="company-title">公司简介</h2>
 <p>浙江超信云计算有限公司成立于 2022 年，总部位于浙江嘉兴，在上海、杭州、湖州等地设有分支机构。公司专注于边缘计算、安全云、互联网数据中心（IDC）和人工智能服务。</p>
-<h3>网络覆盖与服务客户</h3>
-<p>超信云与中国电信、中国联通、中国移动合作，在全国多地运营 150 多个边缘安全节点。通过边缘云节点管理平台，团队可以统一调度各节点的计算、网络和存储资源，网络安全防护能力超过 10 Tbps。</p><p>我们为阿里巴巴、腾讯、华为等企业提供云服务及全栈解决方案，服务行业覆盖游戏、电商、物流、视频、互联网和金融等领域。</p>
-<h3>技术团队</h3>
-<p>总部及各分支机构共有 100 多名专业人员，其中技术人员占比超过 70%。虚拟化、网络、存储和云安全领域的技术专家提供 24 小时运维保障，持续监测数据中心的运行状态，及时处置突发事件。</p>
-<nav class="cx-company-links" aria-label="我们的服务" id="services">
-<a href="/market">模型 API ↗</a>
+<p>我们与中国电信、中国联通、中国移动合作，在全国多地运营边缘安全节点，通过边缘云管理平台统一调度各地的计算、存储和网络资源。</p>
+<p>我们为阿里巴巴、腾讯、华为等企业提供云服务及全栈解决方案，服务行业覆盖游戏、电商、物流、视频、互联网和金融等领域。</p>
+<p>虚拟化、网络、存储和云安全领域的技术团队提供 24 小时运维服务，持续监测数据中心的运行状态，及时处理故障。</p>
+<nav class="cx-company-links" aria-label="我们的业务" id="services">
+<a href="/market">大模型 API ↗</a>
 <a href="/servers">服务器租赁与托管 ↗</a>
 <a href="/cdn">CDN 加速 ↗</a>
 </nav>
 </div>
-<figure class="cx-company-scenes">
-<img src="/cxy/company/workplace.webp" width="1672" height="941" loading="lazy" alt="办公工位" />
-<img src="/cxy/company/entry.webp" width="1672" height="941" loading="lazy" alt="门禁通道" />
-<img src="/cxy/company/datacenter.webp" width="1672" height="941" loading="lazy" alt="数据中心机柜" />
-<figcaption>办公与数据中心场景示意</figcaption>
-</figure>
+<img class="cx-company-team" src="/cxy/company/team.webp" alt="工程师查看服务器和网络运行情况" width="1448" height="1086" loading="lazy" decoding="async" />
 </section>
-<section class="cx-license" id="credentials">
-<div class="cx-container">
-<div class="cx-license-copy">
-<h2>经营资质</h2>
-<h3>增值电信业务经营许可证</h3>
-<dl>
-<div><dt>企业名称</dt><dd>浙江超信云计算有限公司</dd></div>
-<div><dt>经营许可证编号</dt><dd>B1-20233024</dd></div>
-<div><dt>证书有效期</dt><dd><time datetime="2023-07-07">2023.07.07</time> – <time datetime="2028-07-07">2028.07.07</time></dd></div>
-<div><dt>互联网数据中心业务</dt><dd>北京、天津、大连、上海、南京、杭州、武汉、深圳、重庆、成都</dd></div>
-<div><dt>全国业务范围</dt><dd>内容分发网络业务、国内互联网虚拟专用网业务、互联网接入服务业务</dd></div>
-</dl>
+<section class="cx-container cx-company-credentials" id="credentials" aria-label="经营资质">
+<div class="cx-license-summary">
+<img src="/cxy/company/telecom-permit.jpg" width="969" height="1319" loading="lazy" alt=""/>
+<div class="cx-license-holder">
+<h2>增值电信业务经营许可证</h2>
+<p>浙江超信云计算有限公司</p>
 </div>
-<a class="cx-license-preview" href="/cxy/company/telecom-permit.jpg" target="_blank" rel="noopener noreferrer">
-<img src="/cxy/company/telecom-permit.jpg" loading="lazy" alt="增值电信业务经营许可证" width="969" height="1319" />
-<span>查看证书原图 ↗</span>
+<dl>
+<div>
+<dt>经营许可证编号</dt>
+<dd>B1-20233024</dd>
+</div>
+<div>
+<dt>证书有效期</dt>
+<dd><time datetime="2023-07-07">2023.07.07</time> – <time datetime="2028-07-07">2028.07.07</time></dd>
+</div>
+</dl>
+<a href="/cxy/company/telecom-permit.jpg" target="_blank" rel="noopener noreferrer">
+查看证书原图 ↗
 </a>
 </div>
 </section>
@@ -303,7 +312,8 @@ JSON</code></pre></div>
 <div class="cx-root cx-page-{{if eq .Kind "model"}}pricing{{else}}{{.Kind}}{{end}}" data-cxy-public>
  <header class="cx-head"><div class="cx-head-inner">
    {{template "brand" .}}
-   <nav class="cx-nav" aria-label="主导航"><a class="cx-nav-link" href="/market">模型库</a>
+   <nav class="cx-nav" aria-label="主导航"><a class="cx-nav-link" href="/"{{if eq .Kind "home"}} aria-current="page"{{end}}>首页</a>
+    <a class="cx-nav-link" href="/market">模型库</a>
     {{if .Pricing}}<a class="cx-nav-link" href="/pricing">模型定价</a>{{end}}
     <a class="cx-nav-link" href="/servers">服务器</a><a class="cx-nav-link" href="/cdn">CDN</a><a class="cx-nav-link" href="/guide">API 文档</a><a class="cx-nav-link" href="/about">关于</a>
    </nav>

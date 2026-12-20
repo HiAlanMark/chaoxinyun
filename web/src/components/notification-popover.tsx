@@ -30,7 +30,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAnnouncementColorClass } from '@/lib/colors'
@@ -188,20 +187,20 @@ function NoticeContent({
     )
   }
 
-  if (!notice) {
+  if (!notice.trim()) {
     return (
       <EmptyState
         icon={<Bell />}
-        title={t('No announcements at this time')}
+        title={t('No service notices')}
         description={t('Service notices will appear here.')}
       />
     )
   }
 
   return (
-    <ScrollArea className='cxc-bulletin-scroll h-[min(47svh,24rem)]'>
+    <div className='cxc-bulletin-body'>
       <RichContent breaks content={notice} />
-    </ScrollArea>
+    </div>
   )
 }
 
@@ -231,7 +230,7 @@ function AnnouncementsContent({
     return (
       <EmptyState
         icon={<Megaphone />}
-        title={t('No system announcements')}
+        title={t('No platform announcements')}
         description={t(
           'New announcements will be listed in chronological order.'
         )}
@@ -240,51 +239,45 @@ function AnnouncementsContent({
   }
 
   return (
-    <ScrollArea className='cxc-bulletin-scroll h-[min(47svh,24rem)]'>
-      <div className='flex flex-col'>
-        {announcements.map((item, idx) => {
-          const announcementKey = getAnnouncementRenderKey(item)
-          const publishDate = item.publishDate
-            ? new Date(item.publishDate)
-            : null
-          const relativeTime = publishDate
-            ? getRelativeTime(publishDate, t)
-            : ''
-          const absoluteTime = publishDate
-            ? formatDateTimeObject(publishDate)
-            : ''
+    <div className='cxc-bulletin-body cxc-bulletin-feed'>
+      {announcements.map((item, idx) => {
+        const announcementKey = getAnnouncementRenderKey(item)
+        const publishDate = item.publishDate ? new Date(item.publishDate) : null
+        const relativeTime = publishDate ? getRelativeTime(publishDate, t) : ''
+        const absoluteTime = publishDate
+          ? formatDateTimeObject(publishDate)
+          : ''
 
-          return (
-            <div key={announcementKey}>
-              <div className='py-3'>
-                <div className='flex items-start gap-3'>
-                  <AnnouncementDot type={item.type} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-2'>
-                    <div className='text-sm'>
-                      <RichContent breaks content={item.content || ''} />
-                    </div>
-
-                    {item.extra ? (
-                      <div className='text-muted-foreground text-xs'>
-                        <RichContent breaks content={item.extra} />
-                      </div>
-                    ) : null}
-
-                    {absoluteTime ? (
-                      <div className='text-muted-foreground text-xs'>
-                        {relativeTime ? `${relativeTime} • ` : null}
-                        {absoluteTime}
-                      </div>
-                    ) : null}
+        return (
+          <div key={announcementKey}>
+            <div className='py-3'>
+              <div className='flex items-start gap-3'>
+                <AnnouncementDot type={item.type} />
+                <div className='flex min-w-0 flex-1 flex-col gap-2'>
+                  <div className='text-sm'>
+                    <RichContent breaks content={item.content || ''} />
                   </div>
+
+                  {item.extra ? (
+                    <div className='text-muted-foreground text-xs'>
+                      <RichContent breaks content={item.extra} />
+                    </div>
+                  ) : null}
+
+                  {absoluteTime ? (
+                    <div className='text-muted-foreground text-xs'>
+                      {relativeTime ? `${relativeTime} • ` : null}
+                      {absoluteTime}
+                    </div>
+                  ) : null}
                 </div>
               </div>
-              {idx < announcements.length - 1 ? <Separator /> : null}
             </div>
-          )
-        })}
-      </div>
-    </ScrollArea>
+            {idx < announcements.length - 1 ? <Separator /> : null}
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -339,7 +332,7 @@ export function NotificationPopover({
       >
         <PopoverHeader className='cxc-bulletin-title'>
           <PopoverTitle>
-            <Bell size={18} />
+            <Bell size={18} aria-hidden='true' />
             {t('Notification center')}
           </PopoverTitle>
           <Button
@@ -354,27 +347,33 @@ export function NotificationPopover({
         </PopoverHeader>
 
         <Tabs
+          className='cxc-bulletin-view'
           value={activeTab}
-          onValueChange={onTabChange as (value: string) => void}
+          onValueChange={(value) => {
+            if (value === 'notice' || value === 'announcements') {
+              onTabChange(value)
+            }
+          }}
         >
-          <TabsList className='cxc-bulletin-tabs'>
-            <TabsTrigger value='notice' className='gap-1.5'>
-              <Bell className='size-3.5' />
-              {t('Platform notices')}
-              {unreadNotice > 0 && <i />}
+          <TabsList
+            className='cxc-bulletin-tabs'
+            aria-label={t('Notification center')}
+          >
+            <TabsTrigger value='notice'>
+              <span>{t('Platform notices')}</span>
+              {unreadNotice > 0 && <i aria-hidden='true' />}
             </TabsTrigger>
-            <TabsTrigger value='announcements' className='gap-1.5'>
-              <Megaphone className='size-3.5' />
-              {t('Announcement history')}
-              {unreadAnnouncements > 0 && <i />}
+            <TabsTrigger value='announcements'>
+              <span>{t('Announcement history')}</span>
+              {unreadAnnouncements > 0 && <i aria-hidden='true' />}
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value='notice' className='mt-2'>
+          <TabsContent value='notice' className='cxc-bulletin-panel'>
             <NoticeContent notice={notice} loading={loading} t={t} />
           </TabsContent>
 
-          <TabsContent value='announcements' className='mt-2'>
+          <TabsContent value='announcements' className='cxc-bulletin-panel'>
             <AnnouncementsContent
               announcements={announcements}
               loading={loading}

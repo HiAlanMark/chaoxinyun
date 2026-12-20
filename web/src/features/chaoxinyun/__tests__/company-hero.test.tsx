@@ -37,12 +37,30 @@ it('publishes the supplied company profile, scenes and original telecom permit',
   expect(container.textContent).toMatch(/10\s*Tbps/)
   expect(container.textContent).toContain('B1-20233024')
   expect(container.textContent).toContain('2028')
-  for (const scene of ['campus', 'entry', 'workplace', 'datacenter']) {
-    expect(
-      container.querySelector(`img[src="/cxy/company/${scene}.webp"]`)
-    ).toBeInTheDocument()
-  }
   expect(
-    container.querySelector('a[href="/cxy/company/telecom-permit.jpg"]')
+    container.querySelector('header img[src="/cxy/company/reception.webp"]')
+  ).toHaveAttribute('fetchpriority', 'high')
+  expect(container.querySelectorAll('#company img')).toHaveLength(1)
+  expect(container.querySelector('#company img')).toHaveAttribute(
+    'src',
+    '/cxy/company/team.webp'
+  )
+  expect(container.querySelector('figcaption')).toBeNull()
+  expect(container.querySelector('.cx-company-scenes')).toBeNull()
+  expect(
+    container.querySelector(
+      'img[src*="entry.webp"],img[src*="campus.webp"],img[src*="workplace.webp"]'
+    )
+  ).toBeNull()
+  const license = container.querySelector('#credentials')
+  expect(license).not.toHaveTextContent(
+    /Beijing|北京|Nationwide licenses|全国业务范围/
+  )
+  expect(license).toHaveTextContent('B1-20233024')
+  expect(
+    license?.querySelector('time[datetime="2028-07-07"]')
   ).toBeInTheDocument()
+  expect(
+    license?.querySelector('a[href="/cxy/company/telecom-permit.jpg"]')
+  ).toHaveAttribute('target', '_blank')
 })

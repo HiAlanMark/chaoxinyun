@@ -10,7 +10,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { Navigation } from '@/features/chaoxinyun/navigation'
+import { MainLinks, Navigation } from '@/features/chaoxinyun/navigation'
 
 const state = vi.hoisted(() => ({ user: null as null | { id: number } }))
 vi.mock('@/hooks/use-status', () => ({ useStatus: () => ({ status: {} }) }))
@@ -53,6 +53,13 @@ test.each([
       'href',
       '/dashboard/overview'
     )
+    const home = within(header.getByRole('navigation')).getByRole('link', {
+      name: 'Home',
+    })
+    expect(home).toHaveAttribute('href', '/')
+    expect(home.getAttribute('aria-current')).toBe(
+      page === 'home' ? 'page' : null
+    )
     expect(header.queryByRole('link', { name: 'API Keys' })).toBeNull()
     expect(header.getByRole('link', { name: 'Model library' })).toHaveAttribute(
       'href',
@@ -73,6 +80,7 @@ test.each([
         .getAllByRole('link')
         .map((a) => a.textContent)
     ).toEqual([
+      'Home',
       'Model library',
       'Model pricing',
       'Servers',
@@ -85,8 +93,21 @@ test.each([
     ).toHaveAttribute('href', '/guide')
   }
 )
+test('the console drawer starts with the public home link', () => {
+  render(<MainLinks page='console' pricing compact />)
+  expect(screen.getAllByRole('link')[0]).toHaveTextContent('Home')
+  expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'href',
+    '/'
+  )
+})
+
 test('guest links use the same public header with phone access and honor hidden pricing', () => {
   render(<Navigation page='other' pricing={false} />)
+  expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'href',
+    '/'
+  )
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
     'href',
     '/sign-in'

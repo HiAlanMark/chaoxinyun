@@ -1420,6 +1420,8 @@
 644 web/public/cxy/company/campus.webp
 644 web/public/cxy/company/datacenter.webp
 644 web/public/cxy/company/entry.webp
+644 web/public/cxy/company/reception.webp
+644 web/public/cxy/company/team.webp
 644 web/public/cxy/company/telecom-permit.jpg
 644 web/public/cxy/company/workplace.webp
 644 web/public/cxy/delivery.svg
@@ -1486,6 +1488,7 @@
 644 web/src/components/__tests__/command-menu.test.tsx
 644 web/src/components/__tests__/date-picker-locale.test.tsx
 644 web/src/components/__tests__/datetime-picker-time.test.tsx
+644 web/src/components/__tests__/notification-popover.test.tsx
 644 web/src/components/__tests__/password-input.test.tsx
 644 web/src/components/__tests__/password-strength.test.tsx
 644 web/src/components/activity-time-cell.tsx
@@ -2907,6 +2910,7 @@
 644 web/src/features/wallet/lib/ui.tsx
 644 web/src/features/wallet/types.ts
 644 web/src/hooks/__tests__/sidebar-config.test.tsx
+644 web/src/hooks/__tests__/use-notifications.test.tsx
 644 web/src/hooks/index.ts
 644 web/src/hooks/use-admin.ts
 644 web/src/hooks/use-api-origin.ts

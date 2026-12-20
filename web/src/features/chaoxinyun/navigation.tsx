@@ -77,6 +77,7 @@ export function MainLinks({
 }) {
   const { t } = useTranslation()
   const links = [
+    ['home', t('Home')],
     ['market', t('Model library')],
     ...(pricing ? [['pricing', t('Model pricing')]] : []),
     ['servers', t('Servers')],
@@ -91,7 +92,7 @@ export function MainLinks({
           key={path}
           className={compact ? undefined : 'cx-nav-link'}
           aria-current={page === path ? 'page' : undefined}
-          href={`/${path}`}
+          href={path === 'home' ? '/' : `/${path}`}
         >
           {name}
           {compact && <ArrowUpRight size={14} />}
