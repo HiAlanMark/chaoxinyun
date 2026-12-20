@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row, Table } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -37,18 +36,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import * as React from 'react'
-import { useTranslation } from 'react-i18next'
 
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
+import { TableEmptyContent } from '../core/table-empty'
 import { tableHasCompactMeta } from './card-cell-utils'
 import { CardRowContent } from './card-row-content'
 
@@ -71,6 +63,7 @@ export interface DataTableCardGridProps<TData> {
   emptyTitle?: string
   emptyDescription?: string
   emptyIcon?: React.ReactNode
+  emptyAction?: React.ReactNode
   getRowKey?: (row: Row<TData>) => string | number
   getRowClassName?: (row: Row<TData>) => string | undefined
   /**
@@ -134,12 +127,6 @@ function CardGridSkeleton(props: {
  * implementations can use `helpers.isSelected` to keep selection UI in sync.
  */
 export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
-  const { t } = useTranslation()
-
-  const resolvedEmptyTitle = props.emptyTitle ?? t('No Data')
-  const resolvedEmptyDescription =
-    props.emptyDescription ?? t('No data available')
-
   const visibleColumns = props.table.getVisibleLeafColumns()
   const compact = React.useMemo(
     () => tableHasCompactMeta(props.table),
@@ -160,17 +147,13 @@ export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
 
   if (!rows || rows.length === 0) {
     return (
-      <div className='rounded-lg border p-6'>
-        <Empty className='border-none p-0'>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              {props.emptyIcon ?? <Database className='size-6' />}
-            </EmptyMedia>
-            <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
-            <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </div>
+      <TableEmptyContent
+        title={props.emptyTitle}
+        description={props.emptyDescription}
+        icon={props.emptyIcon}
+      >
+        {props.emptyAction}
+      </TableEmptyContent>
     )
   }
 

@@ -88,7 +88,6 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
               table.toggleAllPageRowsSelected(!!value)
             }
             aria-label={t('Select all')}
-            className='translate-y-[2px]'
           />
         ),
         cell: ({ row }) => (
@@ -96,7 +95,6 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
             checked={row.getIsSelected()}
             onCheckedChange={(value) => row.toggleSelected(!!value)}
             aria-label={t('Select row')}
-            className='translate-y-[2px]'
           />
         ),
         enableSorting: false,
@@ -123,8 +121,8 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
             <StatusBadge
               label={t(statusConfig.label)}
               variant={statusConfig.variant}
+              showDot
               copyable={false}
-              className='-ml-1.5'
             />
           )
         },
@@ -205,7 +203,6 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
                 label={t('Never')}
                 variant='neutral'
                 copyable={false}
-                className='-ml-1.5'
               />
             )
           }

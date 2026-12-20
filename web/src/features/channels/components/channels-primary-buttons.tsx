@@ -39,6 +39,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
@@ -109,15 +110,14 @@ export function ChannelsPrimaryButtons() {
 
   return (
     <>
-      <div className='flex flex-wrap items-center gap-2'>
+      <div className='cxc-admin-actions'>
         <NodeSyncIndicator topics={['channels']} />
         <div ref={setPriorityActionContainer} className='empty:hidden' />
-        {/* Desktop: Toggle switches visible */}
-        <div className='bg-muted/40 hidden h-8 shrink-0 items-center gap-2.5 rounded-lg border px-2.5 sm:flex'>
+        <div className='cxc-admin-switches hidden items-center min-[1440px]:flex'>
           <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
             <Label
               htmlFor='channel-batch-mode'
-              className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
+              className='cursor-pointer gap-1.5 whitespace-nowrap'
             >
               <ListChecks className='size-3.5' aria-hidden />
               {t('Batch Operations')}
@@ -133,7 +133,7 @@ export function ChannelsPrimaryButtons() {
           <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
             <Label
               htmlFor='tag-mode'
-              className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
+              className='cursor-pointer gap-1.5 whitespace-nowrap'
             >
               <Tags className='size-3.5' aria-hidden />
               {t('Tag Mode')}
@@ -170,7 +170,7 @@ export function ChannelsPrimaryButtons() {
               }}
               disabled={!canEditSensitive}
             >
-              <Plus className='h-4 w-4' />
+              <Plus data-icon='inline-start' />
               <span className='max-sm:hidden'>{t('Create Channel')}</span>
               <span className='sm:hidden'>{t('Create')}</span>
             </Button>
@@ -191,26 +191,25 @@ export function ChannelsPrimaryButtons() {
             <MoreHorizontal className='size-4' aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56'>
-            {/* Mobile-only: toggle switches */}
-            <DropdownMenuCheckboxItem
-              className='sm:hidden'
-              checked={batchMode}
-              onCheckedChange={handleBatchModeToggle}
-            >
-              <ListChecks className='mr-2 h-4 w-4' />
-              {t('Batch Operations')}
-            </DropdownMenuCheckboxItem>
+            <DropdownMenuGroup className='min-[1440px]:hidden'>
+              <DropdownMenuCheckboxItem
+                checked={batchMode}
+                onCheckedChange={handleBatchModeToggle}
+              >
+                <ListChecks aria-hidden />
+                {t('Batch Operations')}
+              </DropdownMenuCheckboxItem>
 
-            <DropdownMenuCheckboxItem
-              className='sm:hidden'
-              checked={enableTagMode}
-              onCheckedChange={handleTagModeToggle}
-            >
-              <Tags className='mr-2 h-4 w-4' />
-              {t('Tag Mode')}
-            </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={enableTagMode}
+                onCheckedChange={handleTagModeToggle}
+              >
+                <Tags aria-hidden />
+                {t('Tag Mode')}
+              </DropdownMenuCheckboxItem>
 
-            <DropdownMenuSeparator className='sm:hidden' />
+              <DropdownMenuSeparator />
+            </DropdownMenuGroup>
 
             <DropdownMenuItem
               onClick={() => {

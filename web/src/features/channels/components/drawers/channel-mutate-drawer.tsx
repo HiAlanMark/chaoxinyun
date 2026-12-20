@@ -81,7 +81,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { PopoverDescription, PopoverTitle } from '@/components/ui/popover'
 import {
@@ -388,7 +388,7 @@ function channelConfigurationBlockClassName(
   className?: string
 ) {
   return cn(
-    'border-border/60 rounded-lg border p-4 transition-colors',
+    'cxc-channel-block border-border border transition-colors',
     status === 'configured' && 'border-primary/35 ring-primary/20 ring-1',
     status === 'error' && 'border-destructive/50 ring-destructive/20 ring-1',
     className
@@ -398,19 +398,16 @@ function channelConfigurationBlockClassName(
 function CardHeading(props: {
   title: string
   icon?: ReactNode
-  iconTone?: IconBadgeTone
   status?: ChannelConfigurationStatus
 }) {
   return (
     <div className='flex items-center gap-3'>
       {props.icon && (
-        <IconBadge tone={props.iconTone} size='md'>
+        <IconBadge tone='primary' size='md'>
           {props.icon}
         </IconBadge>
       )}
-      <h3 className='min-w-0 flex-1 text-sm font-semibold tracking-tight'>
-        {props.title}
-      </h3>
+      <h3 className='min-w-0 flex-1 text-base font-semibold'>{props.title}</h3>
       {props.status && (
         <ChannelConfigurationStatusIndicator status={props.status} />
       )}
@@ -421,19 +418,16 @@ function CardHeading(props: {
 function SubHeading(props: {
   title: string
   icon?: ReactNode
-  iconTone?: IconBadgeTone
   status?: ChannelConfigurationStatus
 }) {
   return (
     <div className='flex items-center gap-2'>
       {props.icon && (
-        <IconBadge tone={props.iconTone} size='xs'>
+        <IconBadge tone='primary' size='xs'>
           {props.icon}
         </IconBadge>
       )}
-      <h4 className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
-        {props.title}
-      </h4>
+      <h4 className='min-w-0 text-sm font-semibold'>{props.title}</h4>
       {props.status && (
         <ChannelConfigurationStatusIndicator status={props.status} />
       )}
@@ -2170,7 +2164,6 @@ export function ChannelMutateDrawer({
         title={t('Internal Notes')}
         status={configuration.blocks.internalNotes}
         icon={<FileText className='h-3.5 w-3.5' />}
-        iconTone='chart-3'
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2355,7 +2348,6 @@ export function ChannelMutateDrawer({
         title={t('Routing Strategy')}
         status={configuration.blocks.routingStrategy}
         icon={<Route className='h-3.5 w-3.5' />}
-        iconTone='info'
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2457,7 +2449,6 @@ export function ChannelMutateDrawer({
         title={t('Upstream Model Detection Settings')}
         status={configuration.blocks.upstreamModelDetection}
         icon={<RefreshCw className='h-4 w-4' />}
-        iconTone='info'
       />
       <fieldset
         disabled={sensitiveLocked}
@@ -2815,7 +2806,6 @@ export function ChannelMutateDrawer({
         title={t('Override Rules')}
         status={configuration.blocks.overrideRules}
         icon={<Code className='h-3.5 w-3.5' />}
-        iconTone='chart-4'
       />
 
       <FormField
@@ -3082,7 +3072,6 @@ export function ChannelMutateDrawer({
         title={t('Field passthrough controls')}
         status={configuration.blocks.fieldPassthrough}
         icon={<SlidersHorizontal className='h-4 w-4' />}
-        iconTone='chart-4'
       />
       <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
         <div className='divide-border space-y-0 divide-y border-y'>
@@ -4929,11 +4918,7 @@ export function ChannelMutateDrawer({
             aria-label={t('Plugin settings')}
             className='space-y-3'
           >
-            <SubHeading
-              title={t('Plugin settings')}
-              icon={<Puzzle />}
-              iconTone='info'
-            />
+            <SubHeading title={t('Plugin settings')} icon={<Puzzle />} />
             <fieldset
               disabled={sensitiveLocked}
               className='min-w-0 disabled:opacity-60'

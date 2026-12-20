@@ -1,6 +1,12 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { ArrowLeft, ChevronDown, Settings, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NavGroup } from '@/components/layout/components/nav-group'
@@ -40,6 +46,9 @@ import { SectionContext, describeSection } from './section-context'
 
 import './console.css'
 import './workspace.css'
+import '@/styles/console-controls.css'
+import '@/styles/console-tables.css'
+import '@/styles/console-admin.css'
 
 function RailLink({ item, current }: { item: DirectoryItem; current: string }) {
   const active = isSectionCurrent(item.path, current)
@@ -100,6 +109,12 @@ function RailGroup(props: { group: DirectorySection; current: string }) {
 
 export function ConsoleFrame({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  // Portals mount outside the sidebar provider. Restore the public theme on exit.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.setAttribute('data-cxy-console', '')
+    return () => root.removeAttribute('data-cxy-console')
+  }, [])
   const nav = useConsoleNav()
   const { status } = useStatus()
   const [allAt, setAllAt] = useState<string>()

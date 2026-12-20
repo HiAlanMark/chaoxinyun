@@ -98,7 +98,7 @@ export function TaskPlugins() {
               ])
             )}
           />
-          <div className='flex items-center gap-2'>
+          <div className='cxc-admin-switches flex items-center'>
             <Switch
               id='task-plugin-enabled-switch'
               checked={enabledQuery.data ?? false}
@@ -110,7 +110,7 @@ export function TaskPlugins() {
             />
             <Label
               htmlFor='task-plugin-enabled-switch'
-              className='hidden text-sm font-normal sm:inline'
+              className='cursor-pointer whitespace-nowrap'
             >
               {t('Enable plugins')}
             </Label>
@@ -148,7 +148,7 @@ export function TaskPlugins() {
           </div>
           {tab === 'installed' && (
             <Button onClick={() => openUpload()}>
-              <Upload />
+              <Upload data-icon='inline-start' />
               {t('Upload plugin')}
             </Button>
           )}
@@ -157,19 +157,12 @@ export function TaskPlugins() {
           <Tabs
             value={tab}
             onValueChange={setTab}
-            className='flex h-full min-h-0 flex-col gap-4'
+            className='cxc-admin-tabs flex h-full min-h-0 flex-col gap-4'
           >
-            <div className='shrink-0 border-b'>
-              <TabsList
-                variant='line'
-                className='justify-start gap-4 group-data-horizontal/tabs:h-10'
-              >
-                <TabsTrigger value='installed'>{t('Installed')}</TabsTrigger>
-                <TabsTrigger value='marketplace'>
-                  {t('Marketplace')}
-                </TabsTrigger>
-              </TabsList>
-            </div>
+            <TabsList>
+              <TabsTrigger value='installed'>{t('Installed')}</TabsTrigger>
+              <TabsTrigger value='marketplace'>{t('Marketplace')}</TabsTrigger>
+            </TabsList>
             <TabsContent value='installed' className='min-h-0 flex-1'>
               <PluginsTable
                 kind={search.kind}

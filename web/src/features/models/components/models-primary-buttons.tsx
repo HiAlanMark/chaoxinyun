@@ -23,9 +23,8 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useCanEditModelPricing } from '@/features/model-pricing/api'
@@ -61,7 +60,7 @@ export function ModelsPrimaryButtons() {
   }
 
   return (
-    <div className='flex flex-wrap items-center gap-2'>
+    <div className='cxc-admin-actions'>
       <Button onClick={handleSync} variant='outline' size='sm'>
         {t('Sync metadata')}
       </Button>
@@ -85,7 +84,7 @@ export function ModelsPrimaryButtons() {
       )}
       {/* Create Model */}
       <Button onClick={handleCreateModel} size='sm'>
-        <Plus className='h-4 w-4' />
+        <Plus data-icon='inline-start' />
         {t('Add Model')}
       </Button>
 
@@ -93,27 +92,26 @@ export function ModelsPrimaryButtons() {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant='outline' size='sm' aria-label={t('Open menu')} />
+            <Button
+              variant='outline'
+              size='icon'
+              aria-label={t('More actions')}
+            />
           }
         >
-          <MoreHorizontal className='h-4 w-4' />
+          <MoreHorizontal aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-56'>
-          <DropdownMenuItem onClick={handleMissingModels}>
-            {t('Missing Models')}
-            <DropdownMenuShortcut>
-              <AlertCircle className='h-4 w-4' />
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-
-          <DropdownMenuSeparator />
-
-          <DropdownMenuItem onClick={handlePrefillGroups}>
-            {t('Prefill Groups')}
-            <DropdownMenuShortcut>
-              <List className='h-4 w-4' />
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={handleMissingModels}>
+              <AlertCircle aria-hidden />
+              {t('Missing Models')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handlePrefillGroups}>
+              <List aria-hidden />
+              {t('Prefill Groups')}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

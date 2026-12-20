@@ -92,9 +92,7 @@ export function SettingsPageActionsPortal(
   if (!actionsContainer) return null
 
   return createPortal(
-    <div className='flex flex-wrap items-center justify-end gap-2'>
-      {props.children}
-    </div>,
+    <div className='cxc-admin-actions'>{props.children}</div>,
     actionsContainer
   )
 }

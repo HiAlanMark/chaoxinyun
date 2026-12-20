@@ -483,7 +483,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
           </div>
         ) : (
           <SettingsForm onSubmit={form.handleSubmit(onSave)}>
-            <div className='grid min-w-0 gap-x-5 gap-y-8 lg:grid-cols-2 2xl:grid-cols-3'>
+            <div className='cxc-settings-grid cxc-settings-wide grid min-w-0 grid-cols-1 gap-6'>
               {modelJsonFields.map((config) => (
                 <ModelJsonTextareaField
                   key={config.name}

@@ -113,19 +113,14 @@ export function TransferDialog({
     >
       <div className='space-y-4 py-3 sm:space-y-6 sm:py-4'>
         <div className='space-y-2'>
-          <Label className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
-            {t('Available Rewards')}
-          </Label>
+          <Label className='cxc-recharge-label'>{t('Available Rewards')}</Label>
           <div className='text-2xl font-semibold'>
             {formatQuota(availableQuota)}
           </div>
         </div>
 
         <div className='space-y-3'>
-          <Label
-            htmlFor='transfer-amount'
-            className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
-          >
+          <Label htmlFor='transfer-amount' className='cxc-recharge-label'>
             {t('Transfer Amount')} (¥)
           </Label>
           <Input
@@ -136,7 +131,7 @@ export function TransferDialog({
             min={minimumAmount}
             max={maximumAmount}
             step='any'
-            className='font-mono text-lg'
+            className='tabular-nums'
           />
           <p className='text-muted-foreground text-xs'>
             {t('Minimum:')} {formatQuota(minimumQuota)}

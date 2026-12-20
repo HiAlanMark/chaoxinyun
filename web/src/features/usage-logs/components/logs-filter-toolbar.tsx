@@ -40,6 +40,8 @@ import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
+import './mobile-filter.css'
+
 interface LogsFilterToolbarProps<TData> {
   table: Table<TData>
   primaryFilters: ReactNode
@@ -85,7 +87,10 @@ export function LogsFilterInput(props: ComponentProps<typeof Input>) {
     <Input
       {...props}
       autoComplete='off'
-      className={cn('h-8 min-w-0 text-sm leading-5', props.className)}
+      className={cn(
+        'min-h-(--cx-field-height) min-w-0 text-sm leading-5',
+        props.className
+      )}
     />
   )
 }
@@ -144,7 +149,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
       <Drawer open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
         <DataTableMobileFilterPanel
           compact={props.compactMobile}
-          className={props.className}
+          className={cn('cxc-mobile-log-filter', props.className)}
           actions={
             <>
               {props.actionStart}
@@ -155,7 +160,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                   aria-label={t('Filter')}
                   className={cn(
                     'text-muted-foreground hover:text-foreground gap-1 px-2',
-                    props.compactMobile && 'min-h-9 gap-1.5',
+                    props.compactMobile && 'min-h-(--cx-field-height) gap-1.5',
                     activeMobileFilterCount > 0 &&
                       'text-primary hover:text-primary'
                   )}
@@ -190,7 +195,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
           {props.compactMobile ? (
             <div className='flex min-w-0 flex-col gap-2.5'>
               {props.stats}
-              <div className='w-full min-w-0 [&_button]:min-h-9'>
+              <div className='w-full min-w-0 [&_button]:min-h-(--cx-field-height)'>
                 {props.mobilePinnedFilters}
               </div>
             </div>
@@ -210,7 +215,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 {t('Adjust filters, then search to refresh the logs.')}
               </DrawerDescription>
             </DrawerHeader>
-            <div className='flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3'>
+            <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-(--cx-panel-pad)'>
               {props.mobileFilters ?? (
                 <>
                   {props.primaryFilters}
@@ -244,13 +249,12 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
 
   return (
     <div
-      className={cn(
-        'cxc-log-filters bg-card/50 rounded-lg border p-2.5 sm:p-3',
-        props.className
-      )}
+      role='search'
+      aria-label={t('Filter')}
+      className={cn('cxc-log-filters grid min-w-0 gap-3', props.className)}
     >
-      <div className='flex flex-wrap items-start gap-2'>
-        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
+      <div className='flex flex-wrap items-start gap-3'>
+        <div className='grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
           {props.primaryFilters}
         </div>
         {advancedToggle && (
@@ -261,12 +265,12 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
       </div>
 
       {advancedOpen && props.advancedFilters && (
-        <div className='mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
+        <div className='grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
           {props.advancedFilters}
         </div>
       )}
 
-      <div className='mt-2 flex flex-wrap items-center gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
         {props.stats}
         <div className='ms-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
           {props.actionStart}
@@ -282,6 +286,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
             type='button'
             onClick={props.onSearch}
             disabled={props.searchLoading}
+            aria-busy={props.searchLoading}
           >
             {props.searchLoading && <Loader2 className='animate-spin' />}
             {t('Search')}

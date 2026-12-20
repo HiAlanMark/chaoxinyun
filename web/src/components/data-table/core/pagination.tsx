@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { toIntlLocale } from '@/i18n/languages'
 import { cn, getPageNumbers } from '@/lib/utils'
 
 type DataTablePaginationProps<TData> = {
@@ -51,12 +52,14 @@ export function DataTablePagination<TData>({
   table,
   compact = false,
 }: DataTablePaginationProps<TData>) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const pagination = table.getState().pagination
   const currentPage = pagination.pageIndex + 1
   const pageSize = pagination.pageSize
   const totalPages = table.getPageCount()
-  const totalRows = table.getRowCount()
+  const totalRows = table
+    .getRowCount()
+    .toLocaleString(toIntlLocale(i18n.resolvedLanguage || i18n.language))
   const pageNumbers = getPageNumbers(currentPage, totalPages)
   const pageItems = pageNumbers.map((page, index) => ({
     page,
@@ -66,11 +69,13 @@ export function DataTablePagination<TData>({
   if (compact) {
     return (
       <nav
+        data-slot='table-pagination'
+        data-compact=''
         aria-label={t('Page')}
         className='flex w-full min-w-0 flex-wrap items-center justify-between gap-2 text-sm'
       >
         <span className='text-muted-foreground min-w-0 [overflow-wrap:anywhere]'>
-          {t('Total:')} {totalRows.toLocaleString()}
+          {t('Total:')} {totalRows}
         </span>
         <div className='flex items-center gap-2'>
           <Button
@@ -102,18 +107,15 @@ export function DataTablePagination<TData>({
   }
 
   return (
-    <div
-      className={cn(
-        '@container/pagination flex min-w-0 items-center justify-end overflow-clip'
-      )}
-      style={{ overflowClipMargin: 1 }}
+    <nav
+      aria-label={t('Page')}
+      data-slot='table-pagination'
+      className='@container/pagination min-w-0'
     >
-      <div className='flex min-w-0 shrink-0 items-center gap-2 @xl/pagination:gap-3'>
-        <div className='flex shrink-0 items-baseline gap-1.5 text-xs font-medium whitespace-nowrap sm:text-sm'>
+      <div className='cxc-pages flex min-w-0 flex-wrap items-center justify-end gap-2 @xl/pagination:gap-3'>
+        <div className='cxc-pages-total flex shrink-0 items-baseline gap-1.5 text-xs font-medium whitespace-nowrap sm:text-sm'>
           <span className='text-muted-foreground/80'>{t('Total:')}</span>
-          <span className='text-foreground tabular-nums'>
-            {totalRows.toLocaleString()}
-          </span>
+          <span className='text-foreground tabular-nums'>{totalRows}</span>
         </div>
 
         <div className='flex shrink-0 items-center gap-1.5 @lg/pagination:gap-2'>
@@ -127,7 +129,10 @@ export function DataTablePagination<TData>({
               table.setPageSize(Number(value))
             }}
           >
-            <SelectTrigger className='text-foreground h-8 w-[64px] font-medium tabular-nums sm:w-[70px]'>
+            <SelectTrigger
+              aria-label={t('Rows per page')}
+              className='text-foreground h-8 w-[64px] font-medium tabular-nums sm:w-[70px]'
+            >
               <SelectValue placeholder={pageSize} />
             </SelectTrigger>
             <SelectContent side='top' alignItemWithTrigger={false}>
@@ -142,7 +147,7 @@ export function DataTablePagination<TData>({
           </Select>
         </div>
 
-        <div className='flex min-w-0 shrink-0 items-center gap-1 @lg/pagination:gap-1.5 @xl/pagination:gap-2'>
+        <div className='cxc-pages-controls flex min-w-0 items-center gap-1 @lg/pagination:gap-1.5 @xl/pagination:gap-2'>
           <Button
             variant='outline'
             className='text-muted-foreground hover:text-foreground disabled:text-muted-foreground/50 size-8 p-0 @max-lg/pagination:hidden'
@@ -162,14 +167,22 @@ export function DataTablePagination<TData>({
             <ChevronLeftIcon className='h-4 w-4' />
           </Button>
 
+          <span
+            className='cxc-pages-counter hidden tabular-nums'
+            aria-live='polite'
+          >
+            {currentPage} / {Math.max(1, totalPages)}
+          </span>
           {pageItems.map(({ page: pageNumber, key }) => (
-            <div key={key} className='flex items-center'>
+            <div key={key} className='cxc-page-number flex items-center'>
               {pageNumber === '...' ? (
                 <span className='text-muted-foreground/60 px-0.5 text-sm @lg/pagination:px-1'>
                   ...
                 </span>
               ) : (
                 <Button
+                  aria-current={currentPage === pageNumber ? 'page' : undefined}
+                  aria-label={t('Go to page {{page}}', { page: pageNumber })}
                   variant={currentPage === pageNumber ? 'default' : 'outline'}
                   className={cn(
                     'h-8 min-w-8 px-2 tabular-nums',
@@ -179,9 +192,6 @@ export function DataTablePagination<TData>({
                   )}
                   onClick={() => table.setPageIndex((pageNumber as number) - 1)}
                 >
-                  <span className='sr-only'>
-                    {t('Go to page {{page}}', { page: pageNumber })}
-                  </span>
                   {pageNumber}
                 </Button>
               )}
@@ -208,6 +218,6 @@ export function DataTablePagination<TData>({
           </Button>
         </div>
       </div>
-    </div>
+    </nav>
   )
 }

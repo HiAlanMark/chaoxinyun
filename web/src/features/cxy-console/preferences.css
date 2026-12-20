@@ -1,48 +1,47 @@
 .cxc-preferences {
   container-type: inline-size;
-  padding: clamp(14px, 1.8vw, 28px);
+  padding: var(--cx-s5) var(--cx-workspace-gutter) var(--cx-s4);
 }
 .cxc-pref-width {
   width: 100%;
-  max-width: 1290px;
-  margin-inline: auto;
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--cx-block-gap);
 }
 .cxc-pref-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--cx-s3);
 }
 .cxc-pref-title p {
-  font-size: 14px;
+  font-size: var(--cx-ui-size);
   color: var(--cxc-muted);
   margin-top: 6px;
 }
 .cxc-pref-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(285px, 27%);
-  gap: 20px;
+  gap: var(--cx-block-gap);
   align-items: start;
 }
 .cxc-pref-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: var(--cx-block-gap);
 }
 .cxc-pref-grid .cxc-panel {
-  padding: 23px 25px;
+  padding: var(--cx-panel-pad);
 }
 .cxc-pref-grid h2 {
   display: flex;
-  gap: 9px;
+  gap: var(--cx-s2);
   align-items: center;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.6;
+  font-size: var(--cx-title-card);
+  font-weight: var(--cx-title-weight);
+  line-height: var(--cx-title-height);
 }
 .cxc-pref-grid h2 svg {
   color: var(--cxc-blue);
@@ -50,8 +49,8 @@
 .cxc-pref-choices {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 19px 0 21px;
+  gap: var(--cx-s3);
+  margin: var(--cx-block-gap) 0;
 }
 .cxc-pref-choices button {
   display: flex;
@@ -60,15 +59,16 @@
   gap: 8px;
   color: var(--cxc-sub);
   border: 1px solid var(--cxc-line);
-  border-radius: 9px;
-  font-size: 14px;
-  height: 51px;
+  border-radius: var(--cx-radius-control);
+  font-size: var(--cx-ui-size);
+  min-height: var(--cx-action-height);
+  padding: var(--cx-s2);
   transition:
     border-color 0.14s,
     background 0.14s;
   position: relative;
 }
-.cxc-pref-choices button svg:last-child {
+.cxc-pref-choices button[aria-pressed='true'] svg:last-child {
   position: absolute;
   top: 4px;
   right: 5px;
@@ -81,23 +81,19 @@
 }
 .cxc-pref-fields {
   display: grid;
-  gap: 14px;
+  gap: var(--cx-block-gap);
 }
 .cxc-pref-grid label {
-  font-size: 14px;
+  font-size: var(--cx-ui-size);
   color: var(--cxc-ink);
   font-weight: 500;
 }
 .cxc-pref-grid input {
-  font-size: 14px;
-  min-height: 40px;
-  border-radius: 7px;
-  padding-inline: 12px;
-  background: var(--cxc-paper);
-  border: 1px solid var(--cxc-line);
+  min-height: var(--cx-field-height);
+  min-width: 0;
 }
 .cxc-pref-note {
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   color: var(--cxc-muted);
   margin-top: -6px;
 }
@@ -114,7 +110,7 @@
 }
 .cxc-pref-subscriptions > div > div,
 .cxc-pref-other > div > div {
-  padding: 17px 0;
+  padding: var(--cx-block-gap) 0;
   border-color: var(--cxc-line);
 }
 .cxc-pref-main
@@ -125,12 +121,12 @@
 }
 .cxc-pref-main .text-muted-foreground {
   color: var(--cxc-muted);
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   line-height: 1.65;
 }
 .cxc-pref-main .cxc-pref-subscriptions > div > div:has(#threshold) {
-  padding: 15px 18px;
-  border-radius: 9px;
+  padding: var(--cx-block-gap);
+  border-radius: var(--cx-radius-control);
   background: var(--cxc-raised);
   border: 0;
   margin-bottom: 5px;
@@ -138,8 +134,9 @@
 .cxc-pref-threshold {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-top: 10px;
+  gap: var(--cx-s2);
+  flex-wrap: wrap;
+  margin-top: var(--cx-s3);
 }
 .cxc-pref-threshold input {
   max-width: 220px;
@@ -147,9 +144,9 @@
   min-width: 70px;
 }
 .cxc-pref-threshold button {
-  height: 36px;
+  height: var(--cx-field-height);
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   padding: 0 13px;
   background: var(--cxc-paper);
   border: 1px solid var(--cxc-line);
@@ -161,20 +158,16 @@
   top: 0;
 }
 .cxc-pref-balance {
-  background: linear-gradient(
-    120deg,
-    var(--cxc-faint),
-    color-mix(in srgb, var(--cxc-blue) 10%, var(--cxc-paper))
-  );
-  border-radius: 10px;
-  padding: 17px 18px;
-  margin-top: 20px;
+  background: var(--cx-raised);
+  border-radius: var(--cx-radius-tile);
+  padding: var(--cx-block-gap);
+  margin-top: var(--cx-block-gap);
   overflow-wrap: anywhere;
 }
 .cxc-pref-balance span {
   display: flex;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   align-items: center;
   color: var(--cxc-sub);
 }
@@ -188,9 +181,9 @@
 }
 .cxc-pref-summary dl {
   display: grid;
-  gap: 17px;
-  padding: 22px 0;
-  font-size: 13px;
+  gap: var(--cx-block-gap);
+  padding: var(--cx-block-gap) 0;
+  font-size: var(--cx-caption-size);
 }
 .cxc-pref-summary dl div {
   display: flex;
@@ -213,25 +206,23 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: var(--cx-block-gap);
   border-top: 1px solid var(--cxc-line);
   padding-top: 20px;
 }
 .cxc-pref-save [data-slot='button'] {
   width: 100%;
-  min-height: 40px;
-  border-radius: 7px;
-  font-size: 14px;
-  background: #165dff;
-  color: #fff;
+  min-height: var(--cx-field-height);
+  border-radius: var(--cx-radius-control);
+  font-size: var(--cx-ui-size);
 }
 .cxc-pref-save .cxc-link {
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   color: var(--cxc-sub);
 }
 .cxc-sidebar-settings[data-slot='dialog-content'] {
   max-width: min(830px, calc(100vw - 28px));
-  padding: 24px;
+  padding: var(--cx-panel-pad);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
 }
@@ -270,13 +261,13 @@
 @container (max-width:600px) {
   .cxc-pref-choices {
     grid-template-columns: 1fr 1fr;
-    gap: 9px;
+    gap: var(--cx-s2);
   }
-  .cxc-pref-grid .cxc-panel {
-    padding: 17px;
+  .cxc-pref-threshold input {
+    flex-basis: 100%;
+    max-width: none;
   }
   .cxc-pref-threshold {
-    flex-wrap: wrap;
     gap: 6px;
   }
   .cxc-pref-threshold button {
@@ -285,10 +276,7 @@
   .cxc-pref-summary dl {
     grid-template-columns: 1fr;
   }
-  .cxc-pref-grid {
-    gap: 14px;
-  }
   .cxc-pref-title p {
-    font-size: 13px;
+    font-size: var(--cx-caption-size);
   }
 }

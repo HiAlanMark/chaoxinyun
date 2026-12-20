@@ -20,7 +20,7 @@ export const staticDataTableClassNames = {
   container: 'overflow-hidden rounded-md border',
   sectionContainer: 'border-border/60 rounded-lg',
   embeddedContainer: 'rounded-none border-0',
-  compactTable: 'text-sm',
+  compactTable: 'cxc-table-compact text-sm',
   compactHeaderRow: 'hover:bg-transparent',
   mutedHeaderRow:
     '[background-color:var(--table-header)] hover:[background-color:var(--table-header-hover)]',

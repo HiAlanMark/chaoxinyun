@@ -214,6 +214,14 @@ describe('Key editor', () => {
       'dialog-content'
     )
     expect(getControlByLabel('Name')).toBeVisible()
+    const expiration = screen.getByRole('group', { name: 'Expiration Time' })
+    expect(expiration).toHaveAccessibleName('Expiration Time')
+    expect(expiration).toHaveAttribute('aria-labelledby')
+    const advanced = findButton('Advanced Settings', true)
+    expect(advanced).toHaveAccessibleName('Advanced Settings')
+    expect(advanced).toHaveAccessibleDescription(
+      'Group, model and IP restrictions'
+    )
     expect(screen.queryByText('Quantity')).not.toBeInTheDocument()
     expect(
       screen.queryByText('IP Whitelist (supports CIDR)')

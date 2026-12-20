@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type Column } from '@tanstack/react-table'
-import { Check as CheckIcon, PlusCircle as PlusCircledIcon } from 'lucide-react'
+import type { Column } from '@tanstack/react-table'
+import { Check as CheckIcon, ChevronDown } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -54,7 +54,7 @@ type DataTableFacetedFilterProps<TData, TValue> = {
   singleSelect?: boolean
 }
 
-function DataTableFacetedFilterInner<TData, TValue>({
+export function DataTableFacetedFilter<TData, TValue>({
   column,
   title,
   options,
@@ -81,10 +81,13 @@ function DataTableFacetedFilterInner<TData, TValue>({
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant='outline' size='sm' className='h-8 border-dashed' />
+          <Button
+            variant='outline'
+            className='cxc-facet'
+            data-filtered={selectedValues.size > 0 || undefined}
+          />
         }
       >
-        <PlusCircledIcon className='size-4' />
         {title}
         {selectedValues?.size > 0 && (
           <>
@@ -95,7 +98,7 @@ function DataTableFacetedFilterInner<TData, TValue>({
             >
               {selectedValues.size}
             </Badge>
-            <div className='hidden space-x-1 lg:flex'>
+            <div className='hidden min-w-0 gap-1 lg:flex'>
               {selectedValues.size > 2 ? (
                 <Badge
                   variant='secondary'
@@ -119,18 +122,27 @@ function DataTableFacetedFilterInner<TData, TValue>({
             </div>
           </>
         )}
+        <ChevronDown aria-hidden='true' className='size-3.5' />
       </PopoverTrigger>
-      <PopoverContent className='max-w-[360px] min-w-[200px] p-0' align='start'>
+      <PopoverContent
+        className='cxc-facet-panel max-w-[360px] min-w-[200px] p-0'
+        align='start'
+      >
         <Command>
-          <CommandInput placeholder={title} />
+          <CommandInput aria-label={title} placeholder={title} />
           <CommandList>
             <CommandEmpty>{t('No results found.')}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = selectedValues.has(option.value)
+                const count = option.count ?? facets?.get(option.value)
+                const icon =
+                  option.iconNode ??
+                  (option.icon && <option.icon className='size-4' />)
                 return (
                   <CommandItem
                     key={option.value}
+                    data-checked={isSelected || undefined}
                     onSelect={() => handleOptionSelect(option.value)}
                   >
                     <div
@@ -141,30 +153,24 @@ function DataTableFacetedFilterInner<TData, TValue>({
                           : 'opacity-50 [&_svg]:invisible'
                       )}
                     >
-                      <CheckIcon className={cn('text-background h-4 w-4')} />
+                      <CheckIcon aria-hidden='true' className='size-3.5' />
                     </div>
-                    {option.iconNode ? (
+                    {icon && (
                       <span className='text-muted-foreground flex size-4 items-center justify-center'>
-                        {option.iconNode}
+                        {icon}
                       </span>
-                    ) : option.icon ? (
-                      <option.icon className='text-muted-foreground size-4' />
-                    ) : null}
+                    )}
                     <span
                       className='min-w-0 flex-1 truncate'
                       title={t(option.label)}
                     >
                       {t(option.label)}
                     </span>
-                    {typeof option.count === 'number' ? (
+                    {typeof count === 'number' && (
                       <span className='text-muted-foreground ms-auto flex h-4 min-w-4 items-center justify-center font-mono text-xs'>
-                        {option.count}
+                        {count}
                       </span>
-                    ) : facets?.get(option.value) ? (
-                      <span className='ms-auto flex h-4 w-4 items-center justify-center font-mono text-xs'>
-                        {facets.get(option.value)}
-                      </span>
-                    ) : null}
+                    )}
                   </CommandItem>
                 )
               })}
@@ -189,10 +195,6 @@ function DataTableFacetedFilterInner<TData, TValue>({
   )
 }
 
-export const DataTableFacetedFilter = React.memo(
-  DataTableFacetedFilterInner
-) as typeof DataTableFacetedFilterInner
-
 function getNextSelectedValues(
   selectedValues: Set<string>,
   optionValue: string,
@@ -209,5 +211,5 @@ function getNextSelectedValues(
     nextSelectedValues.add(optionValue)
   }
 
-  return Array.from(nextSelectedValues)
+  return [...nextSelectedValues]
 }

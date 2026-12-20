@@ -183,7 +183,7 @@ export function SubscriptionsMutateDrawer({
           <form
             id='subscription-form'
             onSubmit={form.handleSubmit(onSubmit)}
-            className={sideDrawerFormClassName()}
+            className={sideDrawerFormClassName('cxc-admin-form')}
           >
             {/* Basic Info */}
             <SideDrawerSection>

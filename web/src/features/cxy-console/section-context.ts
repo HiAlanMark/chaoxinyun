@@ -9,6 +9,8 @@ export const SectionContext = createContext<{
 
 export function describeSection(path: string, t: TFunction) {
   switch (path) {
+    case '/dashboard/overview':
+      return t('Monitor balance, usage, and request volume')
     case '/keys':
       return t(
         'Create a separate key for each application and control its access and spending.'

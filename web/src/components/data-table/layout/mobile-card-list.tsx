@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row, Table } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -40,16 +39,10 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
+import { TableEmptyContent } from '../core/table-empty'
 import { tableHasCompactMeta } from './card-cell-utils'
 import { CardRowContent } from './card-row-content'
 
@@ -59,6 +52,8 @@ interface MobileCardListProps<TData> {
   isLoading?: boolean
   emptyTitle?: string
   emptyDescription?: string
+  emptyIcon?: React.ReactNode
+  emptyAction?: React.ReactNode
   getRowKey?: (row: Row<TData>) => string | number
   getRowClassName?: (row: Row<TData>) => string | undefined
 }
@@ -127,9 +122,6 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
   } = props
   const { t } = useTranslation()
 
-  const resolvedEmptyTitle = emptyTitle ?? t('No Data')
-  const resolvedEmptyDescription = emptyDescription ?? t('No data available')
-
   const visibleColumns = table.getVisibleLeafColumns()
   const hasCompactMeta = React.useMemo(
     () => tableHasCompactMeta(table),
@@ -145,22 +137,21 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
 
   if (!rows || rows.length === 0) {
     return (
-      <div className='rounded-lg border p-6'>
-        <Empty className='border-none p-0'>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <Database className='size-6' />
-            </EmptyMedia>
-            <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
-            <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </div>
+      <TableEmptyContent
+        title={emptyTitle}
+        description={emptyDescription}
+        icon={props.emptyIcon}
+      >
+        {props.emptyAction}
+      </TableEmptyContent>
     )
   }
 
   return (
-    <div className='divide-y overflow-hidden rounded-lg border'>
+    <div
+      data-slot='data-table-mobile'
+      className='divide-y overflow-hidden rounded-lg border'
+    >
       {enableRowSelection && (
         <label className='flex items-center gap-2 px-3 py-2 text-xs'>
           <Checkbox
@@ -178,6 +169,8 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
         return (
           <div
             key={key}
+            data-slot='data-table-mobile-row'
+            data-state={row.getIsSelected() ? 'selected' : undefined}
             className={cn(
               '[background-color:var(--data-table-card-bg,var(--table-row))] px-3 py-2.5',
               getRowClassName?.(row)

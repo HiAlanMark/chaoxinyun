@@ -66,12 +66,14 @@ export function ApiKeysDeleteDialog() {
       open={open === 'delete'}
       onOpenChange={(open) => !open && setOpen(null)}
     >
-      <AlertDialogContent>
+      <AlertDialogContent className='cxc-key-confirm'>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('Are you sure?')}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t('Delete {{count}} API key(s)?', { count: 1 })}
+          </AlertDialogTitle>
           <AlertDialogDescription>
             {t('This will permanently delete API key')}{' '}
-            <span className='font-semibold'>{currentRow?.name}</span>
+            <strong>{currentRow?.name}</strong>
             {t('. This action cannot be undone.')}
           </AlertDialogDescription>
         </AlertDialogHeader>

@@ -33,9 +33,9 @@ export function UsersPrimaryButtons() {
   }
 
   return (
-    <div className='flex gap-2'>
+    <div className='cxc-admin-actions'>
       <Button size='sm' onClick={handleCreate}>
-        <Plus className='h-4 w-4' />
+        <Plus data-icon='inline-start' />
         {t('Add User')}
       </Button>
     </div>

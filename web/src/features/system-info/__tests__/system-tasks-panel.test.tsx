@@ -83,6 +83,9 @@ it('filters history on the server and resets pagination without hiding active ta
       return { data: { success: true, data: [task], total: 21 } }
     })
   const client = renderPanel()
+  expect(screen.getByRole('region', { name: 'System Tasks' })).toContainElement(
+    screen.getByRole('button', { name: 'Refresh' })
+  )
   await screen.findByRole('combobox', { name: 'Type' })
   await userEvent.click(
     await screen.findByRole('button', { name: 'Go to next page' })

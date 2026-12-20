@@ -944,7 +944,7 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-2'>
+                <div className='cxc-settings-grid grid grid-cols-1 gap-6'>
                   <FormField
                     control={form.control}
                     name='Price'
@@ -1056,7 +1056,7 @@ export function PaymentSettingsSection({
                   )}
                 />
 
-                <div className='grid gap-6 md:grid-cols-2 md:items-start'>
+                <div className='cxc-settings-grid grid grid-cols-1 items-start gap-6'>
                   <FormField
                     control={form.control}
                     name='AmountOptions'
@@ -1199,7 +1199,7 @@ export function PaymentSettingsSection({
                   </AlertDescription>
                 </Alert>
 
-                <div className='grid gap-6 md:grid-cols-2'>
+                <div className='cxc-settings-grid grid grid-cols-1 gap-6'>
                   <FormField
                     control={form.control}
                     name='PayAddress'
@@ -1249,7 +1249,7 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-2 md:items-start'>
+                <div className='cxc-settings-grid grid grid-cols-1 items-start gap-6'>
                   <FormField
                     control={form.control}
                     name='EpayId'
@@ -1309,7 +1309,7 @@ export function PaymentSettingsSection({
                 </div>
 
                 {currentFormValues.EpaySignType === 'RSA' ? (
-                  <div className='grid gap-6 md:grid-cols-2 md:items-start'>
+                  <div className='cxc-settings-grid grid grid-cols-1 items-start gap-6'>
                     <FormField
                       control={form.control}
                       name='EpayMerchantPrivateKey'
@@ -1356,7 +1356,7 @@ export function PaymentSettingsSection({
                     />
                   </div>
                 ) : (
-                  <div className='grid gap-6 md:grid-cols-2'>
+                  <div className='cxc-settings-grid grid grid-cols-1 gap-6'>
                     <FormField
                       control={form.control}
                       name='EpayKey'
@@ -1395,42 +1395,35 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100'>
-                  <p className='mb-2 font-medium'>
-                    {t('Webhook Configuration:')}
-                  </p>
-                  <ul className='list-inside list-disc space-y-1'>
-                    <li>
-                      {t('Webhook URL:')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
-                        {'<ServerAddress>/api/stripe/webhook'}
-                      </code>
-                    </li>
-                    <li>
-                      {t('Required events:')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
-                        {t('checkout.session.completed')}
-                      </code>{' '}
-                      {t('and')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
-                        {t('checkout.session.expired')}
-                      </code>
-                    </li>
-                    <li>
-                      {t('Configure at:')}{' '}
-                      <a
-                        href='https://dashboard.stripe.com/developers'
-                        target='_blank'
-                        rel='noreferrer'
-                        className='underline hover:no-underline'
-                      >
-                        {t('Stripe Dashboard')}
-                      </a>
-                    </li>
-                  </ul>
-                </div>
+                <Alert role='note' className='cxc-admin-hint'>
+                  <AlertTitle>{t('Webhook Configuration:')}</AlertTitle>
+                  <AlertDescription>
+                    <ul className='list-inside list-disc space-y-1'>
+                      <li>
+                        {t('Webhook URL:')}{' '}
+                        <code>{'<ServerAddress>/api/stripe/webhook'}</code>
+                      </li>
+                      <li>
+                        {t('Required events:')}{' '}
+                        <code>{t('checkout.session.completed')}</code>{' '}
+                        {t('and')} <code>{t('checkout.session.expired')}</code>
+                      </li>
+                      <li>
+                        {t('Configure at:')}{' '}
+                        <a
+                          href='https://dashboard.stripe.com/developers'
+                          target='_blank'
+                          rel='noreferrer'
+                          className='underline hover:no-underline'
+                        >
+                          {t('Stripe Dashboard')}
+                        </a>
+                      </li>
+                    </ul>
+                  </AlertDescription>
+                </Alert>
 
-                <div className='grid gap-6 md:grid-cols-3'>
+                <div className='cxc-settings-grid cxc-settings-wide grid grid-cols-1 gap-6'>
                   <FormField
                     control={form.control}
                     name='StripeApiSecret'
@@ -1507,7 +1500,7 @@ export function PaymentSettingsSection({
                   />
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-3'>
+                <div className='cxc-settings-grid cxc-settings-wide grid grid-cols-1 gap-6'>
                   <FormField
                     control={form.control}
                     name='StripeUnitPrice'
@@ -1587,22 +1580,20 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='rounded-md bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100'>
-                  <p className='mb-2 font-medium'>
-                    {t('Webhook Configuration:')}
-                  </p>
-                  <ul className='list-inside list-disc space-y-1'>
-                    <li>
-                      {t('Webhook URL:')}{' '}
-                      <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
-                        {'<ServerAddress>/api/creem/webhook'}
-                      </code>
-                    </li>
-                    <li>{t('Configure in your Creem dashboard')}</li>
-                  </ul>
-                </div>
+                <Alert role='note' className='cxc-admin-hint'>
+                  <AlertTitle>{t('Webhook Configuration:')}</AlertTitle>
+                  <AlertDescription>
+                    <ul className='list-inside list-disc space-y-1'>
+                      <li>
+                        {t('Webhook URL:')}{' '}
+                        <code>{'<ServerAddress>/api/creem/webhook'}</code>
+                      </li>
+                      <li>{t('Configure in your Creem dashboard')}</li>
+                    </ul>
+                  </AlertDescription>
+                </Alert>
 
-                <div className='grid gap-6 md:grid-cols-2'>
+                <div className='cxc-settings-grid grid grid-cols-1 gap-6'>
                   <FormField
                     control={form.control}
                     name='CreemApiKey'

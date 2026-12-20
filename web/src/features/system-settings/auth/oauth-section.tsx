@@ -124,7 +124,7 @@ type FlatOAuthDefaults = {
 }
 
 const oauthTabContentClassName =
-  'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2 [&>[data-slot=form-item]]:min-w-0 lg:[&>[data-slot=form-item]:has([data-slot=switch])]:col-span-2'
+  'cxc-settings-grid grid min-w-0 grid-cols-1 gap-x-6 gap-y-5 [&>[data-slot=form-item]]:min-w-0 [&>[data-slot=form-item]:has([data-slot=switch])]:col-span-full'
 
 type OAuthSetupGuideRow = {
   label: ReactNode
@@ -141,7 +141,7 @@ type OAuthSetupGuideProps = {
 
 function OAuthSetupGuide(props: OAuthSetupGuideProps) {
   return (
-    <Alert className='lg:col-span-2'>
+    <Alert className='col-span-full'>
       <AlertTitle>{props.title}</AlertTitle>
       <AlertDescription className='space-y-3 text-sm'>
         <div>{props.description}</div>

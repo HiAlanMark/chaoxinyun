@@ -89,6 +89,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('immediately clears the active filter badge after a reset with the toolbar still open', async () => {
+  const user = userEvent.setup()
+  render(<Fixture />)
+
+  expect(screen.getByRole('button', { name: /^Status/ })).toHaveTextContent(
+    'Enabled'
+  )
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  expect(screen.getByRole('button', { name: 'Status' })).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Search channels' })).toHaveValue(
+    ''
+  )
+})
+
 it('hides the mobile filter group while keeping reset and quick actions accessible', async () => {
   setMobileViewport(true)
   const user = userEvent.setup()

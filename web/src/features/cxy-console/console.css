@@ -1,4 +1,5 @@
 /* Shared brand palette for the console, portal controls and menus. */
+html[data-cxy-console] body,
 .cxc-top-actions,
 .cxc-console,
 .cxc-pop,
@@ -16,7 +17,7 @@
   --cxc-shadow: var(--cx-shadow-card);
   --primary: var(--cx-control-brand);
   --primary-foreground: #fff;
-  --ring: #165dff;
+  --ring: var(--cx-action);
   --sidebar: var(--cxc-paper);
   --sidebar-border: var(--cxc-line);
   color: var(--cxc-ink);
@@ -43,15 +44,6 @@
 .cxc-side a:focus-visible {
   outline: 2px solid var(--cxc-blue);
   outline-offset: 2px;
-}
-.cxc-console .cxc-section-heading {
-  padding: 16px 16px 10px;
-}
-.cxc-section-heading h2 {
-  font-size: 20px;
-  line-height: 28px;
-  letter-spacing: 0;
-  font-weight: 600;
 }
 .cxc-truncate {
   min-width: 0;
@@ -191,23 +183,6 @@
   display: grid;
   gap: var(--cx-s1);
 }
-.cxc-rail-personal .cxc-rail-link {
-  min-height: 44px;
-  gap: 13px;
-  font-weight: 500;
-  font-size: var(--cx-ui-size);
-  padding-inline: 15px;
-}
-.cxc-rail-personal .cxc-rail-link svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.75;
-}
-.cxc-rail-personal .cxc-rail-link[data-chosen='true'] {
-  color: var(--cx-action);
-  background: var(--cx-highlight);
-  font-weight: 620;
-}
 .cxc-rail-section {
   padding-top: 4px;
 }
@@ -248,13 +223,13 @@
   align-items: center;
   gap: 12px;
   position: relative;
-  min-height: 38px;
+  min-height: 42px;
   line-height: 20px;
-  padding: 8px 13px;
+  padding: 8px 14px;
   font-size: 14px;
-  font-weight: 450;
+  font-weight: 500;
   color: var(--cxc-sub);
-  border-radius: 7px;
+  border-radius: var(--cx-radius-control);
   transition:
     background 0.14s,
     color 0.14s;
@@ -264,8 +239,8 @@
 .cxc-rail-link > svg,
 .cxc-side [data-sidebar='menu-button'] > svg:first-child {
   flex: none;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   color: var(--cxc-muted);
 }
 .cxc-rail-link:hover,
@@ -325,10 +300,10 @@
   border: 1px solid var(--cxc-line);
   background: var(--cxc-paper);
   box-shadow: var(--cxc-shadow);
-  padding: 24px;
+  padding: var(--cx-panel-pad);
 }
 .cxc-title {
-  font-size: 22px;
+  font-size: var(--cx-title-panel);
   line-height: 28px;
   font-weight: 600;
   color: var(--cxc-ink);
@@ -341,10 +316,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 7px;
+  border-radius: var(--cx-radius-control);
   line-height: 20px;
+  min-height: var(--cxc-control-height, 38px);
   padding: 7px 16px;
-  font-weight: 400;
+  font-weight: 500;
   font-size: 14px;
   border: 1px solid transparent;
   transition:
@@ -352,11 +328,11 @@
     border-color 0.14s;
 }
 .cxc-primary {
-  background: #165dff;
+  background: var(--cx-control-brand);
   color: white;
 }
 .cxc-primary:hover {
-  background: #104cde;
+  background: var(--cx-button-hover);
 }
 .cxc-outline {
   background: var(--cxc-paper);
@@ -375,16 +351,6 @@
 .cxc-link:hover {
   text-decoration: underline;
 }
-.cxc-console [data-slot='card'] {
-  border-radius: var(--cxc-radius);
-  border: 1px solid var(--cxc-line);
-  background-color: var(--cxc-paper);
-  box-shadow: var(--cxc-shadow);
-}
-.cxc-console [data-slot='button']:not(.rounded-full) {
-  border-radius: 7px;
-}
-
 @media (max-width: 1180px) {
   .cxc-user-name {
     max-width: 86px;

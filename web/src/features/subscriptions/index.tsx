@@ -41,21 +41,20 @@ function SubscriptionsContent() {
           {t('Subscription Management')}
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
-          <div className='flex items-center gap-2'>
-            <Alert variant='default' className='hidden px-3 py-2 sm:flex'>
-              <Info className='h-4 w-4' />
-              <AlertDescription className='text-xs'>
-                {t(
-                  'Stripe/Creem requires creating products on the third-party platform and entering the ID'
-                )}
-              </AlertDescription>
-            </Alert>
-            <SubscriptionsPrimaryButtons />
-          </div>
+          <SubscriptionsPrimaryButtons />
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
-            {!complianceConfirmed ? (
+            {complianceConfirmed ? (
+              <Alert className='cxc-admin-hint shrink-0'>
+                <Info aria-hidden />
+                <AlertDescription>
+                  {t(
+                    'Stripe/Creem requires creating products on the third-party platform and entering the ID'
+                  )}
+                </AlertDescription>
+              </Alert>
+            ) : (
               <Alert variant='destructive' className='shrink-0'>
                 <AlertDescription>
                   {t(
@@ -63,7 +62,7 @@ function SubscriptionsContent() {
                   )}
                 </AlertDescription>
               </Alert>
-            ) : null}
+            )}
             <div className='min-h-0 flex-1'>
               <SubscriptionsTable />
             </div>

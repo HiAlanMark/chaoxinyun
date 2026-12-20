@@ -27,6 +27,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { TableRow, TableCell } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 interface TableEmptyProps {
   /**
@@ -48,6 +49,9 @@ interface TableEmptyProps {
    * @default Database icon
    */
   icon?: React.ReactNode
+  /** Embedded tables can have no filtering controls or secondary text. */
+  compact?: boolean
+  cellClassName?: string
   /**
    * Additional content to display (e.g., buttons)
    */
@@ -60,29 +64,48 @@ interface TableEmptyProps {
  */
 export function TableEmpty({
   colSpan,
+  cellClassName,
+  ...props
+}: TableEmptyProps) {
+  return (
+    <TableRow>
+      <TableCell
+        colSpan={colSpan}
+        className={cn(
+          'cxc-table-empty p-0',
+          !props.compact && 'h-[400px]',
+          cellClassName
+        )}
+        data-compact={props.compact || undefined}
+      >
+        <TableEmptyContent {...props} />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+export function TableEmptyContent({
   title,
   description,
   icon,
+  compact,
   children,
-}: TableEmptyProps) {
+}: Omit<TableEmptyProps, 'colSpan' | 'cellClassName'>) {
   const { t } = useTranslation()
-  const resolvedTitle = title ?? t('No Data')
-  const resolvedDescription =
-    description ?? t('No records found. Try adjusting your filters.')
   return (
-    <TableRow>
-      <TableCell colSpan={colSpan} className='cxc-table-empty h-[400px] p-0'>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              {icon || <Database className='size-6' />}
-            </EmptyMedia>
-            <EmptyTitle>{resolvedTitle}</EmptyTitle>
-            <EmptyDescription>{resolvedDescription}</EmptyDescription>
-          </EmptyHeader>
-          {children}
-        </Empty>
-      </TableCell>
-    </TableRow>
+    <Empty className='cxc-table-message'>
+      <EmptyHeader>
+        <EmptyMedia variant='icon'>
+          {icon ?? <Database className='size-6' />}
+        </EmptyMedia>
+        <EmptyTitle>{title ?? t('No Data')}</EmptyTitle>
+        {!compact && (
+          <EmptyDescription>
+            {description ?? t('No records found. Try adjusting your filters.')}
+          </EmptyDescription>
+        )}
+      </EmptyHeader>
+      {children}
+    </Empty>
   )
 }

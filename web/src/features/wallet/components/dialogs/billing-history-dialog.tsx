@@ -18,8 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Search,
-  Copy,
-  Check,
   ChevronLeft,
   ChevronRight,
   ReceiptText,
@@ -29,6 +27,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CloudSelect } from '@/components/cloud-select'
+import { CopyButton } from '@/components/copy-button'
 import { StatusBadge } from '@/components/status-badge'
 import {
   AlertDialog,
@@ -43,7 +42,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatQuota } from '@/lib/format'
 
@@ -92,7 +98,6 @@ export function BillingHistory({
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
-  const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
   const emptyMessage =
@@ -140,6 +145,7 @@ export function BillingHistory({
           <div className='relative'>
             <Search size={16} />
             <Input
+              type='search'
               placeholder={t('Search by order number...')}
               aria-label={t('Order number')}
               value={keyword}
@@ -168,47 +174,47 @@ export function BillingHistory({
             onChange={(v) => handlePageSizeChange(Number(v))}
           />
         </div>
-        <div className='cxc-ledger-table'>
-          <table>
-            <thead>
-              <tr>
-                <th scope='col'>{t('Order number')}</th>
-                <th scope='col'>{t('Payment Method')}</th>
-                <th scope='col'>{t('Top-up amount')}</th>
-                <th scope='col'>{t('Order value')}</th>
-                <th scope='col'>{t('Order status')}</th>
-                {isAdmin && <th scope='col'>{t('Actions')}</th>}
-              </tr>
-            </thead>
-            <tbody>
+        <div className='cxc-record-table cxc-ledger-table'>
+          <Table aria-label={t('Top-up history')}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope='col'>{t('Order number')}</TableHead>
+                <TableHead scope='col'>{t('Payment Method')}</TableHead>
+                <TableHead scope='col' className='cxc-record-amount'>
+                  {t('Top-up amount')}
+                </TableHead>
+                <TableHead scope='col' className='cxc-record-amount'>
+                  {t('Order value')}
+                </TableHead>
+                <TableHead scope='col'>{t('Order status')}</TableHead>
+                {isAdmin && (
+                  <TableHead scope='col' className='cxc-record-action'>
+                    {t('Actions')}
+                  </TableHead>
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {loading
                 ? [1, 2, 3, 4].map((row) => (
-                    <tr key={row}>
-                      <td colSpan={isAdmin ? 6 : 5}>
+                    <TableRow key={row}>
+                      <TableCell colSpan={isAdmin ? 6 : 5}>
                         <Skeleton className='h-6 w-full' />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 : records.map((record) => {
                     const config = getStatusConfig(record.status)
                     return (
-                      <tr key={record.id}>
-                        <td>
+                      <TableRow key={record.id}>
+                        <TableCell>
                           <div className='cxc-trade-code'>
                             <code>{record.trade_no}</code>
-                            <Button
-                              variant='ghost'
-                              size='icon-sm'
+                            <CopyButton
                               aria-label={t('Copy order number')}
-                              title={t('Copy order number')}
-                              onClick={() => copyToClipboard(record.trade_no)}
-                            >
-                              {copiedText === record.trade_no ? (
-                                <Check />
-                              ) : (
-                                <Copy />
-                              )}
-                            </Button>
+                              tooltip={t('Copy order number')}
+                              value={record.trade_no}
+                            />
                           </div>
                           <small>
                             {formatTimestamp(record.create_time)}
@@ -218,14 +224,20 @@ export function BillingHistory({
                               </span>
                             )}
                           </small>
-                        </td>
-                        <td data-name={t('Payment Method')}>
+                        </TableCell>
+                        <TableCell data-name={t('Payment Method')}>
                           {getPaymentMethodName(record.payment_method, t)}
-                        </td>
-                        <td data-name={t('Top-up amount')}>
+                        </TableCell>
+                        <TableCell
+                          className='cxc-record-amount'
+                          data-name={t('Top-up amount')}
+                        >
                           {creditedAmount(record)}
-                        </td>
-                        <td data-name={t('Order value')}>
+                        </TableCell>
+                        <TableCell
+                          className='cxc-record-amount'
+                          data-name={t('Order value')}
+                        >
                           <strong>
                             {record.currency === 'CNY' ||
                             !record.payment_provider ||
@@ -235,17 +247,17 @@ export function BillingHistory({
                                   abbreviate: false,
                                 })}
                           </strong>
-                        </td>
-                        <td data-name={t('Order status')}>
+                        </TableCell>
+                        <TableCell data-name={t('Order status')}>
                           <StatusBadge
                             label={t(config.label)}
                             variant={config.variant}
                             showDot
                             copyable={false}
                           />
-                        </td>
+                        </TableCell>
                         {isAdmin && (
-                          <td className='cxc-ledger-action'>
+                          <TableCell className='cxc-record-action'>
                             {record.status === 'pending' ? (
                               <Button
                                 size='sm'
@@ -258,41 +270,41 @@ export function BillingHistory({
                                 {t('Complete Order')}
                               </Button>
                             ) : null}
-                          </td>
+                          </TableCell>
                         )}
-                      </tr>
+                      </TableRow>
                     )
                   })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
+          {!loading && !records.length && (
+            <div role='status' className='cxc-ledger-empty'>
+              <ReceiptText size={36} />
+              <h3>
+                {failed
+                  ? t('Failed to load billing history')
+                  : t('No billing records found')}
+              </h3>
+              <p>
+                {failed
+                  ? t('Please retry or check your connection.')
+                  : emptyMessage}
+              </p>
+              {(!!keyword || status !== 'all') && (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => {
+                    handleSearch('')
+                    handleStatusChange('all')
+                  }}
+                >
+                  {t('Reset filters')}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
-        {!loading && !records.length && (
-          <div role='status' className='cxc-ledger-empty'>
-            <ReceiptText size={36} />
-            <h3>
-              {failed
-                ? t('Failed to load billing history')
-                : t('No billing records found')}
-            </h3>
-            <p>
-              {failed
-                ? t('Please retry or check your connection.')
-                : emptyMessage}
-            </p>
-            {(!!keyword || status !== 'all') && (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  handleSearch('')
-                  handleStatusChange('all')
-                }}
-              >
-                {t('Reset filters')}
-              </Button>
-            )}
-          </div>
-        )}
         {!loading && total > 0 && (
           <footer>
             <span>{t('{{count}} orders', { count: total })}</span>

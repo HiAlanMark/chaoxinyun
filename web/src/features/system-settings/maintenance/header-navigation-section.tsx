@@ -219,7 +219,7 @@ export function HeaderNavigationSection({
             resetLabel='Reset to default'
             saveLabel='Save navigation'
           />
-          <div className='grid gap-4 md:grid-cols-2'>
+          <div className='cxc-settings-grid grid grid-cols-1 gap-4'>
             {simpleModules.map((module) => (
               <FormField
                 key={module.key}
@@ -244,7 +244,7 @@ export function HeaderNavigationSection({
             ))}
           </div>
 
-          <div className='grid gap-4 lg:grid-cols-2'>
+          <div className='cxc-settings-grid grid grid-cols-1 gap-4'>
             {accessModules.map((module) => (
               <SettingsControlGroup key={module.enabledKey}>
                 <FormField

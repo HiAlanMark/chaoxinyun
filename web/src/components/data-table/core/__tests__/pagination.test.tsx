@@ -63,5 +63,15 @@ it('shows a valid empty page with navigation disabled', () => {
 })
 it('keeps page size selection available in the default layout', () => {
   render(<Fixture />)
-  expect(screen.getByRole('combobox')).toBeVisible()
+  expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeVisible()
+})
+it('identifies the current page after keyboard navigation in the full pager', async () => {
+  const user = userEvent.setup()
+  render(<Fixture />)
+  expect(screen.getByRole('navigation', { name: 'Page' })).toBeVisible()
+  expect(screen.getByRole('button', { current: 'page' })).toHaveTextContent('1')
+  screen.getByRole('button', { name: 'Go to next page' }).focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('button', { current: 'page' })).toHaveTextContent('2')
+  expect(screen.getByRole('button', { name: 'Go to next page' })).toBeDisabled()
 })

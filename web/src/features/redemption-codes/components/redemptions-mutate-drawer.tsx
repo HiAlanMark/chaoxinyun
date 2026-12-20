@@ -283,7 +283,7 @@ export function RedemptionsMutateDrawer({
             <form
               id='redemption-form'
               onSubmit={handleSubmit}
-              className={sideDrawerFormClassName()}
+              className={sideDrawerFormClassName('cxc-admin-form')}
               aria-busy={isLoadingRedemption}
             >
               <fieldset

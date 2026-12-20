@@ -251,6 +251,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
 
   const searchInput = (
     <Input
+      aria-label={placeholder}
       placeholder={placeholder}
       value={searchValue}
       onChange={handleSearchChange}
@@ -260,24 +261,20 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     />
   )
 
-  const filterChips = React.useMemo(
-    () =>
-      filters.map((filter) => {
-        const column = props.table.getColumn(filter.columnId)
-        if (!column) return null
-        return (
-          <DataTableFacetedFilter
-            key={filter.columnId}
-            column={column}
-            title={filter.title}
-            options={filter.options}
-            singleSelect={filter.singleSelect}
-          />
-        )
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.filters, props.table]
-  )
+  // Filters and facet counts change independently of the table/column identity.
+  const filterChips = filters.map((filter) => {
+    const column = props.table.getColumn(filter.columnId)
+    if (!column) return null
+    return (
+      <DataTableFacetedFilter
+        key={filter.columnId}
+        column={column}
+        title={filter.title}
+        options={filter.options}
+        singleSelect={filter.singleSelect}
+      />
+    )
+  })
 
   const handleReset = () => {
     setIsSearchComposing(false)
@@ -386,9 +383,11 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
           {props.customSearch !== undefined ? props.customSearch : searchInput}
           {props.additionalSearch}
           {filterChips}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
-            {expandToggle}
-          </div>
+          {expandToggle && (
+            <div className='ms-auto flex shrink-0 items-center'>
+              {expandToggle}
+            </div>
+          )}
         </div>
 
         {expanded && hasExpandable && (
@@ -399,7 +398,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
 
         <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
           {props.leftActions}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className='cxc-filter-actions ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {props.preActions}
             {resetButton}
             {searchButton}
@@ -423,7 +422,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       {filterChips}
       {expanded && hasExpandable && props.expandable}
 
-      <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+      <div className='cxc-filter-actions ms-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
         {props.preActions}
         {resetButton}
         {searchButton}

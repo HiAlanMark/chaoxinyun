@@ -76,8 +76,8 @@ export function AnimatedOutlet() {
   return (
     <motion.div
       key={routeKey}
-      initial={MOTION_VARIANTS.pageEnter.initial}
-      animate={MOTION_VARIANTS.pageEnter.animate}
+      initial={MOTION_VARIANTS.fadeIn.initial}
+      animate={MOTION_VARIANTS.fadeIn.animate}
       transition={MOTION_TRANSITION.fast}
       className='flex min-h-0 flex-1 flex-col'
     >
@@ -132,7 +132,7 @@ export function TableStaggerContainer(props: StaggerContainerProps) {
   const shouldReduce = useReducedMotion()
 
   if (shouldReduce) {
-    return <>{props.children}</>
+    return props.children
   }
 
   return (

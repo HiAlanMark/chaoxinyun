@@ -1,0 +1,52 @@
+/* Preserve the full mobile action bar and its tab order even with a
+   filter count. Only collapse decorative icons beside visible labels. */
+@media (max-width: 640px) {
+  html[data-cxy-console] .cxc-mobile-log-filter > div > [role='group'] {
+    gap: var(--cx-s1);
+  }
+  html[data-cxy-console]
+    .cxc-mobile-log-filter
+    > div
+    > [role='group']
+    > button[data-variant] {
+    min-height: var(--cx-field-height);
+    gap: var(--cx-s1);
+    padding-inline: var(--cx-s2);
+    font-size: var(--cx-caption-size);
+  }
+  html[data-cxy-console]
+    .cxc-mobile-log-filter
+    > div
+    > [role='group']
+    > button[data-size='icon'] {
+    width: var(--cx-field-height);
+    flex: none;
+  }
+  html[data-cxy-console]
+    .cxc-mobile-log-filter
+    > div
+    > [role='group']
+    > button
+    [data-slot='badge'] {
+    min-width: 18px;
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 440px) {
+  .cxc-mobile-log-filter
+    > div
+    > [role='group']
+    > button:not([data-size^='icon'])
+    > svg:not(.animate-spin) {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  html[data-cxy-console]
+    .cxc-mobile-log-filter
+    > div
+    > [role='group']
+    > button[data-variant] {
+    padding-inline: var(--cx-s1);
+  }
+}

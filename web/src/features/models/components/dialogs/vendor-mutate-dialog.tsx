@@ -180,7 +180,7 @@ export function VendorMutateDialog(props: {
                   <Form {...form}>
                     <form
                       id='vendor-mutate-form'
-                      className={sideDrawerFormClassName()}
+                      className={sideDrawerFormClassName('cxc-admin-form')}
                       onSubmit={form.handleSubmit((values) =>
                         save.mutate(values)
                       )}

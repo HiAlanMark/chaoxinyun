@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, KeyRound, Settings2, Clock3 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useForm, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -99,6 +99,8 @@ export function ApiKeysMutateDrawer({
   currentRow,
 }: ApiKeyMutateDrawerProps) {
   const { t } = useTranslation()
+  const expirationLabel = useId()
+  const restrictionsDescription = useId()
   const isUpdate = !!currentRow
   const currentRowId = currentRow?.id
   const { triggerRefresh } = useApiKeys()
@@ -402,7 +404,7 @@ export function ApiKeysMutateDrawer({
       >
         <DialogHeader>
           <span className='cxc-key-symbol'>
-            <KeyRound size={21} />
+            <KeyRound aria-hidden='true' size={20} />
           </span>
           <div>
             <DialogTitle>{title}</DialogTitle>
@@ -445,21 +447,24 @@ export function ApiKeysMutateDrawer({
               name='expired_time'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Expiration Time')}</FormLabel>
+                  <span className='cxc-key-period-label' id={expirationLabel}>
+                    {t('Expiration Time')}
+                  </span>
                   <div
                     className='cxc-key-period'
                     role='group'
-                    aria-label={t('Expiration Time')}
+                    aria-labelledby={expirationLabel}
                   >
                     {options.map((option) => (
-                      <button
+                      <Button
+                        variant='ghost'
                         type='button'
                         key={option.value}
                         aria-pressed={expiry === option.value}
                         onClick={() => setDuration(option.value)}
                       >
                         {option.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   {expiry !== 'never' && (
@@ -544,11 +549,17 @@ export function ApiKeysMutateDrawer({
               onOpenChange={setAdvancedOpen}
               className='cxc-key-more'
             >
-              <CollapsibleTrigger className='cxc-key-expand'>
-                <Settings2 size={16} />
+              <CollapsibleTrigger
+                className='cxc-key-expand'
+                aria-label={t('Advanced Settings')}
+                aria-describedby={restrictionsDescription}
+              >
+                <Settings2 aria-hidden='true' size={17} />
                 <strong>{t('Advanced Settings')}</strong>
-                <small>{t('Group, model and IP restrictions')}</small>
-                <ChevronDown size={16} />
+                <small id={restrictionsDescription}>
+                  {t('Group, model and IP restrictions')}
+                </small>
+                <ChevronDown aria-hidden='true' size={16} />
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <div className='cxc-key-rules'>
@@ -698,7 +709,7 @@ export function ApiKeysMutateDrawer({
                         <FormControl>
                           <Textarea
                             {...field}
-                            className='min-h-20 resize-none'
+                            className='min-h-20 resize-y'
                             placeholder={t(
                               'One IP per line (empty for no restriction)'
                             )}
@@ -777,7 +788,7 @@ export function ApiKeysMutateDrawer({
         <DialogFooter>
           {expiry === 'never' && (
             <span className='cxc-key-life'>
-              <Clock3 size={14} />
+              <Clock3 aria-hidden='true' size={14} />
               {t('Never expires')}
             </span>
           )}

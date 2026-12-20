@@ -103,7 +103,7 @@ function ModelsContent() {
           setOpen('create-vendor')
         }}
       >
-        <Plus className='size-4' />
+        <Plus data-icon='inline-start' />
         {t('Add Vendor')}
       </Button>
     )
@@ -111,7 +111,7 @@ function ModelsContent() {
   } else if (activeSection === 'deployments') {
     actions = (
       <Button onClick={() => setCreateDeploymentOpen(true)} size='sm'>
-        <Plus className='size-4' />
+        <Plus data-icon='inline-start' />
         {t('Create deployment')}
       </Button>
     )
@@ -128,8 +128,12 @@ function ModelsContent() {
         <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
-            <Tabs value={activeSection} onValueChange={handleSectionChange}>
-              <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
+            <Tabs
+              className='cxc-admin-tabs'
+              value={activeSection}
+              onValueChange={handleSectionChange}
+            >
+              <TabsList>
                 {MODELS_SECTION_IDS.map((section) => (
                   <TabsTrigger key={section} value={section}>
                     {t(SECTION_META[section].tabKey)}

@@ -141,6 +141,9 @@ async function syncCells() {
     expect(screen.getAllByRole('row')[1]).toHaveTextContent('Synced')
   )
   const headers = screen.getAllByRole('columnheader')
+  expect(screen.getByRole('region', { name: 'Instances' })).toContainElement(
+    headers[0]
+  )
   const column = headers.findIndex(
     (header) => header.textContent === 'Sync status'
   )

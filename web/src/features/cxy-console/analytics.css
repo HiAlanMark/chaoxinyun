@@ -3,7 +3,7 @@
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--cx-block-gap);
 }
 .cxc-analytics-nav,
 .cxc-analytics-period,
@@ -11,21 +11,24 @@
 .cxc-insights-start > div {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--cx-s3);
   flex-wrap: wrap;
   min-width: 0;
 }
 .cxc-analytics-nav {
   justify-content: space-between;
 }
+.cxc-analytics-nav:empty {
+  display: none;
+}
 .cxc-analytics-period {
   color: var(--cxc-sub);
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   font-variant-numeric: tabular-nums;
-  gap: 7px;
+  gap: var(--cx-s2);
 }
 .cxc-analytics-period b {
-  font-size: 12px;
+  font-size: var(--cx-caption-size);
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -34,7 +37,7 @@
   padding: 3px 9px;
   background: var(--cxc-paper);
   border: 1px solid var(--cxc-line);
-  border-radius: 5px;
+  border-radius: var(--cx-radius-control);
 }
 .cxc-analytics-period svg {
   color: var(--cxc-blue);
@@ -42,17 +45,18 @@
 .cxc-token-details {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 16px 0;
+  padding: var(--cx-block-gap) 0;
+  box-shadow: var(--cx-shadow-card);
   background: var(--cxc-paper);
   border-radius: var(--cxc-radius);
   border: 1px solid var(--cxc-line);
   margin: 0;
-  row-gap: 16px;
+  row-gap: var(--cx-block-gap);
 }
 .cxc-token-details > div {
-  padding: 0 clamp(12px, 1.4cqi, 22px);
+  padding-inline: var(--cx-panel-pad);
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   gap: 5px;
 }
 .cxc-token-details > div + div {
@@ -65,7 +69,8 @@
   margin: 0;
   color: var(--cxc-ink);
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--cx-ui-size);
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .cxc-insights-start.cxc-panel {
@@ -74,7 +79,7 @@
   justify-content: center;
   align-items: center;
   min-height: clamp(250px, 39dvh, 398px);
-  padding: 32px 16px;
+  padding: var(--cx-panel-pad);
   text-align: center;
 }
 .cxc-insights-start > div {
@@ -84,27 +89,77 @@
   height: 62px;
   width: 62px;
   color: var(--cxc-blue);
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--cxc-blue) 13%, var(--cxc-paper)),
-    var(--cxc-paper)
-  );
-  border: 1px solid color-mix(in srgb, var(--cxc-blue) 18%, var(--cxc-paper));
-  border-radius: 19px;
-  box-shadow: 0 10px 20px #1556ff0b;
+  background: var(--cx-highlight);
+  border-radius: var(--cx-radius-tile);
 }
 .cxc-insights-start h2 {
-  font-weight: 600;
-  font-size: 17px;
-  margin: 18px 0 8px;
-  color: var(--cxc-ink);
+  font-weight: var(--cx-title-weight);
+  font-size: var(--cx-title-card);
+  margin: var(--cx-block-gap) 0 var(--cx-s2);
+  color: var(--cx-ink);
 }
 .cxc-insights-start p {
   max-width: 39em;
-  font-size: 13px;
+  font-size: var(--cx-caption-size);
   line-height: 1.8;
   margin: 0 0 20px;
   color: var(--cxc-sub);
+}
+.cxc-analytics > * {
+  min-width: 0;
+}
+.cxc-chart.cxc-panel {
+  overflow: hidden;
+  padding: 0;
+}
+.cxc-chart-head,
+.cxc-chart-title {
+  display: flex;
+  gap: var(--cx-s3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cxc-chart > .cxc-chart-head {
+  padding: var(--cx-panel-pad);
+  border-bottom: 1px solid var(--cx-rule);
+}
+.cxc-chart-head h3 {
+  font-weight: var(--cx-title-weight);
+  font-size: var(--cx-title-card);
+  line-height: var(--cx-title-height);
+  color: var(--cx-ink);
+}
+.cxc-chart-total {
+  font-size: var(--cx-caption-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--cx-sub);
+}
+.cxc-chart-picks {
+  display: flex;
+  gap: var(--cx-s1);
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  border-radius: var(--cx-radius-control);
+  background: var(--cx-raised);
+  padding: 3px;
+}
+.cxc-chart-picks [data-slot='button'] {
+  min-height: calc(var(--cx-field-height) - 6px);
+  height: auto;
+  font-weight: 500;
+  padding: var(--cx-s1) var(--cx-s3);
+  color: var(--cx-sub);
+  font-size: var(--cx-caption-size);
+}
+.cxc-chart-picks [data-slot='button']:is([aria-pressed='true'], :hover) {
+  color: var(--cx-action);
+  background: var(--cx-surface);
+  box-shadow: var(--cx-shadow-card);
+}
+@container content (max-width:650px) {
+  .cxc-chart-picks {
+    margin-inline-start: 0;
+  }
 }
 @container content (max-width:850px) {
   .cxc-token-details {
@@ -118,9 +173,6 @@
   .cxc-token-details > div {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .cxc-analytics-period {
-    font-size: 12px;
   }
   .cxc-analytics-period svg {
     display: none;

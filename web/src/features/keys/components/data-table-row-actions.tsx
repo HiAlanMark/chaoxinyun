@@ -161,7 +161,7 @@ export function DataTableRowActions<TData>({
   }
 
   return (
-    <div className='-ml-1.5 flex items-center gap-1'>
+    <div className='cxc-key-row-actions'>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -171,11 +171,7 @@ export function DataTableRowActions<TData>({
               onClick={handleToggleStatus}
               disabled={isTogglingStatus}
               aria-label={toggleLabel}
-              className={
-                isEnabled
-                  ? 'text-destructive hover:text-destructive'
-                  : 'text-emerald-600 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400'
-              }
+              data-action={isEnabled ? 'disable' : 'enable'}
             />
           }
         >
@@ -205,7 +201,7 @@ export function DataTableRowActions<TData>({
 
       <DataTableRowActionMenu
         ariaLabel={t('Open menu')}
-        contentClassName='w-[200px]'
+        contentClassName='cxc-key-menu'
         modal={false}
       >
         <DropdownMenuItem

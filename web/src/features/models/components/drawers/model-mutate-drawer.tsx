@@ -263,7 +263,7 @@ export function ModelMutateDrawer(props: {
               setSection(value)
               if (value === 'pricing') setPricingVisited(true)
             }}
-            className='shrink-0 px-4'
+            className='cxc-admin-editor-tabs shrink-0'
           >
             <TabsList className='grid w-full grid-cols-3 group-data-horizontal/tabs:h-auto'>
               <TabsTrigger
@@ -304,7 +304,7 @@ export function ModelMutateDrawer(props: {
                     onSubmit={form.handleSubmit((values) =>
                       save.mutate(values)
                     )}
-                    className={sideDrawerFormClassName()}
+                    className={sideDrawerFormClassName('cxc-admin-form')}
                   >
                     {/* Basic Information */}
                     <SideDrawerSection>
@@ -452,7 +452,7 @@ export function ModelMutateDrawer(props: {
                                 {getNameRuleOptions(t).map((option) => (
                                   <div
                                     key={option.value}
-                                    className='flex items-center space-x-2'
+                                    className='flex items-center gap-2'
                                   >
                                     <RadioGroupItem
                                       value={String(option.value)}
@@ -481,7 +481,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Endpoints Configuration */}
                     <SideDrawerSection>
-                      <div className='flex items-center justify-between'>
+                      <div className='flex flex-wrap items-center justify-between gap-2'>
                         <h3 className='text-sm font-semibold'>
                           {t('Endpoints')}
                         </h3>

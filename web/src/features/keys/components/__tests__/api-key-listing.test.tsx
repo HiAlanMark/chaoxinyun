@@ -308,6 +308,9 @@ async function renderKeysPage(status = 1, overrides: Partial<ApiKey> = {}) {
   let currentKey = { ...key, status, ...overrides }
   vi.mocked(api.get).mockImplementation(async (url) => {
     if (url.startsWith('/api/token/')) {
+      if (url.includes('absent')) {
+        return { data: { success: true, data: { items: [], total: 0 } } }
+      }
       return {
         data: { success: true, data: { items: [currentKey], total: 1 } },
       }
@@ -572,4 +575,92 @@ it('keeps mobile quota readable and opens complete model and IP restrictions by 
   details = await screen.findByRole('dialog')
   expect(within(details).getByText('192.0.2.1')).toBeVisible()
   expect(within(details).getByText('2001:db8::1')).toBeVisible()
+})
+
+it('keeps the status, copy and detail controls aligned with the visible columns', async () => {
+  const { post } = await renderKeysPage()
+  const table = within(
+    screen.getByRole('table', { name: 'API key management' })
+  )
+  expect(table.getByRole('columnheader', { name: 'Status' })).toBeVisible()
+  expect(table.getByRole('button', { name: 'Copy API key' })).toBeEnabled()
+  expect(
+    table.queryByRole('button', { name: 'Toggle columns' })
+  ).not.toBeInTheDocument()
+  const toggle = table.getByRole('button', { name: key.name })
+  await userEvent.click(toggle)
+  const details = table.getByRole('cell', { name: /Created.*Last Used/ })
+  expect(toggle).toHaveAttribute('aria-controls', details.id)
+  expect(details).toHaveAttribute(
+    'colspan',
+    String(table.getAllByRole('columnheader').length)
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Toggle columns' }))
+  await userEvent.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Creator' })
+  )
+  expect(details).toHaveAttribute(
+    'colspan',
+    String(table.getAllByRole('columnheader').length)
+  )
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('keeps an empty result inside the table and clears the search and status together', async () => {
+  const { router, post } = await renderKeysPage()
+  await act(async () => {
+    await router.navigate({
+      to: '/keys',
+      search: { filter: 'absent', status: ['1'] },
+    })
+  })
+  const table = within(screen.getByRole('table'))
+  await table.findByText('No matching keys')
+  await userEvent.click(table.getByRole('button', { name: 'Clear filters' }))
+  expect(await table.findByText(key.name)).toBeVisible()
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+  expect(router.state.location.search).not.toHaveProperty('status')
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('supports mobile row selection without fetching the secret', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query.includes('max-width'),
+  }))
+  const { post } = await renderKeysPage()
+  const card = within(screen.getByRole('article', { name: key.name }))
+  const select = card.getByRole('checkbox', { name: 'Select row' })
+  await userEvent.click(select)
+  expect(select).toBeChecked()
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('moves secondary fields into the expanded row on laptop screens without losing column preferences', async () => {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(935)
+  const { post } = await renderKeysPage()
+  const grid = within(screen.getByRole('table'))
+  expect(
+    grid.queryByRole('columnheader', { name: 'IP settings' })
+  ).not.toBeInTheDocument()
+  expect(
+    grid.queryByRole('columnheader', { name: 'Model access' })
+  ).not.toBeInTheDocument()
+  expect(grid.getByRole('columnheader', { name: 'Last used' })).toBeVisible()
+  await userEvent.click(grid.getByRole('button', { name: key.name }))
+  const details = grid.getByRole('cell', { name: /Created.*Last Used/ })
+  expect(within(details).getByText('Model access')).toBeVisible()
+  expect(within(details).getByText('IP settings')).toBeVisible()
+  expect(details).toHaveAttribute(
+    'colspan',
+    String(grid.getAllByRole('columnheader').length)
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Toggle columns' }))
+  await userEvent.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Model access' })
+  )
+  expect(grid.getByRole('columnheader', { name: 'Model access' })).toBeVisible()
+  expect(within(details).queryByText('Model access')).not.toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
 })

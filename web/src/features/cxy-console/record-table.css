@@ -1,0 +1,80 @@
+/* Small team and billing tables share the main table slots. The parent
+   width, not the viewport, determines when a record becomes a stack. */
+.cxc-record-table {
+  container: records / inline-size;
+  min-width: 0;
+  border-radius: var(--cx-radius-tile);
+  border: 1px solid var(--cx-rule);
+  overflow: hidden;
+  background: var(--cx-surface);
+  margin-top: var(--cx-block-gap);
+}
+.cxc-record-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.cxc-record-table time {
+  color: var(--cx-caption);
+  font-size: var(--cx-caption-size);
+  font-weight: 400;
+}
+.cxc-record-table :is(.cxc-record-action, .cxc-record-amount) {
+  text-align: end;
+}
+.cxc-record-table td.cxc-record-amount {
+  white-space: nowrap;
+}
+@container records (max-width:800px) {
+  .cxc-record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .cxc-record-table :is(table, tbody) {
+    display: block;
+  }
+  .cxc-record-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    gap: var(--cx-s2);
+    padding: var(--cx-block-gap);
+    border-bottom: 0;
+  }
+  .cxc-record-table tbody tr + tr {
+    border-top: 1px solid var(--cx-rule);
+  }
+  .cxc-record-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    text-align: end;
+    gap: var(--cx-s2);
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .cxc-record-table tbody td:first-child {
+    display: block;
+    text-align: start;
+    margin-bottom: var(--cx-s1);
+  }
+  .cxc-record-table td[data-name]::before {
+    content: attr(data-name);
+    color: var(--cx-caption);
+    font-size: var(--cx-caption-size);
+    font-weight: 400;
+  }
+  .cxc-record-table td.cxc-record-action {
+    justify-content: flex-end;
+  }
+  .cxc-record-table td.cxc-record-action:not(:has(button)) {
+    display: none;
+  }
+}

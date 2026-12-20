@@ -1,0 +1,479 @@
+/* The document scope follows ConsoleFrame, including controls in body portals. */
+html[data-cxy-console] body {
+  --radius: var(--cx-radius-control);
+  --cxc-control-height: var(--cx-field-height);
+  --cxc-table-head: 44px;
+  --cxc-table-row: 56px;
+  --cxc-control-line: color-mix(in srgb, var(--cxc-muted) 14%, var(--cxc-line));
+  --cxc-control-hover: color-mix(in srgb, var(--cxc-blue) 52%, var(--cxc-line));
+  --cxc-focus: 0 0 0 3px color-mix(in srgb, var(--cxc-blue) 13%, transparent);
+  --card: var(--cxc-paper);
+  --card-foreground: var(--cxc-ink);
+  --muted: var(--cxc-raised);
+  --muted-foreground: var(--cxc-muted);
+  --popover: var(--cx-floating);
+  --popover-foreground: var(--cxc-ink);
+  --secondary: var(--cxc-raised);
+  --secondary-foreground: var(--cxc-sub);
+  --accent: var(--cxc-faint);
+  --accent-foreground: var(--cxc-blue);
+  --border: var(--cxc-line);
+  --input: var(--cxc-control-line);
+  --foreground: var(--cxc-ink);
+}
+
+html[data-cxy-console] :where([data-slot='form-item'], [data-slot='field']) {
+  min-width: 0;
+  align-content: start;
+  gap: var(--cx-s2);
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='label'],
+    [data-slot='form-label'],
+    [data-slot='field-label']
+  ):where(:not([data-error='true'], [data-invalid='true'])) {
+  color: var(--cxc-ink);
+  font-weight: 550;
+  line-height: 1.5;
+  font-size: var(--cx-ui-size);
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='form-description'],
+    [data-slot='field-description'],
+    [data-slot='form-message'],
+    [data-slot='field-error']
+  ) {
+  font-size: var(--cx-caption-size);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+html[data-cxy-console]
+  :is([data-slot='form-description'], [data-slot='field-description']) {
+  color: var(--cxc-muted);
+}
+
+/* FormControl supplies its own slot. Give the border to the outer field only. */
+html[data-cxy-console]
+  [data-cxy-field]:not(
+    :where([data-cxy-field='group'] *, [data-slot='combobox-content'] *)
+  ) {
+  min-width: 0;
+  min-height: var(--cxc-control-height);
+  border: 1px solid var(--cxc-control-line);
+  border-radius: var(--cx-radius-control);
+  background-color: var(--cxc-paper);
+  color: var(--cxc-ink);
+  font-size: var(--cx-ui-size);
+  line-height: 1.5;
+  box-shadow: none;
+  transition:
+    border-color 140ms,
+    background-color 140ms,
+    box-shadow 140ms;
+}
+html[data-cxy-console]
+  [data-cxy-field='textarea']:not(:where([data-cxy-field='group'] *)) {
+  min-height: 88px;
+  padding-block: 9px;
+  line-height: 1.65;
+}
+html[data-cxy-console] [data-cxy-field='group'] :where(input, textarea) {
+  color: inherit;
+  font-size: inherit;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+html[data-cxy-console] [data-cxy-field='select'][data-size='sm'] {
+  min-height: 32px;
+  padding-block: 4px;
+  font-size: var(--cx-caption-size);
+}
+html[data-cxy-console] [data-cxy-field][data-placeholder],
+html[data-cxy-console] [data-cxy-field]::placeholder {
+  color: color-mix(in srgb, var(--cxc-muted) 88%, transparent);
+}
+html[data-cxy-console]
+  [data-cxy-field]:where(
+    :not([data-cxy-field='group'] *, [data-slot='combobox-content'] *)
+  ):hover {
+  border-color: var(--cxc-control-hover);
+}
+html[data-cxy-console]
+  [data-cxy-field]:where(
+    :not([data-cxy-field='group'] *, [data-slot='combobox-content'] *)
+  ):is(:focus-within, [aria-expanded='true']) {
+  border-color: var(--cxc-blue);
+  box-shadow: var(--cxc-focus);
+  outline: none;
+}
+html[data-cxy-console]
+  [data-cxy-field]:is(
+    :disabled,
+    [data-disabled],
+    :has(> :disabled:not(button))
+  ) {
+  background-color: var(--cxc-raised);
+  border-color: var(--cxc-line);
+  color: var(--cxc-muted);
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+html[data-cxy-console]
+  [data-cxy-field]:where(:not([data-cxy-field='group'] *)):is(
+    [aria-invalid='true'],
+    :has(> [aria-invalid='true'])
+  ) {
+  border-color: var(--destructive);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 12%, transparent);
+}
+
+html[data-cxy-console]
+  :where([role='checkbox'], [role='radio'], [role='switch']):not(
+    [role^='menuitem']
+  ) {
+  cursor: pointer;
+}
+html[data-cxy-console]
+  :is([role='checkbox'], [role='radio']):where([aria-checked='false']) {
+  border-color: color-mix(in srgb, var(--cxc-muted) 36%, var(--cxc-line));
+  background-color: var(--cxc-paper);
+}
+html[data-cxy-console] [role='switch'][aria-checked='false'] {
+  background-color: color-mix(in srgb, var(--cxc-muted) 35%, var(--cxc-line));
+}
+html[data-cxy-console]
+  :is([role='switch'], [role='checkbox']):is(
+    [aria-checked='true'],
+    [aria-checked='mixed']
+  ) {
+  background-color: var(--cx-control-brand);
+  color: var(--primary-foreground);
+}
+html[data-cxy-console]
+  :is([role='checkbox'], [role='radio'], [role='switch']):focus-visible {
+  box-shadow: var(--cxc-focus);
+  outline: 2px solid var(--cxc-blue);
+  outline-offset: 2px;
+}
+
+html[data-cxy-console] [role='checkbox'] {
+  border-radius: 4px;
+}
+html[data-cxy-console]
+  :is([role='checkbox'], [role='radio'], [role='switch']):where(
+    [data-disabled]
+  ) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+html[data-cxy-console] [data-slot='form-item'] > [data-cxy-field='select'] {
+  width: 100%;
+}
+html[data-cxy-console] [data-slot='sheet-content'] form section > h3 {
+  color: var(--cxc-ink);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 620;
+}
+html[data-cxy-console] [data-slot='status-badge'][data-presentation='badge'] {
+  font-size: var(--cx-caption-size);
+  font-weight: 550;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+  line-height: 1.45;
+  padding-inline: 7px;
+  min-height: 23px;
+}
+html[data-cxy-console]
+  :where(.cxc-heading-actions, .cxc-keys-tools)
+  :is(button, a)[data-size='icon'][data-variant='outline'] {
+  height: var(--cxc-control-height);
+  width: var(--cxc-control-height);
+}
+html[data-cxy-console]
+  :where(
+    .cxc-heading-actions,
+    [data-slot='sheet-footer'],
+    [data-slot='dialog-footer']
+  )
+  [data-slot='button-group']
+  button[data-size='default'] {
+  min-height: var(--cxc-control-height);
+}
+html[data-cxy-console]
+  .cxc-heading-actions
+  [data-slot='button-group']
+  > [data-cxy-field='select']:not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+/* Keep compact table actions, icon buttons and branded header tools independent. */
+html[data-cxy-console]
+  :where(
+    .cxc-inset,
+    [role='dialog'],
+    [role='alertdialog'],
+    [data-slot='popover-content']
+  )
+  :where(button, a)[data-variant]:where([data-size]):where(
+    :not(.rounded-full, [data-slot='button-group'] *)
+  ) {
+  border-radius: var(--cx-radius-control);
+  transition:
+    color 140ms,
+    border-color 140ms,
+    background-color 140ms,
+    box-shadow 140ms;
+}
+html[data-cxy-console]
+  :where(.cxc-inset, [role='dialog'], [role='alertdialog'])
+  :where(button, a)[data-variant]:where([data-size='default']):where(
+    :not(
+      [data-variant='link'],
+      [data-variant='ghost'],
+      td *,
+      th *,
+      [data-slot='input-group'] *,
+      [data-slot='button-group'] *
+    )
+  ) {
+  min-height: var(--cxc-control-height);
+  padding-inline: 15px;
+  font-size: var(--cx-ui-size);
+  gap: 7px;
+}
+html[data-cxy-console]
+  :where(
+    .cxc-heading-actions,
+    [data-slot$='dialog-footer'],
+    [data-slot='sheet-footer']
+  )
+  :where(button, a)[data-variant]:where([data-size='sm']) {
+  min-height: var(--cxc-control-height);
+  padding-inline: 14px;
+  font-size: var(--cx-ui-size);
+}
+html[data-cxy-console]
+  :where(button, a)[data-variant='default']:where([data-size]):where(
+    :not([aria-invalid='true'])
+  ):hover {
+  background-color: var(--cx-button-hover);
+  color: var(--primary-foreground);
+}
+html[data-cxy-console]
+  :where(.cxc-inset, [role='dialog'], [role='alertdialog'])
+  :where(button, a)[data-variant='outline']:where([data-size]) {
+  background-color: var(--cxc-paper);
+  border-color: var(--cxc-control-line);
+  color: var(--cxc-sub);
+}
+html[data-cxy-console]
+  :where(.cxc-inset, [role='dialog'], [role='alertdialog'])
+  :where(button, a)[data-variant='outline']:where([data-size]):is(
+    :hover,
+    [aria-expanded='true']
+  ) {
+  color: var(--cxc-blue);
+  border-color: var(--cxc-control-hover);
+  background-color: var(--cx-hover);
+}
+html[data-cxy-console]
+  :where(button, a)[data-variant='secondary']:where([data-size]):hover {
+  background-color: var(--cxc-faint);
+  color: var(--cxc-blue);
+}
+html[data-cxy-console]
+  :where(button, a)[data-variant]:where([data-size]):focus-visible {
+  outline: 2px solid var(--cxc-blue);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+html[data-cxy-console] [data-slot='card'] {
+  min-width: 0;
+  background-color: var(--cxc-paper);
+  border: 1px solid var(--cxc-line);
+  border-radius: var(--cxc-radius);
+  box-shadow: var(--cxc-shadow);
+}
+html[data-cxy-console] [data-slot='card-title'] {
+  font-size: var(--cx-title-card);
+  font-weight: 600;
+  line-height: var(--cx-title-height);
+  color: var(--cxc-ink);
+  letter-spacing: 0;
+}
+html[data-cxy-console]
+  [data-slot='card'][data-size='sm']
+  [data-slot='card-title'] {
+  font-size: var(--cx-ui-size);
+}
+html[data-cxy-console] [data-slot='card-description'] {
+  color: var(--cxc-muted);
+  font-size: var(--cx-caption-size);
+  line-height: 1.65;
+}
+html[data-cxy-console] [data-slot='tabs-list'] {
+  min-height: var(--cxc-control-height);
+  max-width: 100%;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--cxc-line);
+  background-color: var(--cxc-paper);
+  border-radius: calc(var(--cx-radius-control) + 2px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  justify-content: flex-start;
+}
+html[data-cxy-console] [data-slot='tabs-trigger'] {
+  flex-shrink: 0;
+  padding-inline: 14px;
+  color: var(--cxc-sub);
+  box-shadow: none;
+  border: 0;
+  border-radius: calc(var(--cx-radius-control) - 2px);
+  font-size: var(--cx-caption-size);
+  font-weight: 500;
+  min-height: 30px;
+}
+html[data-cxy-console] [data-slot='tabs-trigger']::after {
+  display: none;
+}
+html[data-cxy-console] [data-slot='tabs-trigger']:hover {
+  color: var(--cxc-blue);
+  background: var(--cx-hover);
+}
+html[data-cxy-console]
+  [data-slot='tabs-trigger']:is([aria-selected='true'], [data-active]) {
+  background: var(--cxc-faint);
+  color: var(--cxc-blue);
+  font-weight: 600;
+}
+html[data-cxy-console] [data-slot='tabs-trigger']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Keep scrolling and dimensions owned by the dialog or sheet component. */
+html[data-cxy-console]
+  :is(
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-content'],
+    [data-slot='sheet-content']
+  ) {
+  color: var(--cxc-ink);
+  background: var(--cxc-paper);
+  box-shadow:
+    0 0 0 1px var(--cxc-line),
+    var(--cx-shadow);
+  scrollbar-width: thin;
+  scrollbar-color: var(--cxc-control-line) transparent;
+}
+html[data-cxy-console]
+  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']):not(
+    .cxc-key-editor
+  ) {
+  border-radius: var(--cx-radius-panel);
+}
+html[data-cxy-console]
+  :is([data-slot='dialog-header'], [data-slot='sheet-header']) {
+  gap: 6px;
+  padding-inline-end: 32px;
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='dialog-title'],
+    [data-slot='alert-dialog-title'],
+    [data-slot='sheet-title']
+  ) {
+  font-size: var(--cx-title-card);
+  color: var(--cxc-ink);
+  font-weight: var(--cx-title-weight);
+  line-height: var(--cx-title-height);
+  letter-spacing: 0;
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='dialog-description'],
+    [data-slot='sheet-description'],
+    [data-slot='alert-dialog-description']
+  ) {
+  font-size: var(--cx-caption-size);
+  color: var(--cxc-muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+html[data-cxy-console]
+  :is([data-slot='dialog-close'], [data-slot='sheet-close']).absolute {
+  color: var(--cxc-muted);
+  border-radius: var(--cx-radius-control);
+  width: 32px;
+  height: 32px;
+  top: 12px;
+  right: 12px;
+}
+html[data-cxy-console]
+  :is([data-slot='dialog-close'], [data-slot='sheet-close']).absolute:hover {
+  background: var(--cxc-raised);
+  color: var(--cxc-ink);
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='dialog-footer'],
+    [data-slot='sheet-footer'],
+    [data-slot='alert-dialog-footer']
+  ) {
+  gap: 10px;
+  padding-block: var(--cx-s4);
+  border-top: 1px solid var(--cxc-line);
+  background-color: var(--cxc-paper);
+}
+html[data-cxy-console] [data-slot='sheet-header']:not(.sr-only) {
+  border-bottom: 1px solid var(--cxc-line);
+  padding-block: var(--cx-s4);
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='select-content'],
+    [data-slot='combobox-content'],
+    [data-slot='popover-content']
+  ) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cxc-control-line) transparent;
+}
+html[data-cxy-console]
+  :is(
+    [data-slot='select-item'],
+    [data-slot='combobox-item'],
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item']
+  ) {
+  font-size: var(--cx-ui-size);
+  min-height: var(--cxc-control-height);
+}
+@media (max-width: 640px) {
+  html[data-cxy-console] [data-slot='tabs-trigger'] {
+    padding-inline: 10px;
+  }
+  html[data-cxy-console]
+    :is(
+      [data-slot='dialog-footer'],
+      [data-slot='sheet-footer'],
+      [data-slot='alert-dialog-footer']
+    ) {
+    gap: var(--cx-s2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-cxy-console]
+    :is(
+      [data-cxy-field],
+      :where(button, a)[data-variant]:where([data-size]),
+      [data-slot='tabs-trigger']
+    ) {
+    transition: none;
+  }
+}

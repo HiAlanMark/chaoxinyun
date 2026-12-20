@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { SettingsPageProvider } from '../../components/settings-page-context'
 import { ChannelHealthSection } from '../channel-health-section'
 import { defaultRequestPolicySettings } from '../defaults'
 
@@ -49,6 +50,27 @@ function formItemOf(control: HTMLElement) {
 }
 
 describe('channel health layout', () => {
+  it('keeps the settings panel named and its actions in the toolbar when the page owns the heading', () => {
+    const toolbar = document.createElement('div')
+    render(
+      <QueryClientProvider client={client}>
+        <SettingsPageProvider actionsContainer={toolbar}>
+          <ChannelHealthSection defaultValues={defaultRequestPolicySettings} />
+        </SettingsPageProvider>
+      </QueryClientProvider>
+    )
+    const panel = screen.getByRole('region', { name: 'Channel health' })
+    expect(
+      within(panel).queryByRole('heading', { name: 'Channel health' })
+    ).toBeNull()
+    expect(
+      within(panel).getByRole('switch', { name: 'Scheduled channel tests' })
+    ).toBeVisible()
+    expect(
+      within(toolbar).getByRole('button', { name: 'Save Changes' })
+    ).toBeEnabled()
+  })
+
   it('nests only the test mode and interval under the scheduled channel tests switch', () => {
     show()
     const options = screen.getByRole('group', {

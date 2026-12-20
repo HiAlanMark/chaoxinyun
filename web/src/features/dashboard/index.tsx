@@ -352,7 +352,7 @@ export function Dashboard() {
   }
 
   return (
-    <SectionPageLayout>
+    <SectionPageLayout stackActionsOnMobile>
       <SectionPageLayout.Title>
         {activeSection === 'models' ? t('Token usage') : t(meta.titleKey)}
       </SectionPageLayout.Title>
@@ -370,9 +370,7 @@ export function Dashboard() {
                   ))}
                 </TabsList>
               </Tabs>
-            ) : (
-              <div />
-            )}
+            ) : null}
             {activeSection !== 'users' && (
               <span className='cxc-analytics-period'>
                 <CalendarRange size={15} />

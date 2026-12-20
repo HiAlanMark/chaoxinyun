@@ -1,0 +1,279 @@
+/* Operations on the right of an admin heading can wrap independently of the title. */
+html[data-cxy-console] .cxc-admin-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--cx-s2);
+}
+html[data-cxy-console] .cxc-admin-actions:empty {
+  display: none;
+}
+html[data-cxy-console]
+  .cxc-admin-actions
+  [data-slot='button'][data-size='icon'] {
+  width: var(--cx-field-height);
+  height: var(--cx-field-height);
+}
+html[data-cxy-console]
+  .cxc-system-panel
+  .cxc-admin-actions
+  [data-slot='button'] {
+  min-height: var(--cx-field-height);
+  font-size: var(--cx-ui-size);
+}
+html[data-cxy-console] .cxc-admin-switches {
+  min-height: var(--cx-field-height);
+  padding-inline: var(--cx-s3);
+  gap: var(--cx-s3);
+  border: 1px solid var(--cxc-line);
+  border-radius: var(--cx-radius-control);
+  background: var(--cxc-paper);
+}
+html[data-cxy-console] .cxc-admin-switches [data-slot='label'] {
+  color: var(--cxc-sub);
+  font-size: var(--cx-caption-size);
+  font-weight: 500;
+}
+html[data-cxy-console] .cxc-admin-switches [data-slot='separator'] {
+  height: 16px;
+  margin: 0;
+}
+html[data-cxy-console] .cxc-admin-tabs > [data-slot='tabs-list'] {
+  width: fit-content;
+  height: auto;
+  flex: none;
+}
+html[data-cxy-console]
+  .cxc-admin-tabs
+  > [data-slot='tabs-list']
+  [data-slot='tabs-trigger'] {
+  flex: none;
+}
+html[data-cxy-console] .cxc-admin-hint {
+  background: var(--cxc-faint);
+  color: var(--cxc-blue);
+  border: 1px solid color-mix(in srgb, var(--cxc-blue) 20%, transparent);
+  border-radius: var(--cx-radius-control);
+}
+html[data-cxy-console] .cxc-admin-hint [data-slot='alert-description'] {
+  color: var(--cxc-sub);
+  font-size: var(--cx-caption-size);
+}
+html[data-cxy-console] .cxc-admin-hint code {
+  padding: 2px var(--cx-s1);
+  border-radius: var(--cx-s1);
+  background-color: var(--cxc-paper);
+  color: var(--cxc-ink);
+  font-size: inherit;
+  white-space: normal;
+}
+
+/* Keep one scroll area for the editor and separate form sections from fixed actions. */
+html[data-cxy-console] .cxc-admin-form {
+  padding: var(--cx-panel-pad);
+  gap: var(--cx-content-gap);
+  scrollbar-width: thin;
+  scrollbar-color: var(--cxc-line) transparent;
+}
+html[data-cxy-console] .cxc-admin-form :is(section, fieldset) {
+  min-width: 0;
+}
+html[data-cxy-console] .cxc-admin-form > section:not(:last-child) {
+  padding-bottom: var(--cx-content-gap);
+  border-bottom-color: var(--cxc-line);
+}
+html[data-cxy-console] .cxc-admin-form h3 {
+  color: var(--cxc-ink);
+  font-size: 16px;
+  line-height: var(--cx-title-height);
+  font-weight: 600;
+}
+html[data-cxy-console] .cxc-admin-form h3 > svg {
+  color: var(--cxc-blue);
+}
+html[data-cxy-console] .cxc-admin-editor-tabs {
+  padding: var(--cx-s4) var(--cx-panel-pad) 0;
+}
+html[data-cxy-console] .cxc-channel-block {
+  min-width: 0;
+  padding: var(--cx-panel-pad);
+  border-radius: var(--cx-radius-tile);
+  background-color: var(--cxc-paper);
+}
+
+/* Measure available space after the sidebar, panel and nested group padding. */
+html[data-cxy-console]
+  .cxc-content
+  :is(.cxc-settings-page, .cxc-settings-section, .cxc-settings-group) {
+  container: cxc-settings / inline-size;
+}
+@container cxc-settings (min-width: 46rem) {
+  html[data-cxy-console] .cxc-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container cxc-settings (min-width: 68rem) {
+  html[data-cxy-console] .cxc-settings-grid.cxc-settings-wide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+html[data-cxy-console]
+  .cxc-content
+  :is(.cxc-settings-section, .cxc-settings-pending, .cxc-system-panel) {
+  min-width: 0;
+  border: 1px solid var(--cxc-line);
+  border-radius: var(--cx-radius-tile);
+  background: var(--cxc-paper);
+  font-size: var(--cx-ui-size);
+  box-shadow: none;
+}
+html[data-cxy-console] .cxc-content .cxc-settings-section {
+  padding: var(--cx-panel-pad);
+  overflow-wrap: anywhere;
+}
+html[data-cxy-console]
+  .cxc-content
+  .cxc-settings-section:has(> .cxc-datagrid:only-child) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-cxy-console] .cxc-settings-section :is(h3, h4) {
+  color: var(--cxc-ink);
+  font-weight: 600;
+  line-height: var(--cx-title-height);
+}
+html[data-cxy-console]
+  .cxc-settings-section
+  > .text-muted-foreground:first-child {
+  font-size: var(--cx-caption-size);
+  line-height: var(--cx-copy-height);
+  color: var(--cxc-sub);
+  padding-bottom: var(--cx-s4);
+  border-bottom: 1px solid var(--cxc-line);
+}
+html[data-cxy-console] .cxc-settings-group {
+  border-radius: var(--cx-radius-control);
+  border: 1px solid var(--cxc-line);
+  padding: var(--cx-s4);
+  background: var(--cxc-raised);
+}
+html[data-cxy-console] .cxc-settings-children:not(:empty) {
+  min-width: 0;
+  padding-top: var(--cx-s4);
+  border-top: 1px solid var(--cxc-line);
+}
+html[data-cxy-console] .cxc-settings-switch {
+  align-items: center;
+  min-height: var(--cx-field-height);
+  padding-block: 0;
+}
+html[data-cxy-console] .cxc-settings-switch > [data-slot='switch'] {
+  flex: none;
+}
+html[data-cxy-console] .cxc-settings-switch + .cxc-settings-switch {
+  padding-top: var(--cx-s4);
+  border-top: 1px solid var(--cxc-line);
+}
+html[data-cxy-console] .cxc-settings-switch p {
+  margin: 0;
+  color: var(--cxc-muted);
+  font-size: var(--cx-caption-size);
+  line-height: 1.6;
+}
+html[data-cxy-console] .cxc-settings-accordion [data-slot='accordion-trigger'] {
+  min-height: 52px;
+  align-items: center;
+  font-size: var(--cx-ui-size);
+  color: var(--cxc-ink);
+  font-weight: 600;
+}
+html[data-cxy-console]
+  .cxc-settings-accordion
+  [data-slot='accordion-trigger']:is(:hover, [aria-expanded='true']) {
+  color: var(--cxc-blue);
+}
+
+/* Keep status, refresh and maintenance actions with the related system data. */
+html[data-cxy-console] .cxc-content .cxc-system-panel {
+  container: cxc-system / inline-size;
+  padding: var(--cx-panel-pad);
+  gap: var(--cx-s5);
+}
+html[data-cxy-console] .cxc-system-panel > [data-slot='card-header'] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  padding: 0;
+  align-items: center;
+  gap: var(--cx-s1) var(--cx-s3);
+}
+html[data-cxy-console] .cxc-system-icon {
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  width: var(--cx-field-height);
+  height: var(--cx-field-height);
+  border-radius: var(--cx-radius-control);
+  color: var(--cxc-blue);
+  background: var(--cxc-faint);
+}
+html[data-cxy-console] .cxc-system-icon svg {
+  width: 20px;
+  height: 20px;
+}
+html[data-cxy-console] .cxc-system-panel [data-slot='card-action'] {
+  grid-column: 3;
+  grid-row: 1/span 2;
+  align-self: center;
+}
+html[data-cxy-console] .cxc-system-panel > [data-slot='card-content'] {
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cx-s6);
+}
+@container cxc-system (max-width:54rem) {
+  html[data-cxy-console] .cxc-system-panel > [data-slot='card-header'] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  html[data-cxy-console] .cxc-system-panel [data-slot='card-action'] {
+    margin-top: var(--cx-s3);
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-self: stretch;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 720px) {
+  html[data-cxy-console] .cxc-admin-actions {
+    justify-content: flex-start;
+  }
+  html[data-cxy-console] .cxc-settings-group {
+    padding: var(--cx-s3);
+  }
+}
+
+/* Size the filter row by the working area left after opening the sidebar. */
+@container content (min-width: 900px) and (max-width: 1140px) {
+  html[data-cxy-console] .cxc-channels > .cxc-datagrid-toolbar {
+    gap: var(--cx-s2);
+    padding-inline: var(--cx-s4);
+  }
+  html[data-cxy-console]
+    .cxc-channels
+    .cxc-datagrid-toolbar
+    > [data-slot='input'] {
+    flex: 1 1 144px;
+    max-width: 260px;
+  }
+  html[data-cxy-console]
+    .cxc-channels
+    .cxc-datagrid-toolbar
+    :is(.cxc-facet, .cxc-column-view) {
+    padding-inline: var(--cx-s3);
+  }
+}

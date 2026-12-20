@@ -69,14 +69,16 @@ export function ApiKeysPrimaryButtons() {
   return (
     <div className='flex flex-wrap gap-2'>
       <Popover>
-        <PopoverTrigger render={<Button variant='outline' size='sm' />}>
+        <PopoverTrigger
+          render={<Button variant='outline' className='cxc-key-address' />}
+        >
           <Globe aria-hidden='true' />
           {t('API Addresses')}
           <ChevronDown aria-hidden='true' />
         </PopoverTrigger>
         <PopoverContent
           align='end'
-          className='max-h-[min(28rem,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto'
+          className='cxc-key-addresses max-h-[min(28rem,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto'
         >
           <PopoverTitle>{t('API Addresses')}</PopoverTitle>
           {!loading && !addresses.length && (

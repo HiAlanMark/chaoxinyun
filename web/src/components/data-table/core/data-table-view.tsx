@@ -49,10 +49,8 @@ export { DataTableRowActionMenu } from './row-action-menu'
 
 export function DataTableView<TData>(props: DataTableViewProps<TData>) {
   const rows = props.rows ?? props.table.getRowModel().rows
-  const colSpan = React.useMemo(
-    () => props.table.getVisibleLeafColumns().length,
-    [props.table]
-  )
+  // The table instance is stable when the user toggles column visibility.
+  const colSpan = Math.max(1, props.table.getVisibleLeafColumns().length)
   const columnClassName = useResolvedColumnClassName(
     props.table,
     props.getColumnClassName,
@@ -61,6 +59,8 @@ export function DataTableView<TData>(props: DataTableViewProps<TData>) {
 
   return (
     <div
+      data-slot='data-table'
+      data-empty={!props.isLoading && !rows.length ? '' : undefined}
       className={cn(
         'overflow-hidden rounded-lg border',
         props.containerClassName
@@ -101,7 +101,11 @@ function UnifiedTableView<TData>({
 
   return (
     <div className={props.tableContainerClassName}>
-      <Table className={props.tableClassName} style={tableSizing.style}>
+      <Table
+        aria-busy={props.isLoading || undefined}
+        className={props.tableClassName}
+        style={tableSizing.style}
+      >
         {tableSizing.colgroup}
         <DataTableHeader
           table={props.table}
@@ -137,6 +141,8 @@ function SplitHeaderTableView<TData>({
       )}
     >
       <div
+        data-slot='data-table-scroll'
+        tabIndex={0}
         className={cn(
           'min-h-0 flex-1 overflow-auto',
           '**:data-[slot=table-header]:[--table-header-bg:var(--table-header)]',
@@ -147,6 +153,7 @@ function SplitHeaderTableView<TData>({
       >
         <Table
           withContainer={false}
+          aria-busy={props.isLoading || undefined}
           className={props.tableClassName}
           style={tableSizing.style}
         >
@@ -170,10 +177,11 @@ function useResolvedColumnClassName<TData>(
   getColumnClassName?: DataTableColumnClassName,
   pinnedColumns?: DataTablePinnedColumn[]
 ) {
+  const columns = table.getAllColumns()
   const allPinnedColumns = React.useMemo(() => {
-    const metaPinnedColumns = getMetaPinnedColumns(table)
+    const metaPinnedColumns = getMetaPinnedColumns(columns)
     return mergePinnedColumns(pinnedColumns, metaPinnedColumns)
-  }, [table, pinnedColumns])
+  }, [columns, pinnedColumns])
 
   const pinnedColumnById = React.useMemo(
     () => getPinnedColumnMap(allPinnedColumns),
@@ -188,9 +196,9 @@ function useResolvedColumnClassName<TData>(
 }
 
 function getMetaPinnedColumns<TData>(
-  table: TanstackTable<TData>
+  columns: ReturnType<TanstackTable<TData>['getAllColumns']>
 ): DataTablePinnedColumn[] {
-  return table.getAllColumns().flatMap((column) => {
+  return columns.flatMap((column) => {
     const side = column.columnDef.meta?.pinned
     if (!side) {
       return []
@@ -289,6 +297,16 @@ function renderEmptyState<TData>(
   props: DataTableViewProps<TData>,
   colSpan: number
 ) {
+  if (typeof props.emptyContent === 'string') {
+    return (
+      <TableEmpty
+        compact
+        colSpan={colSpan}
+        title={props.emptyContent}
+        cellClassName={props.emptyCellClassName}
+      />
+    )
+  }
   if (props.emptyContent) {
     return (
       <TableRow>

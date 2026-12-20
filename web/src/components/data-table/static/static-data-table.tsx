@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
+import { TableEmpty } from '../core/table-empty'
 import { TruncatedCell } from '../core/truncated-cell'
 import { staticDataTableClassNames } from './static-data-table-classnames'
 
@@ -78,6 +79,12 @@ export function StaticDataTable<TData = unknown>(
 
   return (
     <div
+      data-slot='static-data-table'
+      data-empty={
+        props.columns && (props.empty ?? props.data.length === 0)
+          ? ''
+          : undefined
+      }
       className={cn(staticDataTableClassNames.container, className)}
       {...containerProps}
     >
@@ -120,7 +127,11 @@ function StaticDataTableWithColumns<TData>({
       <TableHeader>
         <TableRow className={headerRowClassName}>
           {columns.map((column) => (
-            <TableHead key={column.id} className={column.className}>
+            <TableHead
+              key={column.id}
+              data-column-id={column.id}
+              className={column.className}
+            >
               {column.header}
             </TableHead>
           ))}
@@ -166,6 +177,7 @@ function StaticDataTableRow<TData>({
       {columns.map((column) => (
         <TableCell
           key={column.id}
+          data-column-id={column.id}
           className={cn(
             'max-w-full min-w-0 overflow-hidden',
             getStaticCellClassName(column, row, index)
@@ -228,6 +240,16 @@ function StaticDataTableEmptyRow({
   children,
   className,
 }: StaticDataTableEmptyRowProps) {
+  if (children == null || typeof children === 'string') {
+    return (
+      <TableEmpty
+        compact
+        colSpan={colSpan}
+        title={children ?? undefined}
+        cellClassName={className}
+      />
+    )
+  }
   return (
     <TableRow>
       <TableCell

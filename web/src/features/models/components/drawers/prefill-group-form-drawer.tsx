@@ -205,7 +205,7 @@ export function PrefillGroupFormDrawer({
           <form
             id='prefill-group-form'
             onSubmit={form.handleSubmit(handleSubmit)}
-            className={sideDrawerFormClassName()}
+            className={sideDrawerFormClassName('cxc-admin-form')}
           >
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>

@@ -56,6 +56,8 @@ export function DataTableHeader<TData>({
             <TableHead
               key={header.id}
               colSpan={header.colSpan}
+              scope={header.colSpan > 1 ? 'colgroup' : 'col'}
+              aria-sort={sortDirection(header.column.getIsSorted())}
               data-column-id={header.column.id}
               className={cn(
                 'relative',
@@ -92,6 +94,12 @@ export function DataTableHeader<TData>({
       ))}
     </TableHeader>
   )
+}
+
+function sortDirection(sort: 'asc' | 'desc' | false) {
+  if (sort === 'asc') return 'ascending'
+  if (sort === 'desc') return 'descending'
+  return undefined
 }
 
 function handleColumnResizeKeyDown<TData>(

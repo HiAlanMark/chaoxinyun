@@ -20,6 +20,14 @@ import { CloudSelect } from '@/components/cloud-select'
 import { SectionPageLayout } from '@/components/layout/components/section-page-layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { toIntlLocale } from '@/i18n/languages'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
@@ -239,85 +247,134 @@ export function TeamPage() {
               />
             </label>
           </div>
-          <ul className='cxc-member-list'>
-            {members?.map((m) => (
-              <li key={m.id}>
-                <strong>
-                  <UserRound size={17} />
-                  {m.alias}
-                  {m.self && <small>{t('You')}</small>}
-                </strong>
-                <span>{memberRole(m)}</span>
-                <time dateTime={new Date(m.created_at * 1000).toISOString()}>
-                  {t('Joined {{date}}', {
-                    date: dateFmt.format(m.created_at * 1000),
-                  })}
-                </time>
-                <div className='cxc-team-inline'>
-                  {me?.owner && !m.owner && (
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      onClick={() =>
-                        setDialog({
-                          action: m.manager ? 'demote' : 'promote',
-                          member: m,
-                        })
-                      }
-                    >
-                      {m.manager
-                        ? t('Remove team administrator rights')
-                        : t('Make team administrator')}
-                    </Button>
+          <div className='cxc-record-table cxc-member-list'>
+            <Table aria-label={t('Team members')}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope='col'>{t('Team nickname')}</TableHead>
+                  <TableHead scope='col'>{t('Role')}</TableHead>
+                  <TableHead scope='col'>{t('Time')}</TableHead>
+                  {manager && (
+                    <TableHead scope='col' className='cxc-record-action'>
+                      {t('Actions')}
+                    </TableHead>
                   )}
-                  {manager &&
-                    !m.owner &&
-                    !m.self &&
-                    (me?.owner || !m.manager) && (
-                      <Button
-                        size='sm'
-                        variant='ghost'
-                        className='text-destructive'
-                        onClick={() =>
-                          setDialog({ action: 'remove', member: m })
-                        }
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members?.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <strong>
+                        <UserRound size={17} />
+                        {m.alias}
+                        {m.self && <small>{t('You')}</small>}
+                      </strong>
+                    </TableCell>
+                    <TableCell data-name={t('Role')}>
+                      <span className='cxc-team-role'>{memberRole(m)}</span>
+                    </TableCell>
+                    <TableCell data-name={t('Time')}>
+                      <time
+                        dateTime={new Date(m.created_at * 1000).toISOString()}
                       >
-                        {t('Remove member')}
-                      </Button>
+                        {t('Joined {{date}}', {
+                          date: dateFmt.format(m.created_at * 1000),
+                        })}
+                      </time>
+                    </TableCell>
+                    {manager && (
+                      <TableCell className='cxc-record-action'>
+                        <div className='cxc-team-inline'>
+                          {me?.owner && !m.owner && (
+                            <Button
+                              variant='ghost'
+                              size='sm'
+                              onClick={() =>
+                                setDialog({
+                                  action: m.manager ? 'demote' : 'promote',
+                                  member: m,
+                                })
+                              }
+                            >
+                              {m.manager
+                                ? t('Remove team administrator rights')
+                                : t('Make team administrator')}
+                            </Button>
+                          )}
+                          {manager &&
+                            !m.owner &&
+                            !m.self &&
+                            (me?.owner || !m.manager) && (
+                              <Button
+                                size='sm'
+                                variant='ghost'
+                                className='text-destructive'
+                                onClick={() =>
+                                  setDialog({ action: 'remove', member: m })
+                                }
+                              >
+                                {t('Remove member')}
+                              </Button>
+                            )}
+                        </div>
+                      </TableCell>
                     )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {!members?.length && (
-            <p role='status'>{t('No matching team members.')}</p>
-          )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {!members?.length && (
+              <p role='status'>{t('No matching team members.')}</p>
+            )}
+          </div>
         </section>
         {manager && (
           <section className='cxc-panel'>
             <h3>{t('Pending invitations')}</h3>
             {data.invitations.length ? (
-              <ul className='cxc-invite-list'>
-                {data.invitations.map((invite) => (
-                  <li key={invite.id}>
-                    <span>
-                      {t('Invitation')} #{invite.id}
-                    </span>
-                    <span>
-                      {t('Expires {{date}}', {
-                        date: dateFmt.format(invite.expires_at * 1000),
-                      })}
-                    </span>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      onClick={() => setDialog({ action: 'revoke', invite })}
-                    >
-                      {t('Revoke invitation')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              <div className='cxc-record-table'>
+                <Table aria-label={t('Pending invitations')}>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope='col'>{t('Invitation')}</TableHead>
+                      <TableHead scope='col'>{t('Expires at')}</TableHead>
+                      <TableHead scope='col' className='cxc-record-action'>
+                        {t('Actions')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.invitations.map((invite) => (
+                      <TableRow key={invite.id}>
+                        <TableCell>
+                          {t('Invitation')} #{invite.id}
+                        </TableCell>
+                        <TableCell data-name={t('Expires at')}>
+                          <time
+                            dateTime={new Date(
+                              invite.expires_at * 1000
+                            ).toISOString()}
+                          >
+                            {dateFmt.format(invite.expires_at * 1000)}
+                          </time>
+                        </TableCell>
+                        <TableCell className='cxc-record-action'>
+                          <Button
+                            size='sm'
+                            variant='outline'
+                            onClick={() =>
+                              setDialog({ action: 'revoke', invite })
+                            }
+                          >
+                            {t('Revoke invitation')}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             ) : (
               <p>
                 {t(
@@ -353,7 +410,7 @@ export function TeamPage() {
   }
 
   return (
-    <SectionPageLayout>
+    <SectionPageLayout stackActionsOnMobile>
       <SectionPageLayout.Title>{t('Team management')}</SectionPageLayout.Title>
       <SectionPageLayout.Actions>
         {active && !teams.isError && buttons}

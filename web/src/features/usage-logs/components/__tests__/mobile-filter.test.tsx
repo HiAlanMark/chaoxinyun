@@ -246,6 +246,7 @@ it('places the end action between Search and View on desktop', () => {
     )
   }
   render(<DesktopFixture />)
+  expect(screen.getByRole('search', { name: 'Filter' })).toBeVisible()
   const names = screen
     .getAllByRole('button')
     .map((button) => button.textContent)

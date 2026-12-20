@@ -1,10 +1,9 @@
+@import './record-table.css';
 /* Team workspaces use the same console surfaces as keys and billing. */
 .cxc-teams {
   display: grid;
   gap: var(--cx-block-gap);
   grid-template-columns: minmax(0, 1fr);
-  max-width: 1440px;
-  margin-inline: auto;
 }
 .cxc-teams h3 {
   font-size: var(--cx-title-card);
@@ -15,7 +14,7 @@
 .cxc-teams p {
   font-size: var(--cx-ui-size);
   color: var(--cx-sub);
-  margin-top: 9px;
+  margin-top: var(--cx-s2);
   line-height: var(--cx-copy-height);
 }
 .cxc-teams .cxc-panel {
@@ -31,7 +30,6 @@
 .cxc-team-bottom,
 .cxc-team-bottom p,
 .cxc-member-list strong,
-.cxc-invite-list li,
 .cxc-team-hint,
 .cxc-join-preview,
 .cxc-invite-code {
@@ -54,17 +52,17 @@
 }
 .cxc-team-welcome.cxc-panel,
 .cxc-team-meta.cxc-panel {
-  background: var(--cx-hero-bg);
+  background: var(--cx-surface);
   justify-content: space-between;
   position: relative;
   overflow: hidden;
 }
 .cxc-team-welcome.cxc-panel {
-  padding: clamp(24px, 4vw, 56px);
-  min-height: 245px;
+  min-height: 220px;
+  background: linear-gradient(100deg, var(--cx-surface) 30%, var(--cx-raised));
 }
 .cxc-team-welcome h3 {
-  font-size: var(--cx-title-section);
+  font-size: var(--cx-title-card);
 }
 .cxc-team-welcome > div:first-child {
   max-width: 500px;
@@ -86,7 +84,7 @@
   position: absolute;
   inset: 0;
   content: '';
-  border: 1px solid #4389ff61;
+  border: 1px solid color-mix(in srgb, var(--cx-action) 30%, transparent);
   border-radius: 50%;
   transform: rotate(-20deg);
 }
@@ -130,7 +128,7 @@
 .cxc-team-help {
   display: grid;
   gap: var(--cx-block-gap);
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .cxc-team-help svg,
 .cxc-team-meta-main > div:first-child,
@@ -150,8 +148,7 @@
 .cxc-team-meta,
 .cxc-team-inline,
 .cxc-team-heading,
-.cxc-team-bottom,
-.cxc-invite-list li {
+.cxc-team-bottom {
   flex-wrap: wrap;
 }
 .cxc-team-heading,
@@ -168,41 +165,43 @@
   top: 50%;
   transform: translateY(-50%);
   color: var(--cx-caption);
+  pointer-events: none;
+  z-index: 1;
 }
 .cxc-team-heading label input {
   padding-inline-start: 36px;
+  height: var(--cx-field-height);
 }
 .cxc-team-meta-main {
   min-width: 0;
   max-width: 100%;
 }
-.cxc-team-meta-main > div:last-child {
+.cxc-team-meta-main > div:last-child,
+.cxc-team-meta-main .cx-select-control {
   min-width: 0;
 }
 .cxc-team-meta-main > div:first-child {
-  background: var(--cx-surface);
+  background: var(--cx-highlight);
 }
 .cxc-team-meta-main p {
   margin-top: 3px;
 }
-.cxc-member-list li,
-.cxc-invite-list li {
-  padding-block: 14px;
-  border-top: 1px solid var(--cx-border);
+.cxc-member-list [role='status'] {
+  text-align: center;
+  color: var(--cx-caption);
+  margin: 0;
+  padding: var(--cx-panel-pad);
 }
-.cxc-member-list,
-.cxc-invite-list {
-  margin-top: 16px;
+.cxc-team-role {
+  display: inline-flex;
+  padding: var(--cx-s1) var(--cx-s2);
+  border-radius: var(--cx-radius-control);
+  background: var(--cx-raised);
+  color: var(--cx-sub);
+  font-size: var(--cx-caption-size);
 }
-.cxc-member-list li {
-  display: grid;
-  grid-template-columns: minmax(130px, 1fr) 115px 200px minmax(184px, auto);
-  gap: 8px;
-  align-items: center;
-}
-.cxc-member-list li:last-child,
-.cxc-invite-list li:last-child {
-  padding-bottom: 0;
+.cxc-team-meta .cxc-team-inline button {
+  min-height: var(--cx-field-height);
 }
 .cxc-member-list strong {
   font-weight: 560;
@@ -219,18 +218,13 @@
   color: var(--cx-action);
   flex: none;
 }
-.cxc-member-list time,
-.cxc-invite-list li span:nth-child(2),
 .cxc-team-hint {
   font-size: var(--cx-caption-size);
   color: var(--cx-caption);
 }
 .cxc-team-inline {
-  gap: 7px;
+  gap: var(--cx-s2);
   justify-content: flex-end;
-}
-.cxc-invite-list li button {
-  margin-left: auto;
 }
 .cxc-team-bottom p {
   font-size: var(--cx-caption-size);
@@ -251,12 +245,12 @@ body .cxc-team-dialog[data-slot='dialog-content'] {
   form
   > div:not([data-slot='dialog-footer'], .cxc-join-preview) {
   display: grid;
-  gap: 18px;
+  gap: var(--cx-block-gap);
 }
 .cxc-team-dialog
   form
   > div:not([data-slot='dialog-footer'], .cxc-join-preview) {
-  gap: 9px;
+  gap: var(--cx-s2);
 }
 .cxc-team-dialog [role='alert'] {
   color: var(--destructive);
@@ -278,21 +272,8 @@ body .cxc-team-dialog[data-slot='dialog-content'] {
     margin: 0;
     scale: 0.8;
   }
-  .cxc-member-list li {
-    grid-template-columns: 1fr auto;
-  }
-  .cxc-member-list .cxc-team-inline {
-    grid-column: 1/-1;
-    justify-content: flex-start;
-  }
-  .cxc-member-list time {
-    grid-column: 1/-1;
-  }
   .cxc-team-help {
     grid-template-columns: 1fr;
-  }
-  .cxc-member-list .cxc-team-inline:empty {
-    display: none;
   }
 }
 @container content (max-width:610px) {
@@ -306,6 +287,6 @@ body .cxc-team-dialog[data-slot='dialog-content'] {
     width: 100%;
   }
   .cxc-team-welcome.cxc-panel {
-    padding: var(--cx-s5);
+    min-height: 0;
   }
 }

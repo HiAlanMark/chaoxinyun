@@ -36,7 +36,13 @@ export function SettingsSection({
   const suppressHeader = useSuppressSettingsSectionHeader()
 
   return (
-    <section className={cn('flex flex-col gap-4', className)}>
+    <section
+      aria-label={title}
+      className={cn(
+        'cxc-settings-section flex min-w-0 flex-col gap-5',
+        className
+      )}
+    >
       {!suppressHeader && (
         <div className='flex flex-col gap-1'>
           <h3

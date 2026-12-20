@@ -21,6 +21,7 @@ import type { SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
@@ -386,41 +387,38 @@ export function WaffoPancakeSettingsSection({
           )}
         </p>
       </div>
-      <div className='grid min-w-0 gap-x-5 gap-y-4 lg:grid-cols-2'>
-        {/* Blue box — webhook configuration only. */}
-        <div className='rounded-md bg-blue-50 p-4 text-sm text-blue-900 lg:col-span-2 dark:bg-blue-950 dark:text-blue-100'>
-          <p className='mb-2 font-medium'>{t('Webhook Configuration:')}</p>
-          <ul className='list-inside list-disc space-y-1'>
-            <li>
-              {t('Webhook URL (Test):')}{' '}
-              <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
-                {'<ServerAddress>/api/waffo-pancake/webhook/test'}
-              </code>
-            </li>
-            <li>
-              {t('Webhook URL (Production):')}{' '}
-              <code className='rounded bg-blue-100 px-1 py-0.5 text-xs dark:bg-blue-900'>
-                {'<ServerAddress>/api/waffo-pancake/webhook/prod'}
-              </code>
-            </li>
-            <li>
-              {t(
-                'Register each URL into the matching Test Mode / Production Mode webhook slot in the Pancake dashboard. Separate endpoints prevent test traffic from accidentally crediting production accounts.'
-              )}
-            </li>
-            <li>
-              {t('Configure at:')}{' '}
-              <a
-                href={PANCAKE_DASHBOARD_URL}
-                target='_blank'
-                rel='noreferrer'
-                className='underline hover:no-underline'
-              >
-                {t('Waffo Pancake Dashboard')}
-              </a>
-            </li>
-          </ul>
-        </div>
+      <div className='cxc-settings-grid grid min-w-0 grid-cols-1 gap-6'>
+        <Alert role='note' className='cxc-admin-hint col-span-full'>
+          <AlertTitle>{t('Webhook Configuration:')}</AlertTitle>
+          <AlertDescription>
+            <ul className='list-inside list-disc space-y-1'>
+              <li>
+                {t('Webhook URL (Test):')}{' '}
+                <code>{'<ServerAddress>/api/waffo-pancake/webhook/test'}</code>
+              </li>
+              <li>
+                {t('Webhook URL (Production):')}{' '}
+                <code>{'<ServerAddress>/api/waffo-pancake/webhook/prod'}</code>
+              </li>
+              <li>
+                {t(
+                  'Register each URL into the matching Test Mode / Production Mode webhook slot in the Pancake dashboard. Separate endpoints prevent test traffic from accidentally crediting production accounts.'
+                )}
+              </li>
+              <li>
+                {t('Configure at:')}{' '}
+                <a
+                  href={PANCAKE_DASHBOARD_URL}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='underline hover:no-underline'
+                >
+                  {t('Waffo Pancake Dashboard')}
+                </a>
+              </li>
+            </ul>
+          </AlertDescription>
+        </Alert>
 
         <div className='grid gap-1.5'>
           <Label>{t('Merchant ID')}</Label>
@@ -463,7 +461,7 @@ export function WaffoPancakeSettingsSection({
           The two paths are split by an "or" divider so the operator never has
           to wonder which field belongs to which intent.
         */}
-        <div className='space-y-4 pt-2 lg:col-span-2'>
+        <div className='col-span-full flex flex-col gap-4 pt-2'>
           <div>
             <h4 className='font-medium'>
               {t('Bind a Pancake store + product')}
@@ -477,28 +475,28 @@ export function WaffoPancakeSettingsSection({
               for. Subscriptions reuse the same Store but get their own
               per-plan product, configured in the Subscriptions admin.
             */}
-          <div className='rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-100'>
-            <p className='mb-1 font-medium'>
-              {t('Why only one store + product?')}
-            </p>
-            <ul className='list-inside list-disc space-y-1'>
-              <li>
-                {t(
-                  'The bound Store is the parent container for every Pancake product new-api creates from this admin — both the wallet top-up product and any subscription-plan products. One store is enough; pin a different one only if you genuinely run separate Pancake catalogs.'
-                )}
-              </li>
-              <li>
-                {t(
-                  'The bound Product powers wallet top-ups: when a user enters any amount, new-api runs the checkout against this single Pancake product and overrides the price per session — no need to pre-create $1 / $5 / $10 SKUs.'
-                )}
-              </li>
-              <li>
-                {t(
-                  'Subscription plans do NOT use the bound Product — each plan has its own dedicated Pancake product, set in the Subscriptions admin (or auto-minted via the "+ Create" button there).'
-                )}
-              </li>
-            </ul>
-          </div>
+          <Alert role='note' className='cxc-admin-hint'>
+            <AlertTitle>{t('Why only one store + product?')}</AlertTitle>
+            <AlertDescription>
+              <ul className='list-inside list-disc space-y-1'>
+                <li>
+                  {t(
+                    'The bound Store is the parent container for every Pancake product new-api creates from this admin — both the wallet top-up product and any subscription-plan products. One store is enough; pin a different one only if you genuinely run separate Pancake catalogs.'
+                  )}
+                </li>
+                <li>
+                  {t(
+                    'The bound Product powers wallet top-ups: when a user enters any amount, new-api runs the checkout against this single Pancake product and overrides the price per session — no need to pre-create $1 / $5 / $10 SKUs.'
+                  )}
+                </li>
+                <li>
+                  {t(
+                    'Subscription plans do NOT use the bound Product — each plan has its own dedicated Pancake product, set in the Subscriptions admin (or auto-minted via the "+ Create" button there).'
+                  )}
+                </li>
+              </ul>
+            </AlertDescription>
+          </Alert>
 
           {/* Create section — first, since creating auto-fills the pick-existing dropdowns below. */}
           <div className='space-y-1.5'>

@@ -585,7 +585,7 @@ export function PerformanceSection(props: Props) {
 
         {stats && (
           <>
-            <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+            <div className='cxc-settings-grid grid grid-cols-1 gap-4'>
               <div className='space-y-2 rounded-lg border p-4'>
                 <p className='text-sm font-medium'>
                   {t('Request Body Disk Cache')}

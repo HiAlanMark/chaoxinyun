@@ -18,26 +18,60 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { flexRender, type Table as TanstackTable } from '@tanstack/react-table'
-import { ChevronDown, ChevronRight, Plus, Search, Columns3 } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import {
+  flexRender,
+  type Row,
+  type Table as TanstackTable,
+} from '@tanstack/react-table'
+import {
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Search,
+  Columns3,
+  RotateCcw,
+  CircleAlert,
+  KeyRound,
+} from 'lucide-react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CloudSelect } from '@/components/cloud-select'
 import {
   DataTablePagination,
+  TableEmptyContent,
   DISABLED_ROW_MOBILE,
   useDataTable,
 } from '@/components/data-table'
 import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+} from '@/components/ui/input-group'
 import { Skeleton } from '@/components/ui/skeleton'
-import { EmptyBox } from '@/features/cxy-console/art'
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+} from '@/components/ui/table'
 import { effectiveKeys } from '@/features/cxy-console/key-state'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
@@ -67,10 +101,27 @@ import { DataTableBulkActions } from './data-table-bulk-actions'
 import { DataTableRowActions } from './data-table-row-actions'
 
 const route = getRouteApi('/_authenticated/keys/')
-const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
+const API_KEYS_SKELETON_IDS = Array.from(
   { length: 5 },
   (_, index) => `api-key-mobile-skeleton-${index + 1}`
 )
+
+const coreWidths = {
+  select: 46,
+  name: 136,
+  key: 204,
+  status: 88,
+  actions: 130,
+}
+const baseWidth = Object.values(coreWidths).reduce(
+  (sum, width) => sum + width,
+  0
+)
+
+function keyCell(row: Row<ApiKey>, id: string) {
+  const cell = row.getAllCells().find((item) => item.column.id === id)
+  return cell && flexRender(cell.column.columnDef.cell, cell.getContext())
+}
 
 function isDisabledApiKeyRow(apiKey: ApiKey) {
   return apiKey.status !== API_KEY_STATUS.ENABLED
@@ -79,7 +130,7 @@ function isDisabledApiKeyRow(apiKey: ApiKey) {
 function ApiKeysMobileSkeleton() {
   return (
     <div className='min-w-0 space-y-3'>
-      {API_KEYS_MOBILE_SKELETON_IDS.map((id) => (
+      {API_KEYS_SKELETON_IDS.map((id) => (
         <div
           key={id}
           className='border-border/60 bg-card space-y-2 rounded-xl border p-3.5'
@@ -103,77 +154,56 @@ function ApiKeysMobileList({
   table,
   isLoading,
   now,
-  filtered,
+  emptyState,
 }: {
   table: TanstackTable<ApiKey>
   isLoading: boolean
   now: number
-  filtered: boolean
+  emptyState: ReactNode
 }) {
   const { t } = useTranslation()
   const rows = table.getRowModel().rows
 
   if (isLoading) return <ApiKeysMobileSkeleton />
 
-  if (!rows.length) {
-    return (
-      <EmptyBox label={filtered ? t('No matching keys') : t('No API keys')} />
-    )
-  }
+  if (!rows.length) return emptyState
 
   return (
-    <div className='min-w-0 space-y-3'>
+    <div className='cxc-key-cards'>
       {rows.map((row) => {
         const apiKey = row.original
         const statusConfig = API_KEY_STATUSES[apiKey.status]
-        const groupCell = row
-          .getAllCells()
-          .find((cell) => cell.column.id === 'group')
-        const expiryCell = row
-          .getAllCells()
-          .find((cell) => cell.column.id === 'expired_time')
-
         return (
           <div
             key={row.id}
             role='article'
             aria-label={apiKey.name}
+            data-selected={row.getIsSelected()}
             className={cn(
-              'border-border/60 bg-card min-w-0 space-y-2 rounded-xl border p-3.5 text-xs leading-4',
+              'cxc-key-card min-w-0 text-xs leading-4',
               isDisabledApiKeyRow(apiKey) && DISABLED_ROW_MOBILE
             )}
           >
-            <div className='flex items-start justify-between gap-3'>
-              <div className='min-w-0'>
-                <div className='text-sm leading-5 font-semibold break-words'>
-                  {apiKey.name}
-                </div>
-              </div>
+            <div className='cxc-key-card-title'>
+              {keyCell(row, 'select')}
+              <strong>{apiKey.name}</strong>
               {statusConfig && (
                 <StatusBadge
                   label={t(statusConfig.label)}
                   variant={statusConfig.variant}
+                  showDot
                   copyable={false}
                   className='shrink-0 px-0 text-xs font-normal'
                 />
               )}
             </div>
 
-            <div className='flex min-w-0 items-center justify-between gap-2'>
-              <div className='min-w-0 flex-1 [&_button:first-child]:max-w-full [&_button:first-child]:truncate [&_button:first-child]:px-0'>
-                <ApiKeyCell apiKey={apiKey} />
-              </div>
+            <div className='cxc-key-card-tools'>
+              <ApiKeyCell apiKey={apiKey} />
               <DataTableRowActions row={row} />
             </div>
-
             <div className='min-w-0 space-y-3 py-1'>
-              <div className='min-w-0'>
-                {groupCell &&
-                  flexRender(
-                    groupCell.column.columnDef.cell,
-                    groupCell.getContext()
-                  )}
-              </div>
+              {keyCell(row, 'group')}
               <ApiKeyQuotaCell apiKey={apiKey} now={now} variant='card' />
             </div>
 
@@ -192,11 +222,7 @@ function ApiKeysMobileList({
               </div>
               <div className='min-w-0 space-y-1 [&_[data-slot=status-badge]]:text-xs [&_[data-slot=status-badge]]:font-normal'>
                 <div className='text-muted-foreground'>{t('Expires')}</div>
-                {expiryCell &&
-                  flexRender(
-                    expiryCell.column.columnDef.cell,
-                    expiryCell.getContext()
-                  )}
+                {keyCell(row, 'expired_time')}
               </div>
             </div>
           </div>
@@ -209,7 +235,7 @@ function ApiKeysMobileList({
 export function ApiKeysTable() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const compact = useMediaQuery('(max-width: 1099px)')
+  const compact = useMediaQuery('(max-width: 849px)')
   const { refreshTrigger, setOpen } = useApiKeys()
   const user = useAuthStore((s) => s.auth.user)
   const [expanded, setExpanded] = useState<number | null>(null)
@@ -367,13 +393,67 @@ export function ApiKeysTable() {
       }))
     }
   }, [visibility, table])
+  // Fit the grid to the panel itself, including when the sidebar changes width.
+  const [gridWidth, setGridWidth] = useState(0)
+  const measureGrid = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const measure = () => setGridWidth(element.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const optionalColumns = [
-    ['creator', t('Creator')],
-    ['expired_time', t('Expiry time')],
-    ['activity_time', t('Last used')],
-    ['allow_ips', t('IP settings')],
-    ['model_limits', t('Model access')],
+    { id: 'expired_time', label: t('Expiry time'), width: 110 },
+    { id: 'activity_time', label: t('Last used'), width: 188 },
+    { id: 'creator', label: t('Creator'), width: 110 },
+    { id: 'allow_ips', label: t('IP settings'), width: 108 },
+    { id: 'model_limits', label: t('Model access'), width: 122 },
   ]
+  // Keep explicitly enabled columns. Changes in available width never overwrite
+  // the user's saved preferences. Unpinned fields move to the disclosure.
+  let minimumWidth = baseWidth
+  const shown = new Set<string>()
+  for (const column of optionalColumns) {
+    if (visibility[column.id] === true) {
+      shown.add(column.id)
+      minimumWidth += column.width
+    }
+  }
+  for (const column of optionalColumns) {
+    if (visibility[column.id] !== undefined) continue
+    if (gridWidth && minimumWidth + column.width > gridWidth) continue
+    shown.add(column.id)
+    minimumWidth += column.width
+  }
+  const visibleColumns = optionalColumns.filter(({ id }) => shown.has(id))
+  const details = optionalColumns.filter(
+    ({ id }) =>
+      id !== 'activity_time' && !shown.has(id) && visibility[id] !== false
+  )
+  const hasFilters = shouldSearch || statuses.length > 0
+  const clearFilters = () => {
+    setDraft({ from: globalFilter, text: '' })
+    void navigate({
+      replace: true,
+      search: (prev) => ({
+        ...prev,
+        filter: undefined,
+        token: undefined,
+        status: undefined,
+        page: undefined,
+      }),
+    })
+  }
+  const selectedStatus = API_KEY_STATUS_OPTIONS.find(
+    (option) => option.value === statuses[0]
+  )
+  let statusLabel = t('All')
+  if (statuses.length === 1 && selectedStatus) {
+    statusLabel = t(selectedStatus.label)
+  } else if (statuses.length) {
+    statusLabel = `${statuses.length}/${API_KEY_STATUS_OPTIONS.length}`
+  }
   const toggleStatus = (next: string[]) => {
     const filters = columnFilters.filter((c) => c.id !== 'status')
     onColumnFiltersChange(
@@ -383,12 +463,36 @@ export function ApiKeysTable() {
   const head = table
     .getHeaderGroups()[0]
     ?.headers.find((h) => h.column.id === 'select')
+  const emptyState = (
+    <TableEmptyContent
+      icon={
+        hasFilters ? (
+          <Search aria-hidden='true' />
+        ) : (
+          <KeyRound aria-hidden='true' />
+        )
+      }
+      title={hasFilters ? t('No matching keys') : t('No API keys')}
+      description={
+        hasFilters
+          ? t('Try adjusting your search')
+          : t('Use a separate API key for each project or environment.')
+      }
+    >
+      {hasFilters && (
+        <Button variant='outline' onClick={clearFilters}>
+          <RotateCcw aria-hidden='true' />
+          {t('Clear filters')}
+        </Button>
+      )}
+    </TableEmptyContent>
+  )
+  const columnCount = 5 + visibleColumns.length
   return (
     <>
       <div className='cxc-keys-tools'>
-        <label className='cxc-query'>
-          <Search size={17} />
-          <input
+        <InputGroup className='cxc-key-search'>
+          <InputGroupInput
             type='search'
             value={draft.text}
             autoComplete='off'
@@ -403,23 +507,23 @@ export function ApiKeysTable() {
               setDraft({ from: globalFilter, text: e.target.value })
             }
           />
-        </label>
+          <InputGroupAddon>
+            <Search aria-hidden='true' />
+          </InputGroupAddon>
+        </InputGroup>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
-            render={<button type='button' className='cxc-key-combo' />}
+            render={
+              <Button
+                variant='outline'
+                className='cxc-key-combo'
+                data-filtered={statuses.length > 0}
+              />
+            }
           >
             <span>{t('Validity')}</span>
-            {statuses.length ? (
-              <strong>
-                {statuses.map((s) => (
-                  <i data-status={s} key={s} />
-                ))}
-                {statuses.length}/4
-              </strong>
-            ) : (
-              <strong>{t('All')}</strong>
-            )}
-            <ChevronDown size={14} />
+            <strong>{statusLabel}</strong>
+            <ChevronDown aria-hidden='true' size={14} />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align='start'
@@ -466,19 +570,52 @@ export function ApiKeysTable() {
             { value: 'name', label: t('Key name') },
           ]}
         />
-        <button
-          type='button'
-          className='cxc-primary'
-          onClick={() => setOpen('create')}
-        >
-          <Plus size={17} />
+        {!compact && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='outline'
+                  className='cxc-key-columns'
+                  size='icon'
+                  title={t('Toggle columns')}
+                  aria-label={t('Toggle columns')}
+                />
+              }
+            >
+              <Columns3 aria-hidden='true' />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='end'
+              className='cxc-pop cxc-key-validity'
+            >
+              {optionalColumns.map(({ id, label }) => (
+                <DropdownMenuCheckboxItem
+                  closeOnClick={false}
+                  checked={shown.has(id)}
+                  key={id}
+                  onCheckedChange={(show) =>
+                    table.setColumnVisibility((previous) => ({
+                      ...previous,
+                      [id]: show,
+                    }))
+                  }
+                >
+                  {label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <Button className='cxc-key-create' onClick={() => setOpen('create')}>
+          <Plus aria-hidden='true' />
           {t('Create API Key')}
-        </button>
+        </Button>
       </div>
       {tokenFilter && (
-        <button
-          type='button'
-          className='cxc-link'
+        <Button
+          variant='link'
+          className='self-start'
           onClick={() =>
             onColumnFiltersChange(
               columnFilters.filter((c) => c.id !== '_tokenSearch')
@@ -486,207 +623,213 @@ export function ApiKeysTable() {
           }
         >
           {t('Clear key filter')}
-        </button>
+        </Button>
       )}
-      {isError ? (
-        <div className='cxc-blank' role='alert'>
-          {t(ERROR_MESSAGES.LOAD_FAILED)}
-          <button
-            type='button'
-            className='cxc-outline'
-            onClick={() => void refetch()}
-          >
+
+      {isError && (
+        <div className='cxc-key-empty' role='alert'>
+          <CircleAlert aria-hidden='true' className='text-destructive' />
+          {t(
+            shouldSearch
+              ? ERROR_MESSAGES.SEARCH_FAILED
+              : ERROR_MESSAGES.LOAD_FAILED
+          )}
+          <Button variant='outline' onClick={() => void refetch()}>
             {t('Retry')}
-          </button>
+          </Button>
         </div>
-      ) : (
-        <>
-          {compact && (
-            <div className='cxc-key-mobile'>
-              <ApiKeysMobileList
-                table={table}
-                isLoading={isLoading}
-                now={now}
-                filtered={shouldSearch || statuses.length > 0}
-              />
-            </div>
-          )}
-          {!compact && (
-            <div className='cxc-key-datagrid' aria-busy={isFetching}>
-              <table aria-label={t('API key management')}>
-                <thead>
-                  <tr>
-                    <th>
-                      {rows.length > 0 &&
-                        head &&
-                        flexRender(
-                          head.column.columnDef.header,
-                          head.getContext()
-                        )}
-                    </th>
-                    <th>{t('Key name')}</th>
-                    <th>{t('API Key')}</th>
-                    {optionalColumns.map(([id, label]) => (
-                      <th key={id} hidden={visibility[id] === false}>
-                        {label}
-                      </th>
-                    ))}
-                    <th>
-                      <div className='cxc-key-actions'>
-                        {t('Actions')}
-                        <DropdownMenu modal={false}>
-                          <DropdownMenuTrigger
-                            render={
-                              <button
-                                type='button'
-                                aria-label={t('Toggle columns')}
-                              />
-                            }
-                          >
-                            <Columns3 size={15} />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align='end'
-                            className='cxc-pop cxc-key-validity'
-                          >
-                            {optionalColumns.map(([id, label]) => (
-                              <DropdownMenuCheckboxItem
-                                closeOnClick={false}
-                                checked={visibility[id] !== false}
-                                key={id}
-                                onCheckedChange={(show) =>
-                                  table.setColumnVisibility((previous) => ({
-                                    ...previous,
-                                    [id]: show,
-                                  }))
-                                }
-                              >
-                                {label}
-                              </DropdownMenuCheckboxItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const k = row.original
-                    const render = (id: string) => {
-                      const cell = row
-                        .getAllCells()
-                        .find((c) => c.column.id === id)
-                      return (
-                        cell &&
-                        flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )
-                      )
-                    }
-                    const isOpen = expanded === k.id
-                    return (
-                      <Fragment key={row.id}>
-                        <tr data-selected={row.getIsSelected()}>
-                          <td>{render('select')}</td>
-                          <td>
-                            <button
-                              type='button'
-                              className='cxc-key-name'
-                              aria-expanded={isOpen}
-                              onClick={() => setExpanded(isOpen ? null : k.id)}
-                            >
-                              <ChevronRight size={14} />
-                              <span className='cxc-truncate' title={k.name}>
-                                {k.name}
-                              </span>
-                            </button>
-                            {render('status')}
-                          </td>
-                          <td>{render('key')}</td>
-                          <td hidden={visibility.creator === false}>
-                            <span className='cxc-truncate' title={creator}>
-                              {creator}
-                            </span>
-                          </td>
-                          <td hidden={visibility.expired_time === false}>
-                            {render('expired_time')}
-                          </td>
-                          <td hidden={visibility.activity_time === false}>
-                            {k.accessed_time > 0 &&
-                            k.accessed_time >= k.created_time ? (
-                              <time
-                                dateTime={new Date(
-                                  k.accessed_time * 1000
-                                ).toISOString()}
-                              >
-                                {new Date(
-                                  k.accessed_time * 1000
-                                ).toLocaleString(locale)}
-                              </time>
-                            ) : (
-                              t('Not used yet')
-                            )}
-                          </td>
-                          <td hidden={visibility.allow_ips === false}>
-                            {render('allow_ips')}
-                          </td>
-                          <td hidden={visibility.model_limits === false}>
-                            {render('model_limits')}
-                          </td>
-                          <td>{render('actions')}</td>
-                        </tr>
-                        {isOpen && (
-                          <tr className='cxc-key-detail'>
-                            <td
-                              colSpan={
-                                4 +
-                                optionalColumns.filter(
-                                  ([id]) => visibility[id] !== false
-                                ).length
-                              }
-                            >
-                              <div>
-                                <div>
-                                  <span>{t('Quota')}</span>
-                                  {render('quota')}
-                                </div>
-                                <div>
-                                  <span>{t('Group')}</span>
-                                  {render('group')}
-                                </div>
-                                <div>{render('activity_time')}</div>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    )
-                  })}
-                </tbody>
-              </table>
-              {isLoading ? (
-                <div className='cxc-blank' role='status'>
-                  {t('Loading...')}
-                </div>
-              ) : (
-                !rows.length && (
-                  <EmptyBox
-                    label={
-                      shouldSearch || statuses.length
-                        ? t('No matching keys')
-                        : t('No API keys')
-                    }
-                  />
-                )
-              )}
-            </div>
-          )}
-        </>
       )}
-      {rows.length > 0 && (
-        <DataTablePagination table={table} compact={compact} />
+      {!isError && compact && (
+        <div className='cxc-key-mobile' aria-busy={isFetching}>
+          <ApiKeysMobileList
+            table={table}
+            isLoading={isLoading}
+            now={now}
+            emptyState={emptyState}
+          />
+        </div>
+      )}
+      {!isError && !compact && (
+        <div
+          ref={measureGrid}
+          className='cxc-key-datagrid'
+          data-slot='data-table-scroll'
+          aria-busy={isFetching}
+        >
+          <Table
+            withContainer={false}
+            aria-label={t('API key management')}
+            style={{ minWidth: minimumWidth }}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead
+                  scope='col'
+                  data-column-id='select'
+                  style={{ width: coreWidths.select }}
+                >
+                  {rows.length > 0 &&
+                    head &&
+                    flexRender(head.column.columnDef.header, head.getContext())}
+                </TableHead>
+                <TableHead scope='col' data-column-id='name'>
+                  {t('Key name')}
+                </TableHead>
+                <TableHead
+                  scope='col'
+                  data-column-id='key'
+                  style={{ width: coreWidths.key }}
+                >
+                  {t('API Key')}
+                </TableHead>
+                <TableHead
+                  scope='col'
+                  data-column-id='status'
+                  style={{ width: coreWidths.status }}
+                >
+                  {t('Status')}
+                </TableHead>
+                {visibleColumns.map(({ id, label, width }) => (
+                  <TableHead
+                    scope='col'
+                    data-column-id={id}
+                    key={id}
+                    style={{ width }}
+                  >
+                    {label}
+                  </TableHead>
+                ))}
+                <TableHead
+                  scope='col'
+                  data-column-id='actions'
+                  style={{ width: coreWidths.actions }}
+                  className='cxc-pinned-right'
+                >
+                  {t('Actions')}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {!rows.length && !isLoading && (
+                <TableRow>
+                  <TableCell
+                    colSpan={columnCount}
+                    className='cxc-table-empty'
+                    aria-live='polite'
+                  >
+                    {emptyState}
+                  </TableCell>
+                </TableRow>
+              )}
+              {isLoading &&
+                API_KEYS_SKELETON_IDS.map((id) => (
+                  <TableRow key={id} aria-hidden='true'>
+                    <TableCell colSpan={columnCount}>
+                      <Skeleton className='h-5 w-full' />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              {rows.map((row) => {
+                const k = row.original
+                const isOpen = expanded === k.id
+                const detailId = `key-detail-${row.id}`
+                const optionalCell = (id: string) => {
+                  if (id === 'creator') {
+                    return (
+                      <span className='cxc-truncate' title={creator}>
+                        {creator}
+                      </span>
+                    )
+                  }
+                  if (id !== 'activity_time') return keyCell(row, id)
+                  if (
+                    k.accessed_time <= 0 ||
+                    k.accessed_time < k.created_time
+                  ) {
+                    return t('Not used yet')
+                  }
+                  const accessed = new Date(k.accessed_time * 1000)
+                  return (
+                    <time dateTime={accessed.toISOString()}>
+                      {accessed.toLocaleString(locale)}
+                    </time>
+                  )
+                }
+                return (
+                  <Fragment key={row.id}>
+                    <TableRow
+                      data-state={row.getIsSelected() ? 'selected' : undefined}
+                      data-open={isOpen}
+                    >
+                      <TableCell data-column-id='select'>
+                        {keyCell(row, 'select')}
+                      </TableCell>
+                      <TableCell data-column-id='name'>
+                        <Button
+                          variant='ghost'
+                          className='cxc-key-name'
+                          aria-expanded={isOpen}
+                          aria-controls={isOpen ? detailId : undefined}
+                          onClick={() => setExpanded(isOpen ? null : k.id)}
+                        >
+                          <ChevronRight aria-hidden='true' />
+                          <span className='cxc-truncate' title={k.name}>
+                            {k.name}
+                          </span>
+                        </Button>
+                      </TableCell>
+                      <TableCell data-column-id='key'>
+                        {keyCell(row, 'key')}
+                      </TableCell>
+                      <TableCell data-column-id='status'>
+                        {keyCell(row, 'status')}
+                      </TableCell>
+                      {visibleColumns.map(({ id }) => (
+                        <TableCell data-column-id={id} key={id}>
+                          {optionalCell(id)}
+                        </TableCell>
+                      ))}
+                      <TableCell
+                        data-column-id='actions'
+                        className='cxc-pinned-right'
+                      >
+                        {keyCell(row, 'actions')}
+                      </TableCell>
+                    </TableRow>
+                    {isOpen && (
+                      <TableRow className='cxc-key-detail'>
+                        <TableCell colSpan={columnCount} id={detailId}>
+                          <div className='cxc-key-insights'>
+                            <div>
+                              <span>{t('Quota')}</span>
+                              {keyCell(row, 'quota')}
+                            </div>
+                            <div>
+                              <span>{t('Group')}</span>
+                              {keyCell(row, 'group')}
+                            </div>
+                            <div>{keyCell(row, 'activity_time')}</div>
+                            {details.map(({ id, label }) => (
+                              <div key={id}>
+                                <span>{label}</span>
+                                {optionalCell(id)}
+                              </div>
+                            ))}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      {!isError && rows.length > 0 && (
+        <div className='cxc-key-pagination'>
+          <DataTablePagination table={table} compact={compact} />
+        </div>
       )}
       <DataTableBulkActions table={table} />
     </>

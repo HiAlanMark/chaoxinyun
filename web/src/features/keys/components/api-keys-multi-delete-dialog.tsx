@@ -74,7 +74,7 @@ export function ApiKeysMultiDeleteDialog<TData>({
       onOpenChange={onOpenChange}
       handleConfirm={handleConfirm}
       isLoading={isDeleting}
-      className='max-w-md'
+      className='cxc-key-confirm'
       title={t('Delete {{count}} API key(s)?', { count: selectedRows.length })}
       desc={
         <>

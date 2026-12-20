@@ -35,7 +35,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { formatNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 import {
   formatCurrency,
@@ -221,15 +220,16 @@ export function RechargeFormCard({
     <TitledCard
       title={hasAnyTopup ? t('Top up balance') : t('Redeem a code')}
       description={
-        hasAnyTopup
-          ? t('Choose an amount and payment method')
-          : t('Use a valid code to add credit to this account.')
+        hasAnyTopup ? t('Choose an amount and payment method') : undefined
       }
       icon={<WalletCards className='h-4 w-4' />}
-      iconTone='success'
+      iconTone='primary'
       disableHoverEffect
-
-      contentClassName='space-y-4 sm:space-y-6'
+      className={
+        hasAnyTopup ? 'cxc-recharge-card' : 'cxc-recharge-card cxc-code-only'
+      }
+      headerClassName={hasAnyTopup ? undefined : 'border-0'}
+      contentClassName='cxc-recharge-form space-y-4 sm:space-y-6'
     >
       {/* Online Topup Section */}
       {hasAnyTopup ? (
@@ -238,10 +238,8 @@ export function RechargeFormCard({
             <>
               {presetAmounts.length > 0 && (
                 <div className='space-y-2.5 sm:space-y-3'>
-                  <Label className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
-                    {t('Amount')}
-                  </Label>
-                  <div className='grid grid-cols-2 gap-1.5 sm:gap-3 md:grid-cols-4'>
+                  <Label className='cxc-recharge-label'>{t('Amount')}</Label>
+                  <div className='cxc-recharge-presets'>
                     {presetAmounts.map((preset) => {
                       const discount =
                         preset.discount ||
@@ -262,25 +260,21 @@ export function RechargeFormCard({
                         <Button
                           key={preset.value}
                           variant='outline'
-                          className={cn(
-                            'flex min-h-16 flex-col items-start rounded-lg px-3 py-2.5 text-left whitespace-normal sm:min-h-[72px] sm:p-4',
-                            selectedPreset === preset.value
-                              ? 'border-foreground bg-foreground/5 dark:border-foreground dark:bg-foreground/10'
-                              : 'border-muted'
-                          )}
+                          aria-pressed={selectedPreset === preset.value}
+                          className='cxc-recharge-preset'
                           onClick={() => onSelectPreset(preset)}
                         >
-                          <div className='flex w-full items-center justify-between'>
+                          <div className='flex w-full flex-wrap items-center justify-between gap-x-2'>
                             <div className='text-base font-semibold sm:text-lg'>
                               ¥{formatNumber(displayValue)}
                             </div>
                             {hasDiscount && (
-                              <div className='text-xs font-medium text-green-600'>
+                              <div className='text-success text-xs font-medium'>
                                 {getDiscountLabel(discount, t)}
                               </div>
                             )}
                           </div>
-                          <div className='text-muted-foreground mt-1.5 w-full text-xs sm:mt-2'>
+                          <div className='cxc-recharge-breakdown'>
                             {hasDiscount && savedAmount > 0 ? (
                               <Trans
                                 t={t}
@@ -290,7 +284,7 @@ export function RechargeFormCard({
                                   saved: formatCurrency(savedAmount),
                                 }}
                                 components={{
-                                  savings: <span className='text-green-600' />,
+                                  savings: <span className='text-success' />,
                                 }}
                               />
                             ) : (
@@ -307,13 +301,10 @@ export function RechargeFormCard({
               )}
 
               <div className='space-y-2.5 sm:space-y-3'>
-                <Label
-                  htmlFor='topup-amount'
-                  className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
-                >
+                <Label htmlFor='topup-amount' className='cxc-recharge-label'>
                   {t('Whole yuan amount')}
                 </Label>
-                <div className='grid grid-cols-[minmax(0,1fr)_minmax(110px,0.55fr)] gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center'>
+                <div className='cxc-recharge-amount'>
                   <Input
                     id='topup-amount'
                     type='number'
@@ -321,9 +312,9 @@ export function RechargeFormCard({
                     onChange={(e) => handleAmountChange(e.target.value)}
                     min={minTopup}
                     placeholder={t('Minimum {{amount}}', { amount: minTopup })}
-                    className='h-9 text-base sm:h-10 sm:text-lg'
+                    className='tabular-nums'
                   />
-                  <div className='bg-muted/30 flex min-h-9 items-center justify-between gap-2 rounded-md border px-3 lg:min-w-52'>
+                  <div className='cxc-recharge-total'>
                     <span className='text-muted-foreground truncate text-xs'>
                       {t('Amount to pay:')}
                     </span>
@@ -339,11 +330,11 @@ export function RechargeFormCard({
               </div>
 
               <div className='space-y-2.5 sm:space-y-3'>
-                <Label className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+                <Label className='cxc-recharge-label'>
                   {t('Payment Method')}
                 </Label>
                 {hasStandardPaymentMethods ? (
-                  <div className='grid grid-cols-2 gap-1.5 sm:gap-3 lg:grid-cols-3'>
+                  <div className='cxc-payment-options'>
                     {topupInfo?.pay_methods?.map((method) => {
                       const minTopup = Math.max(
                         method.min_topup || 0,
@@ -388,7 +379,7 @@ export function RechargeFormCard({
                               {method.name}
                             </span>
                             {disabledLabel && (
-                              <span className='text-muted-foreground max-w-full truncate text-[11px] leading-4 font-normal'>
+                              <span className='text-muted-foreground max-w-full truncate text-(length:--cx-caption-size) leading-4 font-normal'>
                                 {disabledLabel}
                               </span>
                             )}
@@ -424,10 +415,10 @@ export function RechargeFormCard({
                 hasWaffoPaymentMethods &&
                 onWaffoMethodSelect && (
                   <div className='space-y-2.5 sm:space-y-3'>
-                    <Label className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+                    <Label className='cxc-recharge-label'>
                       {t('Waffo Payment')}
                     </Label>
-                    <div className='grid grid-cols-2 gap-1.5 sm:gap-3 lg:grid-cols-3'>
+                    <div className='cxc-payment-options'>
                       {waffoPayMethods?.map((method, index) => {
                         const loadingKey = `waffo-${index}`
                         const methodKey = `${method.payMethodType ?? 'unknown'}-${method.payMethodName ?? method.name}`
@@ -477,7 +468,7 @@ export function RechargeFormCard({
                                 {method.name}
                               </span>
                               {disabledLabel && (
-                                <span className='text-muted-foreground max-w-full truncate text-[11px] leading-4 font-normal'>
+                                <span className='text-muted-foreground max-w-full truncate text-(length:--cx-caption-size) leading-4 font-normal'>
                                   {disabledLabel}
                                 </span>
                               )}
@@ -510,9 +501,7 @@ export function RechargeFormCard({
         creemProducts.length > 0 &&
         onCreemProductSelect && (
           <div className='space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'>
-            <Label className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
-              {t('Creem Payment')}
-            </Label>
+            <Label className='cxc-recharge-label'>{t('Creem Payment')}</Label>
             <CreemProductsSection
               products={creemProducts}
               onProductSelect={onCreemProductSelect}
@@ -522,31 +511,32 @@ export function RechargeFormCard({
 
       {/* Redemption Code Section */}
       {redemptionEnabled ? (
-        <div className='space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'>
-          <div className='flex items-center gap-2'>
-            <IconBadge tone='warning' size='xs'>
-              <Gift />
-            </IconBadge>
-            <Label
-              htmlFor='redemption-code'
-              className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
-            >
-              {t('Have a Code?')}
-            </Label>
-          </div>
+        <div className={hasAnyTopup ? 'space-y-3 border-t pt-4' : 'space-y-3'}>
+          {hasAnyTopup && (
+            <div className='flex items-center gap-2'>
+              <IconBadge tone='primary' size='xs'>
+                <Gift />
+              </IconBadge>
+              <Label htmlFor='redemption-code' className='cxc-recharge-label'>
+                {t('Have a Code?')}
+              </Label>
+            </div>
+          )}
           <div className='grid grid-cols-[minmax(0,1fr)_auto] gap-2'>
             <Input
               id='redemption-code'
               value={redemptionCode}
               onChange={(e) => onRedemptionCodeChange(e.target.value)}
               placeholder={t('Enter your redemption code')}
-              className='h-9 min-w-0'
+              aria-label={
+                hasAnyTopup ? undefined : t('Enter your redemption code')
+              }
+              className='min-w-0'
             />
             <Button
               onClick={onRedeem}
               disabled={redeeming || !redemptionCode.trim()}
-              variant='outline'
-              className='h-9 px-4'
+              variant={hasAnyTopup ? 'outline' : 'default'}
             >
               {redeeming && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
               {t('Redeem')}

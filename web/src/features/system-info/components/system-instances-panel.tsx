@@ -75,6 +75,7 @@ import {
   type NodeSyncState,
 } from '../lib/node-sync'
 import type { NodeSync, SystemInstance, SystemInstanceStatus } from '../types'
+import { SystemPanel } from './system-panel'
 
 const INSTANCE_POLL_INTERVAL_MS = 30_000
 const INSTANCE_SKELETON_KEYS = [
@@ -681,7 +682,7 @@ export function SystemInstancesPanel() {
   let instancesContent: ReactNode
   if (loading) {
     instancesContent = (
-      <div className='space-y-2 p-4 sm:p-5'>
+      <div className='flex flex-col gap-2'>
         {INSTANCE_SKELETON_KEYS.map((key) => (
           <Skeleton key={key} className='h-9 w-full rounded-md' />
         ))}
@@ -718,40 +719,28 @@ export function SystemInstancesPanel() {
     )
   } else {
     instancesContent = (
-      <div className='p-4 sm:p-5'>
-        <SystemInstancesList
-          instances={instances}
-          sync={syncQuery.data}
-          deletingNodeName={deletingNodeName}
-          isDeletingInstance={
-            isMutatingInstance || deleteStaleInstancesMutation.isPending
-          }
-          onDeleteStaleInstance={setDeleteTarget}
-        />
-      </div>
+      <SystemInstancesList
+        instances={instances}
+        sync={syncQuery.data}
+        deletingNodeName={deletingNodeName}
+        isDeletingInstance={
+          isMutatingInstance || deleteStaleInstancesMutation.isPending
+        }
+        onDeleteStaleInstance={setDeleteTarget}
+      />
     )
   }
 
   return (
     <>
-      <section className='bg-card overflow-hidden rounded-lg border shadow-xs'>
-        <div className='flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
-          <div className='min-w-0'>
-            <div className='flex items-center gap-2'>
-              <span className='bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-md'>
-                <ServerCog className='size-4' aria-hidden='true' />
-              </span>
-              <div className='min-w-0'>
-                <h3 className='text-sm font-semibold'>{t('Instances')}</h3>
-                <p className='text-muted-foreground mt-0.5 text-xs'>
-                  {t(
-                    'Nodes reporting from this deployment and their latest heartbeat.'
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className='flex shrink-0 flex-wrap items-center gap-2 sm:justify-end'>
+      <SystemPanel
+        title={t('Instances')}
+        icon={ServerCog}
+        description={t(
+          'Nodes reporting from this deployment and their latest heartbeat.'
+        )}
+        actions={
+          <>
             <span className='text-muted-foreground text-xs' aria-live='polite'>
               {t('Auto-refreshing every {{seconds}}s', {
                 seconds: INSTANCE_POLL_INTERVAL_MS / 1000,
@@ -801,11 +790,11 @@ export function SystemInstancesPanel() {
               />
               {refreshing ? t('Refreshing...') : t('Refresh')}
             </Button>
-          </div>
-        </div>
-
+          </>
+        }
+      >
         <div aria-busy={instancesQuery.isFetching}>{instancesContent}</div>
-      </section>
+      </SystemPanel>
 
       <ConfirmDialog
         open={deleteAllConfirmOpen}

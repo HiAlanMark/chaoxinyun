@@ -64,6 +64,8 @@ it('translates billing history statuses and updates them when the language chang
     </I18nextProvider>
   )
   await screen.findByText('order-0')
+  expect(screen.getByRole('table', { name: '充值记录' })).toBeVisible()
+  expect(screen.getByRole('columnheader', { name: '订单金额' })).toBeVisible()
   for (const label of ['成功', '待确认', '已过期']) {
     expect(screen.getByText(label)).toBeVisible()
   }
@@ -92,7 +94,7 @@ it.each([
             discount: {},
           }}
           presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
-          selectedPreset={null}
+          selectedPreset={100}
           topupAmount={1}
           paymentAmount={priceRatio}
           priceRatio={priceRatio}
@@ -109,6 +111,12 @@ it.each([
         />
       </I18nextProvider>
     )
+    expect(
+      screen.getByRole('button', { name: /^¥100 /, pressed: true })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: /^¥20 /, pressed: false })
+    ).toBeVisible()
     expect(screen.getByRole('button', { name: /^¥100 / })).toHaveTextContent(
       `优惠 20%支付 ${paid} • 节省 ${saved}`
     )
@@ -126,3 +134,38 @@ it.each([
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
   }
 )
+
+it('shows a single accessible redemption field without a second heading when code redemption is the only method', () => {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <RechargeFormCard
+        topupInfo={{
+          enable_online_topup: false,
+          enable_stripe_topup: false,
+          enable_redemption: true,
+          pay_methods: [],
+          min_topup: 1,
+          stripe_min_topup: 1,
+          amount_options: [],
+          discount: {},
+        }}
+        presetAmounts={[]}
+        selectedPreset={null}
+        topupAmount={0}
+        paymentAmount={0}
+        calculating={false}
+        paymentLoading={null}
+        redemptionCode=''
+        redeeming={false}
+        onSelectPreset={vi.fn()}
+        onTopupAmountChange={vi.fn()}
+        onPaymentMethodSelect={vi.fn()}
+        onRedemptionCodeChange={vi.fn()}
+        onRedeem={vi.fn()}
+      />
+    </I18nextProvider>
+  )
+  expect(screen.getByText('兑换码充值')).toBeVisible()
+  expect(screen.queryByText('有兑换码吗？')).not.toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: '输入您的兑换码' })).toBeVisible()
+})

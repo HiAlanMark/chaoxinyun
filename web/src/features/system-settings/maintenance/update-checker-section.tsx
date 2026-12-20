@@ -40,7 +40,7 @@ export function UpdateCheckerSection(props: UpdateCheckerSectionProps) {
   return (
     <SettingsSection title={t('System maintenance')}>
       <div className='space-y-6'>
-        <div className='grid gap-4 md:grid-cols-2'>
+        <div className='cxc-settings-grid grid grid-cols-1 gap-4'>
           <div className='rounded-lg border p-4'>
             <div className='text-muted-foreground text-sm'>
               {t('Current version')}

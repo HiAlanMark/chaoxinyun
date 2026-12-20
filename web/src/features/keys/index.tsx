@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { CircleAlert } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import '@/features/cxy-console/keys.css'
@@ -42,7 +42,7 @@ export function ApiKeys() {
         <SectionPageLayout.Content>
           <div className='cxc-key-page'>
             <div role='note' className='cxc-key-notice'>
-              <CircleAlert size={15} />
+              <ShieldCheck aria-hidden='true' size={18} />
               <span>
                 {t(
                   'API keys are masked by default. Keep the full key private and out of browser code, public repositories and chat messages.'

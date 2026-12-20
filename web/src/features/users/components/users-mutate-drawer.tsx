@@ -302,7 +302,7 @@ export function UsersMutateDrawer({
             <form
               id='user-form'
               onSubmit={form.handleSubmit(onSubmit)}
-              className={sideDrawerFormClassName()}
+              className={sideDrawerFormClassName('cxc-admin-form')}
             >
               {/* Basic Information */}
               <SideDrawerSection>
@@ -479,7 +479,7 @@ export function UsersMutateDrawer({
                             variant='outline'
                             onClick={() => setQuotaDialogOpen(true)}
                           >
-                            <Pencil className='mr-1 h-4 w-4' />
+                            <Pencil data-icon='inline-start' />
                             {t('Adjust Quota')}
                           </Button>
                         </div>

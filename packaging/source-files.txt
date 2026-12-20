@@ -1531,6 +1531,7 @@
 644 web/src/components/copy-button.tsx
 644 web/src/components/cxy-wordmark.tsx
 644 web/src/components/data-table/README.md
+644 web/src/components/data-table/core/__tests__/data-table-view.test.tsx
 644 web/src/components/data-table/core/__tests__/pagination.test.tsx
 644 web/src/components/data-table/core/badge-cell.tsx
 644 web/src/components/data-table/core/badge-list-cell.tsx
@@ -1971,8 +1972,10 @@
 644 web/src/features/chat/lib/chat-links.ts
 644 web/src/features/chat/lib/send-to-fluent.ts
 644 web/src/features/cxy-console/__tests__/console.test.ts
+644 web/src/features/cxy-console/__tests__/controls.test.tsx
 644 web/src/features/cxy-console/__tests__/navigation.test.ts
 644 web/src/features/cxy-console/__tests__/site-header.test.tsx
+644 web/src/features/cxy-console/__tests__/teams.test.tsx
 644 web/src/features/cxy-console/access.ts
 644 web/src/features/cxy-console/account.css
 644 web/src/features/cxy-console/account.tsx
@@ -1995,6 +1998,7 @@
 644 web/src/features/cxy-console/models.tsx
 644 web/src/features/cxy-console/navigation.ts
 644 web/src/features/cxy-console/preferences.css
+644 web/src/features/cxy-console/record-table.css
 644 web/src/features/cxy-console/section-context.ts
 644 web/src/features/cxy-console/signed-tools.tsx
 644 web/src/features/cxy-console/team-api.ts
@@ -2241,9 +2245,9 @@
 644 web/src/features/pricing/__tests__/sorting.test.ts
 644 web/src/features/pricing/__tests__/task-expr.test.ts
 644 web/src/features/pricing/__tests__/task-matrix-display.test.ts
-644 web/src/features/pricing/__tests__/viewer-pricing.test.tsx
 644 web/src/features/pricing/__tests__/task-matrix.test.ts
 644 web/src/features/pricing/__tests__/task-price-display.test.tsx
+644 web/src/features/pricing/__tests__/viewer-pricing.test.tsx
 644 web/src/features/pricing/api.ts
 644 web/src/features/pricing/chaoxinyun.css
 644 web/src/features/pricing/components/cached-price-cell.tsx
@@ -2431,6 +2435,7 @@
 644 web/src/features/system-info/api.ts
 644 web/src/features/system-info/components/node-sync-indicator.tsx
 644 web/src/features/system-info/components/system-instances-panel.tsx
+644 web/src/features/system-info/components/system-panel.tsx
 644 web/src/features/system-info/components/system-task-history.tsx
 644 web/src/features/system-info/components/system-tasks-panel.tsx
 644 web/src/features/system-info/components/system-tasks-table.tsx
@@ -2779,6 +2784,7 @@
 644 web/src/features/usage-logs/components/dialogs/user-info-dialog.tsx
 644 web/src/features/usage-logs/components/log-cost-display.tsx
 644 web/src/features/usage-logs/components/logs-filter-toolbar.tsx
+644 web/src/features/usage-logs/components/mobile-filter.css
 644 web/src/features/usage-logs/components/model-badge.tsx
 644 web/src/features/usage-logs/components/plugin-author-link.tsx
 644 web/src/features/usage-logs/components/request-plugin-record.tsx
@@ -3051,6 +3057,9 @@
 644 web/src/styles/calendar.css
 644 web/src/styles/chaoxinyun.css
 644 web/src/styles/cloud.css
+644 web/src/styles/console-admin.css
+644 web/src/styles/console-controls.css
+644 web/src/styles/console-tables.css
 644 web/src/styles/foundation.css
 644 web/src/styles/index.css
 644 web/src/styles/theme-presets.css

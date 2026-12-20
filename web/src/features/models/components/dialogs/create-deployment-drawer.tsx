@@ -405,7 +405,7 @@ export function CreateDeploymentDrawer({
             onSubmit={form.handleSubmit((values) =>
               createMutation.mutate(values)
             )}
-            className={sideDrawerFormClassName()}
+            className={sideDrawerFormClassName('cxc-admin-form')}
           >
             {/* Basic Configuration */}
             <SideDrawerSection>

@@ -142,7 +142,7 @@ export function CCSwitchDialog(props: Props) {
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('Import to CC Switch')}
-      contentClassName='sm:max-w-md'
+      contentClassName='cxc-key-import sm:max-w-md'
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
@@ -165,7 +165,7 @@ export function CCSwitchDialog(props: Props) {
           <RadioGroup
             value={app}
             onValueChange={handleAppChange}
-            className='flex gap-4'
+            className='flex flex-wrap gap-4'
           >
             {(
               Object.entries(APP_CONFIGS) as [

@@ -24,6 +24,7 @@ import { BadgeCell } from '@/components/data-table'
 import { MaskedValueTrigger } from '@/components/masked-value-display'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Popover,
   PopoverContent,
@@ -85,17 +86,14 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
   }
 
   return (
-    <div className='flex max-w-full min-w-0 items-center'>
+    <div className='cxc-key-secret'>
       <Popover open={popoverOpen} onOpenChange={handlePopoverOpen}>
         <PopoverTrigger render={<MaskedValueTrigger />}>
           <span className='truncate'>{maskedKey}</span>
         </PopoverTrigger>
-        <PopoverContent
-          className='w-auto max-w-[min(90vw,28rem)]'
-          align='start'
-        >
+        <PopoverContent className='cxc-key-reveal' align='start'>
           <div className='space-y-2'>
-            <p className='text-muted-foreground text-xs'>{t('Full API Key')}</p>
+            <PopoverTitle>{t('Full API Key')}</PopoverTitle>
             {isLoading ? (
               <div className='flex items-center gap-2 py-2'>
                 <Loader2 className='size-3.5 animate-spin' />
@@ -104,12 +102,13 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
                 </span>
               </div>
             ) : (
-              <input
+              <Input
+                aria-label={t('Full API Key')}
                 readOnly
                 value={resolvedFullKey || maskedKey}
                 autoFocus
                 onFocus={(e) => e.target.select()}
-                className='bg-muted/50 w-full min-w-[280px] rounded-md border px-3 py-2 font-mono text-xs outline-none'
+                className='font-mono text-sm'
               />
             )}
           </div>
@@ -121,7 +120,8 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
             <Button
               variant='ghost'
               size='icon'
-              className='size-7 shrink-0'
+              aria-label={copyTooltip}
+              className='cxc-key-copy'
               onClick={handleCopy}
               disabled={isLoading}
             />
@@ -196,7 +196,6 @@ function ApiKeyRestrictionCell(props: {
         label={props.emptyLabel}
         variant='neutral'
         copyable={false}
-        className='-ml-1.5'
       />
     )
   }

@@ -391,18 +391,18 @@ export function PasskeySection(props: PasskeySectionProps) {
           <SettingsControlGroup
             role='group'
             aria-labelledby={domainGroupTitleId}
-            className='grid items-start gap-4 space-y-0 p-4 lg:grid-cols-2'
+            className='cxc-settings-grid grid grid-cols-1 items-start gap-4 p-4'
           >
             <h4
               id={domainGroupTitleId}
-              className='text-sm font-medium lg:col-span-2'
+              className='col-span-full text-sm font-medium'
             >
               {t('Passkey domains')}
             </h4>
             <Alert
               role='status'
               className={cn(
-                'lg:col-span-2',
+                'col-span-full',
                 hasDomainWarning
                   ? 'border-warning/40 bg-warning/10 text-amber-800 dark:text-amber-200'
                   : 'border-info/30 bg-info/10 text-info'

@@ -104,15 +104,13 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
                   </div>
                 )}
                 <div className='min-w-0'>
-                  <h2 className='truncate text-base font-bold tracking-tight sm:text-lg'>
-                    {title}
-                  </h2>
+                  <h2 className='truncate'>{title}</h2>
                   {caption && <p>{caption.description}</p>}
                 </div>
               </div>
             </div>
             {actions != null && (
-              <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
+              <div className='cxc-heading-actions flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2'>
                 {actions}
               </div>
             )}

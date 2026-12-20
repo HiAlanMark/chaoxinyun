@@ -49,7 +49,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
   }
   return (
     <section
-      className='cxc-balance cxc-panel'
+      className='cxc-wallet-summary cxc-panel'
       aria-label={t('Balance and top-ups')}
       aria-busy={loading}
     >

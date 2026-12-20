@@ -46,20 +46,16 @@ type SettingsSwitchFieldProps = SettingsSwitchRowProps & {
 }
 
 const settingsSwitchRowClassName =
-  'flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'
+  'cxc-settings-switch flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'
+
+const settingsGridClassName =
+  'cxc-settings-grid grid min-w-0 grid-cols-1 gap-x-6 gap-y-5 [&>*]:min-w-0 [&>[data-settings-form-span=full]]:col-span-full [&>[data-slot=form-item]:has(textarea)]:col-span-full [&>[data-slot=form-item]:has([data-slot=switch])]:col-span-full'
 
 export function SettingsFormGrid(props: SettingsFormGridProps) {
   return (
     <div
       data-settings-form-span='full'
-      className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
-        'lg:[&>[data-settings-form-span=full]]:col-span-2',
-        '[&>[data-slot=form-item]]:min-w-0',
-        'lg:[&>[data-slot=form-item]:has(textarea)]:col-span-2',
-        'lg:[&>[data-slot=form-item]:has([data-slot=switch])]:col-span-2',
-        props.className
-      )}
+      className={cn(settingsGridClassName, props.className)}
     >
       {props.children}
     </div>
@@ -72,7 +68,7 @@ export function SettingsFormGridItem(props: SettingsFormGridItemProps) {
       data-settings-form-span={props.span === 'full' ? 'full' : undefined}
       className={cn(
         'min-w-0',
-        props.span === 'full' && 'lg:col-span-2',
+        props.span === 'full' && 'col-span-full',
         props.className
       )}
     >
@@ -147,7 +143,12 @@ export function SettingsSwitchField({
 
 export function SettingsSwitchContent(props: SettingsFormGridProps) {
   return (
-    <div className={cn('min-w-0 space-y-0.5', props.className)}>
+    <div
+      className={cn(
+        'flex min-w-0 flex-col gap-1 wrap-anywhere',
+        props.className
+      )}
+    >
       {props.children}
     </div>
   )
@@ -161,7 +162,7 @@ export function SettingsControlGroup({
     <div
       data-settings-form-span='full'
       className={cn(
-        'bg-muted/20 min-w-0 space-y-3 rounded-xl border px-3 py-2.5',
+        'cxc-settings-group flex min-w-0 flex-col gap-3',
         className
       )}
       {...props}
@@ -175,7 +176,7 @@ export function SettingsControlChildren({
 }: SettingsControlChildrenProps) {
   return (
     <div
-      className={cn('border-border/70 ml-2 min-w-0 border-l pl-3', className)}
+      className={cn('cxc-settings-children min-w-0', className)}
       {...props}
     />
   )
@@ -185,13 +186,8 @@ export function SettingsForm({ className, ...props }: ComponentProps<'form'>) {
   return (
     <form
       className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
-        'lg:[&>*:not([data-slot=form-item])]:col-span-2',
-        'lg:[&>[data-settings-form-span=full]]:col-span-2',
-        'lg:[&>[data-slot=alert]]:col-span-2',
-        '[&>[data-slot=form-item]]:min-w-0',
-        'lg:[&>[data-slot=form-item]:has(textarea)]:col-span-2',
-        'lg:[&>[data-slot=form-item]:has([data-slot=switch])]:col-span-2',
+        settingsGridClassName,
+        '[&>*:not([data-slot=form-item])]:col-span-full',
         className
       )}
       {...props}

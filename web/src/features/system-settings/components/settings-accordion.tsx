@@ -39,11 +39,12 @@ export function SettingsAccordion({
   keepMounted,
 }: SettingsAccordionProps) {
   return (
-    <AccordionItem value={value} className={cn(className)}>
+    <AccordionItem
+      value={value}
+      className={cn('cxc-settings-accordion', className)}
+    >
       <AccordionTrigger className='hover:no-underline'>
-        <div className='flex flex-col gap-1 text-left'>
-          <div className='text-base font-semibold'>{title}</div>
-        </div>
+        <span className='min-w-0 text-left wrap-anywhere'>{title}</span>
       </AccordionTrigger>
       <AccordionContent className='pt-4' keepMounted={keepMounted}>
         {children}
