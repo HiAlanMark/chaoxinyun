@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { toIntlLocale } from '@/i18n/languages'
 import {
   resolveLocalizedText,
   type LocalizedTextValue,
@@ -29,6 +30,7 @@ import type {
 import {
   splitBillingExprAndRequestRules,
   type ParsedTaskTier,
+  type ParsedTier,
   type TaskTierCondition,
 } from './billing-expr'
 import { formatBillingCondition } from './billing-expression/condition-display'
@@ -99,6 +101,43 @@ export function hasSimpleTaskPricing(model: PricingModel): boolean {
     model.billing_usage_schema
   )
   return tiers.length === 1 && !tiers[0].conditionText
+}
+
+// In a two-branch expression the fallback has no condition of its own.
+// Only invert a single comparison, never a compound or time-based rule.
+export function contextTierLabels(
+  tiers: (ParsedTier | ParsedTaskTier)[],
+  language: string,
+  t: (key: string) => string
+): [string, string] | undefined {
+  if (tiers.length !== 2) return
+  const [first, fallback] = tiers
+  if (
+    'unitPrices' in first ||
+    'unitPrices' in fallback ||
+    first.conditionText ||
+    fallback.conditionText ||
+    first.conditions.length !== 1 ||
+    fallback.conditions.length !== 0
+  ) {
+    return
+  }
+  const condition = first.conditions[0]
+  const labels = {
+    len: 'Full input length',
+    p: 'Input tokens',
+    c: 'Output tokens',
+  }
+  const symbols = {
+    '<': ['<', '≥'],
+    '<=': ['≤', '>'],
+    '>': ['>', '≤'],
+    '>=': ['≥', '<'],
+  }
+  const [op, inverse] = symbols[condition.op]
+  const subject = t(labels[condition.var])
+  const count = condition.value.toLocaleString(toIntlLocale(language))
+  return [`${subject} ${op} ${count}`, `${subject} ${inverse} ${count}`]
 }
 
 export function taskTierConditions(

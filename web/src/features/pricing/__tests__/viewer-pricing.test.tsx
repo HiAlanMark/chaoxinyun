@@ -101,6 +101,53 @@ it('shows the full input and output range for a context-tiered model', async () 
   expect(table.getByText('¥16 – ¥32')).toBeVisible()
 })
 
+it.each([
+  ['<=', '≤', '>'],
+  ['<', '<', '≥'],
+])(
+  'shows both sides of the exact %s context threshold in the customer table',
+  async (op, left, right) => {
+    const data = response()
+    data.data[0] = {
+      ...data.data[0],
+      billing_mode: 'tiered_expr',
+      billing_expr: `len ${op} 524288 ? tier("standard", p * 1 + c * 4 + cr * 0.5) : tier("long", p * 2 + c * 8 + cr * 1)`,
+    }
+    vi.mocked(getPricing).mockResolvedValue(data)
+    show(PublicModelDetails)
+    const quote = within(
+      await screen.findByRole('region', { name: 'Model pricing' })
+    )
+    expect(quote.getByText(`Full input length ${left} 524,288`)).toBeVisible()
+    expect(quote.getByText(`Full input length ${right} 524,288`)).toBeVisible()
+    expect(quote.queryByText('standard')).not.toBeInTheDocument()
+    expect(quote.queryByText('long')).not.toBeInTheDocument()
+    expect(quote.getByText('¥64')).toBeVisible()
+    await userEvent.setup().click(quote.getByRole('button', { name: '1K' }))
+    expect(quote.getByText(`Full input length ${left} 524,288`)).toBeVisible()
+    expect(quote.getByText('¥0.064')).toBeVisible()
+  }
+)
+
+it('omits internal tier labels for an unconditional token rate', async () => {
+  const data = response()
+  data.data[0] = {
+    ...data.data[0],
+    billing_mode: 'tiered_expr',
+    billing_expr: 'tier("base", p * 1 + c * 4 + cr * 0.5 + cc * 1 + cc1h * 2)',
+  }
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  const quote = within(
+    await screen.findByRole('region', { name: 'Model pricing' })
+  )
+  expect(quote.getByText('¥32')).toBeVisible()
+  expect(quote.queryByText('base')).not.toBeInTheDocument()
+  expect(
+    quote.queryByRole('columnheader', { name: 'Tier' })
+  ).not.toBeInTheDocument()
+})
+
 it('shows actual task unit prices for the active group and links to encoded provider IDs', async () => {
   const data = response('premium')
   data.data[0] = {

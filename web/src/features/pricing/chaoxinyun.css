@@ -702,6 +702,9 @@
 .cx-model-quote .cx-cost-units {
   flex-wrap: wrap;
 }
+.cx-rate-caption {
+  display: none;
+}
 .cx-model-quote [data-slot='static-data-table'] :is(th, td) {
   padding: 13px var(--cx-s4);
   line-height: 1.6;
@@ -992,6 +995,11 @@
   .cx-model-quote [data-slot='static-data-table'] th {
     font-size: 12px;
   }
+  .cx-model-quote th > span {
+    display: inline-block;
+    max-width: 100%;
+    text-wrap: balance;
+  }
   .cx-model-quote table:not(:has(th:nth-child(4))) {
     table-layout: fixed;
     width: 100%;
@@ -1002,11 +1010,39 @@
   .cx-model-quote th[data-column-id='tier']:has(+ th + th:last-child) {
     width: 40%;
   }
-  .cx-model-quote table:has(th:nth-child(4)) th {
-    min-width: 96px;
+  .cx-model-quote .cx-compact-rates :is(tbody, tr),
+  .cx-model-quote .cx-compact-rates {
+    display: block;
+    width: 100%;
+    /* The shared table sets a fixed height for desktop rows. On phones a
+       row contains one line for every rate in this tier. */
+    height: auto;
   }
-  .cx-model-quote table:has(th:nth-child(4)) th[data-column-id='tier'] {
-    min-width: 148px;
+  .cx-model-quote .cx-compact-rates thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .cx-model-quote .cx-compact-rates td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--cx-s3);
+    padding: 9px 12px;
+    white-space: normal;
+  }
+  .cx-model-quote .cx-compact-rates td[data-column-id='tier'] {
+    background: var(--cx-night-pane, #f5f8fc);
+    color: var(--cost-text);
+    font-weight: 600;
+  }
+  .cx-model-quote .cx-compact-rates .cx-rate-caption {
+    display: inline;
+    text-align: left;
+    color: var(--cost-muted);
+    font-weight: 400;
   }
   .cx-price-art > span:last-child {
     display: none;

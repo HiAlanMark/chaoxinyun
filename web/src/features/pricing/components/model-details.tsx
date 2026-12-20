@@ -93,6 +93,7 @@ import {
 } from '../lib/task-expr'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import {
+  contextTierLabels,
   hasSimpleTaskPricing,
   taskPriceLabel,
   taskUsageUnitLabel,
@@ -1204,6 +1205,18 @@ function ProviderGroupPricingSection(
       groupRatioMultiplier: 1,
       usageSchema: props.model.billing_usage_schema,
     })
+    const contextLabels = props.viewerPricing
+      ? contextTierLabels(dynamicTiers, i18n.language, t)
+      : undefined
+    const singleRate =
+      props.viewerPricing &&
+      dynamicTiers.length === 1 &&
+      !('unitPrices' in dynamicTiers[0]) &&
+      !dynamicTiers[0].conditionText &&
+      !dynamicTiers[0].conditions.length
+    const showTier = !singleRate && !hasSimpleTaskPricing(props.model)
+    const compactRates =
+      props.viewerPricing && priceFields.length + Number(showTier) > 3
     const formattedPricesByGroup = new Map(
       availableGroups.map((group) => {
         const ratio = props.groupRatio[group] ?? 1
@@ -1248,25 +1261,30 @@ function ProviderGroupPricingSection(
                 )}
                 <StaticDataTable
                   className='rounded-none border-0'
-                  tableClassName='text-sm'
+                  tableClassName={cn(
+                    'text-sm',
+                    compactRates && 'cx-compact-rates'
+                  )}
                   headerRowClassName='hover:bg-transparent'
                   data={dynamicTiers}
                   getRowKey={(tier, tierIndex) =>
                     `${group}-${tier.label}-${tierIndex}`
                   }
                   columns={[
-                    ...(hasSimpleTaskPricing(props.model)
+                    ...(!showTier
                       ? []
                       : [
                           {
                             id: 'tier',
-                            header: props.model.billing_usage_schema
-                              ? t('Applicable conditions')
-                              : t('Tier'),
+                            header:
+                              props.model.billing_usage_schema || contextLabels
+                                ? t('Applicable conditions')
+                                : t('Tier'),
                             className: thClass,
                             cellClassName:
                               'text-muted-foreground py-2.5 whitespace-normal break-words',
-                            cell: (tier: DynamicPricingTier) => {
+                            cell: (tier: DynamicPricingTier, index: number) => {
+                              if (contextLabels) return contextLabels[index]
                               if ('unitPrices' in tier) {
                                 return (
                                   taskTierConditions(
@@ -1312,22 +1330,37 @@ function ProviderGroupPricingSection(
                         ) : (
                           t(fieldEntry.shortLabel)
                         )
+                      const header = unitLabel ? (
+                        <>
+                          {fieldLabel}
+                          {` / ${unitLabel}`}
+                        </>
+                      ) : (
+                        fieldLabel
+                      )
                       return {
                         id: fieldEntry.field,
-                        header: unitLabel ? (
-                          <>
-                            {fieldLabel}
-                            {` / ${unitLabel}`}
-                          </>
-                        ) : (
-                          fieldLabel
-                        ),
+                        header,
                         className: `${thClass} text-right`,
                         cellClassName: 'py-2.5 text-right font-mono',
-                        cell: (tier: (typeof dynamicTiers)[number]) =>
-                          formattedPricesByTier
-                            .get(tier)
-                            ?.get(fieldEntry.field) ?? '-',
+                        cell: (tier: (typeof dynamicTiers)[number]) => {
+                          const amount =
+                            formattedPricesByTier
+                              .get(tier)
+                              ?.get(fieldEntry.field) ?? '-'
+                          if (!compactRates) return amount
+                          return (
+                            <>
+                              <span
+                                className='cx-rate-caption'
+                                aria-hidden='true'
+                              >
+                                {header}
+                              </span>
+                              <span>{amount}</span>
+                            </>
+                          )
+                        },
                       }
                     }),
                   ]}

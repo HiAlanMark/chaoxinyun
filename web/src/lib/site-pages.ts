@@ -17,12 +17,16 @@ export function pagePath(raw: string) {
 }
 function modelSegment(path: string) {
   if (!path.startsWith('/pricing/')) return ''
+  // A provider/model ID is a single URL segment. Keep the router and the
+  // server's publicPricingID validation in sync after exactly one decode.
+  const encoded = path.slice('/pricing/'.length)
+  if (encoded.includes('/')) return ''
   try {
-    const model = decodeURIComponent(path.slice(9))
+    const model = decodeURIComponent(encoded)
     if (
-      !model ||
-      ['.', '..', ':model'].includes(model) ||
-      /[\\/?#%]|\p{Cc}/u.test(model) ||
+      model === ':model' ||
+      /[\\?#%]|\p{Cc}/u.test(model) ||
+      model.split('/').some((part) => !part || part === '.' || part === '..') ||
       new TextEncoder().encode(model).length > 200
     ) {
       return ''

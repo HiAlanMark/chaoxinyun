@@ -1,3 +1,10 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  notFound,
+} from '@tanstack/react-router'
 import { expect, test } from 'vitest'
 
 import { handbook, documentURL } from '@/features/chaoxinyun/handbook'
@@ -30,6 +37,48 @@ test('published documents, products and models all have a specific title', () =>
   }
 })
 test.each([
+  'moonshotai/kimi-k3.1-pro',
+  'deepseek/deepseek-v4.1-flash',
+  'a/b/c',
+])(
+  'keeps %s as a single route parameter and preserves the public page metadata',
+  async (name) => {
+    const path = `/pricing/${encodeURIComponent(name)}`
+    const root = createRootRoute({
+      beforeLoad: ({ location }) => {
+        if (!availablePath(location.pathname)) throw notFound()
+      },
+    })
+    const details = createRoute({
+      getParentRoute: () => root,
+      path: '/pricing/$modelId/',
+    })
+    const router = createRouter({
+      routeTree: root.addChildren([details]),
+      history: createMemoryHistory({ initialEntries: [`${path}?tokenUnit=K`] }),
+    })
+    await router.load()
+    expect(router.state.matches.map((match) => match.status)).toEqual([
+      'success',
+      'success',
+    ])
+    expect(router.state.matches.at(-1)?.params).toMatchObject({ modelId: name })
+    const { pathname } = router.state.location
+    expect(availablePath(pathname)).toBe(true)
+    const meta = pageMeta(pathname)
+    updatePageHead(meta, '超信云', 'https://cloud.example', pathname)
+    expect(document.title).toContain(name)
+    expect(
+      document.head.querySelector('link[rel=canonical]')?.getAttribute('href')
+    ).toBe(`https://cloud.example${path}`)
+    expect(
+      document.head
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute('content')
+    ).toMatch(/^index,/)
+  }
+)
+test.each([
   '/services/models',
   '/services/quickstart/',
   '/chat',
@@ -44,6 +93,18 @@ test.each([
   '/usage-logs/other',
   '/pricing/%2e%2e',
   '/pricing/%2f',
+  '/pricing/a/b',
+  '/pricing/a%2F',
+  '/pricing/%2fa',
+  '/pricing/a%2F%2Fb',
+  '/pricing/a%2F.%2Fb',
+  '/pricing/a%2F%2E%2e%2Fb',
+  '/pricing/a%252fb',
+  '/pricing/a%2F%5Cb',
+  '/pricing/a%2Fb%3Fq',
+  '/pricing/a%2Fb%23tag',
+  '/pricing/a%2Fb%00',
+  `/pricing/a%2F${'云'.repeat(67)}`,
   '/pricing/:model',
   '/guide/x/y',
   '/system-settings/missing',
