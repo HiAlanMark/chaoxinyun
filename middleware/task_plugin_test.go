@@ -2170,6 +2170,8 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 						decoderRejects, syncOnly bool
 						originPin, retry         bool
 						legacy, mapped, shared   bool
+						alternateDisabled        bool
+						uppercaseInput           bool
 						wantStatus               int
 					}{
 						{name: "ordinary images bypass plugin decoder", decoderRejects: true},
@@ -2202,6 +2204,11 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 						{name: "ordinary retries stay on ordinary channels", ordinaryPriority: 20, pluginPriority: 10, retry: true},
 						{name: "plugin retries stay on plugin channels", pluginPriority: 20, retry: true, wantPlugin: true},
 						{name: "rejected shared candidate still allows another plugin", pluginOnly: true, shared: true, decoderRejects: true, pluginPriority: 20, wantPlugin: true},
+						{name: "disabled alternate cannot mask video validation", path: "/v1/videos", pluginOnly: true, shared: true, alternateDisabled: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
+						{name: "canonical video model retains validation for alternate spelling", path: "/v1/videos", pluginOnly: true, shared: true, alternateDisabled: true, uppercaseInput: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
+						{name: "disabled alternate cannot mask image validation", pluginOnly: true, shared: true, alternateDisabled: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
+						{name: "disabled alternate cannot mask responses validation", path: "/v1/responses", pluginOnly: true, shared: true, alternateDisabled: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
+						{name: "no enabled channel still reports unavailable", path: "/v1/videos", pluginOnly: true, shared: true, alternateDisabled: true, disabled: true, decoderRejects: true, wantStatus: http.StatusServiceUnavailable},
 					} {
 						t.Run(tc.name, func(t *testing.T) {
 							for _, table := range []any{&model.Ability{}, &model.Channel{}, &model.Task{}} {
@@ -2272,6 +2279,9 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 									require.NoError(t, err)
 									t.Cleanup(func() { require.NoError(t, jsplugin.DefaultRegistry.Unregister(alternateKey)) })
 									alternate.SetSetting(kitdto.ChannelSettings{TaskPluginKey: alternateKey})
+									if tc.alternateDisabled {
+										alternate.Status = common.ChannelStatusManuallyDisabled
+									}
 								}
 								channels = append(channels, alternate)
 							}
@@ -2282,7 +2292,11 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 								require.NoError(t, database.Create(&model.Task{TaskID: "task-route-origin", UserId: 7, ChannelId: channels[len(channels)-1].Id, Platform: constant.TaskPlatform(key), Status: model.TaskStatusSuccess}).Error)
 							}
 							model.InitChannelCache()
-							body := []byte(fmt.Sprintf(`{"model":%q,"prompt":"a cat","size":"1024x1024","stream":%t}`, modelName, tc.stream))
+							requestName := modelName
+							if tc.uppercaseInput {
+								requestName = strings.ToUpper(modelName)
+							}
+							body := []byte(fmt.Sprintf(`{"model":%q,"prompt":"a cat","size":"1024x1024","stream":%t}`, requestName, tc.stream))
 							contentType := "application/json"
 							if tc.multipart {
 								var form bytes.Buffer

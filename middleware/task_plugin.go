@@ -40,6 +40,27 @@ type taskPluginEndpointSelection struct {
 	Generation *pluginruntime.RoutingGeneration
 	Channel    *model.Channel
 	Model      string
+	Rejection  string
+}
+
+// Keep the validation error from the selected channel. A second decoder
+// can accept the body even when no channel in this group serves it.
+func rememberEndpointRejection(c *gin.Context, candidate pluginruntime.ProtocolBinding, detail string) {
+	value, _ := c.Get(contextKeyTaskPluginEndpointSelection)
+	selected, ok := value.(taskPluginEndpointSelection)
+	if !ok || selected.Channel == nil || selected.Rejection != "" {
+		return
+	}
+	meta := candidate.Plugin.Meta
+	filter := dto.ChannelFilter{
+		Kind:                   dto.FilterTaskPluginIdentity,
+		TaskPluginKey:          meta.Key,
+		TaskPluginChannelTypes: meta.ChannelTypes,
+	}
+	if matches, _ := model.ChannelSatisfiesFilters(selected.Channel, selected.Model, []dto.ChannelFilter{filter}); matches {
+		selected.Rejection = detail
+		c.Set(contextKeyTaskPluginEndpointSelection, selected)
+	}
 }
 
 var errTaskPluginUnsupportedMediaType = errors.New("unsupported task plugin media type")
@@ -540,12 +561,23 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 		constraints.AddFilter(filter)
 		constraints.AddFilter(dto.ChannelFilter{Kind: dto.FilterRequestPath, RequestPath: c.Request.URL.Path})
 		group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
-		channel, _, selectErr := service.SelectChannelForRequest(c, request.Model, &service.RetryParam{
-			Ctx: c, ModelName: request.Model, TokenGroup: group,
-			RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0),
-		})
+		selectFor := func(name string) (*model.Channel, *service.ChannelSelectError) {
+			ch, _, err := service.SelectChannelForRequest(c, name, &service.RetryParam{
+				Ctx: c, ModelName: name, TokenGroup: group,
+				RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0),
+			})
+			return ch, err
+		}
+		channel, selectErr := selectFor(request.Model)
+		selectionName := request.Model
+		// Preserve exact ordinary model names. When the original spelling
+		// has no route, the plugin parser uses the declared spelling.
+		if selectErr != nil && selectErr.NoAvailableChannel && endpoint.Model != request.Model && strings.EqualFold(endpoint.Model, request.Model) {
+			selectionName = endpoint.Model
+			channel, _ = selectFor(selectionName)
+		}
 		c.Set(contextKeyTaskPluginEndpointSelection, taskPluginEndpointSelection{
-			Generation: generation, Channel: channel, Model: request.Model,
+			Generation: generation, Channel: channel, Model: selectionName,
 		})
 		if selectErr != nil {
 			// Keep the existing plugin diagnostics and canonical-model lookup
@@ -888,6 +920,9 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			if detail != "" {
 				logger.LogWarn(c, common.LogText("task_plugin subsystem=endpoint event=prepare_rejected generation=%d plugin=%q stage=parse_request reason=%s err=%q elapsed_ms=%d",
 					pinned.Generation.Number, candidate.Plugin.Meta.Key, reason, detail, time.Since(hookStarted).Milliseconds()))
+				if callErr != nil && len(candidates) > 1 {
+					rememberEndpointRejection(c, candidate, detail)
+				}
 				if _, seen := rejectedPlugins[detail]; !seen {
 					failures = append(failures, detail)
 				}
@@ -902,6 +937,11 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			}
 		}
 		if len(accepted) == 0 {
+			value, _ := c.Get(contextKeyTaskPluginEndpointSelection)
+			if selected, ok := value.(taskPluginEndpointSelection); ok && selected.Rejection != "" {
+				abortWithOpenAiMessage(c, http.StatusBadRequest, selected.Rejection)
+				return
+			}
 			if len(candidates) > 1 {
 				for index, detail := range failures {
 					failures[index] = strings.Join(rejectedPlugins[detail], ", ") + ": " + detail

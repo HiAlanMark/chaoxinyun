@@ -100,11 +100,12 @@ func Distribute() func(c *gin.Context) {
 		if pinned || shouldSelectChannel {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			var selectErr *service.ChannelSelectError
-			if value, exists := c.Get(contextKeyTaskPluginEndpointSelection); exists && !pinned {
-				if selected, ok := value.(taskPluginEndpointSelection); ok && selected.Model == modelRequest.Model && selected.Channel != nil && selected.Channel.Status == common.ChannelStatusEnabled {
-					if matches, _ := model.ChannelSatisfiesFilters(selected.Channel, modelRequest.Model, constraints.Filters); matches {
-						channel = selected.Channel
-					}
+			value, _ := c.Get(contextKeyTaskPluginEndpointSelection)
+			selected, _ := value.(taskPluginEndpointSelection)
+			canReuse := !pinned && selected.Model == modelRequest.Model && selected.Channel != nil && selected.Channel.Status == common.ChannelStatusEnabled
+			if canReuse {
+				if matches, _ := model.ChannelSatisfiesFilters(selected.Channel, modelRequest.Model, constraints.Filters); matches {
+					channel = selected.Channel
 				}
 			}
 			if channel == nil {
@@ -122,6 +123,12 @@ func Distribute() func(c *gin.Context) {
 				}
 				message := selectErr.Message
 				if selectErr.NoAvailableChannel {
+					// Only use the selected channel's validation error after trying
+					// all other decoders that accepted the same request.
+					if canReuse && selected.Rejection != "" {
+						abortWithOpenAiMessage(c, http.StatusBadRequest, selected.Rejection)
+						return
+					}
 					message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model, selectErr.MessageID)
 				} else if selectErr.MessageID != "" {
 					message = i18n.T(c, selectErr.MessageID, selectErr.Params)
