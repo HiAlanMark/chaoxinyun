@@ -30,6 +30,7 @@ type Pricing struct {
 	// Populated from enabled channel bindings, never from the list of installed
 	// plugins. This is for viewer selection, not part of the public contract.
 	TaskProviders          map[string][]string                  `json:"-"`
+	OrdinaryGroups         map[string]bool                      `json:"-"`
 	BillingPluginVariants  []PricingPluginVariant               `json:"billing_plugin_variants,omitempty"`
 	ModelName              string                               `json:"model_name"`
 	Description            string                               `json:"description,omitempty"`
@@ -288,7 +289,8 @@ func updatePricing() {
 	pluginGeneration := jsplugin.DefaultRegistry.Generation()
 	// Models an ordinary channel serves: neither a task plugin channel nor a
 	// legacy channel type that one of the model's plugins claims.
-	ordinaryChannelModels := make(map[string]bool)
+	ordinaryGroups := make(map[string]map[string]bool)
+	channelRoutes := loadPricingAdvancedCustomConfigs(enableAbilities, pluginGeneration)
 
 	for _, ability := range enableAbilities {
 		groups, ok := modelGroupsMap[ability.Model]
@@ -297,20 +299,28 @@ func updatePricing() {
 			modelGroupsMap[ability.Model] = groups
 		}
 		groups.Add(ability.Group)
-		if ability.ChannelType == constant.ChannelTypeTaskPlugin || ordinaryChannelModels[ability.Model] {
+		if ordinaryGroups[ability.Model][ability.Group] {
 			continue
 		}
-		claimed := slices.ContainsFunc(pluginGeneration.PluginsByModel(ability.Model), func(plugin *jsplugin.LoadedPlugin) bool {
-			return slices.Contains(plugin.Meta.ChannelTypes, ability.ChannelType)
-		})
-		if !claimed {
-			ordinaryChannelModels[ability.Model] = true
+		// An installed-but-unbound relay must not create a public chat
+		// price for a task-only model on another plugin.
+		if ability.ChannelType == constant.ChannelTypeTaskPlugin {
+			if len(channelRoutes[ability.ChannelId].relay.SupportedEndpointTypesForModel(ability.Model)) == 0 {
+				continue
+			}
+		} else if slices.ContainsFunc(pluginGeneration.PluginsByModel(ability.Model), func(plugin *jsplugin.LoadedPlugin) bool {
+			return slices.Contains(plugin.Meta.ChannelTypes, ability.ChannelType) && !plugin.Meta.RelaysModel(ability.Model)
+		}) {
+			continue
 		}
+		if ordinaryGroups[ability.Model] == nil {
+			ordinaryGroups[ability.Model] = make(map[string]bool)
+		}
+		ordinaryGroups[ability.Model][ability.Group] = true
 	}
 
 	//这里使用切片而不是Set，因为一个模型可能支持多个端点类型，并且第一个端点是优先使用端点
 	modelSupportEndpointsStr := make(map[string][]string)
-	channelRoutes := loadPricingAdvancedCustomConfigs(enableAbilities, pluginGeneration)
 	activeProviders := make(map[string]map[string][]string)
 
 	// 先根据已有能力填充原生端点
@@ -408,6 +418,7 @@ func updatePricing() {
 	for model, groups := range modelGroupsMap {
 		pricing := Pricing{
 			TaskProviders:          activeProviders[model],
+			OrdinaryGroups:         ordinaryGroups[model],
 			ModelName:              model,
 			EnableGroup:            groups.Items(),
 			SupportedEndpointTypes: modelSupportEndpointTypes[model],
@@ -517,7 +528,7 @@ func updatePricing() {
 			}
 			// An expression reading u() prices tasks only; ordinary requests
 			// reject it.
-			pricing.OrdinaryPricing = (relayed || ordinaryChannelModels[model]) && !(tieredModel && billingexpr.UsedVars(pricing.BillingExpr)["u"])
+			pricing.OrdinaryPricing = (relayed || len(ordinaryGroups[model]) > 0) && !(tieredModel && billingexpr.UsedVars(pricing.BillingExpr)["u"])
 		}
 		pricingMap = append(pricingMap, pricing)
 	}

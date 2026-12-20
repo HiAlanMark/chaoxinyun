@@ -7,6 +7,34 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestCustomerPricingIgnoresUnroutedRelayDeclarations(t *testing.T) {
+	rows := []model.Pricing{{
+		ModelName: "video", EnableGroup: []string{"default"}, OrdinaryPricing: true,
+		TaskProviders: map[string][]string{"default": {"active"}},
+		BillingPluginVariants: []model.PricingPluginVariant{
+			{PluginKey: "offline-relay", BillingMode: "tiered_expr"},
+			{PluginKey: "active", BillingExpr: "active-price", BillingMode: "tiered_expr"},
+		},
+	}}
+	for _, viewer := range []string{"default", ""} {
+		got := customerPricing(rows, map[string]string{"default": "standard"}, viewer)
+		require.Len(t, got, 1)
+		require.False(t, got[0].OrdinaryPricing)
+		require.Empty(t, got[0].BillingPluginVariants)
+		require.Equal(t, "active-price", got[0].BillingExpr)
+	}
+	require.True(t, rows[0].OrdinaryPricing)
+	require.Len(t, rows[0].BillingPluginVariants, 2)
+	rows[0].OrdinaryGroups = map[string]bool{"partner": true}
+	got := customerPricing(rows, map[string]string{"default": "standard"}, "default")
+	require.False(t, got[0].OrdinaryPricing)
+	rows[0].OrdinaryGroups["all"] = true
+	got = customerPricing(rows, map[string]string{"default": "standard"}, "default")
+	require.True(t, got[0].OrdinaryPricing)
+	require.Len(t, got[0].BillingPluginVariants, 1)
+	require.Equal(t, "active", got[0].BillingPluginVariants[0].PluginKey)
+}
+
 func TestCustomerPricingListsOnlyActiveTaskOverrides(t *testing.T) {
 	rows := []model.Pricing{{
 		ModelName: "video", TaskProviders: map[string][]string{"default": {"main"}, "vip": {"second"}},

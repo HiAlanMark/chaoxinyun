@@ -65,10 +65,13 @@ func pricedTaskModels(rows []model.Pricing, groups []string) map[string]bool {
 // viewer only the implementations actually routed for their account. The
 // administration view keeps the complete registry via model.GetPricing.
 func customerPricing(pricing []model.Pricing, usable map[string]string, viewer string) []model.Pricing {
+	if viewer == "" {
+		viewer = "default"
+	}
 	rows := filterPricingByUsableGroups(pricing, usable)
 	for i := range rows {
 		p := &rows[i]
-		if len(p.TaskProviders) == 0 || len(p.BillingPluginVariants) == 0 || p.OrdinaryPricing {
+		if len(p.TaskProviders) == 0 || len(p.BillingPluginVariants) == 0 {
 			continue
 		}
 		active := make([]model.PricingPluginVariant, 0, len(p.BillingPluginVariants))
@@ -76,6 +79,11 @@ func customerPricing(pricing []model.Pricing, usable map[string]string, viewer s
 			if servesTaskGroup(*p, variant.PluginKey, viewer) {
 				active = append(active, variant)
 			}
+		}
+		p.OrdinaryPricing = p.OrdinaryPricing && (p.OrdinaryGroups[viewer] || p.OrdinaryGroups["all"])
+		if p.OrdinaryPricing {
+			p.BillingPluginVariants = active
+			continue
 		}
 		if len(active) == 0 {
 			p.BillingPluginVariants = nil
