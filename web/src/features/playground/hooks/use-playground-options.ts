@@ -17,45 +17,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { useEffect, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
 
-import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getUserGroups, getUserModels } from '../api'
+import { DEFAULT_GROUP } from '../constants'
 import {
   getGroupFallback,
   getModelFallback,
-  getOptionLoadErrorMessage,
   shouldClearModelForGroup,
 } from '../lib'
-import type { GroupOption, ModelOption, PlaygroundConfig } from '../types'
+import type { ModelOption, PlaygroundConfig } from '../types'
+
+const noModels: ModelOption[] = []
 
 type UsePlaygroundOptionsParams = {
   requestedModel?: string
   currentGroup: string
   currentModel: string
-  setGroups: (groups: GroupOption[]) => void
-  setModels: (models: ModelOption[]) => void
   updateConfig: <K extends keyof PlaygroundConfig>(
     key: K,
     value: PlaygroundConfig[K]
@@ -66,109 +46,88 @@ export function usePlaygroundOptions({
   requestedModel,
   currentGroup,
   currentModel,
-  setGroups,
-  setModels,
   updateConfig,
 }: UsePlaygroundOptionsParams) {
-  const { t } = useTranslation()
-  const appliedRequest = useRef<string | undefined>(undefined)
-
-  const {
-    data: modelsData,
-    error: modelsError,
-    isError: isModelsError,
-    isLoading: isLoadingModels,
-  } = useQuery({
-    queryKey: ['playground-models', currentGroup],
-    queryFn: async () =>
-      requireServerSuccess(await getUserModels(currentGroup)),
-    enabled: currentGroup !== '',
+  const account = useAuthStore((s) => s.auth.user?.id)
+  const preferred = useAuthStore((s) => s.auth.user?.group) || DEFAULT_GROUP
+  const request = useRef<string | undefined>(undefined)
+  const groupQuery = useQuery({
+    queryKey: ['playground-groups', account, preferred],
+    queryFn: getUserGroups,
+    enabled: !!account,
   })
-
-  const {
-    data: groupsData,
-    error: groupsError,
-    isError: isGroupsError,
-    isLoading: isLoadingGroups,
-  } = useQuery({
-    queryKey: ['playground-groups'],
-    queryFn: async () => requireServerSuccess(await getUserGroups()),
+  const groups = groupQuery.isError ? [] : (groupQuery.data ?? [])
+  const groupValid = groups.some((g) => g.value === currentGroup)
+  const group = groupValid
+    ? currentGroup
+    : (getGroupFallback(groups, preferred) ?? preferred)
+  const modelQuery = useQuery({
+    queryKey: ['playground-models', 'chat', account, preferred, group],
+    queryFn: () => getUserModels(group),
+    enabled: !!account && groups.length > 0,
   })
+  // Do not mirror the previous group's results while loading another account or group.
+  const available =
+    groups.length > 0 && !modelQuery.isError && !!modelQuery.data
+  const models = available && modelQuery.data ? modelQuery.data : noModels
+  const requestedValid =
+    !!requestedModel && models.some((m) => m.value === requestedModel)
+  const modelValid = models.some((m) => m.value === currentModel)
+  const failed = groupQuery.isError || modelQuery.isError
+  const isLoadingModels = groupQuery.isLoading || modelQuery.isLoading
+  useEffect(() => {
+    if (groups.length && group !== currentGroup) updateConfig('group', group)
+  }, [currentGroup, group, groups.length, updateConfig])
 
   useEffect(() => {
-    if (!isModelsError) return
-
-    handleServerError(
-      modelsError,
-      getOptionLoadErrorMessage(
-        modelsError,
-        t('Failed to load playground models')
-      )
-    )
-  }, [isModelsError, modelsError, t])
-
-  useEffect(() => {
-    if (!isGroupsError) return
-
-    handleServerError(
-      groupsError,
-      getOptionLoadErrorMessage(
-        groupsError,
-        t('Failed to load playground groups')
-      )
-    )
-  }, [isGroupsError, groupsError, t])
-
-  useEffect(() => {
-    if (!modelsData) {
-      if (isModelsError) setModels([])
-      return
-    }
-
-    setModels(modelsData)
+    if (!requestedModel) request.current = undefined
+    if (!available || !groupValid) return
     if (
+      requestedValid &&
       requestedModel &&
-      appliedRequest.current !== requestedModel &&
-      modelsData.some((m) => m.value === requestedModel)
+      request.current !== requestedModel
     ) {
-      appliedRequest.current = requestedModel
-      updateConfig('model', requestedModel)
+      request.current = requestedModel
+      if (currentModel !== requestedModel) updateConfig('model', requestedModel)
       return
     }
-    const fallback = getModelFallback(modelsData, currentModel)
-
-    if (fallback) {
-      updateConfig('model', fallback)
-      return
-    }
-
-    if (shouldClearModelForGroup(modelsData, currentModel)) {
+    const fallback = getModelFallback(models, currentModel)
+    if (fallback) updateConfig('model', fallback)
+    else if (shouldClearModelForGroup(models, currentModel)) {
       updateConfig('model', '')
     }
   }, [
-    modelsData,
-    currentModel,
-    setModels,
-    updateConfig,
+    available,
+    groupValid,
+    requestedValid,
     requestedModel,
-    isModelsError,
+    currentModel,
+    models,
+    updateConfig,
   ])
 
-  useEffect(() => {
-    if (!groupsData) {
-      if (isGroupsError) setGroups([])
-      return
-    }
-
-    setGroups(groupsData)
-    const fallback = getGroupFallback(groupsData, currentGroup)
-
-    if (fallback) {
-      updateConfig('group', fallback)
-    }
-  }, [groupsData, currentGroup, setGroups, updateConfig, isGroupsError])
-
+  const switchToDefault =
+    available &&
+    !failed &&
+    !isLoadingModels &&
+    groupValid &&
+    !models.length &&
+    currentGroup !== DEFAULT_GROUP &&
+    groups.some((item) => item.value === DEFAULT_GROUP)
+      ? () => updateConfig('group', DEFAULT_GROUP)
+      : undefined
+  function retry() {
+    if (groupQuery.isError || !groups.length) void groupQuery.refetch()
+    else void modelQuery.refetch()
+  }
   return {
-    isLoadingModels: isLoadingModels || isLoadingGroups,
+    models,
+    groups,
+    failed,
+    retry,
+    switchToDefault,
+    isLoadingModels,
+    ready: groupValid && modelValid && !isLoadingModels && !failed,
+    requestUnavailable: !!requestedModel && available && !requestedValid,
   }
 }

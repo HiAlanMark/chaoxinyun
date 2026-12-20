@@ -360,7 +360,7 @@ body
 .dark .cx-stage[data-slide] .cx-horizon {
   filter: grayscale(0.88) brightness(0.9);
 }
-.dark .cx-stage h1 strong {
+.dark .cx-stage :is(h1, .cx-scene-title) strong {
   background-image: linear-gradient(112deg, #85b6ff, #478bff 62%, #73a6ff);
   filter: none;
 }

@@ -101,6 +101,30 @@ function PlaygroundParameterContent({
         compact ? 'px-4 pb-4' : 'p-1'
       )}
     >
+      <div className='border-border/70 bg-background/60 flex items-center justify-between gap-3 rounded-lg border p-3'>
+        <div className='grid gap-1'>
+          <label
+            htmlFor='playground-stream'
+            className='text-sm leading-5 font-medium'
+          >
+            {t('Streaming')}
+          </label>
+          <p
+            className='text-muted-foreground text-xs leading-5'
+            id='playground-stream-help'
+          >
+            {t('Stream tokens incrementally as they are generated')}
+          </p>
+        </div>
+        <Switch
+          id='playground-stream'
+          aria-label={t('Streaming')}
+          aria-describedby='playground-stream-help'
+          checked={config.stream}
+          disabled={disabled}
+          onCheckedChange={(checked) => onConfigChange('stream', checked)}
+        />
+      </div>
       {PLAYGROUND_PARAMETER_CONTROLS.map((control) => {
         const enabled = parameterEnabled[control.key]
         const value = config[control.key]

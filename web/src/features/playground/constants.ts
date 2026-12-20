@@ -45,8 +45,8 @@ export const DEFAULT_GROUP = 'default' as const
 
 // Default configuration
 export const DEFAULT_CONFIG: PlaygroundConfig = {
-  model: 'gpt-4o',
-  group: DEFAULT_GROUP,
+  model: '',
+  group: '',
   temperature: 0.7,
   top_p: 1,
   max_tokens: 4096,

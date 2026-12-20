@@ -90,7 +90,6 @@ export function Hero() {
     setPaused(true)
     setActive((index + count) % count)
   }
-  const slide = slides[active]
   return (
     <section
       className='cx-stage'
@@ -142,39 +141,51 @@ export function Hero() {
           </a>
         </div>
         <div
-          className='cx-scene'
-          key={active}
+          className='cx-scenes'
           aria-live={paused ? 'polite' : 'off'}
           onMouseEnter={() => setHovering(true)}
           onMouseLeave={() => setHovering(false)}
           onFocus={() => setPaused(true)}
         >
-          <h1>
-            {slide.lead}
-            {space}
-            <strong>{slide.accent}</strong>
-            {slide.end && space}
-            {slide.end}
-          </h1>
-          <p>{slide.detail}</p>
-          {slide.link ? (
-            <a className='cx-stage-action' href={slide.link}>
-              {slide.action}
-              <ArrowRight size={20} />
-            </a>
-          ) : (
-            <div className='cx-blur-links'>
-              {actions.map(({ label, note, path }) => (
-                <a key={path} href={path}>
-                  <strong>
-                    {label}
-                    <ArrowRight size={22} />
-                  </strong>
-                  <span>{note}</span>
-                </a>
-              ))}
-            </div>
-          )}
+          {slides.map((slide, index) => {
+            const selected = active === index
+            const Title = selected ? 'h1' : 'div'
+            return (
+              <div
+                className='cx-scene'
+                key={slide.accent}
+                aria-hidden={!selected}
+                inert={!selected}
+              >
+                <Title className='cx-scene-title'>
+                  {slide.lead}
+                  {space}
+                  <strong>{slide.accent}</strong>
+                  {slide.end && space}
+                  {slide.end}
+                </Title>
+                <p>{slide.detail}</p>
+                {slide.link ? (
+                  <a className='cx-stage-action' href={slide.link}>
+                    {slide.action}
+                    <ArrowRight size={20} />
+                  </a>
+                ) : (
+                  <div className='cx-blur-links'>
+                    {actions.map(({ label, note, path }) => (
+                      <a key={path} href={path}>
+                        <strong>
+                          {label}
+                          <ArrowRight size={22} />
+                        </strong>
+                        <span>{note}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
         <div
           className='cx-slide-controls'

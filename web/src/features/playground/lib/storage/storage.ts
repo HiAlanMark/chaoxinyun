@@ -48,12 +48,14 @@ const MIN_PREFIX_COLLAPSE_LENGTH = 2000
 const MIN_REPEATED_SECTION_COUNT = 3
 const SECTION_HEADING_LINE_PATTERN = /^#{2,6}\s+\d+\.\s+.+$/gm
 
-function getUserStorageKey(key: string): string | null {
+function getUserStorageKey(
+  key: string,
+  userId: number | null = useAuthStore.getState().auth.user?.id ?? null
+): string | null {
   // Legacy data has no owner; never assign it to the next signed-in account.
   for (const legacyKey of Object.values(STORAGE_KEYS)) {
     localStorage.removeItem(legacyKey)
   }
-  const userId = useAuthStore.getState().auth.user?.id
   return userId == null ? null : `${key}:${userId}`
 }
 
@@ -66,8 +68,8 @@ function readStoredValue(baseKey: string): unknown | null {
   return JSON.parse(saved) as unknown
 }
 
-function readStoredMessagesValue(): unknown | null {
-  const key = getUserStorageKey(STORAGE_KEYS.MESSAGES)
+function readStoredMessagesValue(owner?: number | null): unknown | null {
+  const key = getUserStorageKey(STORAGE_KEYS.MESSAGES, owner)
   if (!key) return null
   const saved = localStorage.getItem(key)
   if (!saved) return null
@@ -92,8 +94,12 @@ function unwrapStoredValue(value: unknown): unknown {
   return value
 }
 
-function writeStoredValue<T>(baseKey: string, data: T): void {
-  const key = getUserStorageKey(baseKey)
+function writeStoredValue<T>(
+  baseKey: string,
+  data: T,
+  owner?: number | null
+): void {
+  const key = getUserStorageKey(baseKey, owner)
   if (!key) return
   const payload: StoredEnvelope<T> = {
     version: STORAGE_VERSION,
@@ -355,9 +361,9 @@ export function saveParameterEnabled(
 /**
  * Load messages from localStorage
  */
-export function loadMessages(): Message[] | null {
+export function loadMessages(owner?: number | null): Message[] | null {
   try {
-    const saved = readStoredMessagesValue()
+    const saved = readStoredMessagesValue(owner)
     if (!saved) return null
 
     const parsed = messagesSchema.parse(unwrapStoredValue(saved)) as Message[]
@@ -375,7 +381,7 @@ export function loadMessages(): Message[] | null {
       sizeTrimmed !== trimmed ||
       sanitized !== sizeTrimmed
     ) {
-      saveMessages(sanitized)
+      saveMessages(sanitized, owner)
     }
 
     return sanitized
@@ -389,11 +395,11 @@ export function loadMessages(): Message[] | null {
 /**
  * Save messages to localStorage
  */
-export function saveMessages(messages: Message[]): void {
+export function saveMessages(messages: Message[], owner?: number | null): void {
   try {
     const trimmed = trimMessages(messages)
     const parsed = messagesSchema.parse(trimmed) as Message[]
-    writeStoredValue(STORAGE_KEYS.MESSAGES, parsed)
+    writeStoredValue(STORAGE_KEYS.MESSAGES, parsed, owner)
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Failed to save messages:', error)

@@ -670,10 +670,14 @@ func GetUserModels(c *gin.Context) {
 			groupsToQuery = []string{group}
 		}
 	}
+	listModels := service.GetGroupsEnabledModels
+	if c.Query("capability") == "chat" {
+		listModels = service.GetPlaygroundChatModels
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    service.GetGroupsEnabledModels(groupsToQuery),
+		"data":    listModels(groupsToQuery),
 	})
 }
 

@@ -54,6 +54,7 @@ interface PlaygroundChatProps {
   onDeleteMessage?: (message: MessageType) => void
   onSelectPrompt?: (prompt: string) => void
   isGenerating?: boolean
+  activeModel?: string
   isLoadingMessages?: boolean
   editingKey?: string | null
   onSaveEdit?: (newContent: string) => void
@@ -70,6 +71,7 @@ export function PlaygroundChat({
   onDeleteMessage,
   onSelectPrompt,
   isGenerating = false,
+  activeModel,
   isLoadingMessages = false,
   editingKey,
   onSaveEdit,
@@ -195,7 +197,11 @@ export function PlaygroundChat({
 
   if (visibleMessages.length === 0 && onSelectPrompt) {
     chatContent = [
-      <PlaygroundEmptyState key='empty' onSelectPrompt={onSelectPrompt} />,
+      <PlaygroundEmptyState
+        key='empty'
+        activeModel={activeModel}
+        onSelectPrompt={onSelectPrompt}
+      />,
     ]
   }
 
@@ -214,7 +220,7 @@ export function PlaygroundChat({
   return (
     <Conversation>
       {/* Remove outer padding; apply padding to inner centered container to align with input */}
-      <ConversationContent className='p-0'>
+      <ConversationContent className='cx-play-history p-0'>
         <div className='mx-auto w-full max-w-4xl px-4 py-4'>{chatContent}</div>
       </ConversationContent>
       <ConversationScrollButton />

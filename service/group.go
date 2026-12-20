@@ -1,6 +1,8 @@
 package service
 
 import (
+	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -120,6 +122,45 @@ func GetGroupsEnabledModels(groups []string) []string {
 		}
 	}
 	return models
+}
+
+// GetPlaygroundChatModels narrows the already authorized list to routes the
+// chat composer can actually call. Task and Responses routes use other bodies.
+func GetPlaygroundChatModels(groups []string) []string {
+	enabled := GetGroupsEnabledModels(groups)
+	if len(enabled) == 0 {
+		return enabled
+	}
+	prices := model.GetPricing()
+	return filterChatModels(enabled, groups, prices, model.GetSupportedEndpointMap())
+}
+
+func filterChatModels(enabled, groups []string, prices []model.Pricing, endpoints map[string]common.EndpointInfo) []string {
+	out := make([]string, 0, len(enabled))
+	if len(groups) == 0 {
+		return out
+	}
+	chat := make(map[string]bool)
+	for _, p := range prices {
+		if len(p.EnableGroup) > 0 && !slices.Contains(p.EnableGroup, "all") && !slices.ContainsFunc(p.EnableGroup, func(group string) bool {
+			return slices.Contains(groups, group)
+		}) {
+			continue
+		}
+		for _, key := range p.SupportedEndpointTypes {
+			ep := endpoints[string(key)]
+			if ep.Path == "/v1/chat/completions" && strings.EqualFold(ep.Method, http.MethodPost) {
+				chat[p.ModelName] = true
+				break
+			}
+		}
+	}
+	for _, name := range enabled {
+		if chat[name] {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // GetUserGroupRatio 获取用户使用某个分组的倍率

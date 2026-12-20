@@ -143,8 +143,8 @@ JSON</code></pre></div>
  <a href="/pricing" class="cx-cost-back">← 返回模型定价</a>
  <div class="cx-model-intro"><div>
  <h1 class="cx-initial-heading">{{.Model}}</h1>
- {{with index .Catalog .Model}}<small>{{.Vendor}}{{if .Endpoints}} · {{.Endpoints}}{{end}}</small>{{end}}
- </div><div class="cx-page-actions"><a href="/keys">创建 API 密钥</a><a href="/guide/models/{{pathID .Model}}">接口文档 →</a></div></div>
+ {{with index .Catalog .Model}}<small>{{.Vendor}}</small>{{end}}
+ </div><div class="cx-page-actions">{{with index .Catalog .Model}}{{if .CanChat}}<a href="/playground?model={{$.Model}}">在线体验</a>{{end}}{{end}}<a href="/keys">创建 API 密钥</a><a href="/guide/models/{{pathID .Model}}">接口文档 →</a></div></div>
  {{with index .Catalog .Model}}{{if .Summary}}<p>{{.Summary}}</p>{{end}}{{end}}
  {{with modelFormat .Model}}<p>输出规格　{{.}}</p>{{end}}
 </div></header>
@@ -205,13 +205,70 @@ JSON</code></pre></div>
 {{- end}}
 
 {{define "server-rate"}}<p>单台含 {{.Bandwidth}} Mbps · {{.IPs}} IP，额外带宽 ¥{{.PerMbps}} / Mbps / 年，额外 IP ¥{{.PerIP}} / 个 / 年。</p>{{end}}
+{{define "company" -}}
+<div class="cx-business cx-company-profile">
+<header class="cx-company-hero">
+<img src="/cxy/company/campus.webp" width="1672" height="941" alt="办公楼外景示意" fetchpriority="high" />
+<div class="cx-container">
+<h1>关于超信云</h1>
+<p>边缘计算、安全云、数据中心与人工智能服务</p>
+<nav class="cx-page-actions" aria-label="企业信息">
+<a href="#company">公司简介 ↓</a>
+<a href="#credentials">经营资质 </a>
+</nav>
+</div>
+</header>
+<dl class="cx-container cx-company-figures">
+<div><dt>边缘安全节点</dt><dd>150+</dd></div>
+<div><dt>网络安全防护能力</dt><dd>10 <small>Tbps</small><span>+</span></dd></div>
+<div><dt>专业团队成员</dt><dd>100+</dd></div>
+<div><dt>技术人员占比</dt><dd>70%<span>+</span></dd></div>
+</dl>
+<section class="cx-container cx-company-story" id="company">
+<div>
+<h2>公司简介</h2>
+<p>浙江超信云计算有限公司成立于 2022 年，总部位于浙江嘉兴，在上海、杭州、湖州等地设有分支机构。公司专注于边缘计算、安全云、互联网数据中心（IDC）和人工智能服务。</p>
+<h3>网络覆盖与服务客户</h3>
+<p>超信云与中国电信、中国联通、中国移动合作，在全国多地运营 150 多个边缘安全节点。通过边缘云节点管理平台，团队可以统一调度各节点的计算、网络和存储资源，网络安全防护能力超过 10 Tbps。</p><p>我们为阿里巴巴、腾讯、华为等企业提供云服务及全栈解决方案，服务行业覆盖游戏、电商、物流、视频、互联网和金融等领域。</p>
+<h3>技术团队</h3>
+<p>总部及各分支机构共有 100 多名专业人员，其中技术人员占比超过 70%。虚拟化、网络、存储和云安全领域的技术专家提供 24 小时运维保障，持续监测数据中心的运行状态，及时处置突发事件。</p>
+<nav class="cx-company-links" aria-label="我们的服务" id="services">
+<a href="/market">模型 API ↗</a>
+<a href="/servers">服务器租赁与托管 ↗</a>
+<a href="/cdn">CDN 加速 ↗</a>
+</nav>
+</div>
+<figure class="cx-company-scenes">
+<img src="/cxy/company/workplace.webp" width="1672" height="941" loading="lazy" alt="办公工位" />
+<img src="/cxy/company/entry.webp" width="1672" height="941" loading="lazy" alt="门禁通道" />
+<img src="/cxy/company/datacenter.webp" width="1672" height="941" loading="lazy" alt="数据中心机柜" />
+<figcaption>办公与数据中心场景示意</figcaption>
+</figure>
+</section>
+<section class="cx-license" id="credentials">
+<div class="cx-container">
+<div class="cx-license-copy">
+<h2>经营资质</h2>
+<h3>增值电信业务经营许可证</h3>
+<dl>
+<div><dt>企业名称</dt><dd>浙江超信云计算有限公司</dd></div>
+<div><dt>经营许可证编号</dt><dd>B1-20233024</dd></div>
+<div><dt>证书有效期</dt><dd><time datetime="2023-07-07">2023.07.07</time> – <time datetime="2028-07-07">2028.07.07</time></dd></div>
+<div><dt>互联网数据中心业务</dt><dd>北京、天津、大连、上海、南京、杭州、武汉、深圳、重庆、成都</dd></div>
+<div><dt>全国业务范围</dt><dd>内容分发网络业务、国内互联网虚拟专用网业务、互联网接入服务业务</dd></div>
+</dl>
+</div>
+<a class="cx-license-preview" href="/cxy/company/telecom-permit.jpg" target="_blank" rel="noopener noreferrer">
+<img src="/cxy/company/telecom-permit.jpg" loading="lazy" alt="增值电信业务经营许可证" width="969" height="1319" />
+<span>查看证书原图 ↗</span>
+</a>
+</div>
+</section>
+</div>
+{{- end}}
 {{define "services" -}}
 <div class="cx-business">
- <section id="{{if eq .Kind "about"}}company{{else}}rates{{end}}" class="cx-business-block cx-container">
- {{if eq .Kind "about"}}
- <h2>浙江超信云计算有限公司</h2><p>超信云面向企业和开发者，提供大模型 API、服务器租赁托管和 CDN 加速服务。</p>
- <div id="services" class="cx-service-use"><a href="/market"><h3>大模型 API</h3><p>通过统一接口调用和切换模型，在控制台管理项目密钥、查看请求和费用。</p></a><a href="/servers"><h3>服务器租赁与托管</h3><p>租用独立服务器，或托管已有设备。根据机位、线路和防护需求选择配置。</p></a><a href="/cdn"><h3>CDN 加速</h3><p>根据流量、带宽和请求数，比较静态加速与全站加速的费用。</p></a></div>
- {{else}}
+ <section id="rates" class="cx-business-block cx-container">
  <p>以下价格均为人民币参考价。</p>
  {{if eq .Kind "servers"}}
  <h2>服务器租赁</h2>
@@ -236,7 +293,7 @@ JSON</code></pre></div>
  <h2>中国境内全站加速</h2>
  {{template "traffic-rates" .Rates.Traffic.Full}}{{template "bandwidth-rates" .Rates.Bandwidth.Full}}
  <p id="estimate">全站加速另计请求费用，静态请求 ¥{{.Rates.Requests.Static}} / 万次，动态请求 ¥{{.Rates.Requests.Dynamic}} / 万次。</p>
- {{end}}{{end}}
+ {{end}}
  </section>
 </div>
 {{- end}}
@@ -266,7 +323,8 @@ JSON</code></pre></div>
    </div></div></header>
    {{end}}
    {{if eq .Kind "home"}}{{template "intro" .}}{{end}}
-   {{if or (eq .Kind "about") (eq .Kind "servers") (eq .Kind "cdn")}}{{template "services" .}}{{end}}
+   {{if eq .Kind "about"}}{{template "company" .}}{{end}}
+   {{if or (eq .Kind "servers") (eq .Kind "cdn")}}{{template "services" .}}{{end}}
    {{if eq .Kind "market"}}{{template "catalog" .}}{{end}}
    {{if eq .Kind "guide"}}{{template "guide" .}}{{end}}
    {{if eq .Kind "pricing"}}{{template "pricing" .}}{{end}}

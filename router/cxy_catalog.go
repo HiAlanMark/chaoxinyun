@@ -24,6 +24,8 @@ type modelListing struct {
 //go:embed cxy_formats.json
 var publicFormatData []byte
 
+func (m modelListing) CanChat() bool { return slices.Contains(m.GuideAPIs, "chat") }
+
 var formatByModel = func() map[string]string {
 	var groups []struct {
 		Models     []string `json:"models"`
@@ -123,8 +125,13 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 		if len(summary) > 600 {
 			summary = string([]rune(summary)[:min(200, len([]rune(summary)))]) + "…"
 		}
+		var guides []string
+		if detail {
+			guides = modelGuideAPIs(m, model.GetSupportedEndpointMap())
+		}
 		data[m.ModelName] = modelListing{
-			Vendor: vendor, Summary: summary, Endpoints: strings.Join(endpoints, "、"),
+			GuideAPIs: guides,
+			Vendor:    vendor, Summary: summary, Endpoints: strings.Join(endpoints, "、"),
 			Price: publicPrice(m, ratios, rate),
 		}
 	}

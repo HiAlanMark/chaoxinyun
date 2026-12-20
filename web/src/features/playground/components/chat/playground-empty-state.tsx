@@ -28,10 +28,12 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 
 type PlaygroundEmptyStateProps = {
+  activeModel?: string
   onSelectPrompt: (prompt: string) => void
 }
 
 export function PlaygroundEmptyState({
+  activeModel,
   onSelectPrompt,
 }: PlaygroundEmptyStateProps) {
   const { t } = useTranslation()
@@ -72,8 +74,10 @@ export function PlaygroundEmptyState({
   ]
   return (
     <section className='cx-play-intro'>
-      <img alt='' width={52} height={52} src='/cxy/mark.svg' />
-      <h1>{t('Model playground')}</h1>
+      <div className='cx-play-symbol'>
+        <img alt='' width={52} height={52} src='/cxy/mark.svg' />
+      </div>
+      <h1>{activeModel || t('Start a conversation')}</h1>
       <p>{t('Choose an example to edit, or write your own message below.')}</p>
       <div className='cx-play-examples'>
         {starterPrompts.map(({ Icon, title, hint, prompt }) => (

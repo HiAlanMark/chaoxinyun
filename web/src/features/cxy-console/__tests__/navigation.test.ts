@@ -111,12 +111,13 @@ test('each wallet and account view resolves to its own active link', () => {
   expect(isSectionCurrent('/models/metadata', '/models/pricing')).toBe(true)
 })
 
-test('a personal sidebar has exactly seven direct entries, with contextual tools off the rail', () => {
+test('the personal rail puts the playground right after API keys', () => {
   const groups = buildDirectory(visibleRoutes(configured, ROLE.USER), t)
   expect(groups.map((g) => g.id)).toEqual(['personal'])
   expect(groups.flatMap((g) => g.items.map((i) => i.path))).toEqual([
     home,
     '/keys',
+    '/playground',
     '/dashboard/models',
     '/usage-logs/common',
     '/teams',

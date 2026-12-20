@@ -1,12 +1,10 @@
 import {
   ArrowRight,
-  Building2,
   Globe2,
   CloudCog,
   Server,
   ShieldCheck,
   Layers3,
-  FileCheck2,
   BookOpen,
   DatabaseZap,
   CodeXml,
@@ -20,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatLocalCurrencyAmount } from '@/lib/currency'
 
+import { Company } from './company'
 import { Portal } from './index'
 import {
   rates,
@@ -33,7 +32,7 @@ import { ServerPlans } from './server-plans'
 
 import './business.css'
 
-type Page = 'about' | 'cdn' | 'servers'
+type Page = 'cdn' | 'servers'
 function useMoney() {
   const { i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -49,17 +48,6 @@ function useMoney() {
 function Intro({ page }: { page: Page }) {
   const { t } = useTranslation()
   const data = {
-    about: {
-      title: t('About Chaoxinyun'),
-      summary: t(
-        'Explore our model APIs, server infrastructure and content delivery services.'
-      ),
-      link: '#company',
-      cta: t('Our company'),
-      art: 'cloud-city',
-      other: '#services',
-      learn: t('Explore our services'),
-    },
     servers: {
       title: t('Server rental and colocation'),
       summary: t(
@@ -91,119 +79,6 @@ function Intro({ page }: { page: Page }) {
       secondary={{ href: data.other, label: data.learn }}
       art={<img width={660} height={410} alt='' src={`/cxy/${data.art}.svg`} />}
     />
-  )
-}
-function Company() {
-  const { t } = useTranslation()
-  return (
-    <div className='cx-business'>
-      <Intro page='about' />
-      <section id='company' className='cx-container cx-company-intro'>
-        <div className='cx-company-illustration'>
-          <img src='/cxy/brand-home.webp' loading='lazy' alt='' />
-        </div>
-        <div>
-          <h2>{t('Zhejiang Chaoxinyun Computing Co., Ltd.')}</h2>
-          <p>
-            {t(
-              'Chaoxinyun provides model APIs, server rental and colocation, and CDN acceleration for businesses and developers.'
-            )}
-          </p>
-          <p>
-            {t(
-              'A team building an AI application can test models in the browser, create a key for each project and track usage. It can also compare hosting options for the application and estimate the cost of delivering static assets to its users.'
-            )}
-          </p>
-          <a className='cx-textlink' href='/guide'>
-            {t('Documentation')}
-            <ArrowRight size={16} />
-          </a>
-        </div>
-      </section>
-      <section id='services' className='cx-company-services'>
-        <div className='cx-container'>
-          <h2>{t('Our services')}</h2>
-          <div className='cx-industries'>
-            {[
-              {
-                art: 'brand-access.webp',
-                name: t('Model API'),
-                desc: t(
-                  'Use one project key to call compatible models, switch models and check request costs in the console.'
-                ),
-                href: '/market',
-                label: t('Model library'),
-              },
-              {
-                art: 'servers.svg',
-                name: t('Server rental and colocation'),
-                desc: t(
-                  'Rent a dedicated machine or house your own hardware. Compare rack height, network and protection options.'
-                ),
-                href: '/servers',
-                label: t('Compare plans'),
-              },
-              {
-                art: 'delivery.svg',
-                name: t('CDN acceleration'),
-                desc: t(
-                  'Compare static and full-site delivery by traffic, bandwidth and requests.'
-                ),
-                href: '/cdn',
-                label: t('View reference rates'),
-              },
-            ].map(({ art, name, desc, href, label }) => (
-              <a key={href} href={href}>
-                <div>
-                  <img loading='lazy' src={`/cxy/${art}`} alt='' />
-                </div>
-                <h3>{name}</h3>
-                <p>{desc}</p>
-                <span>
-                  {label}
-                  <ArrowRight size={16} />
-                </span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className='cx-company-records cx-container'>
-        <h2>{t('Company information')}</h2>
-        <dl>
-          <div>
-            <dt>
-              <Building2 />
-              {t('Registered company')}
-            </dt>
-            <dd>{t('Zhejiang Chaoxinyun Computing Co., Ltd.')}</dd>
-          </div>
-          <div>
-            <dt>
-              <Globe2 />
-              {t('ICP filing')}
-            </dt>
-            <dd>
-              <a
-                href='https://beian.miit.gov.cn/'
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                浙ICP备2022008730号
-                <ArrowRight size={15} />
-              </a>
-            </dd>
-          </div>
-          <div>
-            <dt>
-              <FileCheck2 />
-              {t('Value-added telecommunications license')}
-            </dt>
-            <dd>B1-20233024</dd>
-          </div>
-        </dl>
-      </section>
-    </div>
   )
 }
 function Servers() {

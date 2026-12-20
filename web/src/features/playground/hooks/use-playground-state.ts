@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useAuthStore } from '@/stores/auth-store'
+
 import { DEFAULT_CONFIG, DEFAULT_PARAMETER_ENABLED } from '../constants'
 import {
   saveConfig,
@@ -29,13 +31,7 @@ import {
   loadMessages,
   type MessageStateUpdater,
 } from '../lib'
-import type {
-  Message,
-  PlaygroundConfig,
-  ParameterEnabled,
-  ModelOption,
-  GroupOption,
-} from '../types'
+import type { Message, PlaygroundConfig, ParameterEnabled } from '../types'
 
 const MESSAGE_SAVE_DEBOUNCE_MS = 500
 
@@ -43,6 +39,9 @@ const MESSAGE_SAVE_DEBOUNCE_MS = 500
  * Main state management hook for playground
  */
 export function usePlaygroundState() {
+  // Keep delayed reads and writes scoped to the account that mounted this workspace.
+  const [owner] = useState(() => useAuthStore.getState().auth.user?.id ?? null)
+
   // Load initial state from localStorage
   const [config, setConfig] = useState<PlaygroundConfig>(
     getInitialPlaygroundConfig
@@ -58,31 +57,31 @@ export function usePlaygroundState() {
   const latestMessagesRef = useRef<Message[]>(messages)
   const hasLoadedMessagesRef = useRef(false)
 
-  const [models, setModels] = useState<ModelOption[]>([])
-  const [groups, setGroups] = useState<GroupOption[]>([])
+  const persistMessages = useCallback(
+    (messagesToSave: Message[]) => {
+      latestMessagesRef.current = messagesToSave
 
-  const persistMessages = useCallback((messagesToSave: Message[]) => {
-    latestMessagesRef.current = messagesToSave
+      if (!hasLoadedMessagesRef.current) {
+        return
+      }
 
-    if (!hasLoadedMessagesRef.current) {
-      return
-    }
+      if (messagesSaveTimerRef.current !== null) {
+        window.clearTimeout(messagesSaveTimerRef.current)
+      }
 
-    if (messagesSaveTimerRef.current !== null) {
-      window.clearTimeout(messagesSaveTimerRef.current)
-    }
-
-    messagesSaveTimerRef.current = window.setTimeout(() => {
-      messagesSaveTimerRef.current = null
-      saveMessages(latestMessagesRef.current)
-    }, MESSAGE_SAVE_DEBOUNCE_MS)
-  }, [])
+      messagesSaveTimerRef.current = window.setTimeout(() => {
+        messagesSaveTimerRef.current = null
+        saveMessages(latestMessagesRef.current, owner)
+      }, MESSAGE_SAVE_DEBOUNCE_MS)
+    },
+    [owner]
+  )
 
   useEffect(() => {
     let cancelled = false
 
     window.setTimeout(() => {
-      const loadedMessages = loadMessages() ?? []
+      const loadedMessages = loadMessages(owner) ?? []
       if (cancelled) {
         return
       }
@@ -96,16 +95,16 @@ export function usePlaygroundState() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [owner])
 
   useEffect(
     () => () => {
       if (messagesSaveTimerRef.current !== null) {
         window.clearTimeout(messagesSaveTimerRef.current)
-        saveMessages(latestMessagesRef.current)
+        saveMessages(latestMessagesRef.current, owner)
       }
     },
-    []
+    [owner]
   )
 
   // Update config with automatic save
@@ -163,12 +162,6 @@ export function usePlaygroundState() {
     parameterEnabled,
     messages,
     isLoadingMessages,
-    models,
-    groups,
-
-    // Setters
-    setModels,
-    setGroups,
 
     // Actions
     updateConfig,

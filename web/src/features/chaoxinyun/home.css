@@ -38,9 +38,6 @@
     transparent 96%
   );
   opacity: 0.9;
-  transition:
-    transform 0.8s,
-    filter 0.8s;
 }
 .cx-horizon::before {
   content: '';
@@ -53,14 +50,6 @@
     #eaf2ffa6 66%,
     #eaf2ff 90%
   );
-}
-.cx-stage[data-slide='1'] .cx-horizon {
-  transform: scale(1.12) translateY(6%);
-  filter: hue-rotate(-12deg);
-}
-.cx-stage[data-slide='2'] .cx-horizon {
-  transform: scaleX(-1) scale(1.16);
-  filter: hue-rotate(11deg);
 }
 .cx-api-strip,
 .cx-api-strip > a,
@@ -118,26 +107,23 @@
 .cx-api-strip > a:hover {
   filter: brightness(0.89);
 }
+.cx-scenes {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
 .cx-scene {
+  grid-area: 1 / 1;
   position: relative;
   width: 100%;
   margin-top: clamp(60px, 11svh, 105px);
-  animation: cx-arrive 0.36s both;
+  transition: opacity 460ms ease-in-out;
 }
-.cx-stage[data-slide='0'] .cx-scene {
-  animation: none;
+.cx-scene[aria-hidden='true'] {
+  opacity: 0;
+  pointer-events: none;
 }
-@keyframes cx-arrive {
-  from {
-    opacity: 0.55;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.cx-stage h1 {
+.cx-stage :is(h1, .cx-scene-title) {
   font-size: clamp(45px, 4.65vw, 72px);
   line-height: 1.25;
   font-weight: 710;
@@ -145,7 +131,7 @@
   color: var(--cx-night-ink, #071746);
   text-wrap: balance;
 }
-.cx-stage h1 strong {
+.cx-stage :is(h1, .cx-scene-title) strong {
   font-weight: inherit;
   color: var(--blue);
   background: linear-gradient(116deg, #0957f8, #2375ff 55%, #0956f1);
@@ -554,7 +540,7 @@
     height: auto;
     min-height: 540px;
   }
-  .cx-stage h1 {
+  .cx-stage :is(h1, .cx-scene-title) {
     font-size: clamp(27px, 6.4vw, 42px);
     line-height: 1.4;
     letter-spacing: -0.04em;
@@ -644,7 +630,7 @@
   .cx-stage-inner {
     min-height: 504px;
   }
-  .cx-stage h1 {
+  .cx-stage :is(h1, .cx-scene-title) {
     font-size: clamp(24px, 7vw, 36px);
   }
   .cx-scene {
@@ -670,14 +656,12 @@
   .cx-root .cx-blur-links > a {
     padding-inline: 4px;
   }
-  .cx-stage h1 {
+  .cx-stage :is(h1, .cx-scene-title) {
     font-size: 23px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cx-scene {
-    animation: none;
-  }
+  .cx-scene,
   .cx-horizon,
   .cx-blur-links > a {
     transition: none;

@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { Main } from '@/components/layout'
 import { Playground } from '@/features/playground'
 import { isSidebarModuleEnabled } from '@/lib/nav-modules'
 
@@ -37,9 +36,5 @@ export const Route = createFileRoute('/_authenticated/playground/')({
 
 function PlaygroundPage() {
   const { model } = Route.useSearch()
-  return (
-    <Main className='p-0'>
-      <Playground requestedModel={model} />
-    </Main>
-  )
+  return <Playground requestedModel={model} />
 }

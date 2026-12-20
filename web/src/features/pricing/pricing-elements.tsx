@@ -100,9 +100,11 @@ export function SelectField({
 export function ModelLabel({
   model,
   href,
+  subtitle,
 }: {
   model: PricingModel
   href?: string
+  subtitle?: string
 }) {
   const { t } = useTranslation()
   const entry = useMemo(() => catalog([model])[0], [model])
@@ -124,10 +126,13 @@ export function ModelLabel({
           />
         </div>
         <small>
-          {entry.brand || t('Custom channel')}
-          {model.supported_endpoint_types?.length
-            ? ` · ${model.supported_endpoint_types.join(' / ')}`
-            : ''}
+          {subtitle ??
+            [
+              entry.brand || t('Custom channel'),
+              model.supported_endpoint_types?.join(' / '),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
         </small>
       </div>
     </div>

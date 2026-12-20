@@ -124,6 +124,13 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 		if path == "/" && (!strings.Contains(html, "cx-horizon") || !strings.Contains(html, "cx-columns") || strings.Contains(html, "cx-card-top")) {
 			t.Fatal("incorrect public home content")
 		}
+		if path == "/about" {
+			for _, want := range []string{"cx-business cx-company-profile", "嘉兴", "2022", "150+", "10 Tbps", "100+", "70%", "B1-20233024", "2028", "互联网数据中心业务", "/cxy/company/telecom-permit.jpg", "/cxy/company/campus.webp", "/cxy/company/datacenter.webp"} {
+				if !strings.Contains(html, want) {
+					t.Fatalf("missing company profile content %q in public HTML", want)
+				}
+			}
+		}
 		if strings.Contains(html, "下载 OpenAPI JSON") && (!strings.Contains(html, "Frontend design and development by") || !strings.Contains(html, "/cxy/source.zip") || !strings.Contains(html, "AGPL-3.0")) {
 			t.Fatal("missing open-source notice")
 		}

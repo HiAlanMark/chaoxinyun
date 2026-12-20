@@ -21,73 +21,25 @@
   font-weight: 630;
 }
 .cx-business-block,
-.cx-company-intro,
-.cx-company-records,
-.cx-company-services,
 .cx-business-shade {
   padding-block: var(--cx-section-gap);
 }
-.cx-business-block,
-.cx-company-intro {
+.cx-business-block {
   padding-top: var(--cx-after-header);
-}
-.cx-company-intro {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 28px;
 }
 .cx-business p {
   color: var(--muted);
   line-height: 1.9;
 }
-.cx-company-intro {
-  gap: clamp(38px, 5vw, 88px);
-}
-.cx-company-illustration {
-  width: 100%;
-  aspect-ratio: 1.55;
-  position: relative;
-  overflow: hidden;
-  border-radius: 20px;
-  background: linear-gradient(120deg, #eef5ff, #c0d8ff);
-}
-.cx-company-illustration img {
-  object-fit: cover;
-  width: 100%;
-  height: 100%;
-  mix-blend-mode: multiply;
-}
-.dark .cx-company-illustration {
-  background: linear-gradient(131deg, var(--cx-raised), var(--cx-page));
-}
-.dark .cx-company-illustration img {
-  mix-blend-mode: normal;
-  filter: saturate(0.72) brightness(0.85);
-}
-.cx-company-intro h2 {
-  margin: 10px 0 20px;
-}
-.cx-company-intro p {
-  margin-bottom: 12px;
-  font-size: 16px;
-}
-.cx-company-intro .cx-textlink {
-  margin-top: 14px;
-}
-.cx-company-services,
 .cx-business-shade {
   background: var(--wash);
 }
-.cx-industries,
-.cx-company-records dl,
 .cx-service-use {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
   margin-top: 28px;
 }
-.cx-industries a,
 .cx-service-use > * {
   display: flex;
   flex-direction: column;
@@ -100,38 +52,10 @@
     border-color 0.2s,
     box-shadow 0.2s;
 }
-.cx-industries a {
-  padding: 0 26px 24px;
-}
-.cx-industries a > div {
-  width: calc(100% + 52px);
-  height: 174px;
-  margin: 0 -26px 23px;
-  background: linear-gradient(135deg, #f1f7ff, #d7ebff);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.dark .cx-industries a > div {
-  background: linear-gradient(135deg, var(--cx-page), var(--cx-raised));
-}
-.cx-industries img {
-  width: auto;
-  height: 170px;
-  transition: transform 0.3s;
-}
-.cx-industries a:first-child img {
-  object-fit: cover;
-  object-position: center;
-  width: 100%;
-  height: 174px;
-}
-.cx-industries p,
 .cx-service-use p {
   font-size: 15px;
   margin: 10px 0 20px;
 }
-.cx-industries a > span,
 .cx-service-use a > span {
   color: var(--blue);
   display: flex;
@@ -139,39 +63,9 @@
   gap: 12px;
   margin-top: auto;
 }
-.cx-industries a:hover,
 .cx-service-use a:hover {
   border-color: var(--blue);
   box-shadow: 0 12px 32px #036aff16;
-}
-.cx-industries a:hover img {
-  transform: scale(1.05);
-}
-.cx-company-records dl {
-  padding: 26px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.cx-company-records dt,
-.cx-company-records a {
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.cx-company-records svg,
-.cx-company-records a {
-  color: var(--blue);
-}
-.cx-company-records dd {
-  font-size: 17px;
-  margin-top: 13px;
-  line-height: 1.5;
-  font-weight: 590;
-}
-.cx-company-records dl > div + div {
-  border-left: 1px solid var(--line);
-  padding-left: 28px;
 }
 .cx-business-heading {
   display: flex;
@@ -410,7 +304,6 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 1000px) {
-  .cx-industries,
   .cx-service-use {
     gap: 13px;
   }
@@ -430,31 +323,13 @@
   }
 }
 @media (max-width: 760px) {
-  .cx-company-intro,
-  .cx-industries,
-  .cx-service-use,
-  .cx-company-records dl,
-  .cx-rate-grid,
-  .cx-estimator {
-    grid-template-columns: 1fr;
-  }
-  .cx-company-intro {
-    gap: 22px;
-  }
-  .cx-company-illustration {
-    order: 2;
-  }
-  .cx-industries,
-  .cx-company-records dl,
   .cx-service-use {
     margin-top: 17px;
   }
-  .cx-company-records dl > div + div {
-    border: 0;
-    padding: 0;
-  }
-  .cx-company-records dd {
-    margin-top: 6px;
+  .cx-service-use,
+  .cx-rate-grid,
+  .cx-estimator {
+    grid-template-columns: 1fr;
   }
   .cx-rate-tabs {
     margin-top: 12px;

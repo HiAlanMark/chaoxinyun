@@ -67,6 +67,7 @@ export function buildDirectory(
       items: entries([
         [home, t('Account overview'), LayoutDashboard],
         ['/keys', t('Developer API keys'), KeyRound],
+        ['/playground', t('Playground'), SquareTerminal],
         ['/dashboard/models', t('Token usage'), ChartNoAxesCombined],
         ['/usage-logs/common', t('Request logs'), FileClock],
         ['/teams', t('Team management'), UsersRound],
@@ -105,7 +106,6 @@ export function accountDestinations(
   t: TFunction
 ): DirectoryItem[] {
   const paths: [string, string, LucideIcon, string?][] = [
-    ['/playground', t('Playground'), SquareTerminal],
     ['/usage-logs/task', t('Task logs'), FileClock],
     ['/profile', t('Account management'), CircleUserRound],
     [historyPath, t('Top-up history'), History, '/wallet'],

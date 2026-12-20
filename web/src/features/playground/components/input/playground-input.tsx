@@ -170,9 +170,6 @@ export function PlaygroundInput({
       <p className='cx-play-help' role='status'>
         {isModelLoading && t('Loading models...')}
         {!isModelLoading &&
-          !models.length &&
-          t('No models in this group. Check your access or switch groups.')}
-        {!isModelLoading &&
           models.length > 0 &&
           t(
             'Requests use your account balance. Conversation history stays in this browser.'

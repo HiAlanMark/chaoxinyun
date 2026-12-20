@@ -37,6 +37,17 @@ function composer(overrides = {}) {
 }
 
 describe('playground composer', () => {
+  test('streaming can be disabled without submitting a request', async () => {
+    const onConfigChange = vi.fn()
+    const { onSubmit } = composer({ onConfigChange })
+    fireEvent.click(screen.getByRole('button', { name: 'Parameters' }))
+    const stream = await screen.findByRole('switch', { name: 'Streaming' })
+    expect(stream).toBeChecked()
+    fireEvent.click(stream)
+    expect(onConfigChange).toHaveBeenCalledWith('stream', false)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   test('Enter sends visible text once, then clears the draft', () => {
     const { onSubmit, input } = composer()
     expect(screen.getAllByRole('combobox')).toHaveLength(1)

@@ -85,6 +85,41 @@ afterEach(() => {
   useSystemConfigStore.getState().setConfig({ currency: originalCurrency })
   vi.resetAllMocks()
 })
+it('offers direct API access without an empty performance pane or raw protocol labels', async () => {
+  const data = response()
+  params.modelId = 'doubao-seedance-2-0-260128'
+  data.data[0].model_name = params.modelId
+  data.data[0].supported_endpoint_types = ['openai-video', 'openai-response']
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  await screen.findByRole('heading', { level: 1, name: params.modelId })
+  expect(
+    screen.queryByRole('tab', { name: 'Performance' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByText(/openai-video \/ openai-response/)
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Playground' })
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'API reference' })).toHaveAttribute(
+    'href',
+    `/guide/models/${params.modelId}`
+  )
+})
+it('links a chat model to the playground for that exact ID', async () => {
+  const data = response()
+  data.supported_endpoint = {
+    openai: { method: 'POST', path: '/v1/chat/completions' },
+  }
+  data.data[0].supported_endpoint_types = ['openai']
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  expect(
+    await screen.findByRole('link', { name: 'Playground' })
+  ).toHaveAttribute('href', '/playground?model=example')
+})
+
 it('shows the full input and output range for a context-tiered model', async () => {
   const data = response('premium')
   data.data[0] = {
@@ -284,6 +319,35 @@ function videoPricing() {
   return data
 }
 
+it('marks the selected resolution without hiding any other prices or overriding the account group', async () => {
+  const data = videoPricing()
+  params.modelId = 'happywan-prime'
+  data.data[0] = {
+    ...data.data[0],
+    model_name: params.modelId,
+    billing_expr:
+      'u("resolution") == "4K" ? tier("4K", u("tokens") * 10 / 1000000) : tier("720P", u("tokens") * 5 / 1000000)',
+    billing_usage_schema: {
+      resolution: { enum: ['720P', '4K'] },
+      tokens: { type: 'number', unit: 'token' },
+    },
+    billing_usage_examples: [],
+  }
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  const quote = within(
+    await screen.findByRole('region', { name: 'Model pricing' })
+  )
+  const row = quote.getByText('¥40').closest('tr')
+  await userEvent.click(screen.getByRole('button', { name: '4K' }))
+  expect(row).toHaveClass('cx-current-rate')
+  expect(screen.getByText('4K · 16:9 · 5 s')).toBeVisible()
+  expect(quote.getByText('¥20')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: '720P' }))
+  expect(screen.getByText('720P · 16:9 · 5 s')).toBeVisible()
+  expect(row).not.toHaveClass('cx-current-rate')
+  expect(quote.getByText('¥20').closest('tr')).toHaveClass('cx-current-rate')
+})
 it('scales video token prices for the selected group without scaling the example total', async () => {
   const user = userEvent.setup()
   vi.mocked(getPricing).mockResolvedValue(videoPricing())

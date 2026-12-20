@@ -1263,6 +1263,7 @@
 644 service/passkey/service.go
 644 service/passkey/session.go
 644 service/passkey/user.go
+644 service/playground_models_test.go
 644 service/protected_fetch_client.go
 644 service/protected_fetch_client_test.go
 644 service/provider_plugin.go
@@ -1416,6 +1417,11 @@
 644 web/public/cxy/brand.svg
 644 web/public/cxy/cloud-city.svg
 644 web/public/cxy/cloud-grid.svg
+644 web/public/cxy/company/campus.webp
+644 web/public/cxy/company/datacenter.webp
+644 web/public/cxy/company/entry.webp
+644 web/public/cxy/company/telecom-permit.jpg
+644 web/public/cxy/company/workplace.webp
 644 web/public/cxy/delivery.svg
 644 web/public/cxy/failure.css
 644 web/public/cxy/favicon.ico
@@ -1951,6 +1957,7 @@
 644 web/src/features/channels/lib/upstream-update-utils.ts
 644 web/src/features/channels/types.ts
 644 web/src/features/chaoxinyun/__tests__/brand.test.tsx
+644 web/src/features/chaoxinyun/__tests__/company-hero.test.tsx
 644 web/src/features/chaoxinyun/__tests__/documents.test.tsx
 644 web/src/features/chaoxinyun/__tests__/infrastructure.test.ts
 644 web/src/features/chaoxinyun/__tests__/media-formats.test.tsx
@@ -1959,6 +1966,8 @@
 644 web/src/features/chaoxinyun/business.tsx
 644 web/src/features/chaoxinyun/catalog.test.ts
 644 web/src/features/chaoxinyun/catalog.ts
+644 web/src/features/chaoxinyun/company.css
+644 web/src/features/chaoxinyun/company.tsx
 644 web/src/features/chaoxinyun/documents.css
 644 web/src/features/chaoxinyun/documents.tsx
 644 web/src/features/chaoxinyun/examples.ts
@@ -2219,6 +2228,7 @@
 644 web/src/features/playground/components/message/playground-message-content.tsx
 644 web/src/features/playground/components/message/playground-message-editor.tsx
 644 web/src/features/playground/constants.ts
+644 web/src/features/playground/hooks/__tests__/chat-catalog.test.tsx
 644 web/src/features/playground/hooks/index.ts
 644 web/src/features/playground/hooks/use-chat-handler.ts
 644 web/src/features/playground/hooks/use-message-action-guard.ts

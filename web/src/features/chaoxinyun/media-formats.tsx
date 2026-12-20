@@ -116,7 +116,13 @@ export function MediaSpecs({
       </dl>
       <div className='cx-spec-code'>
         <code aria-live='polite'>
-          {JSON.stringify(params).replaceAll('":', '": ').replaceAll(',', ', ')}
+          {[
+            params.resolution,
+            params.ratio,
+            params.seconds && `${String(params.seconds)} s`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </code>
         <CopyButton
           value={JSON.stringify(params, null, 2)}

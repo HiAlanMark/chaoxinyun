@@ -1,6 +1,9 @@
 import { useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft,
+  ChevronDown,
+  Terminal,
+  MessageSquareText,
   BookOpen,
   KeyRound,
   ArrowDownLeft,
@@ -10,7 +13,6 @@ import {
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { catalog } from '@/features/chaoxinyun/catalog'
 import { mediaFormat } from '@/features/chaoxinyun/formats'
 import { MediaSpecs } from '@/features/chaoxinyun/media-formats'
@@ -22,7 +24,6 @@ import {
   ModelBackendQuickStats,
   ModelBackendSignalsSection,
 } from './components/model-details'
-import { ModelDetailsPerformance } from './components/model-details-performance'
 import { usePricingData } from './hooks/use-pricing-data'
 import { hasDynamicTokenPrices } from './lib/dynamic-price'
 import {
@@ -50,6 +51,7 @@ export function PublicModelDetails() {
   const item = model ? catalog([model])[0] : null
   const [unit, setUnit] = useState<'K' | 'M'>(search.tokenUnit ?? 'M')
   const [recharge, changeRecharge] = useState(search.rechargePrice ?? false)
+  const [showExample, setShowExample] = useState(false)
   const [selection, selectFormat] = useState<{ id: string; level: string }>()
   const resolution =
     selection?.id === modelId
@@ -98,6 +100,33 @@ export function PublicModelDetails() {
   const summary =
     model.description || (item.hint ? t(item.hint) : model.vendor_description)
   const kind = billingKind(model)
+  const spec = mediaFormat(modelId)
+  const selectedResolution = resolution ?? spec?.defaultResolution
+  const category = {
+    chat: t('Language models'),
+    image: t('Image generation'),
+    video: t('Video generation'),
+    audio: t('Speech and audio'),
+    embedding: t('Embeddings'),
+  }[item.kind]
+  const endpoints = (model.supported_endpoint_types ?? []).flatMap((key) => {
+    const ep = Object.hasOwn(data.endpointMap, key)
+      ? data.endpointMap[key]
+      : undefined
+    if (
+      ep?.path?.startsWith('/v1/') &&
+      (!ep.method || ep.method.toUpperCase() === 'POST')
+    ) {
+      return [ep.path]
+    }
+    return []
+  })
+  const canChat = endpoints.includes('/v1/chat/completions')
+  const subtitle = [
+    item.brand || t('Custom channel'),
+    category,
+    t(billingLabels[kind]),
+  ].join('  ·  ')
   const guide = modelGuideURL(modelId, { resolution })
   const ratio = viewerRatio(model, group)
   const rates = getRates(model, options)
@@ -111,8 +140,14 @@ export function PublicModelDetails() {
         <div className='cx-container'>
           {back}
           <div className='cx-model-intro'>
-            <ModelLabel model={model} />
+            <ModelLabel model={model} subtitle={subtitle} />
             <div className='cx-page-actions'>
+              {canChat && (
+                <a href={`/playground?model=${encodeURIComponent(modelId)}`}>
+                  <MessageSquareText size={17} />
+                  {t('Playground')}
+                </a>
+              )}
               <a href='/keys'>
                 <KeyRound size={17} />
                 {t('Create an API key')}
@@ -127,111 +162,107 @@ export function PublicModelDetails() {
         </div>
       </header>
       <div className='cx-container cx-cost-main'>
-        <MediaSpecs
-          id={modelId}
-          resolution={resolution}
-          onSelect={(level) => selectFormat({ id: modelId, level })}
-        />
-        <div className='cx-model-quote'>
-          <section
-            className='cx-price-table'
-            id='model-pricing'
-            aria-label={t('Model pricing')}
-          >
-            <div className='cx-cost-heading'>
-              <h2>
-                {t('Model pricing')}{' '}
-                <small>
-                  <PricingGroup group={group} />
-                </small>
-              </h2>
-              {(rates || variable) && (
-                <UnitSwitch
-                  options={options}
-                  onUnit={showTokenUnits ? setUnit : undefined}
-                  onRecharge={changeRecharge}
+        <div className='cx-detail-layout' data-media={!!spec}>
+          <MediaSpecs
+            id={modelId}
+            resolution={resolution}
+            onSelect={(level) => selectFormat({ id: modelId, level })}
+          />
+          <div className='cx-model-quote'>
+            <section
+              className='cx-price-table'
+              id='model-pricing'
+              aria-label={t('Model pricing')}
+            >
+              <div className='cx-cost-heading'>
+                <h2>
+                  {t('Model pricing')}{' '}
+                  <small>
+                    <PricingGroup group={group} />
+                  </small>
+                </h2>
+                {(rates || variable) && (
+                  <UnitSwitch
+                    options={options}
+                    onUnit={showTokenUnits ? setUnit : undefined}
+                    onRecharge={changeRecharge}
+                  />
+                )}
+              </div>
+              {rates && <ModelPrices model={model} options={options} />}
+              {variable && (
+                <GroupPricingSection
+                  hideTitle
+                  viewerPricing
+                  selectedResolution={selectedResolution}
+                  model={scoped}
+                  groupRatio={{ [group]: ratio }}
+                  usableGroup={{ [group]: { desc: group, ratio } }}
+                  autoGroups={[]}
+                  priceRate={options.rate}
+                  usdExchangeRate={options.exchange}
+                  tokenUnit={unit}
+                  showRechargePrice={recharge}
                 />
               )}
-            </div>
-            {rates && <ModelPrices model={model} options={options} />}
-            {variable && (
-              <GroupPricingSection
-                hideTitle
-                viewerPricing
-                model={scoped}
-                groupRatio={{ [group]: ratio }}
-                usableGroup={{ [group]: { desc: group, ratio } }}
-                autoGroups={[]}
-                priceRate={options.rate}
-                usdExchangeRate={options.exchange}
-                tokenUnit={unit}
-                showRechargePrice={recharge}
+              {!rates && !variable && (
+                <p role='status'>{t('No price available for this group.')}</p>
+              )}
+            </section>
+            {rates && (
+              <CalculatorPanel
+                models={[model]}
+                selected={modelId}
+                options={options}
+                details
               />
             )}
-            {!rates && !variable && (
-              <p role='status'>{t('No price available for this group.')}</p>
-            )}
-          </section>
-          {rates && (
-            <CalculatorPanel
-              models={[model]}
-              selected={modelId}
-              options={options}
-              details
-            />
-          )}
+          </div>
         </div>
-        <section className='cx-price-table cx-cost-breakdown'>
-          <Tabs defaultValue='overview' key={modelId}>
-            <TabsList aria-label={t('Model details')}>
-              <TabsTrigger value='overview'>{t('Model details')}</TabsTrigger>
-              <TabsTrigger value='api'>{t('API')}</TabsTrigger>
-              <TabsTrigger value='performance'>{t('Performance')}</TabsTrigger>
-            </TabsList>
-            <TabsContent value='overview'>
-              <dl className='cx-model-specs'>
-                <div>
-                  <dt>{t('Provider')}</dt>
-                  <dd>{item.brand || t('Custom channel')}</dd>
-                </div>
-                <div>
-                  <dt>{t('Billing type')}</dt>
-                  <dd>{t(billingLabels[kind])}</dd>
-                </div>
-                {model.supported_endpoint_types?.length ? (
-                  <div>
-                    <dt>{t('Endpoints')}</dt>
-                    <dd>{model.supported_endpoint_types.join(' / ')}</dd>
-                  </div>
-                ) : null}
-                {model.parameter_count && (
-                  <div>
-                    <dt>{t('Parameters')}</dt>
-                    <dd>{model.parameter_count}</dd>
-                  </div>
-                )}
-                {model.tags && (
-                  <div>
-                    <dt>{t('Tags')}</dt>
-                    <dd>{model.tags}</dd>
-                  </div>
-                )}
-              </dl>
-              <ModelBackendQuickStats model={model} />
-              <ModelBackendSignalsSection model={model} />
-            </TabsContent>
-            <TabsContent value='api'>
+        {(model.parameter_count ||
+          (model.tags && !spec && model.tags !== category)) && (
+          <dl className='cx-model-extras'>
+            {model.parameter_count && (
+              <div>
+                <dt>{t('Parameters')}</dt>
+                <dd>{model.parameter_count}</dd>
+              </div>
+            )}
+            {model.tags && model.tags !== category && (
+              <div>
+                <dt>{t('Tags')}</dt>
+                <dd>{model.tags}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        <ModelBackendQuickStats model={model} />
+        <ModelBackendSignalsSection model={model} />
+        {!!endpoints.length && (
+          <details
+            className='cx-price-table cx-cost-breakdown'
+            key={modelId}
+            onToggle={(event) => setShowExample(event.currentTarget.open)}
+          >
+            <summary>
+              <span>
+                <Terminal size={19} />
+                {t('Code examples')}
+              </span>
+              <code>
+                <b>POST</b> {endpoints[0]}
+              </code>
+              <ChevronDown size={17} aria-hidden='true' />
+            </summary>
+            {showExample && (
               <PricingApiTab
                 model={scoped}
-                resolution={resolution}
+                resolution={selectedResolution}
                 endpointMap={data.endpointMap}
               />
-            </TabsContent>
-            <TabsContent value='performance'>
-              <ModelDetailsPerformance model={model} />
-            </TabsContent>
-          </Tabs>
-        </section>
+            )}
+          </details>
+        )}
       </div>
     </PricingFrame>
   )
