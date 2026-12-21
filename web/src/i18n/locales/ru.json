@@ -8617,6 +8617,10 @@
     "View site-wide usage logs": "Журналы использования платформы",
     "View and export usage logs and review tasks across accounts.": "Просмотр и экспорт журналов запросов, просмотр задач и статистики всех пользователей.",
     "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "Коэффициент применяется к запросам этой группы. Включите выбор группы при создании ключей API.",
-    "determines which API key groups are available and whether special rates apply.": "определяет доступные группы ключей и специальные коэффициенты."
+    "determines which API key groups are available and whether special rates apply.": "определяет доступные группы ключей и специальные коэффициенты.",
+    "This administrator must sign in again after a permission change.": "После изменения прав этому администратору потребуется войти заново.",
+    "This administrator can change channel keys and upstream URLs.": "Этот администратор может менять ключи каналов и адреса поставщиков.",
+    "This administrator cannot change channel keys or upstream URLs.": "Этот администратор не может менять ключи каналов и адреса поставщиков.",
+    "Only verified super administrators can view full channel keys.": "Полные ключи каналов доступны только суперадминистраторам после проверки личности."
   }
 }

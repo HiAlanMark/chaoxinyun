@@ -43,7 +43,11 @@ const label = "View other accounts' audit logs"
 const description =
   'View audit records from user and admin roles. Root records are always excluded.'
 
-function renderPermissions(viewerRole: number, allowed?: boolean) {
+function renderPermissions(
+  viewerRole: number,
+  allowed?: boolean,
+  includeChannel = false
+) {
   useAuthStore
     .getState()
     .auth.setUser({ id: 1, username: 'operator', role: viewerRole })
@@ -54,6 +58,32 @@ function renderPermissions(viewerRole: number, allowed?: boolean) {
           success: true,
           data: {
             resources: [
+              ...(includeChannel
+                ? [
+                    {
+                      resource: 'channel',
+                      label_key: 'Channel management',
+                      actions: [
+                        { action: 'read', label_key: 'Read channels' },
+                        {
+                          action: 'sensitive_write',
+                          label_key: 'Edit sensitive channel settings',
+                        },
+                        {
+                          action: 'secret_view',
+                          label_key: 'View channel secrets',
+                        },
+                      ],
+                    },
+                    {
+                      resource: 'operations',
+                      label_key: 'Platform operations',
+                      actions: [
+                        { action: 'pricing', label_key: 'Edit model prices' },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 resource: 'audit',
                 label_key: 'Audit Logs',
@@ -194,4 +224,48 @@ it('admin cannot edit the audit permission even when the catalog is available', 
   renderPermissions(10)
   await screen.findByDisplayValue('Managed admin')
   expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
+})
+
+it('describes the selected administrator, keeps secrets separate from pricing and hides third-party bindings on phone-only sites', async () => {
+  renderPermissions(100, false, true)
+  await screen.findByDisplayValue('Managed admin')
+  const sensitive = await screen.findByRole('button', {
+    name: 'Edit sensitive channel settings',
+  })
+  const fullKey = screen.queryByRole('button', { name: 'View channel secrets' })
+  expect(screen.queryByText('GitHub ID')).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('Your account can edit sensitive channel settings.')
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'This administrator must sign in again after a permission change.'
+    )
+  ).toBeVisible()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Edit model prices' })
+  )
+  expect(
+    screen.getByText(
+      'This administrator cannot change channel keys or upstream URLs.'
+    )
+  ).toBeVisible()
+  expect(
+    screen.getByText(
+      'Only verified super administrators can view full channel keys.'
+    )
+  ).toBeVisible()
+  await userEvent.click(sensitive)
+  expect(
+    screen.getByText(
+      'This administrator can change channel keys and upstream URLs.'
+    )
+  ).toBeVisible()
+  expect(fullKey).not.toBeInTheDocument()
+  await userEvent.click(sensitive)
+  expect(
+    screen.getByText(
+      'This administrator cannot change channel keys or upstream URLs.'
+    )
+  ).toBeVisible()
 })

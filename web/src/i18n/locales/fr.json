@@ -8617,6 +8617,10 @@
     "View site-wide usage logs": "Consulter tous les journaux d’utilisation",
     "View and export usage logs and review tasks across accounts.": "Consulter et exporter les journaux des requêtes et consulter les tâches et statistiques de tous les comptes.",
     "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "Le coefficient s’applique aux requêtes facturées à ce groupe. Autorisez sa sélection lors de la création des clés API.",
-    "determines which API key groups are available and whether special rates apply.": "détermine les groupes de clés disponibles et les tarifs spécifiques."
+    "determines which API key groups are available and whether special rates apply.": "détermine les groupes de clés disponibles et les tarifs spécifiques.",
+    "This administrator must sign in again after a permission change.": "Après une modification de ses droits, cet administrateur doit se reconnecter.",
+    "This administrator can change channel keys and upstream URLs.": "Cet administrateur peut modifier les clés des canaux et les URL en amont.",
+    "This administrator cannot change channel keys or upstream URLs.": "Cet administrateur ne peut modifier ni les clés des canaux ni les URL en amont.",
+    "Only verified super administrators can view full channel keys.": "Seuls les super administrateurs ayant confirmé leur identité peuvent afficher les clés complètes."
   }
 }

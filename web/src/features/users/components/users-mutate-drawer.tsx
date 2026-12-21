@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -65,11 +65,11 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { useStatus } from '@/hooks/use-status'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
   EMPTY_PERMISSION_CATALOG,
-  hasPermission,
   hasOperation,
   normalizeAdminPermissions,
   type AdminPermissionMatrix,
@@ -117,6 +117,7 @@ export function UsersMutateDrawer({
   const isUpdate = !!currentRow
   const { triggerRefresh, requestVerification } = useUsers()
   const currentUser = useAuthStore((s) => s.auth.user)
+  const { status } = useStatus()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [quotaDialogOpen, setQuotaDialogOpen] = useState(false)
   // Matrix as loaded from the server; an unchanged matrix is not resubmitted so
@@ -139,6 +140,26 @@ export function UsersMutateDrawer({
     queryFn: async () => requireServerSuccess(await getPermissionCatalog()),
     staleTime: 5 * 60 * 1000,
   })
+
+  // The key reveal endpoint requires RootAuth plus verification. Keep the
+  // reserved value in the original payload but don't offer it as a grant.
+  const assignableResources = useMemo(
+    () =>
+      permissionCatalog.resources
+        .map((resource) => {
+          if (resource.resource !== ADMIN_PERMISSION_RESOURCES.CHANNEL) {
+            return resource
+          }
+          return {
+            ...resource,
+            actions: resource.actions.filter(
+              ({ action }) => action !== ADMIN_PERMISSION_ACTIONS.SECRET_VIEW
+            ),
+          }
+        })
+        .filter(({ actions }) => actions.length > 0),
+    [permissionCatalog.resources]
+  )
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
@@ -524,15 +545,19 @@ export function UsersMutateDrawer({
 
               {canEditAdminPermissions &&
                 targetIsAdmin &&
-                permissionCatalog.resources.length > 0 && (
+                assignableResources.length > 0 && (
                   <SideDrawerSection>
                     <h3 className='text-sm font-medium'>
                       {t('Admin Permissions')}
                     </h3>
-                    <p className='text-muted-foreground text-xs'>
-                      {t(
-                        'Default administrator permissions can be overridden for this user.'
-                      )}
+                    <p className='text-muted-foreground text-xs leading-relaxed'>
+                      {isUpdate
+                        ? t(
+                            'This administrator must sign in again after a permission change.'
+                          )
+                        : t(
+                            'Default administrator permissions can be overridden for this user.'
+                          )}
                     </p>
                     <FormField
                       control={form.control}
@@ -542,38 +567,48 @@ export function UsersMutateDrawer({
                           field.value,
                           permissionCatalog
                         )
+                        const channel =
+                          selected[ADMIN_PERMISSION_RESOURCES.CHANNEL]
                         return (
                           <FormItem>
                             <PermissionMatrix
-                              resources={permissionCatalog.resources}
+                              resources={assignableResources}
                               value={selected}
                               onChange={field.onChange}
                             />
+                            {channel && (
+                              <FormDescription
+                                aria-live='polite'
+                                className='text-xs leading-relaxed'
+                              >
+                                <span className='block'>
+                                  {channel[
+                                    ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+                                  ]
+                                    ? t(
+                                        'This administrator can change channel keys and upstream URLs.'
+                                      )
+                                    : t(
+                                        'This administrator cannot change channel keys or upstream URLs.'
+                                      )}
+                                </span>
+                                <span className='block'>
+                                  {t(
+                                    'Only verified super administrators can view full channel keys.'
+                                  )}
+                                </span>
+                              </FormDescription>
+                            )}
                             <FormMessage />
                           </FormItem>
                         )
                       }}
                     />
-                    {currentUser && (
-                      <p className='text-muted-foreground text-xs'>
-                        {hasPermission(
-                          currentUser,
-                          ADMIN_PERMISSION_RESOURCES.CHANNEL,
-                          ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
-                        )
-                          ? t(
-                              'Your account can edit sensitive channel settings.'
-                            )
-                          : t(
-                              'Your account cannot edit sensitive channel settings.'
-                            )}
-                      </p>
-                    )}
                   </SideDrawerSection>
                 )}
 
               {/* Binding Information (Read-only) */}
-              {isUpdate && (
+              {isUpdate && status?.phone_login_only === false && (
                 <SideDrawerSection>
                   <h3 className='text-sm font-medium'>
                     {t('Binding Information')}

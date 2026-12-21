@@ -8617,6 +8617,10 @@
     "View site-wide usage logs": "View site-wide usage logs",
     "View and export usage logs and review tasks across accounts.": "View and export usage logs and review tasks across accounts.",
     "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.",
-    "determines which API key groups are available and whether special rates apply.": "determines which API key groups are available and whether special rates apply."
+    "determines which API key groups are available and whether special rates apply.": "determines which API key groups are available and whether special rates apply.",
+    "This administrator must sign in again after a permission change.": "This administrator must sign in again after a permission change.",
+    "This administrator can change channel keys and upstream URLs.": "This administrator can change channel keys and upstream URLs.",
+    "This administrator cannot change channel keys or upstream URLs.": "This administrator cannot change channel keys or upstream URLs.",
+    "Only verified super administrators can view full channel keys.": "Only verified super administrators can view full channel keys."
   }
 }

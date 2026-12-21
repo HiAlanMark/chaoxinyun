@@ -8617,6 +8617,10 @@
     "View site-wide usage logs": "全站用量日誌",
     "View and export usage logs and review tasks across accounts.": "查看和匯出全站請求日誌，查看各帳號的任務及用量統計。",
     "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "倍率適用於依此群組計費的請求。勾選「使用者可選」後，使用者建立 API 金鑰時可選擇此群組。",
-    "determines which API key groups are available and whether special rates apply.": "決定可選的金鑰群組及適用的特殊倍率。"
+    "determines which API key groups are available and whether special rates apply.": "決定可選的金鑰群組及適用的特殊倍率。",
+    "This administrator must sign in again after a permission change.": "儲存權限變更後，該管理員須重新登入。",
+    "This administrator can change channel keys and upstream URLs.": "依目前選擇，該管理員可以修改渠道金鑰及上游位址。",
+    "This administrator cannot change channel keys or upstream URLs.": "依目前選擇，該管理員無法修改渠道金鑰及上游位址。",
+    "Only verified super administrators can view full channel keys.": "僅超級管理員通過安全驗證後可檢視完整渠道金鑰。"
   }
 }

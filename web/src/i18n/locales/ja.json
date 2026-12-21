@@ -8617,6 +8617,10 @@
     "View site-wide usage logs": "全アカウントの利用ログ",
     "View and export usage logs and review tasks across accounts.": "全アカウントのリクエストログの閲覧とエクスポート、タスクと利用統計の確認ができます。",
     "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "倍率はこのグループで課金されるリクエストに適用されます。選択を許可すると、ユーザーは API キー作成時にこのグループを選べます。",
-    "determines which API key groups are available and whether special rates apply.": "選択可能なキーのグループと特別倍率を決定します。"
+    "determines which API key groups are available and whether special rates apply.": "選択可能なキーのグループと特別倍率を決定します。",
+    "This administrator must sign in again after a permission change.": "権限の変更を保存すると、この管理者は再ログインが必要になります。",
+    "This administrator can change channel keys and upstream URLs.": "現在の選択では、この管理者はチャネルのキーと接続先 URL を変更できます。",
+    "This administrator cannot change channel keys or upstream URLs.": "現在の選択では、この管理者はチャネルのキーと接続先 URL を変更できません。",
+    "Only verified super administrators can view full channel keys.": "完全なチャネルキーを表示できるのは、本人確認済みのスーパー管理者のみです。"
   }
 }

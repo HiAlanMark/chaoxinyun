@@ -8617,6 +8617,10 @@
     "View site-wide usage logs": "Nhật ký sử dụng toàn hệ thống",
     "View and export usage logs and review tasks across accounts.": "Xem và xuất nhật ký yêu cầu, xem tác vụ và thống kê của mọi tài khoản.",
     "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "Hệ số áp dụng cho các yêu cầu tính phí theo nhóm này. Cho phép lựa chọn để người dùng chọn nhóm khi tạo khóa API.",
-    "determines which API key groups are available and whether special rates apply.": "quyết định các nhóm khóa có thể chọn và hệ số đặc biệt."
+    "determines which API key groups are available and whether special rates apply.": "quyết định các nhóm khóa có thể chọn và hệ số đặc biệt.",
+    "This administrator must sign in again after a permission change.": "Quản trị viên này phải đăng nhập lại sau khi quyền thay đổi.",
+    "This administrator can change channel keys and upstream URLs.": "Quản trị viên này có thể thay đổi khóa kênh và URL của nhà cung cấp.",
+    "This administrator cannot change channel keys or upstream URLs.": "Quản trị viên này không thể thay đổi khóa kênh hoặc URL của nhà cung cấp.",
+    "Only verified super administrators can view full channel keys.": "Chỉ siêu quản trị viên đã xác minh mới xem được toàn bộ khóa kênh."
   }
 }
