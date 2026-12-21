@@ -8668,6 +8668,13 @@
     "Check connection": "检查接入",
     "Gateway check pending": "待检查支付宝网关",
     "Alipay gateway check failed": "网关检查未通过，请核对应用授权和密钥",
-    "Checks the gateway with a read-only query. No payment is created.": "用只读查单检查网关，不会发起支付。"
+    "Checks the gateway with a read-only query. No payment is created.": "用只读查单检查网关，不会发起支付。",
+    "Confirmation statement": "确认声明",
+    "Copy statement": "复制声明",
+    "Type or paste the entire statement above.": "请输入或粘贴上方完整声明。",
+    "Check character {{position}}. Expected “{{character}}”.": "请检查第 {{position}} 个字，此处应为“{{character}}”。",
+    "Remove the extra text at the end.": "声明末尾有多余内容，请删除后再确认。",
+    "Complete the statement to continue.": "请继续输入完整声明。",
+    "Statement matches.": "声明内容一致，可以确认。"
   }
 }

@@ -8668,6 +8668,13 @@
     "Check connection": "Check connection",
     "Gateway check pending": "Gateway check pending",
     "Alipay gateway check failed": "Alipay gateway check failed",
-    "Checks the gateway with a read-only query. No payment is created.": "Checks the gateway with a read-only query. No payment is created."
+    "Checks the gateway with a read-only query. No payment is created.": "Checks the gateway with a read-only query. No payment is created.",
+    "Confirmation statement": "Confirmation statement",
+    "Copy statement": "Copy statement",
+    "Type or paste the entire statement above.": "Type or paste the entire statement above.",
+    "Check character {{position}}. Expected “{{character}}”.": "Check character {{position}}. Expected “{{character}}”.",
+    "Remove the extra text at the end.": "Remove the extra text at the end.",
+    "Complete the statement to continue.": "Complete the statement to continue.",
+    "Statement matches.": "Statement matches."
   }
 }

@@ -8668,6 +8668,13 @@
     "Check connection": "Проверить подключение",
     "Gateway check pending": "Ожидается проверка шлюза",
     "Alipay gateway check failed": "Проверьте разрешения приложения и ключи Alipay.",
-    "Checks the gateway with a read-only query. No payment is created.": "Проверка в режиме чтения. Платёж не создаётся."
+    "Checks the gateway with a read-only query. No payment is created.": "Проверка в режиме чтения. Платёж не создаётся.",
+    "Confirmation statement": "Текст подтверждения",
+    "Copy statement": "Копировать текст",
+    "Type or paste the entire statement above.": "Введите или вставьте весь текст выше.",
+    "Check character {{position}}. Expected “{{character}}”.": "Проверьте символ на позиции {{position}}. Ожидается «{{character}}».",
+    "Remove the extra text at the end.": "Удалите лишний текст в конце.",
+    "Complete the statement to continue.": "Введите текст полностью, чтобы продолжить.",
+    "Statement matches.": "Текст совпадает."
   }
 }

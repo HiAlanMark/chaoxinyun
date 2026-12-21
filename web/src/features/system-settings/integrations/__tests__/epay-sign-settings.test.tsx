@@ -19,81 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState, type ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { SettingsPageProvider } from '../../components/settings-page-context'
-import { PaymentSettingsSection } from '../payment-settings-section'
-
-type PaymentProps = ComponentProps<typeof PaymentSettingsSection>
-type PaymentValues = PaymentProps['defaultValues']
-
-const defaults: PaymentValues = {
-  PayAddress: 'https://pay.example.com',
-  EpayId: '1001',
-  EpayKey: '',
-  EpaySignType: 'MD5',
-  EpayMerchantPrivateKey: '',
-  EpayPlatformPublicKey: '',
-  Price: 7.3,
-  MinTopUp: 1,
-  CustomCallbackAddress: '',
-  PayMethods: '[]',
-  AmountOptions: '[]',
-  AmountDiscount: '{}',
-  StripeApiSecret: '',
-  StripeWebhookSecret: '',
-  StripePriceId: '',
-  StripeUnitPrice: 8,
-  StripeMinTopUp: 1,
-  StripePromotionCodesEnabled: false,
-  CreemApiKey: '',
-  CreemWebhookSecret: '',
-  CreemTestMode: false,
-  CreemProducts: '[]',
-}
-
-function PaymentFixture(props: { values: PaymentValues }) {
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
-  return (
-    <SettingsPageProvider actionsContainer={actions}>
-      <div ref={setActions} />
-      <PaymentSettingsSection
-        defaultValues={props.values}
-        waffoDefaultValues={{
-          WaffoEnabled: false,
-          WaffoApiKey: '',
-          WaffoPrivateKey: '',
-          WaffoPublicCert: '',
-          WaffoSandboxPublicCert: '',
-          WaffoSandboxApiKey: '',
-          WaffoSandboxPrivateKey: '',
-          WaffoSandbox: false,
-          WaffoMerchantId: '',
-          WaffoCurrency: 'USD',
-          WaffoUnitPrice: 1,
-          WaffoMinTopUp: 1,
-          WaffoNotifyUrl: '',
-          WaffoReturnUrl: '',
-          WaffoPayMethods: '[]',
-        }}
-        waffoPancakeDefaultValues={{
-          WaffoPancakeMerchantID: '',
-          WaffoPancakePrivateKey: '',
-          WaffoPancakeReturnURL: '',
-        }}
-        complianceDefaults={{
-          confirmed: true,
-          termsVersion: 'v1',
-          confirmedAt: 1,
-          confirmedBy: 1,
-        }}
-      />
-    </SettingsPageProvider>
-  )
-}
+import { PaymentFixture, type PaymentValues } from './payment-fixture'
 
 async function openEpayTab(values: Partial<PaymentValues> = {}) {
   const client = new QueryClient({
@@ -101,7 +31,7 @@ async function openEpayTab(values: Partial<PaymentValues> = {}) {
   })
   render(
     <QueryClientProvider client={client}>
-      <PaymentFixture values={{ ...defaults, ...values }} />
+      <PaymentFixture values={values} />
     </QueryClientProvider>
   )
   const user = userEvent.setup()

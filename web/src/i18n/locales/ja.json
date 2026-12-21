@@ -8668,6 +8668,13 @@
     "Check connection": "接続を確認",
     "Gateway check pending": "ゲートウェイ確認待ち",
     "Alipay gateway check failed": "確認できません。アプリの権限とキーを確認してください。",
-    "Checks the gateway with a read-only query. No payment is created.": "読み取り専用の照会です。決済は発生しません。"
+    "Checks the gateway with a read-only query. No payment is created.": "読み取り専用の照会です。決済は発生しません。",
+    "Confirmation statement": "確認文",
+    "Copy statement": "確認文をコピー",
+    "Type or paste the entire statement above.": "上の確認文をすべて入力するか貼り付けてください。",
+    "Check character {{position}}. Expected “{{character}}”.": "{{position}} 文字目は「{{character}}」です。ご確認ください。",
+    "Remove the extra text at the end.": "末尾の余分な文字を削除してください。",
+    "Complete the statement to continue.": "確認文を最後まで入力してください。",
+    "Statement matches.": "確認文が一致しました。"
   }
 }

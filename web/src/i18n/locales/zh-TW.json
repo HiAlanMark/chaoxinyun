@@ -8668,6 +8668,13 @@
     "Check connection": "檢查連線",
     "Gateway check pending": "待檢查支付寶閘道",
     "Alipay gateway check failed": "閘道檢查未通過，請核對應用授權和金鑰",
-    "Checks the gateway with a read-only query. No payment is created.": "使用唯讀查詢檢查閘道，不會發起付款。"
+    "Checks the gateway with a read-only query. No payment is created.": "使用唯讀查詢檢查閘道，不會發起付款。",
+    "Confirmation statement": "確認聲明",
+    "Copy statement": "複製聲明",
+    "Type or paste the entire statement above.": "請輸入或貼上上方完整聲明。",
+    "Check character {{position}}. Expected “{{character}}”.": "請檢查第 {{position}} 個字，此處應為「{{character}}」。",
+    "Remove the extra text at the end.": "聲明結尾有多餘內容，請刪除後再確認。",
+    "Complete the statement to continue.": "請繼續輸入完整聲明。",
+    "Statement matches.": "聲明內容一致，可以確認。"
   }
 }

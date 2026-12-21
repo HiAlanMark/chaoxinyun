@@ -20,19 +20,14 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Code2, Eye, ShieldAlert } from 'lucide-react'
 import * as React from 'react'
-import { useForm, type Resolver } from 'react-hook-form'
+import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { RiskAcknowledgementDialog } from '@/components/risk-acknowledgement-dialog'
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -57,7 +52,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
 import { handleServerError } from '@/lib/handle-server-error'
-import { cn } from '@/lib/utils'
 
 import { confirmPaymentCompliance } from '../api'
 import {
@@ -68,6 +62,7 @@ import {
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import type { SystemOptionsResponse } from '../types'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import { AmountDiscountVisualEditor } from './amount-discount-visual-editor'
 import { AmountOptionsVisualEditor } from './amount-options-visual-editor'
@@ -246,7 +241,6 @@ export function PaymentSettingsSection({
     }),
     [defaultValues, waffoDefaultValues, waffoPancakeDefaultValues]
   )
-  const initialRef = React.useRef(initialFormValues)
   const defaultsSignature = React.useMemo(
     () => JSON.stringify(initialFormValues),
     [initialFormValues]
@@ -260,32 +254,33 @@ export function PaymentSettingsSection({
   const [creemProductsVisualMode, setCreemProductsVisualMode] =
     React.useState(true)
   const [showComplianceDialog, setShowComplianceDialog] = React.useState(false)
+  const sourceMethods = waffoDefaultValues.WaffoPayMethods
+  const [methodSource, setMethodSource] = React.useState(sourceMethods)
   const [waffoPayMethods, setWaffoPayMethods] = React.useState<PayMethod[]>(
-    () => parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
+    () => parseWaffoPayMethods(sourceMethods)
   )
+  if (sourceMethods !== methodSource) {
+    setMethodSource(sourceMethods)
+    setWaffoPayMethods(parseWaffoPayMethods(sourceMethods))
+  }
+
+  const provisioned = {
+    storeID: waffoPancakeProvisionedStoreID ?? '',
+    productID: waffoPancakeProvisionedProductID ?? '',
+  }
+  const [bindingSource, setBindingSource] = React.useState(provisioned)
   const [waffoPancakeSelection, setWaffoPancakeSelection] =
-    React.useState<WaffoPancakeBinding>({
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    })
+    React.useState<WaffoPancakeBinding>(provisioned)
   const [waffoPancakeSavedBinding, setWaffoPancakeSavedBinding] =
-    React.useState<WaffoPancakeBinding>({
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    })
-
-  React.useEffect(() => {
-    setWaffoPayMethods(parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods))
-  }, [waffoDefaultValues.WaffoPayMethods])
-
-  React.useEffect(() => {
-    const nextBinding = {
-      storeID: waffoPancakeProvisionedStoreID ?? '',
-      productID: waffoPancakeProvisionedProductID ?? '',
-    }
-    setWaffoPancakeSelection(nextBinding)
-    setWaffoPancakeSavedBinding(nextBinding)
-  }, [waffoPancakeProvisionedProductID, waffoPancakeProvisionedStoreID])
+    React.useState<WaffoPancakeBinding>(provisioned)
+  if (
+    provisioned.storeID !== bindingSource.storeID ||
+    provisioned.productID !== bindingSource.productID
+  ) {
+    setBindingSource(provisioned)
+    setWaffoPancakeSelection(provisioned)
+    setWaffoPancakeSavedBinding(provisioned)
+  }
 
   const complianceStatements = React.useMemo(
     () => [
@@ -314,33 +309,6 @@ export function PaymentSettingsSection({
   const complianceRequiredText = t(
     'I have read and understood the above compliance reminder, acknowledge the related legal risks, and confirm that I bear legal responsibility arising from deployment, operation, and charging behavior.'
   )
-  const complianceRequiredTextParts = React.useMemo(
-    () => [
-      {
-        type: 'input' as const,
-        text: t('I have read and understood the above compliance reminder'),
-      },
-      { type: 'static' as const, text: t('，') },
-      {
-        type: 'input' as const,
-        text: t('acknowledge the related legal risks'),
-      },
-      { type: 'static' as const, text: t('，and ') },
-      {
-        type: 'input' as const,
-        text: t(
-          'confirm that I bear legal responsibility arising from deployment'
-        ),
-      },
-      { type: 'static' as const, text: t('、') },
-      {
-        type: 'input' as const,
-        text: t('operation and charging behavior'),
-      },
-    ],
-    [t]
-  )
-
   const complianceConfirmed =
     complianceDefaults.confirmed &&
     complianceDefaults.termsVersion === CURRENT_COMPLIANCE_TERMS_VERSION
@@ -348,13 +316,52 @@ export function PaymentSettingsSection({
   const confirmComplianceMutation = useMutation({
     mutationFn: confirmPaymentCompliance,
     onSuccess: (data) => {
-      if (data.success) {
-        toast.success(t('Compliance confirmed successfully'))
-        setShowComplianceDialog(false)
-        queryClient.invalidateQueries({ queryKey: ['system-options'] })
-      } else {
+      const receipt = data.data
+      if (
+        !data.success ||
+        !receipt?.confirmed ||
+        receipt.terms_version !== CURRENT_COMPLIANCE_TERMS_VERSION
+      ) {
         handleServerError(data, t('Failed to confirm compliance'))
+        return
       }
+      // Use the server receipt while the other application replicas refresh.
+      // Never unlock settings based on the text entered in the browser.
+      const fields = new Map([
+        ['payment_setting.compliance_confirmed', String(receipt.confirmed)],
+        ['payment_setting.compliance_terms_version', receipt.terms_version],
+        [
+          'payment_setting.compliance_confirmed_at',
+          String(receipt.confirmed_at),
+        ],
+        [
+          'payment_setting.compliance_confirmed_by',
+          String(receipt.confirmed_by),
+        ],
+      ])
+      queryClient.setQueryData<SystemOptionsResponse>(
+        ['system-options'],
+        (previous) => {
+          if (!previous) return previous
+          return {
+            ...previous,
+            data: [
+              ...previous.data.filter(({ key }) => !fields.has(key)),
+              ...Array.from(fields, ([key, value]) => ({ key, value })),
+            ],
+          }
+        }
+      )
+      void queryClient.invalidateQueries({
+        queryKey: ['system-options'],
+        refetchType: 'none',
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['alipay-page-status'],
+        refetchType: 'none',
+      })
+      setShowComplianceDialog(false)
+      toast.success(t('Compliance confirmed successfully'))
     },
     onError: (error: Error) => {
       handleServerError(error, t('Failed to confirm compliance'))
@@ -420,7 +427,6 @@ export function PaymentSettingsSection({
 
   React.useEffect(() => {
     const parsedDefaults = JSON.parse(defaultsSignature) as PaymentFormValues
-    initialRef.current = parsedDefaults
     form.reset({
       ...parsedDefaults,
       PayMethods: formatJsonForEditor(parsedDefaults.PayMethods),
@@ -477,52 +483,52 @@ export function PaymentSettingsSection({
     }
 
     const initial = {
-      PayAddress: removeTrailingSlash(initialRef.current.PayAddress),
-      EpayId: initialRef.current.EpayId.trim(),
-      EpayKey: initialRef.current.EpayKey.trim(),
-      EpaySignType: initialRef.current.EpaySignType,
-      EpayMerchantPrivateKey: initialRef.current.EpayMerchantPrivateKey.trim(),
-      EpayPlatformPublicKey: initialRef.current.EpayPlatformPublicKey.trim(),
-      Price: initialRef.current.Price,
-      MinTopUp: initialRef.current.MinTopUp,
+      PayAddress: removeTrailingSlash(initialFormValues.PayAddress),
+      EpayId: initialFormValues.EpayId.trim(),
+      EpayKey: initialFormValues.EpayKey.trim(),
+      EpaySignType: initialFormValues.EpaySignType,
+      EpayMerchantPrivateKey: initialFormValues.EpayMerchantPrivateKey.trim(),
+      EpayPlatformPublicKey: initialFormValues.EpayPlatformPublicKey.trim(),
+      Price: initialFormValues.Price,
+      MinTopUp: initialFormValues.MinTopUp,
       CustomCallbackAddress: removeTrailingSlash(
-        initialRef.current.CustomCallbackAddress
+        initialFormValues.CustomCallbackAddress
       ),
-      PayMethods: initialRef.current.PayMethods.trim(),
-      AmountOptions: initialRef.current.AmountOptions.trim(),
-      AmountDiscount: initialRef.current.AmountDiscount.trim(),
-      StripeApiSecret: initialRef.current.StripeApiSecret.trim(),
-      StripeWebhookSecret: initialRef.current.StripeWebhookSecret.trim(),
-      StripePriceId: initialRef.current.StripePriceId.trim(),
-      StripeUnitPrice: initialRef.current.StripeUnitPrice,
-      StripeMinTopUp: initialRef.current.StripeMinTopUp,
+      PayMethods: initialFormValues.PayMethods.trim(),
+      AmountOptions: initialFormValues.AmountOptions.trim(),
+      AmountDiscount: initialFormValues.AmountDiscount.trim(),
+      StripeApiSecret: initialFormValues.StripeApiSecret.trim(),
+      StripeWebhookSecret: initialFormValues.StripeWebhookSecret.trim(),
+      StripePriceId: initialFormValues.StripePriceId.trim(),
+      StripeUnitPrice: initialFormValues.StripeUnitPrice,
+      StripeMinTopUp: initialFormValues.StripeMinTopUp,
       StripePromotionCodesEnabled:
-        initialRef.current.StripePromotionCodesEnabled,
-      CreemApiKey: initialRef.current.CreemApiKey.trim(),
-      CreemWebhookSecret: initialRef.current.CreemWebhookSecret.trim(),
-      CreemTestMode: initialRef.current.CreemTestMode,
-      CreemProducts: initialRef.current.CreemProducts.trim(),
-      WaffoEnabled: initialRef.current.WaffoEnabled,
-      WaffoSandbox: initialRef.current.WaffoSandbox,
-      WaffoMerchantId: initialRef.current.WaffoMerchantId.trim(),
-      WaffoCurrency: initialRef.current.WaffoCurrency.trim() || 'USD',
-      WaffoUnitPrice: initialRef.current.WaffoUnitPrice,
-      WaffoMinTopUp: initialRef.current.WaffoMinTopUp,
-      WaffoNotifyUrl: initialRef.current.WaffoNotifyUrl.trim(),
-      WaffoReturnUrl: initialRef.current.WaffoReturnUrl.trim(),
-      WaffoPublicCert: initialRef.current.WaffoPublicCert.trim(),
-      WaffoSandboxPublicCert: initialRef.current.WaffoSandboxPublicCert.trim(),
-      WaffoApiKey: initialRef.current.WaffoApiKey.trim(),
-      WaffoPrivateKey: initialRef.current.WaffoPrivateKey.trim(),
-      WaffoSandboxApiKey: initialRef.current.WaffoSandboxApiKey.trim(),
-      WaffoSandboxPrivateKey: initialRef.current.WaffoSandboxPrivateKey.trim(),
+        initialFormValues.StripePromotionCodesEnabled,
+      CreemApiKey: initialFormValues.CreemApiKey.trim(),
+      CreemWebhookSecret: initialFormValues.CreemWebhookSecret.trim(),
+      CreemTestMode: initialFormValues.CreemTestMode,
+      CreemProducts: initialFormValues.CreemProducts.trim(),
+      WaffoEnabled: initialFormValues.WaffoEnabled,
+      WaffoSandbox: initialFormValues.WaffoSandbox,
+      WaffoMerchantId: initialFormValues.WaffoMerchantId.trim(),
+      WaffoCurrency: initialFormValues.WaffoCurrency.trim() || 'USD',
+      WaffoUnitPrice: initialFormValues.WaffoUnitPrice,
+      WaffoMinTopUp: initialFormValues.WaffoMinTopUp,
+      WaffoNotifyUrl: initialFormValues.WaffoNotifyUrl.trim(),
+      WaffoReturnUrl: initialFormValues.WaffoReturnUrl.trim(),
+      WaffoPublicCert: initialFormValues.WaffoPublicCert.trim(),
+      WaffoSandboxPublicCert: initialFormValues.WaffoSandboxPublicCert.trim(),
+      WaffoApiKey: initialFormValues.WaffoApiKey.trim(),
+      WaffoPrivateKey: initialFormValues.WaffoPrivateKey.trim(),
+      WaffoSandboxApiKey: initialFormValues.WaffoSandboxApiKey.trim(),
+      WaffoSandboxPrivateKey: initialFormValues.WaffoSandboxPrivateKey.trim(),
       WaffoPayMethods: JSON.stringify(
         parseWaffoPayMethods(waffoDefaultValues.WaffoPayMethods)
       ),
-      WaffoPancakeMerchantID: initialRef.current.WaffoPancakeMerchantID.trim(),
-      WaffoPancakePrivateKey: initialRef.current.WaffoPancakePrivateKey.trim(),
+      WaffoPancakeMerchantID: initialFormValues.WaffoPancakeMerchantID.trim(),
+      WaffoPancakePrivateKey: initialFormValues.WaffoPancakePrivateKey.trim(),
       WaffoPancakeReturnURL: removeTrailingSlash(
-        initialRef.current.WaffoPancakeReturnURL.trim()
+        initialFormValues.WaffoPancakeReturnURL.trim()
       ),
     }
 
@@ -820,7 +826,10 @@ export function PaymentSettingsSection({
     }
   }
 
-  const currentFormValues = form.watch()
+  const currentFormValues = {
+    ...initialFormValues,
+    ...useWatch({ control: form.control }),
+  }
   const waffoValues: WaffoSettingsValues = {
     WaffoEnabled: currentFormValues.WaffoEnabled,
     WaffoApiKey: currentFormValues.WaffoApiKey,
@@ -844,78 +853,68 @@ export function PaymentSettingsSection({
     WaffoPancakeReturnURL: currentFormValues.WaffoPancakeReturnURL,
   }
 
-  return (
-    <SettingsSection title={t('Payment Gateway')}>
-      {!complianceConfirmed ? (
-        <Alert variant='destructive' className='mb-6'>
-          <ShieldAlert className='h-4 w-4' />
-          <AlertTitle>{t('Compliance confirmation required')}</AlertTitle>
-          <AlertDescription>
-            <div className='space-y-3'>
-              <p>
-                {t(
-                  'Payment, redemption codes, subscription plans, and invitation rewards are locked until the root administrator confirms the compliance terms.'
-                )}
-              </p>
-              <ol className='list-decimal space-y-1 pl-5'>
-                {complianceStatements.map((statement) => (
-                  <li key={statement}>{statement}</li>
-                ))}
-              </ol>
-            </div>
-          </AlertDescription>
-          <AlertAction>
-            <Button
-              type='button'
-              size='sm'
-              variant='destructive'
-              onClick={() => setShowComplianceDialog(true)}
-            >
+  if (!complianceConfirmed) {
+    return (
+      <SettingsSection title={t('Payment Gateway')}>
+        <Alert
+          role='note'
+          className='border-primary/15 bg-primary/5 gap-y-2 p-4 sm:p-5'
+        >
+          <ShieldAlert aria-hidden='true' className='text-primary' />
+          <AlertTitle className='text-base font-semibold'>
+            {t('Compliance confirmation required')}
+          </AlertTitle>
+          <AlertDescription className='flex min-w-0 flex-col items-start gap-4 leading-6'>
+            <span>
+              {t(
+                'Payment, redemption codes, subscription plans, and invitation rewards are locked until the root administrator confirms the compliance terms.'
+              )}
+            </span>
+            <Button type='button' onClick={() => setShowComplianceDialog(true)}>
               {t('Confirm compliance')}
             </Button>
-          </AlertAction>
-        </Alert>
-      ) : (
-        <Alert className='mb-6'>
-          <AlertTitle>{t('Compliance confirmed')}</AlertTitle>
-          <AlertDescription>
-            {t('Confirmed at {{time}} by user #{{userId}}', {
-              time: complianceDefaults.confirmedAt
-                ? new Date(
-                    complianceDefaults.confirmedAt * 1000
-                  ).toLocaleString()
-                : '-',
-              userId: complianceDefaults.confirmedBy || '-',
-            })}
           </AlertDescription>
         </Alert>
-      )}
+        <RiskAcknowledgementDialog
+          open={showComplianceDialog}
+          onOpenChange={(next) => {
+            if (!confirmComplianceMutation.isPending) {
+              setShowComplianceDialog(next)
+            }
+          }}
+          title={t('Confirm compliance terms')}
+          description={t(
+            'This confirmation unlocks payment, redemption code, subscription plan, and invitation reward features. Please read the statements carefully.'
+          )}
+          items={complianceStatements}
+          requiredText={complianceRequiredText}
+          allowFormattingDifferences
+          destructive={false}
+          confirmText={t('Confirm and enable')}
+          isLoading={confirmComplianceMutation.isPending}
+          onConfirm={() => confirmComplianceMutation.mutate()}
+        />
+      </SettingsSection>
+    )
+  }
 
-      <RiskAcknowledgementDialog
-        open={showComplianceDialog}
-        onOpenChange={setShowComplianceDialog}
-        title={t('Confirm compliance terms')}
-        description={t(
-          'This confirmation unlocks payment, redemption code, subscription plan, and invitation reward features. Please read the statements carefully.'
-        )}
-        items={complianceStatements}
-        requiredText={complianceRequiredText}
-        requiredTextParts={complianceRequiredTextParts}
-        inputPrompt={t('Please type the following text to confirm:')}
-        inputPlaceholder={t('Type the confirmation text here')}
-        mismatchHint={t('The entered text does not match the required text.')}
-        confirmText={t('Confirm and enable')}
-        isLoading={confirmComplianceMutation.isPending}
-        onConfirm={() => confirmComplianceMutation.mutate()}
-      />
-
+  return (
+    <SettingsSection title={t('Payment Gateway')}>
+      <Alert role='status'>
+        <AlertTitle>{t('Compliance confirmed')}</AlertTitle>
+        <AlertDescription>
+          {t('Confirmed at {{time}} by user #{{userId}}', {
+            time: complianceDefaults.confirmedAt
+              ? new Date(complianceDefaults.confirmedAt * 1000).toLocaleString()
+              : '-',
+            userId: complianceDefaults.confirmedBy || '-',
+          })}
+        </AlertDescription>
+      </Alert>
       <Form {...form}>
         <SettingsForm
           onSubmit={form.handleSubmit(onSubmit)}
-          className={cn(
-            'gap-y-8',
-            !complianceConfirmed && 'pointer-events-none opacity-40'
-          )}
+          className='gap-y-8'
           data-no-autosubmit='true'
         >
           <SettingsPageFormActions

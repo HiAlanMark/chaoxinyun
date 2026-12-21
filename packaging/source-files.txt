@@ -2589,6 +2589,8 @@
 644 web/src/features/system-settings/integrations/__tests__/email-notifications.test.tsx
 644 web/src/features/system-settings/integrations/__tests__/email-settings-section.test.tsx
 644 web/src/features/system-settings/integrations/__tests__/epay-sign-settings.test.tsx
+644 web/src/features/system-settings/integrations/__tests__/payment-compliance.test.tsx
+644 web/src/features/system-settings/integrations/__tests__/payment-fixture.tsx
 644 web/src/features/system-settings/integrations/alipay-page-status.tsx
 644 web/src/features/system-settings/integrations/amount-discount-dialog.tsx
 644 web/src/features/system-settings/integrations/amount-discount-visual-editor.tsx

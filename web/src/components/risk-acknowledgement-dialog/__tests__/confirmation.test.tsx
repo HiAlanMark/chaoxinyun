@@ -143,3 +143,79 @@ describe('risk acknowledgement confirmation', () => {
     }
   )
 })
+
+describe('single confirmation statement', () => {
+  const statement =
+    '我已阅读并理解上述合规提醒，确认相关法律风险，并确认承担因部署、运营和收费行为产生的法律责任。'
+  it('keeps the terms scrollable above the fixed buttons and starts at the heading, not the keyboard', async () => {
+    renderConfirmation({
+      requiredTextParts: [],
+      requiredText: statement,
+      items: Array.from({ length: 6 }, (_, i) => `Clause ${i}`),
+    })
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveClass('flex', 'flex-col', 'overflow-hidden')
+    const input = screen.getByRole('textbox', {
+      name: 'Confirmation statement',
+    })
+    const body = input.closest('.overflow-y-auto.min-h-0')
+    expect(body).toContainElement(screen.getByText('Clause 0'))
+    expect(body).not.toContainElement(
+      screen.getByRole('button', { name: 'Confirm' })
+    )
+    expect(input).not.toHaveFocus()
+    expect(input).toHaveAccessibleDescription(
+      expect.stringContaining(statement)
+    )
+  })
+  it('handles Chinese IME and punctuation changes without accepting missing or extra words', async () => {
+    const { user, onConfirm } = renderConfirmation({
+      requiredTextParts: [],
+      requiredText: statement,
+      allowFormattingDifferences: true,
+    })
+    const input = screen.getByRole('textbox')
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    await user.click(input)
+    await user.paste('我已阅读')
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    expect(confirm).toBeDisabled()
+    const spaced =
+      '我已阅读并理解上述合规提醒, 确认相关法律风险,并确认承担因部署、\n运营和收费行为产生的法律责任'
+    fireEvent.compositionStart(input)
+    fireEvent.change(input, { target: { value: spaced } })
+    expect(confirm).toBeDisabled()
+    fireEvent.compositionEnd(input, { target: { value: spaced } })
+    expect(confirm).toBeEnabled()
+    fireEvent.change(input, {
+      target: { value: statement.replace('确认承担', '不确认承担') },
+    })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(confirm).toBeDisabled()
+    fireEvent.change(input, { target: { value: `${statement}否` } })
+    expect(screen.getByRole('status')).toHaveTextContent(/extra text/i)
+    expect(confirm).toBeDisabled()
+    fireEvent.change(input, {
+      target: { value: statement.replace('运营', '') },
+    })
+    expect(confirm).toBeDisabled()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+  it('copies the exact statement without filling it or enabling confirmation automatically', async () => {
+    const { user, onConfirm } = renderConfirmation({
+      requiredTextParts: [],
+      requiredText: statement,
+    })
+    await user.click(screen.getByRole('button', { name: 'Copy statement' }))
+    expect(await navigator.clipboard.readText()).toBe(statement)
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveValue('')
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    expect(confirm).toBeDisabled()
+    await user.click(input)
+    await user.paste()
+    expect(input).toHaveValue(statement)
+    expect(confirm).toBeEnabled()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+})

@@ -8668,6 +8668,13 @@
     "Check connection": "Kiểm tra kết nối",
     "Gateway check pending": "Chờ kiểm tra cổng thanh toán",
     "Alipay gateway check failed": "Hãy kiểm tra quyền và khóa ứng dụng Alipay.",
-    "Checks the gateway with a read-only query. No payment is created.": "Kiểm tra chỉ đọc, không tạo giao dịch."
+    "Checks the gateway with a read-only query. No payment is created.": "Kiểm tra chỉ đọc, không tạo giao dịch.",
+    "Confirmation statement": "Nội dung xác nhận",
+    "Copy statement": "Sao chép nội dung",
+    "Type or paste the entire statement above.": "Nhập hoặc dán toàn bộ nội dung ở trên.",
+    "Check character {{position}}. Expected “{{character}}”.": "Kiểm tra ký tự thứ {{position}}. Ký tự đúng là “{{character}}”.",
+    "Remove the extra text at the end.": "Xóa phần nội dung thừa ở cuối.",
+    "Complete the statement to continue.": "Nhập đầy đủ nội dung để tiếp tục.",
+    "Statement matches.": "Nội dung đã khớp."
   }
 }

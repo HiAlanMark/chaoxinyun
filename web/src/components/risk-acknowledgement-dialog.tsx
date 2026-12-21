@@ -16,9 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo, useState } from 'react'
+import { CircleCheck, ShieldCheck } from 'lucide-react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -30,8 +32,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type RequiredTextPart = {
@@ -52,6 +57,7 @@ type RiskAcknowledgementDialogProps = {
   items?: string[]
   checklist?: string[]
   requiredText?: string
+  allowFormattingDifferences?: boolean
   requiredTextParts?: RequiredTextPart[]
   inputPrompt?: string
   inputPlaceholder?: string
@@ -68,14 +74,68 @@ function getRequiredTextRows(text: string) {
   return Math.max(1, Math.ceil([...text].length / 42))
 }
 
-export function RiskAcknowledgementDialog({
-  open,
-  onOpenChange,
-  title,
+// Preserve every word. For a Chinese statement, spaces, line wrapping and
+// Chinese/ASCII commas and full stops do not change what the user affirmed.
+function compareStatement(expected: string, actual: string, flexible: boolean) {
+  const ignore = flexible && /\p{Script=Han}/u.test(expected)
+  const characters = (value: string) =>
+    [...value.trim()]
+      .map((char, i) => ({
+        char,
+        position: i + 1,
+      }))
+      .filter(({ char }) => !ignore || !/[\s，。、,.]/u.test(char))
+  const sample = characters(expected)
+  const entered = characters(actual)
+  const difference = entered.findIndex(
+    ({ char }, i) => sample[i]?.char !== char
+  )
+  return {
+    matched: difference < 0 && sample.length === entered.length,
+    mismatch: difference >= 0,
+    expected: sample[difference],
+  }
+}
+
+export function RiskAcknowledgementDialog(
+  props: RiskAcknowledgementDialogProps
+) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  return (
+    <AlertDialog open={props.open} onOpenChange={props.onOpenChange}>
+      <AlertDialogContent
+        initialFocus={heading}
+        className={cn(
+          'flex max-h-[min(92dvh,50rem,var(--dialog-available-height,92dvh))] w-[calc(100vw-1.5rem)] !max-w-[44rem] flex-col gap-0 overflow-hidden !p-0 sm:w-[min(44rem,calc(100vw-3rem))]',
+          props.className
+        )}
+      >
+        <AlertDialogHeader className='shrink-0 place-items-start border-b px-4 py-4 text-left sm:px-6'>
+          <AlertDialogTitle
+            ref={heading}
+            tabIndex={-1}
+            className='flex items-center gap-2 outline-none'
+          >
+            <ShieldCheck
+              aria-hidden='true'
+              className='text-primary size-5 shrink-0'
+            />
+            {props.title}
+          </AlertDialogTitle>
+        </AlertDialogHeader>
+        <AcknowledgementFields {...props} />
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+// Keep the draft inside the popup so it is discarded when the dialog closes.
+function AcknowledgementFields({
   description,
   items = [],
   checklist = [],
   requiredText = '',
+  allowFormattingDifferences = false,
   requiredTextParts = [],
   inputPrompt,
   inputPlaceholder,
@@ -85,10 +145,14 @@ export function RiskAcknowledgementDialog({
   destructive = true,
   isLoading = false,
   onConfirm,
-  className,
 }: RiskAcknowledgementDialogProps) {
-  const { t } = useTranslation()
-  const [checkedItems, setCheckedItems] = useState<boolean[]>([])
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const fieldId = useId()
+  const [isComposing, setIsComposing] = useState(false)
+  const [checkedItems, setCheckedItems] = useState<boolean[]>(() =>
+    checklist.map(() => false)
+  )
   const [typedText, setTypedText] = useState('')
   const [typedTextParts, setTypedTextParts] = useState<string[]>([])
 
@@ -123,15 +187,22 @@ export function RiskAcknowledgementDialog({
     ? normalizedRequiredTextParts.map((part) => part.text).join('')
     : requiredText
 
-  useEffect(() => {
-    if (!open) return
-    const timer = window.setTimeout(() => {
-      setCheckedItems(Array(checklist.length).fill(false))
-      setTypedText('')
-      setTypedTextParts(Array(requiredTextInputCount).fill(''))
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [open, checklist.length, requiredTextInputCount])
+  const comparison = compareStatement(
+    requiredText,
+    typedText,
+    allowFormattingDifferences
+  )
+  const showDifference = !isComposing && comparison.mismatch
+  function feedback() {
+    if (!typedText.trim() || isComposing) return null
+    if (comparison.matched) return t('Statement matches.')
+    if (!comparison.mismatch) return t('Complete the statement to continue.')
+    if (!comparison.expected) return t('Remove the extra text at the end.')
+    return t('Check character {{position}}. Expected “{{character}}”.', {
+      position: formatNumber(comparison.expected.position, locale),
+      character: comparison.expected.char,
+    })
+  }
 
   const allChecked = useMemo(() => {
     if (checklist.length === 0) return true
@@ -141,25 +212,13 @@ export function RiskAcknowledgementDialog({
     )
   }, [checkedItems, checklist.length])
 
-  const typedMatched = useMemo(() => {
-    if (hasSegmentedRequiredText) {
-      return normalizedRequiredTextParts.every((part) => {
+  const typedMatched = hasSegmentedRequiredText
+    ? normalizedRequiredTextParts.every((part) => {
         if (part.type === 'static') return true
         return typedTextParts[part.inputIndex ?? 0]?.trim() === part.text.trim()
       })
-    }
-    if (!requiredText) return true
-    return typedText.trim() === requiredText.trim()
-  }, [
-    hasSegmentedRequiredText,
-    normalizedRequiredTextParts,
-    requiredText,
-    typedText,
-    typedTextParts,
-  ])
-  const hasTypedRequiredText = hasSegmentedRequiredText
-    ? typedTextParts.some((part) => part.trim() !== '')
-    : typedText.length > 0
+    : !requiredText || (comparison.matched && !isComposing)
+  const hasTypedRequiredText = typedTextParts.some((part) => part.trim() !== '')
 
   const canConfirm = allChecked && typedMatched && !isLoading
 
@@ -180,157 +239,193 @@ export function RiskAcknowledgementDialog({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent
-        className={cn(
-          'flex max-h-[min(88dvh,760px)] w-[calc(100vw-1.5rem)] !max-w-[44rem] grid-rows-none flex-col gap-0 overflow-hidden !p-0 sm:w-[min(44rem,calc(100vw-3rem))]',
-          className
-        )}
-      >
-        <AlertDialogHeader className='shrink-0 px-4 pt-4 pb-3 text-left sm:px-6 sm:pt-6'>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description ? (
-            <AlertDialogDescription
-              render={<div />}
-              className='mt-1 text-left leading-5'
-            >
-              {description}
-            </AlertDialogDescription>
-          ) : null}
-        </AlertDialogHeader>
-
-        <div className='min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 sm:px-6'>
-          {items.length > 0 ? (
-            <ol className='border-border/70 bg-muted/30 text-foreground list-decimal space-y-2 rounded-lg border px-4 py-3 pl-8 text-sm leading-6 sm:px-5 sm:py-4 sm:pl-9'>
-              {items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ol>
-          ) : null}
-
-          {checklist.length > 0 ? (
-            <div className='border-border/70 bg-muted/30 space-y-3 rounded-lg border p-3 sm:p-4'>
-              {checklist.map((item, index) => {
-                const id = `risk-acknowledgement-${index}`
-                return (
-                  <div key={item} className='flex items-start gap-3'>
-                    <Checkbox
-                      id={id}
-                      checked={checkedItems[index] ?? false}
-                      onCheckedChange={(checked) =>
-                        handleChecklistChange(index, checked === true)
-                      }
-                      className='mt-0.5'
-                    />
-                    <Label
-                      htmlFor={id}
-                      className='text-muted-foreground text-sm leading-5 font-normal'
-                    >
-                      {item}
-                    </Label>
-                  </div>
-                )
-              })}
-            </div>
-          ) : null}
-
-          {requiredTextToDisplay ? (
-            <div className='border-destructive/30 bg-destructive/5 space-y-3 rounded-lg border p-3 sm:p-4'>
-              <Label className='text-sm font-medium'>
-                {inputPrompt ?? t('Please type the following text to confirm:')}
-              </Label>
-              <div className='bg-background border-border rounded-md border px-3 py-2 font-mono text-sm leading-6 break-words whitespace-pre-wrap'>
-                {requiredTextToDisplay}
-              </div>
-              {hasSegmentedRequiredText ? (
-                <div className='flex flex-col gap-2'>
-                  {normalizedRequiredTextParts.map((part, index) =>
-                    part.type === 'static' ? (
-                      <span
-                        // oxlint-disable-next-line react/no-array-index-key -- Punctuation can repeat in the fixed sentence order.
-                        key={`static-${index}`}
-                        className='text-muted-foreground bg-background/70 border-border w-fit rounded-md border px-2 py-1.5 font-mono text-sm select-none'
-                      >
-                        {part.text}
-                      </span>
-                    ) : (
-                      <Textarea
-                        key={`input-${part.inputIndex}`}
-                        value={typedTextParts[part.inputIndex ?? 0] ?? ''}
-                        onChange={(event) =>
-                          handleTextPartChange(
-                            part.inputIndex ?? 0,
-                            event.currentTarget.value
-                          )
-                        }
-                        onCompositionEnd={(event) =>
-                          handleTextPartChange(
-                            part.inputIndex ?? 0,
-                            event.currentTarget.value
-                          )
-                        }
-                        onBlur={(event) =>
-                          handleTextPartChange(
-                            part.inputIndex ?? 0,
-                            event.currentTarget.value
-                          )
-                        }
-                        placeholder={
-                          part.placeholder ??
-                          part.text ??
-                          inputPlaceholder ??
-                          t('Type the confirmation text here')
-                        }
-                        rows={getRequiredTextRows(part.text)}
-                        autoFocus={open && part.inputIndex === 0}
-                        wrap='soft'
-                        aria-invalid={hasTypedRequiredText && !typedMatched}
-                        className='min-h-10 resize-none overflow-hidden font-mono text-sm leading-6'
-                      />
-                    )
-                  )}
-                </div>
-              ) : (
-                <Textarea
-                  value={typedText}
-                  onChange={(event) => setTypedText(event.currentTarget.value)}
-                  onCompositionEnd={(event) =>
-                    setTypedText(event.currentTarget.value)
-                  }
-                  onBlur={(event) => setTypedText(event.currentTarget.value)}
-                  placeholder={
-                    inputPlaceholder ?? t('Type the confirmation text here')
-                  }
-                  rows={getRequiredTextRows(requiredText)}
-                  autoFocus={open}
-                  wrap='soft'
-                  aria-invalid={hasTypedRequiredText && !typedMatched}
-                  className='min-h-16 resize-none overflow-hidden font-mono text-sm leading-6'
-                />
-              )}
-              {hasTypedRequiredText && !typedMatched ? (
-                <p className='text-destructive text-xs'>
-                  {mismatchHint ??
-                    t('The entered text does not match the required text.')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <AlertDialogFooter className='mx-0 mb-0 shrink-0 rounded-b-xl border-t p-3 sm:p-4'>
-          <AlertDialogCancel disabled={isLoading}>
-            {cancelText ?? t('Cancel')}
-          </AlertDialogCancel>
-          <Button
-            variant={destructive ? 'destructive' : 'default'}
-            disabled={!canConfirm}
-            onClick={onConfirm}
+    <>
+      <div className='flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6'>
+        {description ? (
+          <AlertDialogDescription
+            render={<div />}
+            className='text-left leading-6'
           >
-            {confirmText ?? t('Confirm')}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+            {description}
+          </AlertDialogDescription>
+        ) : null}
+        {items.length > 0 ? (
+          <ol className='text-foreground marker:text-muted-foreground flex shrink-0 list-decimal flex-col gap-2 pl-5 text-sm leading-6'>
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ol>
+        ) : null}
+
+        {checklist.length > 0 ? (
+          <div className='border-border/70 bg-muted/30 space-y-3 rounded-lg border p-3 sm:p-4'>
+            {checklist.map((item, index) => {
+              const id = `risk-acknowledgement-${index}`
+              return (
+                <div key={item} className='flex items-start gap-3'>
+                  <Checkbox
+                    id={id}
+                    checked={checkedItems[index] ?? false}
+                    onCheckedChange={(checked) =>
+                      handleChecklistChange(index, checked === true)
+                    }
+                    className='mt-0.5'
+                  />
+                  <Label
+                    htmlFor={id}
+                    className='text-muted-foreground text-sm leading-5 font-normal'
+                  >
+                    {item}
+                  </Label>
+                </div>
+              )
+            })}
+          </div>
+        ) : null}
+
+        {hasSegmentedRequiredText ? (
+          <div className='border-destructive/30 bg-destructive/5 space-y-3 rounded-lg border p-3 sm:p-4'>
+            <Label className='text-sm font-medium'>
+              {inputPrompt ?? t('Please type the following text to confirm:')}
+            </Label>
+            <div className='bg-background border-border rounded-md border px-3 py-2 font-mono text-sm leading-6 break-words whitespace-pre-wrap'>
+              {requiredTextToDisplay}
+            </div>
+            <div className='flex flex-col gap-2'>
+              {normalizedRequiredTextParts.map((part, index) =>
+                part.type === 'static' ? (
+                  <span
+                    // oxlint-disable-next-line react/no-array-index-key -- Punctuation can repeat in the fixed sentence order.
+                    key={`static-${index}`}
+                    className='text-muted-foreground bg-background/70 border-border w-fit rounded-md border px-2 py-1.5 font-mono text-sm select-none'
+                  >
+                    {part.text}
+                  </span>
+                ) : (
+                  <Textarea
+                    key={`input-${part.inputIndex}`}
+                    value={typedTextParts[part.inputIndex ?? 0] ?? ''}
+                    onChange={(event) =>
+                      handleTextPartChange(
+                        part.inputIndex ?? 0,
+                        event.currentTarget.value
+                      )
+                    }
+                    onCompositionEnd={(event) =>
+                      handleTextPartChange(
+                        part.inputIndex ?? 0,
+                        event.currentTarget.value
+                      )
+                    }
+                    onBlur={(event) =>
+                      handleTextPartChange(
+                        part.inputIndex ?? 0,
+                        event.currentTarget.value
+                      )
+                    }
+                    placeholder={
+                      part.placeholder ??
+                      part.text ??
+                      inputPlaceholder ??
+                      t('Type the confirmation text here')
+                    }
+                    rows={getRequiredTextRows(part.text)}
+                    wrap='soft'
+                    aria-invalid={hasTypedRequiredText && !typedMatched}
+                    className='min-h-10 resize-none overflow-hidden font-mono text-sm leading-6'
+                  />
+                )
+              )}
+            </div>
+            {hasTypedRequiredText && !typedMatched ? (
+              <p className='text-destructive text-xs'>
+                {mismatchHint ??
+                  t('The entered text does not match the required text.')}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {!hasSegmentedRequiredText && requiredText && (
+          <FieldGroup className='shrink-0 border-t pt-3'>
+            <Field data-invalid={showDifference || undefined}>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <FieldLabel htmlFor={fieldId} className='text-foreground'>
+                  {inputPrompt ?? t('Confirmation statement')}
+                </FieldLabel>
+                <CopyButton
+                  value={requiredText}
+                  size='sm'
+                  variant='ghost'
+                  aria-label={t('Copy statement')}
+                  className='text-primary'
+                >
+                  {t('Copy statement')}
+                </CopyButton>
+              </div>
+              <p
+                id={`${fieldId}-sample`}
+                className='bg-primary/5 text-foreground border-primary/15 rounded-lg border px-3 py-2 text-sm leading-6 whitespace-pre-wrap select-all'
+              >
+                {requiredText}
+              </p>
+              <Textarea
+                id={fieldId}
+                value={typedText}
+                onChange={(event) => setTypedText(event.currentTarget.value)}
+                onCompositionStart={() => setIsComposing(true)}
+                onCompositionEnd={(event) => {
+                  setTypedText(event.currentTarget.value)
+                  setIsComposing(false)
+                }}
+                onBlur={(event) => {
+                  setTypedText(event.currentTarget.value)
+                  setIsComposing(false)
+                }}
+                placeholder={
+                  inputPlaceholder ??
+                  t('Type or paste the entire statement above.')
+                }
+                rows={Math.max(2, getRequiredTextRows(requiredText))}
+                autoComplete='off'
+                spellCheck={false}
+                disabled={isLoading}
+                wrap='soft'
+                aria-describedby={`${fieldId}-sample ${fieldId}-status`}
+                aria-invalid={showDifference}
+                className='text-foreground min-h-20 resize-y overflow-y-auto leading-6'
+              />
+              <p
+                role='status'
+                id={`${fieldId}-status`}
+                className={cn(
+                  'text-muted-foreground flex min-h-5 items-center gap-1.5 text-sm',
+                  showDifference && 'text-destructive',
+                  typedMatched && 'text-success'
+                )}
+              >
+                {typedMatched && (
+                  <CircleCheck aria-hidden='true' className='size-4 shrink-0' />
+                )}
+                {feedback()}
+              </p>
+            </Field>
+          </FieldGroup>
+        )}
+      </div>
+
+      <AlertDialogFooter className='mx-0 mb-0 shrink-0 flex-row justify-end rounded-b-xl border-t px-4 py-3 sm:px-6'>
+        <AlertDialogCancel disabled={isLoading}>
+          {cancelText ?? t('Cancel')}
+        </AlertDialogCancel>
+        <Button
+          type='button'
+          variant={destructive ? 'destructive' : 'default'}
+          disabled={!canConfirm}
+          onClick={onConfirm}
+        >
+          {confirmText ?? t('Confirm')}
+        </Button>
+      </AlertDialogFooter>
+    </>
   )
 }

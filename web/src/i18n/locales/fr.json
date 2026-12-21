@@ -8668,6 +8668,13 @@
     "Check connection": "Vérifier la connexion",
     "Gateway check pending": "Passerelle à vérifier",
     "Alipay gateway check failed": "Échec du contrôle. Vérifiez les droits et les clés de l’application.",
-    "Checks the gateway with a read-only query. No payment is created.": "Requête de vérification en lecture seule, sans création de paiement."
+    "Checks the gateway with a read-only query. No payment is created.": "Requête de vérification en lecture seule, sans création de paiement.",
+    "Confirmation statement": "Déclaration de confirmation",
+    "Copy statement": "Copier la déclaration",
+    "Type or paste the entire statement above.": "Saisissez ou collez la déclaration complète ci-dessus.",
+    "Check character {{position}}. Expected “{{character}}”.": "Vérifiez le caractère à la position {{position}}. La valeur attendue est « {{character}} ».",
+    "Remove the extra text at the end.": "Supprimez le texte en trop à la fin.",
+    "Complete the statement to continue.": "Terminez la déclaration pour continuer.",
+    "Statement matches.": "La déclaration correspond."
   }
 }
