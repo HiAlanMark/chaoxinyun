@@ -8604,6 +8604,19 @@
     "Model filters": "Bộ lọc mô hình",
     "Next model": "Mô hình tiếp theo",
     "Previous model": "Mô hình trước",
-    "Account options": "Tài khoản và giao diện"
+    "Account options": "Tài khoản và giao diện",
+    "Platform operations": "Vận hành nền tảng",
+    "Edit model prices": "Điều chỉnh giá mô hình",
+    "Review, preview and change model prices and billing rules.": "Xem, tính thử và sửa giá cùng quy tắc tính phí của mô hình.",
+    "Assign user groups": "Phân nhóm người dùng",
+    "Change the billing group of individual users.": "Gán hoặc thay đổi nhóm tính phí của người dùng.",
+    "Manage model groups": "Quản lý nhóm mô hình",
+    "Manage group rates, available groups and model presets.": "Quản lý hệ số nhóm, các nhóm khả dụng, chọn tự động và nhóm mô hình đặt sẵn.",
+    "Manage announcements": "Quản lý thông báo",
+    "Publish service notices and manage platform announcements.": "Đăng tin dịch vụ và quản lý thông báo của nền tảng.",
+    "View site-wide usage logs": "Nhật ký sử dụng toàn hệ thống",
+    "View and export usage logs and review tasks across accounts.": "Xem và xuất nhật ký yêu cầu, xem tác vụ và thống kê của mọi tài khoản.",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "Hệ số áp dụng cho các yêu cầu tính phí theo nhóm này. Cho phép lựa chọn để người dùng chọn nhóm khi tạo khóa API.",
+    "determines which API key groups are available and whether special rates apply.": "quyết định các nhóm khóa có thể chọn và hệ số đặc biệt."
   }
 }

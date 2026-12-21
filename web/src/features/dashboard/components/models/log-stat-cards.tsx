@@ -32,8 +32,8 @@ import type {
   DashboardFilters,
 } from '@/features/dashboard/types'
 import { toIntlLocale } from '@/i18n/languages'
+import { hasOperation } from '@/lib/admin-permissions'
 import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
-import { ROLE } from '@/lib/roles'
 import { computeTimeRange } from '@/lib/time'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -64,7 +64,7 @@ function formatStatNumber(value: number, locale: Intl.LocalesArgument) {
 export function LogStatCards(props: LogStatCardsProps) {
   const { t, i18n } = useTranslation()
   const user = useAuthStore((state) => state.auth.user)
-  const isAdmin = !!(user?.role && user.role >= ROLE.ADMIN)
+  const isAdmin = hasOperation(user, 'usage')
   const [stats, setStats] = useState<ReturnType<
     typeof calculateDashboardStats
   > | null>(null)

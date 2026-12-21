@@ -8604,6 +8604,19 @@
     "Model filters": "模型筛选",
     "Next model": "下一个模型",
     "Previous model": "上一个模型",
-    "Account options": "账号与外观"
+    "Account options": "账号与外观",
+    "Platform operations": "平台运营",
+    "Edit model prices": "模型调价",
+    "Review, preview and change model prices and billing rules.": "查看、试算和修改模型价格及计费规则。",
+    "Assign user groups": "用户分组",
+    "Change the billing group of individual users.": "为普通用户分配或变更计费分组。",
+    "Manage model groups": "分组管理",
+    "Manage group rates, available groups and model presets.": "管理分组倍率、可用分组、自动分组和模型预设分组。",
+    "Manage announcements": "公告管理",
+    "Publish service notices and manage platform announcements.": "发布服务通知和管理平台公告。",
+    "View site-wide usage logs": "全站用量日志",
+    "View and export usage logs and review tasks across accounts.": "查看和导出全站请求日志，查看各账号的任务及用量统计。",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "倍率用于按此分组计费的请求。勾选“用户可选”后，用户创建 API 密钥时可以选择此分组。",
+    "determines which API key groups are available and whether special rates apply.": "决定可选的密钥分组和适用的特殊倍率。"
   }
 }

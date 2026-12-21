@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { useQuery } from '@tanstack/react-query'
 import {
   Code2,
@@ -60,6 +42,25 @@ import {
   SettingsSwitchItem,
 } from '../components/settings-form-layout'
 import { SettingsPageActionsPortal } from '../components/settings-page-context'
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useOperationScope } from '../hooks/operation-scope'
 import {
   ModelRatioVisualEditor,
   type ModelRatioVisualEditorHandle,
@@ -194,6 +195,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
   isResetting,
   variant = 'default',
 }: ModelRatioFormProps) {
+  const scoped = !!useOperationScope()
   const { t } = useTranslation()
   const isUnsetVariant = variant === 'unset'
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
@@ -313,35 +315,39 @@ export const ModelRatioForm = memo(function ModelRatioForm({
       <div className='flex min-h-0 flex-1 flex-col gap-6'>
         {!isUnsetVariant && (
           <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
-            <SettingsPageActionsPortal>
-              <FormField
-                control={form.control}
-                name='ExposeRatioEnabled'
-                render={({ field }) => (
-                  <SettingsSwitchItem className='gap-2 py-0'>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Expose ratio API')}</FormLabel>
-                      <FormDescription className='sr-only'>
+            {!scoped && (
+              <SettingsPageActionsPortal>
+                <FormField
+                  control={form.control}
+                  name='ExposeRatioEnabled'
+                  render={({ field }) => (
+                    <SettingsSwitchItem className='gap-2 py-0'>
+                      <SettingsSwitchContent>
+                        <FormLabel>{t('Expose ratio API')}</FormLabel>
+                        <FormDescription className='sr-only'>
+                          {t(
+                            'Allow clients to query configured prices via `/api/ratio`.'
+                          )}
+                        </FormDescription>
+                      </SettingsSwitchContent>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <LearnMore
+                        contentProps={{ side: 'bottom', align: 'end' }}
+                      >
                         {t(
                           'Allow clients to query configured prices via `/api/ratio`.'
                         )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <LearnMore contentProps={{ side: 'bottom', align: 'end' }}>
-                      {t(
-                        'Allow clients to query configured prices via `/api/ratio`.'
-                      )}
-                    </LearnMore>
-                  </SettingsSwitchItem>
-                )}
-              />
-            </SettingsPageActionsPortal>
+                      </LearnMore>
+                    </SettingsSwitchItem>
+                  )}
+                />
+              </SettingsPageActionsPortal>
+            )}
             <FormDirtyIndicator
               isDirty={hasChanges}
               message={
@@ -362,14 +368,16 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   </Button>
                 }
               >
-                <DropdownMenuItem
-                  variant='destructive'
-                  onClick={onReset}
-                  disabled={isResetting}
-                >
-                  <RotateCcw />
-                  {t('Reset prices')}
-                </DropdownMenuItem>
+                {!scoped && (
+                  <DropdownMenuItem
+                    variant='destructive'
+                    onClick={onReset}
+                    disabled={isResetting}
+                  >
+                    <RotateCcw />
+                    {t('Reset prices')}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={toggleEditMode}>
                   <EditModeIcon />
                   {editModeLabel}
@@ -383,16 +391,18 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               </DataTableRowActionMenu>
             ) : (
               <>
-                <Button
-                  type='button'
-                  variant='destructive'
-                  size='sm'
-                  onClick={onReset}
-                  disabled={isResetting}
-                >
-                  <RotateCcw data-icon='inline-start' />
-                  {t('Reset prices')}
-                </Button>
+                {!scoped && (
+                  <Button
+                    type='button'
+                    variant='destructive'
+                    size='sm'
+                    onClick={onReset}
+                    disabled={isResetting}
+                  >
+                    <RotateCcw data-icon='inline-start' />
+                    {t('Reset prices')}
+                  </Button>
+                )}
                 <Button
                   type='button'
                   variant='outline'

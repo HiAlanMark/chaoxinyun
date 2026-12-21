@@ -224,6 +224,21 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/subscription/epay/notify", controller.SubscriptionEpayNotify)
 		apiRouter.GET("/subscription/epay/return", controller.SubscriptionEpayReturn)
 		apiRouter.POST("/subscription/epay/return", anonymousRequestBodyLimit, controller.SubscriptionEpayReturn)
+		// Keep general settings behind RootAuth. Delegated admins receive only
+		// typed pricing endpoints or the options for their assigned scope.
+		pricingOptions := apiRouter.Group("/option", middleware.DisableCache(), middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsPricing))
+		pricingOptions.GET("/model_pricing", controller.GetModelPricingConfig)
+		pricingOptions.GET("/model_pricing/issues", controller.GetModelPricingIssues)
+		pricingOptions.PATCH("/model_pricing", controller.UpdateModelPricingConfig)
+		pricingOptions.POST("/model_pricing/convert", controller.PreviewModelPricingConversion)
+		pricingOptions.POST("/model_pricing/preview", controller.PreviewModelPricing)
+
+		operations := apiRouter.Group("/operations", middleware.DisableCache(), middleware.AdminAuth())
+		operations.GET("/groups", middleware.RequirePermission(authz.OperationsGroups), controller.GetOperationOptions("groups"))
+		operations.PUT("/groups", middleware.RequirePermission(authz.OperationsGroups), controller.UpdateOperationOption("groups"))
+		operations.GET("/announcements", middleware.RequirePermission(authz.OperationsAnnouncements), controller.GetOperationOptions("announcements"))
+		operations.PUT("/announcements", middleware.RequirePermission(authz.OperationsAnnouncements), controller.UpdateOperationOption("announcements"))
+
 		optionRoute := apiRouter.Group("/option")
 		optionRoute.Use(middleware.RootAuth())
 		{
@@ -232,11 +247,6 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.PATCH("/request_policy", controller.UpdateRequestPolicy)
 			optionRoute.PUT("/", controller.UpdateOption)
 			optionRoute.PUT("/passkey/domains", controller.UpdatePasskeyDomains)
-			optionRoute.GET("/model_pricing", controller.GetModelPricingConfig)
-			optionRoute.GET("/model_pricing/issues", controller.GetModelPricingIssues)
-			optionRoute.PATCH("/model_pricing", controller.UpdateModelPricingConfig)
-			optionRoute.POST("/model_pricing/convert", controller.PreviewModelPricingConversion)
-			optionRoute.POST("/model_pricing/preview", controller.PreviewModelPricing)
 			optionRoute.POST("/payment_compliance", controller.ConfirmPaymentCompliance)
 			optionRoute.GET("/channel_affinity_cache", controller.GetChannelAffinityCacheStats)
 			optionRoute.DELETE("/channel_affinity_cache", controller.ClearChannelAffinityCache)
@@ -345,13 +355,13 @@ func SetApiRouter(router *gin.Engine) {
 		handlePermissionRoute(apiRouter.Group("", middleware.DisableCache(), middleware.AdminAuth()), http.MethodGet, "/audit", authz.AuditRead, controller.GetAuditLogs)
 		apiRouter.GET("/audit/self", middleware.DisableCache(), middleware.UserAuth(), controller.GetAuditLogs)
 		logRoute := apiRouter.Group("/log")
-		logRoute.GET("/", middleware.AdminAuth(), controller.GetAllLogs)
-		logRoute.GET("/stat", middleware.AdminAuth(), controller.GetLogsStat)
+		logRoute.GET("/", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetAllLogs)
+		logRoute.GET("/stat", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetLogsStat)
 		logRoute.GET("/self/stat", middleware.UserAuth(), controller.GetLogsSelfStat)
-		logRoute.GET("/channel_affinity_usage_cache", middleware.AdminAuth(), controller.GetChannelAffinityUsageCacheStats)
-		logRoute.GET("/search", middleware.AdminAuth(), controller.SearchAllLogs)
+		logRoute.GET("/channel_affinity_usage_cache", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetChannelAffinityUsageCacheStats)
+		logRoute.GET("/search", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.SearchAllLogs)
 		logRoute.GET("/self", middleware.UserAuth(), controller.GetUserLogs)
-		logRoute.GET("/export", middleware.AdminAuth(), controller.ExportAllLogs)
+		logRoute.GET("/export", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.ExportAllLogs)
 		logRoute.GET("/self/export", middleware.UserAuth(), controller.ExportUserLogs)
 		logRoute.GET("/self/search", middleware.UserAuth(), middleware.SearchRateLimit(), controller.SearchUserLogs)
 
@@ -374,11 +384,11 @@ func SetApiRouter(router *gin.Engine) {
 		}
 
 		dataRoute := apiRouter.Group("/data")
-		dataRoute.GET("/perf-metrics/summary", middleware.DisableCache(), middleware.AdminAuth(), controller.GetDashboardPerfMetricsSummary)
-		dataRoute.GET("/", middleware.AdminAuth(), controller.GetAllQuotaDates)
-		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)
+		dataRoute.GET("/perf-metrics/summary", middleware.DisableCache(), middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetDashboardPerfMetricsSummary)
+		dataRoute.GET("/", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetAllQuotaDates)
+		dataRoute.GET("/users", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetQuotaDatesByUser)
 		dataRoute.GET("/self", middleware.UserAuth(), controller.GetUserQuotaDates)
-		dataRoute.GET("/flow", middleware.AdminAuth(), controller.GetAllFlowQuotaDates)
+		dataRoute.GET("/flow", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetAllFlowQuotaDates)
 		dataRoute.GET("/flow/self", middleware.UserAuth(), controller.GetUserFlowQuotaDates)
 
 		logRoute.Use(middleware.CORS(), middleware.CriticalRateLimit())
@@ -395,19 +405,19 @@ func SetApiRouter(router *gin.Engine) {
 		prefillGroupRoute.Use(middleware.AdminAuth())
 		{
 			prefillGroupRoute.GET("/", controller.GetPrefillGroups)
-			prefillGroupRoute.POST("/", controller.CreatePrefillGroup)
-			prefillGroupRoute.PUT("/", controller.UpdatePrefillGroup)
-			prefillGroupRoute.DELETE("/:id", controller.DeletePrefillGroup)
+			prefillGroupRoute.POST("/", middleware.RequirePermission(authz.OperationsGroups), controller.CreatePrefillGroup)
+			prefillGroupRoute.PUT("/", middleware.RequirePermission(authz.OperationsGroups), controller.UpdatePrefillGroup)
+			prefillGroupRoute.DELETE("/:id", middleware.RequirePermission(authz.OperationsGroups), controller.DeletePrefillGroup)
 		}
 
 		mjRoute := apiRouter.Group("/mj")
 		mjRoute.GET("/self", middleware.UserAuth(), controller.GetUserMidjourney)
-		mjRoute.GET("/", middleware.AdminAuth(), controller.GetAllMidjourney)
+		mjRoute.GET("/", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetAllMidjourney)
 
 		taskRoute := apiRouter.Group("/task")
 		{
 			taskRoute.GET("/self", middleware.UserAuth(), controller.GetUserTask)
-			taskRoute.GET("", middleware.AdminAuth(), controller.GetAllTask)
+			taskRoute.GET("", middleware.AdminAuth(), middleware.RequirePermission(authz.OperationsUsage), controller.GetAllTask)
 			taskRoute.GET("/:task_id/artifacts", middleware.UserAuth(), controller.GetDashboardTaskArtifacts)
 		}
 

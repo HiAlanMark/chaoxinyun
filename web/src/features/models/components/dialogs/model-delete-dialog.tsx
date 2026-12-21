@@ -25,11 +25,10 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import {
-  useCanEditModelPricing,
-  invalidateModelPricing,
-} from '@/features/model-pricing/api'
+import { invalidateModelPricing } from '@/features/model-pricing/api'
+import { ROLE } from '@/lib/roles'
 import { createServerError, getServerMessage } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { deleteModel, deleteModels } from '../../api'
 import type { Model } from '../../types'
@@ -45,7 +44,9 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
   const { t } = useTranslation()
   const checkboxId = useId()
   const pricingCheckboxId = useId()
-  const canEditPricing = useCanEditModelPricing()
+  const canEditPricing = useAuthStore(
+    (s) => s.auth.user?.role === ROLE.SUPER_ADMIN
+  )
   const supportsChannelRemoval = props.models.every(
     (model) => model.name_rule === 0
   )

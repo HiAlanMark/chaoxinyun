@@ -196,6 +196,7 @@
 644 controller/cxy_cap.go
 644 controller/cxy_cap_test.go
 644 controller/cxy_channel_summary_test.go
+644 controller/cxy_operations_test.go
 644 controller/cxy_phone.go
 644 controller/cxy_pricing_test.go
 644 controller/cxy_settlement_test.go
@@ -222,6 +223,7 @@
 644 controller/model_sync.go
 644 controller/network_error_test.go
 644 controller/oauth.go
+644 controller/operation_options.go
 644 controller/option.go
 644 controller/option_claude_test.go
 644 controller/option_gemini_test.go
@@ -1218,6 +1220,7 @@
 644 service/authz/resolver.go
 644 service/authz/resources_audit.go
 644 service/authz/resources_channel.go
+644 service/authz/resources_operations.go
 644 service/authz/resources_task_plugin.go
 644 service/authz/role.go
 644 service/authz/seed.go
@@ -2522,6 +2525,7 @@
 644 web/src/features/system-settings/auth/passkey-section.tsx
 644 web/src/features/system-settings/auth/section-registry.tsx
 644 web/src/features/system-settings/billing/index.tsx
+644 web/src/features/system-settings/billing/ratio-defaults.ts
 644 web/src/features/system-settings/billing/section-registry.tsx
 644 web/src/features/system-settings/components/form-dirty-indicator.tsx
 644 web/src/features/system-settings/components/form-navigation-guard.tsx
@@ -2558,6 +2562,7 @@
 644 web/src/features/system-settings/general/system-behavior-section.tsx
 644 web/src/features/system-settings/general/system-info-section.tsx
 644 web/src/features/system-settings/general/task-public-address.ts
+644 web/src/features/system-settings/hooks/operation-scope.ts
 644 web/src/features/system-settings/hooks/use-accordion-state.ts
 644 web/src/features/system-settings/hooks/use-form-dirty-guard.ts
 644 web/src/features/system-settings/hooks/use-reset-form.ts
@@ -2650,6 +2655,7 @@
 644 web/src/features/system-settings/models/visual-billing-document-editor.tsx
 644 web/src/features/system-settings/models/visual-condition-tree.css
 644 web/src/features/system-settings/models/visual-condition-tree.tsx
+644 web/src/features/system-settings/operation-editor.tsx
 644 web/src/features/system-settings/operations/index.tsx
 644 web/src/features/system-settings/operations/section-registry.tsx
 644 web/src/features/system-settings/request-limits/rate-limit-dialog.tsx
@@ -3055,6 +3061,7 @@
 644 web/src/routes/_authenticated/models/$section.tsx
 644 web/src/routes/_authenticated/models/index.tsx
 644 web/src/routes/_authenticated/oauth/plugin/$key/callback.tsx
+644 web/src/routes/_authenticated/operations/$section.tsx
 644 web/src/routes/_authenticated/playground/index.tsx
 644 web/src/routes/_authenticated/profile/index.tsx
 644 web/src/routes/_authenticated/redemption-codes/index.tsx

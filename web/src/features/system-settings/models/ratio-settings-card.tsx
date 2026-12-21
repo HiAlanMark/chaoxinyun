@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -41,6 +23,25 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useOperationScope } from '../hooks/operation-scope'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { positiveIntegerSchema } from '../utils/numeric-field'
 import { GroupRatioForm } from './group-ratio-form'
@@ -175,17 +176,21 @@ export function RatioSettingsCard({
   const { t } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 639px)')
   const updateOption = useUpdateOption()
+  const operation = useOperationScope()
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const pricingQuery = useModelPricing()
+  const pricingQuery = useModelPricing(
+    [],
+    visibleTabs.some((tab) => tab === 'models' || tab === 'unset-models')
+  )
   const savePricing = useSaveModelPricing()
   const [pricingBaseline, setPricingBaseline] =
     useState<ModelPricingConfig | null>(null)
-  useEffect(() => {
-    if (!pricingBaseline && pricingQuery.data) {
-      setPricingBaseline(pricingQuery.data)
-    }
-  }, [pricingBaseline, pricingQuery.data])
+  // Snapshot the first successful read. A background refresh must not
+  // change the expected versions of an in-progress draft.
+  if (!pricingBaseline && pricingQuery.data) {
+    setPricingBaseline(pricingQuery.data)
+  }
   const modelDefaults = useMemo(
     () =>
       pricingBaseline
@@ -223,7 +228,7 @@ export function RatioSettingsCard({
     onError: (error) => handleServerError(error),
   })
 
-  const modelNormalizedDefaults = useRef({
+  const [savedModelValues, setSavedModelValues] = useState(() => ({
     ModelPrice: normalizeJsonString(modelDefaults.ModelPrice),
     ModelRatio: normalizeJsonString(modelDefaults.ModelRatio),
     CacheRatio: normalizeJsonString(modelDefaults.CacheRatio),
@@ -238,10 +243,8 @@ export function RatioSettingsCard({
     BillingMode: normalizeJsonString(modelDefaults.BillingMode),
     BillingExpr: normalizeJsonString(modelDefaults.BillingExpr),
     PluginBillingExpr: normalizeJsonString(modelDefaults.PluginBillingExpr),
-  })
-  const [savedModelValues, setSavedModelValues] = useState(
-    modelNormalizedDefaults.current
-  )
+  }))
+  const modelNormalizedDefaults = useRef(savedModelValues)
 
   const groupNormalizedDefaults = useRef({
     GroupRatio: normalizeJsonString(groupDefaults.GroupRatio),
@@ -436,19 +439,33 @@ export function RatioSettingsCard({
         (key) => normalized[key] !== groupNormalizedDefaults.current[key]
       )
 
-      for (const key of updates) {
-        const apiKey = apiKeyMap[key] || key
-        await updateOption.mutateAsync({ key: apiKey, value: normalized[key] })
+      if (operation === 'groups') {
+        const changes = updates
+          .filter((key) => key !== 'TopupGroupRatio')
+          .map((key) => ({
+            key: apiKeyMap[key] || key,
+            value: normalized[key],
+          }))
+        if (!changes.length) return
+        await updateOption.mutateAsync({ updates: changes })
+      } else {
+        for (const key of updates) {
+          const apiKey = apiKeyMap[key] || key
+          await updateOption.mutateAsync({
+            key: apiKey,
+            value: normalized[key],
+          })
+        }
       }
 
       groupNormalizedDefaults.current = normalized
     },
-    [updateOption]
+    [operation, updateOption]
   )
 
-  const handleResetRatios = useCallback(() => {
+  const handleResetRatios = () => {
     setConfirmOpen(true)
-  }, [])
+  }
 
   const { mutate: resetMutate } = resetMutation
   const handleConfirmReset = useCallback(() => {

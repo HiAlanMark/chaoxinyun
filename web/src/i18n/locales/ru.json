@@ -8604,6 +8604,19 @@
     "Model filters": "Фильтры моделей",
     "Next model": "Следующая модель",
     "Previous model": "Предыдущая модель",
-    "Account options": "Профиль и оформление"
+    "Account options": "Профиль и оформление",
+    "Platform operations": "Управление платформой",
+    "Edit model prices": "Изменение цен моделей",
+    "Review, preview and change model prices and billing rules.": "Просмотр, предварительный расчёт и изменение цен и правил тарификации моделей.",
+    "Assign user groups": "Назначение групп пользователям",
+    "Change the billing group of individual users.": "Назначение и изменение расчётной группы пользователя.",
+    "Manage model groups": "Управление группами моделей",
+    "Manage group rates, available groups and model presets.": "Управление коэффициентами, доступностью, автовыбором и наборами моделей.",
+    "Manage announcements": "Управление объявлениями",
+    "Publish service notices and manage platform announcements.": "Публикация уведомлений и управление объявлениями платформы.",
+    "View site-wide usage logs": "Журналы использования платформы",
+    "View and export usage logs and review tasks across accounts.": "Просмотр и экспорт журналов запросов, просмотр задач и статистики всех пользователей.",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "Коэффициент применяется к запросам этой группы. Включите выбор группы при создании ключей API.",
+    "determines which API key groups are available and whether special rates apply.": "определяет доступные группы ключей и специальные коэффициенты."
   }
 }

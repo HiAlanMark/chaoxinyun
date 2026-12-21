@@ -8604,6 +8604,19 @@
     "Model filters": "模型篩選",
     "Next model": "下一個模型",
     "Previous model": "上一個模型",
-    "Account options": "帳號與外觀"
+    "Account options": "帳號與外觀",
+    "Platform operations": "平台營運",
+    "Edit model prices": "模型調價",
+    "Review, preview and change model prices and billing rules.": "查看、試算及修改模型價格與計費規則。",
+    "Assign user groups": "使用者分組",
+    "Change the billing group of individual users.": "指派或變更一般使用者的計費群組。",
+    "Manage model groups": "群組管理",
+    "Manage group rates, available groups and model presets.": "管理群組倍率、可用群組、自動群組和模型預設群組。",
+    "Manage announcements": "公告管理",
+    "Publish service notices and manage platform announcements.": "發佈服務通知及管理平台公告。",
+    "View site-wide usage logs": "全站用量日誌",
+    "View and export usage logs and review tasks across accounts.": "查看和匯出全站請求日誌，查看各帳號的任務及用量統計。",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "倍率適用於依此群組計費的請求。勾選「使用者可選」後，使用者建立 API 金鑰時可選擇此群組。",
+    "determines which API key groups are available and whether special rates apply.": "決定可選的金鑰群組及適用的特殊倍率。"
   }
 }

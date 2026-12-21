@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import {
   AlertTriangle,
   ChevronDown,
@@ -26,14 +8,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Reorder } from 'motion/react'
-import {
-  useState,
-  useMemo,
-  useEffect,
-  useCallback,
-  memo,
-  type ReactNode,
-} from 'react'
+import { useState, useMemo, useCallback, memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AutoGroupOrderItem } from '@/components/auto-group-order-item'
@@ -82,6 +57,25 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
+import { useOperationScope } from '../hooks/operation-scope'
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
 import { safeJsonParse } from '../utils/json-parser'
 import { GroupSpecialUsableRulesEditor } from './group-special-usable-editor'
 
@@ -350,7 +344,10 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
       className='min-w-0 gap-5'
     >
       <div className='min-w-0 overflow-x-auto pb-1'>
-        <TabsList aria-label={t('Group settings')} className='w-full min-w-max'>
+        <TabsList
+          aria-label={t('Group settings')}
+          className='cxc-rate-tabs w-full min-w-max'
+        >
           <TabsTrigger value='pricing' className='px-3'>
             {t('Pricing groups')}
           </TabsTrigger>
@@ -486,29 +483,33 @@ function GroupPricingTable({
   onChange,
   onShowDetail,
 }: GroupPricingTableProps) {
+  const scoped = !!useOperationScope()
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
     buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
   )
 
-  useEffect(() => {
-    const incomingSignature = sourceGroupPricingSignature(
-      groupRatio,
-      userUsableGroups,
-      topupGroupRatio
-    )
-    setRows((currentRows) => {
-      if (groupPricingSignature(currentRows) === incomingSignature) {
-        return currentRows
-      }
-      return buildGroupPricingRows(
+  // Only reconcile an external form change. Unfinished inline drafts may
+  // not have a serialized counterpart yet.
+  const signature = useMemo(
+    () =>
+      sourceGroupPricingSignature(
         groupRatio,
         userUsableGroups,
         topupGroupRatio
+      ),
+    [groupRatio, userUsableGroups, topupGroupRatio]
+  )
+  const [previousSignature, setPreviousSignature] = useState(signature)
+  if (previousSignature !== signature) {
+    setPreviousSignature(signature)
+    if (groupPricingSignature(rows) !== signature) {
+      setRows(
+        buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
       )
-    })
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+    }
+  }
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -516,9 +517,9 @@ function GroupPricingTable({
       const serialized = serializeGroupPricingRows(nextRows)
       onChange('GroupRatio', serialized.GroupRatio)
       onChange('UserUsableGroups', serialized.UserUsableGroups)
-      onChange('TopupGroupRatio', serialized.TopupGroupRatio)
+      if (!scoped) onChange('TopupGroupRatio', serialized.TopupGroupRatio)
     },
-    [onChange]
+    [onChange, scoped]
   )
 
   const updateRow = useCallback(
@@ -590,9 +591,13 @@ function GroupPricingTable({
           <div>
             <CardTitle>{t('Pricing groups')}</CardTitle>
             <CardDescription>
-              {t(
-                'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
-              )}
+              {scoped
+                ? t(
+                    'The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.'
+                  )
+                : t(
+                    'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
+                  )}
             </CardDescription>
           </div>
           <Button onClick={addRow} size='sm' className='sm:self-start'>
@@ -685,24 +690,28 @@ function GroupPricingTable({
                   />
                 ),
               },
-              {
-                id: 'topup-ratio',
-                header: t('Top-up ratio'),
-                className: 'w-28',
-                cell: (row) => (
-                  <Input
-                    type='number'
-                    min={0}
-                    step={0.0001}
-                    value={row.topupRatio}
-                    aria-label={t('Top-up ratio')}
-                    placeholder={t('Not set')}
-                    onChange={(event) =>
-                      updateRow(row._id, 'topupRatio', event.target.value)
-                    }
-                  />
-                ),
-              },
+              ...(!scoped
+                ? [
+                    {
+                      id: 'topup-ratio',
+                      header: t('Top-up ratio'),
+                      className: 'w-28',
+                      cell: (row: GroupPricingRow) => (
+                        <Input
+                          type='number'
+                          min={0}
+                          step={0.0001}
+                          value={row.topupRatio}
+                          aria-label={t('Top-up ratio')}
+                          placeholder={t('Not set')}
+                          onChange={(event) =>
+                            updateRow(row._id, 'topupRatio', event.target.value)
+                          }
+                        />
+                      ),
+                    },
+                  ]
+                : []),
               {
                 id: 'selectable',
                 header: t('User selectable'),
@@ -1125,6 +1134,11 @@ function GroupOverrideRules({
       </Dialog>
 
       <GroupOverrideDialog
+        key={JSON.stringify([
+          overrideDialogOpen,
+          overrideUserGroup,
+          overrideEditData,
+        ])}
         open={overrideDialogOpen}
         onOpenChange={setOverrideDialogOpen}
         onSave={handleOverrideSave}
@@ -1157,19 +1171,12 @@ function GroupOverrideDialog({
   baseRatioByName,
 }: GroupOverrideDialogProps) {
   const { t } = useTranslation()
-  const [targetGroup, setTargetGroup] = useState<string | null>(null)
-  const [ratio, setRatio] = useState('')
-
-  useEffect(() => {
-    if (!open) {
-      setTargetGroup(null)
-      setRatio('')
-      return
-    }
-
-    setTargetGroup(editData?.targetGroup ?? null)
-    setRatio(editData ? String(editData.ratio) : '')
-  }, [editData, open])
+  const [targetGroup, setTargetGroup] = useState<string | null>(
+    editData?.targetGroup ?? null
+  )
+  const [ratio, setRatio] = useState(() =>
+    editData ? String(editData.ratio) : ''
+  )
 
   const baseRatio = targetGroup ? baseRatioByName.get(targetGroup) : undefined
 
@@ -1285,6 +1292,7 @@ function parseSpecialGroupKey(rawKey: string): {
 }
 
 function GroupDetailSheet(props: GroupDetailSheetProps) {
+  const scoped = !!useOperationScope()
   const { t } = useTranslation()
   const name = props.groupName
 
@@ -1375,12 +1383,16 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   <dt className='text-muted-foreground'>{t('Ratio')}</dt>
                   <dd className='font-medium'>{detail.ratio ?? '-'}</dd>
                 </div>
-                <div className='flex justify-between'>
-                  <dt className='text-muted-foreground'>{t('Top-up ratio')}</dt>
-                  <dd className='font-medium'>
-                    {detail.topupRatio ?? t('Not set')}
-                  </dd>
-                </div>
+                {!scoped && (
+                  <div className='flex justify-between'>
+                    <dt className='text-muted-foreground'>
+                      {t('Top-up ratio')}
+                    </dt>
+                    <dd className='font-medium'>
+                      {detail.topupRatio ?? t('Not set')}
+                    </dd>
+                  </div>
+                )}
                 <div className='flex justify-between'>
                   <dt className='text-muted-foreground'>
                     {t('User selectable')}

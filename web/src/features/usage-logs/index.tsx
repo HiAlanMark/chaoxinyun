@@ -127,7 +127,7 @@ function UsageLogsContent() {
           {canManageScope && (
             <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
               <TabsList>
-                <TabsTrigger value='all'>{t('All')}</TabsTrigger>
+                <TabsTrigger value='all'>{t('All accounts')}</TabsTrigger>
                 <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
               </TabsList>
             </Tabs>

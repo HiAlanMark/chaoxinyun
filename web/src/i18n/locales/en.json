@@ -8604,6 +8604,19 @@
     "Model filters": "Model filters",
     "Next model": "Next model",
     "Previous model": "Previous model",
-    "Account options": "Account options"
+    "Account options": "Account options",
+    "Platform operations": "Platform operations",
+    "Edit model prices": "Edit model prices",
+    "Review, preview and change model prices and billing rules.": "Review, preview and change model prices and billing rules.",
+    "Assign user groups": "Assign user groups",
+    "Change the billing group of individual users.": "Change the billing group of individual users.",
+    "Manage model groups": "Manage model groups",
+    "Manage group rates, available groups and model presets.": "Manage group rates, available groups and model presets.",
+    "Manage announcements": "Manage announcements",
+    "Publish service notices and manage platform announcements.": "Publish service notices and manage platform announcements.",
+    "View site-wide usage logs": "View site-wide usage logs",
+    "View and export usage logs and review tasks across accounts.": "View and export usage logs and review tasks across accounts.",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.",
+    "determines which API key groups are available and whether special rates apply.": "determines which API key groups are available and whether special rates apply."
   }
 }

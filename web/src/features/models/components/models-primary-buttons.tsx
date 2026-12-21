@@ -27,7 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useCanEditModelPricing } from '@/features/model-pricing/api'
+import { hasOperation } from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -36,7 +36,7 @@ import { useModels } from './models-provider'
 export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
   const { setOpen, setCurrentRow } = useModels()
-  const canPrice = useCanEditModelPricing()
+  const canGroup = useAuthStore((s) => hasOperation(s.auth.user, 'groups'))
   // The order is a site setting, which only the root user can save.
   const isRoot = useAuthStore(
     (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
@@ -64,7 +64,7 @@ export function ModelsPrimaryButtons() {
       <Button onClick={handleSync} variant='outline' size='sm'>
         {t('Sync metadata')}
       </Button>
-      {canPrice && (
+      {isRoot && (
         <Button
           onClick={() => setOpen('price-sync')}
           variant='outline'
@@ -107,10 +107,12 @@ export function ModelsPrimaryButtons() {
               <AlertCircle aria-hidden />
               {t('Missing Models')}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={handlePrefillGroups}>
-              <List aria-hidden />
-              {t('Prefill Groups')}
-            </DropdownMenuItem>
+            {canGroup && (
+              <DropdownMenuItem onClick={handlePrefillGroups}>
+                <List aria-hidden />
+                {t('Prefill Groups')}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

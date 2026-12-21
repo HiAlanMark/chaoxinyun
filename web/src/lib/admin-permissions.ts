@@ -24,6 +24,7 @@ export type AdminPermissionMatrix = Record<string, Record<string, boolean>>
 export type AdminCapabilities = AdminPermissionMatrix
 
 export const ADMIN_PERMISSION_RESOURCES = {
+  OPERATIONS: 'operations',
   AUDIT: 'audit',
   CHANNEL: 'channel',
   TASK_PLUGIN: 'task_plugin',
@@ -83,6 +84,35 @@ export function hasPermission(
   if (!user) return false
   if (user.role === ROLE.SUPER_ADMIN) return true
   return user.permissions?.admin_permissions?.[resource]?.[action] === true
+}
+
+export const operationPages = {
+  pricing: 'Edit model prices',
+  groups: 'Manage model groups',
+  announcements: 'Manage announcements',
+} as const
+export type OperationPage = keyof typeof operationPages
+export type Operation = OperationPage | 'members' | 'usage'
+
+export function hasOperation(
+  user: AuthUser | null | undefined,
+  action: Operation
+) {
+  return (
+    !!user &&
+    user.role >= ROLE.ADMIN &&
+    hasPermission(user, ADMIN_PERMISSION_RESOURCES.OPERATIONS, action)
+  )
+}
+
+export function canOpenOperation(
+  user: AuthUser | null | undefined,
+  section: string
+): section is OperationPage {
+  return (
+    Object.hasOwn(operationPages, section) &&
+    hasOperation(user, section as OperationPage)
+  )
 }
 
 // roleGrants returns the baseline grant matrix for the given role key.

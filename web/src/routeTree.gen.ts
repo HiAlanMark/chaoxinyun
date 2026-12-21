@@ -47,6 +47,7 @@ import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenti
 import { Route as AuthenticatedKeysIndexRouteImport } from './routes/_authenticated/keys/index'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models/index'
 import { Route as AuthenticatedModelsSectionRouteImport } from './routes/_authenticated/models/$section'
+import { Route as AuthenticatedOperationsSectionRouteImport } from './routes/_authenticated/operations/$section'
 import { Route as AuthenticatedPlaygroundIndexRouteImport } from './routes/_authenticated/playground/index'
 import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
 import { Route as AuthenticatedRedemptionCodesIndexRouteImport } from './routes/_authenticated/redemption-codes/index'
@@ -277,6 +278,12 @@ const AuthenticatedModelsSectionRoute =
   AuthenticatedModelsSectionRouteImport.update({
     id: '/models/$section',
     path: '/models/$section',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedOperationsSectionRoute =
+  AuthenticatedOperationsSectionRouteImport.update({
+    id: '/operations/$section',
+    path: '/operations/$section',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPlaygroundIndexRoute =
@@ -525,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/models/$section': typeof AuthenticatedModelsSectionRoute
+  '/operations/$section': typeof AuthenticatedOperationsSectionRoute
   '/services/models': typeof AuthenticatedServicesModelsRoute
   '/services/quickstart': typeof AuthenticatedServicesQuickstartRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
@@ -598,6 +606,7 @@ export interface FileRoutesByTo {
   '/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/models/$section': typeof AuthenticatedModelsSectionRoute
+  '/operations/$section': typeof AuthenticatedOperationsSectionRoute
   '/services/models': typeof AuthenticatedServicesModelsRoute
   '/services/quickstart': typeof AuthenticatedServicesQuickstartRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
@@ -675,6 +684,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/$section': typeof AuthenticatedDashboardSectionRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
+  '/_authenticated/operations/$section': typeof AuthenticatedOperationsSectionRoute
   '/_authenticated/services/models': typeof AuthenticatedServicesModelsRoute
   '/_authenticated/services/quickstart': typeof AuthenticatedServicesQuickstartRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
@@ -751,6 +761,7 @@ export interface FileRouteTypes {
     | '/dashboard/$section'
     | '/errors/$error'
     | '/models/$section'
+    | '/operations/$section'
     | '/services/models'
     | '/services/quickstart'
     | '/usage-logs/$section'
@@ -824,6 +835,7 @@ export interface FileRouteTypes {
     | '/dashboard/$section'
     | '/errors/$error'
     | '/models/$section'
+    | '/operations/$section'
     | '/services/models'
     | '/services/quickstart'
     | '/usage-logs/$section'
@@ -900,6 +912,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/$section'
     | '/_authenticated/errors/$error'
     | '/_authenticated/models/$section'
+    | '/_authenticated/operations/$section'
     | '/_authenticated/services/models'
     | '/_authenticated/services/quickstart'
     | '/_authenticated/usage-logs/$section'
@@ -1233,6 +1246,13 @@ declare module '@tanstack/react-router' {
       path: '/models/$section'
       fullPath: '/models/$section'
       preLoaderRoute: typeof AuthenticatedModelsSectionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/operations/$section': {
+      id: '/_authenticated/operations/$section'
+      path: '/operations/$section'
+      fullPath: '/operations/$section'
+      preLoaderRoute: typeof AuthenticatedOperationsSectionRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/playground/': {
@@ -1586,6 +1606,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardSectionRoute: typeof AuthenticatedDashboardSectionRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
+  AuthenticatedOperationsSectionRoute: typeof AuthenticatedOperationsSectionRoute
   AuthenticatedServicesModelsRoute: typeof AuthenticatedServicesModelsRoute
   AuthenticatedServicesQuickstartRoute: typeof AuthenticatedServicesQuickstartRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
@@ -1617,6 +1638,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardSectionRoute: AuthenticatedDashboardSectionRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
+  AuthenticatedOperationsSectionRoute: AuthenticatedOperationsSectionRoute,
   AuthenticatedServicesModelsRoute: AuthenticatedServicesModelsRoute,
   AuthenticatedServicesQuickstartRoute: AuthenticatedServicesQuickstartRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,

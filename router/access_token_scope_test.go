@@ -213,6 +213,10 @@ func TestAccessTokenCatalogCoversEveryPermission(t *testing.T) {
 		}
 	}
 	for _, permission := range authz.AllPermissions() {
+		if permission.Resource == authz.ResourceOperations {
+			assert.False(t, scopes[service.AccessTokenScopeOf(permission)], "console grants cannot be delegated to access tokens")
+			continue
+		}
 		assert.True(t, scopes[service.AccessTokenScopeOf(permission)], "root catalog lacks %s", service.AccessTokenScopeOf(permission))
 	}
 	for resource, count := range resources {

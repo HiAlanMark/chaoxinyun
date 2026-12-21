@@ -356,6 +356,21 @@ html[data-cxy-console] [data-slot='tabs-trigger']:focus-visible {
   outline-offset: -2px;
 }
 
+@media (max-width: 639px) {
+  html[data-cxy-console] [data-slot='tabs-list'].cxc-rate-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    height: auto;
+  }
+  html[data-cxy-console] .cxc-rate-tabs [data-slot='tabs-trigger'] {
+    padding: 6px;
+    min-height: 36px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Keep scrolling and dimensions owned by the dialog or sheet component. */
 html[data-cxy-console]
   :is(

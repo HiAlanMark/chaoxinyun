@@ -66,13 +66,23 @@ afterEach(() => {
 
 function renderExport(options: {
   role: number
+  usage?: boolean
   status?: Record<string, unknown>
   search: Record<string, string | number>
 }) {
   useAuthStore.setState((state) => ({
     auth: {
       ...state.auth,
-      user: { id: 7, username: 'alice', role: options.role },
+      user: {
+        id: 7,
+        username: 'alice',
+        role: options.role,
+        permissions: {
+          admin_permissions: {
+            operations: { usage: options.usage ?? options.role === ROLE.ADMIN },
+          },
+        },
+      },
       accessToken: 'test-token',
       accessExpiresAt: Math.floor(Date.now() / 1000) + 3600,
     },
@@ -122,6 +132,18 @@ function mockExportResponse(lines: unknown[]) {
 const recentRange = () => ({
   startTime: Date.now() - DAY_MS,
   endTime: Date.now(),
+})
+
+it('falls back to personal export policy after a site-wide grant is revoked', async () => {
+  renderExport({
+    role: ROLE.ADMIN,
+    usage: false,
+    status: { log_export_enabled: false },
+    search: recentRange(),
+  })
+  await screen.findByRole('heading', { name: 'Common Logs' })
+  expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
+  expect(screen.queryByRole('tab', { name: 'All accounts' })).toBeNull()
 })
 
 it('hides Export from users when the administrator turned user export off', async () => {

@@ -73,6 +73,14 @@ func UpdateModelPricingConfig(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return
 	}
+	if c.GetInt("role") != common.RoleRootUser {
+		for _, change := range request.Changes {
+			if change.Reset {
+				common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("Unauthorized, insufficient privileges"))
+				return
+			}
+		}
+	}
 	if err := model.UpdateModelPricing(request.Changes); err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, model.ErrModelPricingConflict) {

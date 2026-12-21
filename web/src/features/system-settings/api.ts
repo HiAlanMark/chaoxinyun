@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { OperationPage } from '@/lib/admin-permissions'
 import { api } from '@/lib/api'
 
 import type {
@@ -34,13 +35,27 @@ import type {
   UpstreamRatiosResponse,
 } from './types'
 
-export async function getSystemOptions() {
-  const res = await api.get<SystemOptionsResponse>('/api/option/')
+// A scoped editor must never read or fall back to the complete site settings.
+function optionPath(operation?: OperationPage) {
+  if (operation === undefined) return '/api/option/'
+  if (operation === 'pricing') throw new Error('Use the model pricing API')
+  return `/api/operations/${operation}`
+}
+export async function getSystemOptions(operation?: OperationPage) {
+  const res = await api.get<SystemOptionsResponse>(optionPath(operation), {
+    disableDuplicate: !!operation,
+  })
   return res.data
 }
 
-export async function updateSystemOption(request: UpdateOptionRequest) {
-  const res = await api.put<UpdateOptionResponse>('/api/option/', request)
+export async function updateSystemOption(
+  request: UpdateOptionRequest | { updates: UpdateOptionRequest[] },
+  operation?: OperationPage
+) {
+  const res = await api.put<UpdateOptionResponse>(
+    optionPath(operation),
+    request
+  )
   return res.data
 }
 

@@ -8604,6 +8604,19 @@
     "Model filters": "Filtres de modèles",
     "Next model": "Modèle suivant",
     "Previous model": "Modèle précédent",
-    "Account options": "Compte et apparence"
+    "Account options": "Compte et apparence",
+    "Platform operations": "Exploitation de la plateforme",
+    "Edit model prices": "Modifier les tarifs des modèles",
+    "Review, preview and change model prices and billing rules.": "Consulter, simuler et modifier les tarifs et les règles de facturation des modèles.",
+    "Assign user groups": "Affecter les utilisateurs aux groupes",
+    "Change the billing group of individual users.": "Définir ou modifier le groupe de facturation des utilisateurs.",
+    "Manage model groups": "Gérer les groupes de modèles",
+    "Manage group rates, available groups and model presets.": "Gérer les coefficients, les groupes accessibles, la sélection automatique et les préréglages de modèles.",
+    "Manage announcements": "Gérer les annonces",
+    "Publish service notices and manage platform announcements.": "Publier des avis de service et gérer les annonces de la plateforme.",
+    "View site-wide usage logs": "Consulter tous les journaux d’utilisation",
+    "View and export usage logs and review tasks across accounts.": "Consulter et exporter les journaux des requêtes et consulter les tâches et statistiques de tous les comptes.",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "Le coefficient s’applique aux requêtes facturées à ce groupe. Autorisez sa sélection lors de la création des clés API.",
+    "determines which API key groups are available and whether special rates apply.": "détermine les groupes de clés disponibles et les tarifs spécifiques."
   }
 }

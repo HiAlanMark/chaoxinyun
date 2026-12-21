@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { expect, test } from 'vitest'
 
 import type { NavGroup } from '@/components/layout/types'
+import { canOpenOperation, hasOperation } from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
 
 import {
@@ -127,4 +128,37 @@ test('the personal rail puts the playground right after API keys', () => {
   expect(isSectionCurrent('/security', '/profile')).toBe(true)
   expect(isSectionCurrent('/security', reminders)).toBe(false)
   expect(isSectionCurrent('/usage-logs/common', '/usage-logs/task')).toBe(true)
+})
+
+test('platform menus and direct links follow individual operation grants', () => {
+  const account = (role: number, operations: Record<string, boolean>) => ({
+    id: 81,
+    username: 'scope-check',
+    role,
+    permissions: { admin_permissions: { operations } },
+  })
+  const user = account(ROLE.ADMIN, {
+    pricing: true,
+    groups: false,
+    announcements: true,
+  })
+  const paths = buildDirectory(visibleRoutes(configured, user.role, user), t)
+    .find((s) => s.id === 'admin')
+    ?.items.map((i) => i.path)
+  expect(paths).toContain('/operations/pricing')
+  expect(paths).toContain('/operations/announcements')
+  expect(paths).not.toContain('/operations/groups')
+  expect(paths).not.toContain('/system-settings/site')
+  expect(hasOperation(user, 'usage')).toBe(false)
+  expect(hasOperation(account(ROLE.ADMIN, { usage: true }), 'usage')).toBe(true)
+  expect(canOpenOperation(user, 'pricing')).toBe(true)
+  expect(canOpenOperation(user, 'groups')).toBe(false)
+  expect(
+    canOpenOperation(account(ROLE.USER, { pricing: true }), 'pricing')
+  ).toBe(false)
+  expect(canOpenOperation(account(ROLE.SUPER_ADMIN, {}), 'groups')).toBe(true)
+  expect(canOpenOperation(account(ROLE.SUPER_ADMIN, {}), 'constructor')).toBe(
+    false
+  )
+  expect(canOpenOperation(null, 'pricing')).toBe(false)
 })

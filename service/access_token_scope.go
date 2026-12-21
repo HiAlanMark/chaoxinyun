@@ -133,6 +133,10 @@ func AccessTokenCatalog(userID, role int) []AccessTokenCatalogGroup {
 	}
 	if role >= common.RoleAdminUser {
 		for _, definition := range authz.Catalog() {
+			// Console operation grants do not mint new personal token scopes.
+			if definition.Resource == authz.ResourceOperations {
+				continue
+			}
 			resource := AccessTokenResource{Resource: definition.Resource, LabelKey: definition.LabelKey}
 			for _, action := range definition.Actions {
 				if authz.Can(userID, role, authz.Permission{Resource: definition.Resource, Action: action.Action}) {
@@ -164,6 +168,9 @@ func AccessTokenScopeDictionary() []AccessTokenResource {
 		resources = append(resources, resource)
 	}
 	for _, definition := range definitions {
+		if definition.Resource == authz.ResourceOperations {
+			continue
+		}
 		resources = append(resources, AccessTokenResource{Resource: definition.Resource, LabelKey: definition.LabelKey, Actions: definition.Actions})
 	}
 	return resources
@@ -206,7 +213,7 @@ func knownAccessTokenScope(scope string) bool {
 			return true
 		}
 	}
-	return slices.Contains(authz.AllPermissions(), authz.Permission{Resource: resourceName, Action: action})
+	return resourceName != authz.ResourceOperations && slices.Contains(authz.AllPermissions(), authz.Permission{Resource: resourceName, Action: action})
 }
 
 func AccessTokenScopeGranted(scopes []string, scope string) bool {

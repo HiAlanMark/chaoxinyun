@@ -20,11 +20,13 @@ import (
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/QuantumNous/new-api/constant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type LoginRequest struct {
@@ -701,6 +703,34 @@ func GetUserModels(c *gin.Context) {
 	})
 }
 
+func allowUserGroupChange(c *gin.Context, before, after string) bool {
+	if after == before || after == "" {
+		return true
+	}
+	if !authz.Can(c.GetInt("id"), c.GetInt("role"), authz.OperationsMembers) {
+		common.ApiErrorStatus(c, http.StatusForbidden, common.NewMessage("Unauthorized, insufficient privileges"))
+		return false
+	}
+	if !validGroupName(after) || !ratio_setting.ContainsGroupRatio(after) {
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
+		return false
+	}
+	return true
+}
+
+// Permission-only updates also invalidate outstanding dashboard sessions.
+// EditWithTx already bumps the version when the password or group changes.
+func updateExistingAdminPermissions(c *gin.Context, tx *gorm.DB, account *model.User, previous int64) (bool, error) {
+	touched, err := updateAdminPermissionsForUserInTx(c, tx, account.Id, account.Role, account.AdminPermissions)
+	if err != nil {
+		return false, err
+	}
+	if touched && account.AdminPermissions != nil && account.Role == common.RoleAdminUser && account.AuthVersion == previous {
+		account.AuthVersion, err = model.IncrementUserAuthVersionWithTx(tx, account.Id)
+	}
+	return touched, err
+}
+
 func UpdateUser(c *gin.Context) {
 	var updatedUser model.User
 	err := common.DecodeJson(c.Request.Body, &updatedUser)
@@ -732,10 +762,20 @@ func UpdateUser(c *gin.Context) {
 		common.ApiErrorT(c, "No permission to update users of same or higher permission level")
 		return
 	}
+	if updatedUser.Group == "" {
+		updatedUser.Group = originUser.Group
+	}
+	if !allowUserGroupChange(c, originUser.Group, updatedUser.Group) {
+		return
+	}
 	updatePassword := updatedUser.Password != ""
 	auditParams := map[string]any{
 		"username": originUser.Username,
 		"id":       updatedUser.Id,
+	}
+	if updatedUser.Group != originUser.Group {
+		auditParams["previous_group"] = originUser.Group
+		auditParams["group"] = updatedUser.Group
 	}
 	// Resetting a password or rewriting the admin permission matrix changes what
 	// the managed account can do or who can sign in to it.
@@ -750,10 +790,19 @@ func UpdateUser(c *gin.Context) {
 	}
 	authzTouched := false
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
+		// A concurrent permission or group change must not be overwritten
+		// using the stale role/group that was checked before verification.
+		var locked model.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "role", "group", "auth_version").First(&locked, updatedUser.Id).Error; err != nil {
+			return err
+		}
+		if locked.Role != originUser.Role || locked.Group != originUser.Group || locked.AuthVersion != originUser.AuthVersion {
+			return common.NewMessage("User information changed. Please refresh and try again.")
+		}
 		if err := updatedUser.EditWithTx(tx, updatePassword); err != nil {
 			return err
 		}
-		touched, err := updateAdminPermissionsForUserInTx(c, tx, updatedUser.Id, originUser.Role, updatedUser.AdminPermissions)
+		touched, err := updateExistingAdminPermissions(c, tx, &updatedUser, locked.AuthVersion)
 		authzTouched = touched
 		return err
 	}); err != nil {
@@ -1073,7 +1122,13 @@ func CreateUser(c *gin.Context) {
 		common.ApiErrorT(c, "Cannot create users with permission level equal to or higher than yourself")
 		return
 	}
+	if !allowUserGroupChange(c, "default", user.Group) {
+		return
+	}
 	auditParams := map[string]any{"role": user.Role}
+	if user.Group != "" {
+		auditParams["group"] = user.Group
+	}
 	// Creating an administrator grants privilege just like promoting one.
 	if user.Role >= common.RoleAdminUser {
 		authorization := requireAdminUserProof(c, service.VerificationScopeAdminUserCreate, service.AdminUserCreateContext{Role: user.Role})
@@ -1087,6 +1142,7 @@ func CreateUser(c *gin.Context) {
 		Username:    user.Username,
 		Password:    user.Password,
 		DisplayName: user.DisplayName,
+		Group:       user.Group,
 		Role:        user.Role, // 保持管理员设置的角色
 	}
 	authzTouched := false

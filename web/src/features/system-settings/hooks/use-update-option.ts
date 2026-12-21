@@ -1,3 +1,12 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import i18next from 'i18next'
+import { toast } from 'sonner'
+
+import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
+
+import { updatePasskeyDomains, updateSystemOption } from '../api'
+import type { UpdateOptionRequest, UpdatePasskeyDomainsRequest } from '../types'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,21 +25,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import i18next from 'i18next'
-import { toast } from 'sonner'
-
-import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
-
-import { updatePasskeyDomains, updateSystemOption } from '../api'
-import type { UpdateOptionRequest, UpdatePasskeyDomainsRequest } from '../types'
+import { useOperationScope } from './operation-scope'
 
 // Configuration keys that require status refresh
 const STATUS_RELATED_KEYS = new Set([
   'HeaderNavModules',
   'SidebarModulesAdmin',
   'Notice',
+  'console_setting.announcements',
+  'console_setting.announcements_enabled',
   'LogConsumeEnabled',
   'log_setting.user_export_enabled',
   'log_setting.max_range_days',
@@ -52,18 +55,35 @@ const STATUS_RELATED_KEYS = new Set([
 ])
 
 export function useUpdateOption() {
+  const operation = useOperationScope()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (request: UpdateOptionRequest) =>
-      requireServerSuccess(await updateSystemOption(request)),
+    mutationFn: async (
+      request: UpdateOptionRequest | { updates: UpdateOptionRequest[] }
+    ) => requireServerSuccess(await updateSystemOption(request, operation)),
     onSuccess: (data, variables) => {
       if (data.success) {
         // Always refresh system-options
         queryClient.invalidateQueries({ queryKey: ['system-options'] })
 
+        void queryClient.invalidateQueries({ queryKey: ['operation-options'] })
+        if (operation === 'groups') {
+          for (const key of [
+            'pricing',
+            'groups',
+            'user-groups',
+            'usable-groups',
+          ]) {
+            void queryClient.invalidateQueries({ queryKey: [key] })
+          }
+        }
+        const key = 'key' in variables ? variables.key : ''
+        if (key === 'Notice') {
+          void queryClient.invalidateQueries({ queryKey: ['notice'] })
+        }
         // If updating frontend-display-related config, also refresh status
-        if (STATUS_RELATED_KEYS.has(variables.key)) {
+        if (STATUS_RELATED_KEYS.has(key)) {
           queryClient.invalidateQueries({ queryKey: ['status'] })
           try {
             window.localStorage.removeItem('status')

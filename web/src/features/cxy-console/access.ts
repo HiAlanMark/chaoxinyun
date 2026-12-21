@@ -1,5 +1,7 @@
 import type { NavGroup } from '@/components/layout/types'
+import { canOpenOperation, operationPages } from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
+import type { AuthUser } from '@/stores/auth-store'
 
 export type Entry = { path: string; label: string }
 export const home = '/dashboard/overview'
@@ -35,7 +37,11 @@ export function recentPaths(
   ].slice(0, 4)
 }
 
-export function visibleRoutes(configured: NavGroup[], role: number) {
+export function visibleRoutes(
+  configured: NavGroup[],
+  role: number,
+  user?: AuthUser | null
+) {
   const visible = new Set<string>()
   const admin: Entry[] = []
   for (const group of configured) {
@@ -46,6 +52,14 @@ export function visibleRoutes(configured: NavGroup[], role: number) {
       const path = String(item.url)
       visible.add(path)
       if (group.id === 'admin') admin.push({ path, label: item.title })
+    }
+  }
+  if (role >= ROLE.ADMIN && admin.length) {
+    for (const [section, label] of Object.entries(operationPages)) {
+      if (!canOpenOperation(user, section)) continue
+      const path = `/operations/${section}`
+      visible.add(path)
+      admin.push({ path, label })
     }
   }
   return { visible, admin }

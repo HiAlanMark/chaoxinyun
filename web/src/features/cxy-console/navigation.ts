@@ -30,10 +30,11 @@ export {
 
 export function useConsoleNav() {
   const { t } = useTranslation()
-  const role = useAuthStore((s) => s.auth.user?.role) ?? ROLE.GUEST
+  const user = useAuthStore((s) => s.auth.user)
+  const role = user?.role ?? ROLE.GUEST
   const configured = useSidebarConfig(useSidebarData().navGroups)
   return useMemo(() => {
-    const { visible, admin } = visibleRoutes(configured, role)
+    const { visible, admin } = visibleRoutes(configured, role, user)
     const groups = buildDirectory({ visible, admin }, t)
     const all = [
       ...groups.flatMap((section) => section.items),
@@ -49,7 +50,7 @@ export function useConsoleNav() {
         visible.has(path) ||
         all.some((entry) => entry.path === path),
     }
-  }, [configured, role, t])
+  }, [configured, role, t, user])
 }
 
 export function destination(path: string) {

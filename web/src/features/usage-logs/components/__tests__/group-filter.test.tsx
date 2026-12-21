@@ -24,7 +24,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { createTable, getCoreRowModel } from '@tanstack/react-table'
 import {
   cleanup,
   render,
@@ -47,11 +47,15 @@ const pointerCaptureDescriptor = Object.getOwnPropertyDescriptor(
 )
 
 function FilterFixture() {
-  const table = useReactTable({
+  const table = createTable({
+    state: {},
+    onStateChange: () => {},
+    renderFallbackValue: null,
     data: [],
     columns: [],
     getCoreRowModel: getCoreRowModel(),
   })
+  table.setOptions((options) => ({ ...options, state: table.initialState }))
   return (
     <UsageLogsProvider>
       <CommonLogsFilterBar table={table} />
@@ -146,7 +150,12 @@ it('loads personal groups and filters choices without submitting until Search', 
 })
 
 it('loads all groups in the administrator view', async () => {
-  useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 10 })
+  useAuthStore.getState().auth.setUser({
+    id: 1,
+    username: 'admin',
+    role: 10,
+    permissions: { admin_permissions: { operations: { usage: true } } },
+  })
   await renderFilter()
   await userEvent.click(screen.getByRole('combobox', { name: 'Group' }))
   expect(await screen.findByRole('option', { name: 'premium' })).toBeVisible()

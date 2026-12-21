@@ -8604,6 +8604,19 @@
     "Model filters": "モデルの絞り込み",
     "Next model": "次のモデル",
     "Previous model": "前のモデル",
-    "Account options": "アカウントと外観"
+    "Account options": "アカウントと外観",
+    "Platform operations": "プラットフォーム運用",
+    "Edit model prices": "モデル料金の編集",
+    "Review, preview and change model prices and billing rules.": "モデルの料金・課金ルールを確認、試算、編集できます。",
+    "Assign user groups": "ユーザーのグループ割り当て",
+    "Change the billing group of individual users.": "一般ユーザーの課金グループを割り当て、変更できます。",
+    "Manage model groups": "グループ管理",
+    "Manage group rates, available groups and model presets.": "グループ倍率、利用可能なグループ、自動選択とモデルのプリセットを管理できます。",
+    "Manage announcements": "お知らせ管理",
+    "Publish service notices and manage platform announcements.": "サービス通知を配信し、プラットフォームのお知らせを管理できます。",
+    "View site-wide usage logs": "全アカウントの利用ログ",
+    "View and export usage logs and review tasks across accounts.": "全アカウントのリクエストログの閲覧とエクスポート、タスクと利用統計の確認ができます。",
+    "The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.": "倍率はこのグループで課金されるリクエストに適用されます。選択を許可すると、ユーザーは API キー作成時にこのグループを選べます。",
+    "determines which API key groups are available and whether special rates apply.": "選択可能なキーのグループと特別倍率を決定します。"
   }
 }

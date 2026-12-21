@@ -41,7 +41,7 @@ import {
 import '@/features/cxy-console/analytics.css'
 import { ConsoleHome } from '@/features/cxy-console/home'
 import { toIntlLocale } from '@/i18n/languages'
-import { ROLE } from '@/lib/roles'
+import { hasOperation } from '@/lib/admin-permissions'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -209,7 +209,9 @@ export function Dashboard() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const params = route.useParams()
-  const userRole = useAuthStore((state) => state.auth.user?.role)
+  const isAdmin = useAuthStore((state) =>
+    hasOperation(state.auth.user, 'usage')
+  )
   const activeSection = (params.section ??
     DASHBOARD_DEFAULT_SECTION) as DashboardSectionId
 
@@ -260,7 +262,7 @@ export function Dashboard() {
   )
 
   const meta = SECTION_META[activeSection] ?? SECTION_META.overview
-  const isAdmin = Boolean(userRole && userRole >= ROLE.ADMIN)
+
   const visibleSections = useMemo(
     () =>
       DASHBOARD_SECTION_IDS.filter(
