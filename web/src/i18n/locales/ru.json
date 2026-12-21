@@ -1,5 +1,12 @@
 {
   "translation": {
+    "Remove from channels": "Удалить из каналов",
+    "Select channel-only models separately.": "Выберите отдельно модели, доступные только через каналы.",
+    "Edit channel routing permission required.": "Требуется право изменять маршрутизацию каналов.",
+    "Updated {{count}} channels.": "Обновлено каналов: {{count}}.",
+    "These models will stop accepting requests on all channels. Request logs and channel credentials are kept.": "Все каналы перестанут принимать запросы к этим моделям. Журналы запросов и ключи каналов сохранятся.",
+    "Deleting metadata alone keeps these models on their channels. They will still appear in the list.": "При удалении только метаданных модели останутся в каналах и будут видны в списке.",
+    "Channels with automatic sync will ignore the removed models.": "При автоматической синхронизации удалённые модели будут пропускаться.",
     "Our virtualization, networking, storage and cloud security specialists monitor the data centers and respond to incidents 24 hours a day.": "Специалисты по виртуализации, сетям, хранилищам и облачной безопасности круглосуточно следят за центрами обработки данных и устраняют сбои.",
     "We partner with China Telecom, China Unicom and China Mobile to operate edge nodes across China. Our platform coordinates computing, storage and network resources across these locations.": "Вместе с China Telecom, China Unicom и China Mobile мы обслуживаем периферийные узлы по всему Китаю. Наша платформа управляет вычислительными, сетевыми ресурсами и хранилищами этих узлов.",
     "Engineers reviewing server and network activity": "Инженеры проверяют работу серверов и сети",

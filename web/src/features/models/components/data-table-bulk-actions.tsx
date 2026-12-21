@@ -30,7 +30,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { hasPermission } from '@/lib/admin-permissions'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { handleBatchEnableModels, handleBatchDisableModels } from '../lib'
 import type { Model } from '../types'
@@ -67,6 +69,19 @@ export function DataTableBulkActions<TData>({
   )
 
   const selectedModels = selectedRows.map((row) => row.original as Model)
+  const canRoute = useAuthStore((s) =>
+    hasPermission(s.auth.user, 'channel', 'write')
+  )
+  const mixed = hasMissingMetadata && selectedIds.length > 0
+  const canDelete = !hasMissingMetadata || (!mixed && canRoute)
+  let deleteHint = t('Delete selected models')
+  if (mixed) {
+    deleteHint = t('Select channel-only models separately.')
+  } else if (hasMissingMetadata) {
+    deleteHint = canRoute
+      ? t('Remove from channels')
+      : t('Edit channel routing permission required.')
+  }
 
   const handleClearSelection = () => {
     table.resetRowSelection()
@@ -245,11 +260,11 @@ export function DataTableBulkActions<TData>({
               <Button
                 variant='destructive'
                 size='icon'
-                disabled={hasMissingMetadata}
+                disabled={!canDelete}
                 onClick={() => setShowDeleteConfirm(true)}
                 className='size-8'
                 aria-label={t('Delete selected models')}
-                title={t('Delete selected models')}
+                title={deleteHint}
               />
             }
           >
@@ -257,13 +272,7 @@ export function DataTableBulkActions<TData>({
             <span className='sr-only'>{t('Delete selected models')}</span>
           </TooltipTrigger>
           <TooltipContent>
-            <p>
-              {t(
-                hasMissingMetadata
-                  ? 'Add metadata to all selected models first.'
-                  : 'Delete selected models'
-              )}
-            </p>
+            <p>{deleteHint}</p>
           </TooltipContent>
         </Tooltip>
       </BulkActionsToolbar>

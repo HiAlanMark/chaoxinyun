@@ -114,14 +114,6 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 		}
 		vendor := vendors[m.VendorID]
 		summary := m.Description
-		if m.ModelName == "qwen3-0.6b-local" {
-			if vendor == "" {
-				vendor = "阿里巴巴"
-			}
-			if summary == "" {
-				summary = "轻量级对话模型，适合短文本问答、内容摘要和接口调试。"
-			}
-		}
 		if len(summary) > 600 {
 			summary = string([]rune(summary)[:min(200, len([]rune(summary)))]) + "…"
 		}

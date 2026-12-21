@@ -263,18 +263,15 @@ export function catalog(models: PricingModel[]): CatalogEntry[] {
         model.supported_endpoint_types || [],
         f?.kind ?? 'chat'
       )
-      const local = id === 'qwen3-0.6b-local'
       const familyHint = f?.kind === kind ? f.hint : ''
       return {
-        name: local ? 'Qwen3-0.6B' : id,
+        name: id,
         brand: model.vendor_name?.trim() || f?.brand || '',
         logo: model.icon || model.vendor_icon || f?.logo || '',
         kind,
         id,
         active: model,
-        hint: local
-          ? 'Local inference for chat, short summaries and API testing'
-          : familyHint,
+        hint: familyHint,
       }
     })
 }

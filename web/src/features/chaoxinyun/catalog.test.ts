@@ -26,7 +26,7 @@ describe('Connected model library', () => {
     const entries = catalog([local])
     expect(entries[0]).toMatchObject({
       kind: 'chat',
-      name: 'Qwen3-0.6B',
+      name: local.model_name,
       id: local.model_name,
       active: local,
     })

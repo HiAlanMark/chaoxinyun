@@ -1,5 +1,12 @@
 {
   "translation": {
+    "Remove from channels": "Retirer des canaux",
+    "Select channel-only models separately.": "Sélectionnez séparément les modèles provenant uniquement des canaux.",
+    "Edit channel routing permission required.": "L’autorisation de modifier le routage des canaux est requise.",
+    "Updated {{count}} channels.": "Canaux mis à jour : {{count}}.",
+    "These models will stop accepting requests on all channels. Request logs and channel credentials are kept.": "Tous les canaux cesseront de traiter les requêtes pour ces modèles. Les journaux et les identifiants des canaux seront conservés.",
+    "Deleting metadata alone keeps these models on their channels. They will still appear in the list.": "Si vous supprimez uniquement les métadonnées, les modèles resteront dans les canaux et dans la liste.",
+    "Channels with automatic sync will ignore the removed models.": "La synchronisation automatique ignorera les modèles retirés.",
     "Our virtualization, networking, storage and cloud security specialists monitor the data centers and respond to incidents 24 hours a day.": "Nos spécialistes en virtualisation, réseaux, stockage et sécurité cloud surveillent les centres de données et interviennent 24 h/24 en cas d’incident.",
     "We partner with China Telecom, China Unicom and China Mobile to operate edge nodes across China. Our platform coordinates computing, storage and network resources across these locations.": "Avec China Telecom, China Unicom et China Mobile, nous exploitons des nœuds périphériques en Chine. Notre plateforme coordonne les ressources de calcul, de stockage et de réseau de ces sites.",
     "Engineers reviewing server and network activity": "Ingénieurs vérifiant l’activité des serveurs et du réseau",

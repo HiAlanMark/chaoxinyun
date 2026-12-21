@@ -1324,6 +1324,78 @@ func TestModelDeletionDatabaseMatrix(t *testing.T) {
 			require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", channel.Id).Count(&count).Error)
 			assert.EqualValues(t, 1, count)
 
+			t.Run("remove_channel_only_models_by_exact_name", func(t *testing.T) {
+				name := "vendor/test-local"
+				other := "test-local"
+				keep := name + "-large"
+				single := model.Channel{Name: "Single", Type: 1, Key: "fixture", Models: name, Group: "default", Status: common.ChannelStatusEnabled}
+				shared := model.Channel{Name: "Shared", Type: 1, Key: "fixture", Models: keep + "," + name + "," + other, Group: "default,vip", Status: common.ChannelStatusEnabled, OtherSettings: `{"upstream_model_update_auto_sync_enabled":true,"upstream_model_update_ignored_models":["existing"],"other_field":42}`}
+				disabled := model.Channel{Name: "Disabled", Type: 1, Key: "fixture", Models: name + "," + keep, Group: "default", Status: common.ChannelStatusManuallyDisabled}
+				for _, ch := range []*model.Channel{&single, &shared, &disabled} {
+					require.NoError(t, db.Create(ch).Error)
+					require.NoError(t, ch.UpdateAbilities(db))
+				}
+				post := func(names []string, remove bool, ids []int, role int) bool {
+					var result struct {
+						Success bool
+						Data    model.ModelDeleteResult
+					}
+					out := modelManagementRequest(t, func(c *gin.Context) {
+						c.Set("role", role)
+						BatchDeleteModelMeta(c)
+					}, http.MethodPost, "/api/models/delete", map[string]any{"model_ids": ids, "channel_models": names, "remove_from_channels": remove}, &result)
+					if result.Success {
+						require.Equal(t, model.ModelDeleteResult{DeletedCount: 2, UpdatedChannels: 3}, result.Data, out.Body.String())
+					}
+					return result.Success
+				}
+				root := common.RoleRootUser
+				require.False(t, post([]string{name}, false, nil, root))
+				require.False(t, post([]string{name}, true, nil, common.RoleCommonUser))
+				require.False(t, post([]string{name, "gone"}, true, nil, root))
+				require.False(t, post([]string{name + "," + other}, true, nil, root))
+				meta := model.Model{ModelName: other, Status: 1}
+				require.NoError(t, meta.Insert())
+				require.False(t, post([]string{name, other}, true, nil, root), "new metadata must invalidate an outdated channel-only selection")
+				require.False(t, post([]string{name}, true, []int{meta.Id}, root), "ambiguous requests must never delete either selection")
+				require.NoError(t, meta.Delete())
+				var before model.Channel
+				require.NoError(t, db.First(&before, single.Id).Error)
+				require.Equal(t, name, before.Models)
+				require.True(t, post([]string{name, other, name}, true, nil, root))
+				require.False(t, post([]string{name}, true, nil, root))
+				for _, ch := range []*model.Channel{&single, &shared, &disabled} {
+					var after model.Channel
+					require.NoError(t, db.First(&after, ch.Id).Error)
+					require.Equal(t, ch.Key, after.Key)
+					require.Equal(t, ch.Status, after.Status)
+					if ch.Id == single.Id {
+						require.Empty(t, after.Models)
+						// The channel repair task must not recreate a blank model.
+						require.NoError(t, after.AddAbilities(db))
+						var blankRoutes int64
+						require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", after.Id).Count(&blankRoutes).Error)
+						require.Zero(t, blankRoutes)
+					} else {
+						require.Equal(t, keep, after.Models)
+					}
+					if ch.Id == shared.Id {
+						require.JSONEq(t, `{"upstream_model_update_auto_sync_enabled":true,"upstream_model_update_ignored_models":["existing","vendor/test-local","test-local"],"other_field":42}`, after.OtherSettings)
+					}
+				}
+				var abilities []model.Ability
+				require.NoError(t, db.Where("channel_id IN ?", []int{single.Id, shared.Id, disabled.Id}).Find(&abilities).Error)
+				require.Len(t, abilities, 3)
+				for _, ab := range abilities {
+					require.Equal(t, keep, ab.Model)
+					require.Equal(t, ab.ChannelId != disabled.Id, ab.Enabled)
+				}
+				rows, _, err := model.SearchModelsWithChannels("test-local", "", "", "", 0, -1)
+				require.NoError(t, err)
+				require.Len(t, rows, 1)
+				require.Equal(t, keep, rows[0].ModelName)
+			})
+
 			for _, rule := range []int{model.NameRuleExact, model.NameRulePrefix, model.NameRuleContains, model.NameRuleSuffix} {
 				t.Run(fmt.Sprintf("rule_%d_exact_names_only_atomic_and_cached", rule), func(t *testing.T) {
 					name := fmt.Sprintf("delete-rule-%d", rule)

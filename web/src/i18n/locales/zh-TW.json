@@ -1,5 +1,12 @@
 {
   "translation": {
+    "Remove from channels": "從管道移除",
+    "Select channel-only models separately.": "僅來自管道的模型請單獨選取。",
+    "Edit channel routing permission required.": "需要「編輯管道路由」權限。",
+    "Updated {{count}} channels.": "已更新 {{count}} 個管道。",
+    "These models will stop accepting requests on all channels. Request logs and channel credentials are kept.": "移除後，所有管道都將停止轉送以下模型的請求。歷史請求記錄和管道金鑰會保留。",
+    "Deleting metadata alone keeps these models on their channels. They will still appear in the list.": "只刪除模型資料會保留管道中的模型，清單中仍會顯示這些名稱。",
+    "Channels with automatic sync will ignore the removed models.": "已開啟自動同步的管道會忽略這些模型，避免再次新增。",
     "Our virtualization, networking, storage and cloud security specialists monitor the data centers and respond to incidents 24 hours a day.": "虛擬化、網路、儲存及雲端安全領域的技術團隊提供 24 小時維運服務，持續監控資料中心的運作狀態，及時處理故障。",
     "We partner with China Telecom, China Unicom and China Mobile to operate edge nodes across China. Our platform coordinates computing, storage and network resources across these locations.": "我們與中國電信、中國聯通、中國移動合作，在全國多地營運邊緣安全節點，透過邊緣雲管理平台統一調度各地的運算、儲存及網路資源。",
     "Engineers reviewing server and network activity": "工程師查看伺服器和網路運作狀態",

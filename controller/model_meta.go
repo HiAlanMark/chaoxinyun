@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service/authz"
 
 	"github.com/gin-gonic/gin"
 )
@@ -189,6 +190,18 @@ func UpdateModelMeta(c *gin.Context) {
 	common.ApiSuccess(c, &m)
 }
 
+func allowModelRemoval(c *gin.Context, channels, pricing bool) bool {
+	if channels && !authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelWrite) {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "Unauthorized, insufficient privileges"})
+		return false
+	}
+	if pricing && c.GetInt("role") != common.RoleRootUser {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "Model pricing is managed by a super administrator."})
+		return false
+	}
+	return true
+}
+
 // DeleteModelMeta 删除模型
 func DeleteModelMeta(c *gin.Context) {
 	idStr := c.Param("id")
@@ -207,8 +220,7 @@ func DeleteModelMeta(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if removePricing && c.GetInt("role") != common.RoleRootUser {
-		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "Model pricing is managed by a super administrator."})
+	if !allowModelRemoval(c, removeFromChannels, removePricing) {
 		return
 	}
 	result, err := model.DeleteModelMetadata([]int{id}, removeFromChannels, removePricing)
@@ -222,24 +234,24 @@ func DeleteModelMeta(c *gin.Context) {
 
 func BatchDeleteModelMeta(c *gin.Context) {
 	var request struct {
-		ModelIDs           []int `json:"model_ids"`
-		RemoveFromChannels bool  `json:"remove_from_channels"`
-		RemovePricing      bool  `json:"remove_pricing"`
+		ModelIDs           []int    `json:"model_ids"`
+		ChannelModels      []string `json:"channel_models"`
+		RemoveFromChannels bool     `json:"remove_from_channels"`
+		RemovePricing      bool     `json:"remove_pricing"`
 	}
 	if err := common.DecodeJson(c.Request.Body, &request); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	if request.RemovePricing && c.GetInt("role") != common.RoleRootUser {
-		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "Model pricing is managed by a super administrator."})
+	if !allowModelRemoval(c, request.RemoveFromChannels || len(request.ChannelModels) > 0, request.RemovePricing) {
 		return
 	}
-	result, err := model.DeleteModelMetadata(request.ModelIDs, request.RemoveFromChannels, request.RemovePricing)
+	result, err := model.DeleteModelSelection(request.ModelIDs, request.ChannelModels, request.RemoveFromChannels, request.RemovePricing)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	recordManageAudit(c, "model.delete_batch", map[string]any{"model_ids": request.ModelIDs, "remove_from_channels": request.RemoveFromChannels, "remove_pricing": request.RemovePricing, "updated_channels": result.UpdatedChannels})
+	recordManageAudit(c, "model.delete_batch", map[string]any{"model_ids": request.ModelIDs, "channel_models": request.ChannelModels, "remove_from_channels": request.RemoveFromChannels, "remove_pricing": request.RemovePricing, "updated_channels": result.UpdatedChannels})
 	common.ApiSuccess(c, result)
 }
 

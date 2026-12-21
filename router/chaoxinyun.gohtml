@@ -121,7 +121,7 @@ JSON</code></pre></div>
 <section id="catalog" class="cx-library-table cx-container">
   <nav class="cx-initial-links"><a href="/market">全部模型</a><a href="/market?category=chat">大语言模型</a><a href="/market?category=image">图像生成</a><a href="/market?category=video">视频生成</a><a href="/market?category=embedding">嵌入</a><a href="/market?category=audio">语音音频</a></nav>
   {{if .Models}}<div class="cx-cards">{{range .Models}}{{$m := index $.Catalog .}}<article class="cx-card">
-   <div class="cx-card-top"><div class="cx-card-info"><h3><a href="/pricing/{{pathID .}}">{{if eq . "qwen3-0.6b-local"}}Qwen3-0.6B{{else}}{{.}}{{end}}</a></h3><span>{{if $m.Vendor}}{{$m.Vendor}} · {{end}}已接入</span></div></div>
+   <div class="cx-card-top"><div class="cx-card-info"><h3><a href="/pricing/{{pathID .}}">{{.}}</a></h3><span>{{if $m.Vendor}}{{$m.Vendor}} · {{end}}已接入</span></div></div>
    <p class="cx-description">{{if $m.Summary}}{{$m.Summary}}{{else if $m.Endpoints}}支持的接口协议为 {{$m.Endpoints}}。{{else}}查看此模型支持的接口与计费方式。{{end}}</p>
    {{with modelFormat .}}<p>{{.}}</p>{{end}}
    <code class="cx-initial-id">{{.}}</code> <a class="cx-card-guide" href="/guide/models/{{pathID .}}">接口文档</a></article>{{end}}</div>{{end}}

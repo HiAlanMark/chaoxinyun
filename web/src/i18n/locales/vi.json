@@ -1,5 +1,12 @@
 {
   "translation": {
+    "Remove from channels": "Gỡ khỏi kênh",
+    "Select channel-only models separately.": "Chọn riêng các mô hình chỉ có trong kênh.",
+    "Edit channel routing permission required.": "Cần có quyền chỉnh sửa định tuyến kênh.",
+    "Updated {{count}} channels.": "Đã cập nhật {{count}} kênh.",
+    "These models will stop accepting requests on all channels. Request logs and channel credentials are kept.": "Tất cả các kênh sẽ ngừng nhận yêu cầu cho các mô hình này. Nhật ký yêu cầu và thông tin xác thực kênh được giữ lại.",
+    "Deleting metadata alone keeps these models on their channels. They will still appear in the list.": "Nếu chỉ xóa siêu dữ liệu, mô hình vẫn nằm trong các kênh và hiển thị trong danh sách.",
+    "Channels with automatic sync will ignore the removed models.": "Các kênh đồng bộ tự động sẽ bỏ qua những mô hình đã gỡ.",
     "Our virtualization, networking, storage and cloud security specialists monitor the data centers and respond to incidents 24 hours a day.": "Đội ngũ chuyên gia ảo hóa, mạng, lưu trữ và bảo mật đám mây giám sát các trung tâm dữ liệu và xử lý sự cố suốt 24 giờ mỗi ngày.",
     "We partner with China Telecom, China Unicom and China Mobile to operate edge nodes across China. Our platform coordinates computing, storage and network resources across these locations.": "Chúng tôi hợp tác với China Telecom, China Unicom và China Mobile để vận hành các nút biên trên khắp Trung Quốc. Nền tảng của chúng tôi điều phối tài nguyên tính toán, lưu trữ và mạng tại các nút này.",
     "Engineers reviewing server and network activity": "Kỹ sư kiểm tra hoạt động của máy chủ và mạng",

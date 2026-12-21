@@ -49,6 +49,14 @@ function Fixture(props: { batch?: boolean; onSuccess?: () => void }) {
   )
 }
 function mount(batch = false) {
+  if (!useAuthStore.getState().auth.user) {
+    useAuthStore.getState().auth.setUser({
+      id: 3,
+      role: 10,
+      username: 'operator',
+      permissions: { admin_permissions: { channel: { write: true } } },
+    })
+  }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })

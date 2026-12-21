@@ -96,6 +96,7 @@ function Page() {
 
 function CatalogPrice(props: { model: PricingModel }) {
   const columns = usePricingColumns({ tokenUnit: 'M' })
+  // oxlint-disable-next-line react/incompatible-library -- This test renders the mutable TanStack Table instance directly, without memoization.
   const table = useReactTable({
     data: [props.model],
     columns,
@@ -257,6 +258,92 @@ it('requests channel models and distinguishes catalog policy from availability u
       'No channel is configured. This model will not appear in the model square.'
     )
   ).toBeVisible()
+})
+
+it('removes a channel-only row by exact name without creating a metadata record', async () => {
+  const { get } = await renderList([channel])
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { deleted_count: 1, updated_channels: 1 } },
+  })
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Open menu' }))
+  await user.click(
+    await screen.findByRole('menuitem', { name: /Remove from channels/ })
+  )
+  const dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent('channel-only')
+  expect(dialog).toHaveTextContent(
+    /Request logs and channel credentials are kept/
+  )
+  expect(
+    within(dialog).queryByRole('checkbox', {
+      name: 'Also remove from all channels',
+    })
+  ).not.toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Remove from channels' })
+  )
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/api/models/delete', {
+      model_ids: [],
+      channel_models: ['channel-only'],
+      remove_from_channels: true,
+      remove_pricing: false,
+    })
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  )
+  expect(
+    get.mock.calls.filter(([url]) => url === '/api/models/').length
+  ).toBeGreaterThan(1)
+})
+
+it('removes a channel-only selection in one request and blocks users without channel write access', async () => {
+  const { get } = await renderList()
+  const user = userEvent.setup()
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { deleted_count: 2, updated_channels: 1 } },
+  })
+  await user.click(
+    screen.getByRole('checkbox', { name: 'Select channel-only' })
+  )
+  await user.click(
+    screen.getByRole('checkbox', { name: 'Select other-channel' })
+  )
+  const bar = screen.getByRole('toolbar', { name: /Bulk actions/ })
+  const remove = within(bar).getByRole('button', {
+    name: 'Delete selected models',
+  })
+  expect(remove).toBeEnabled()
+  act(() =>
+    useAuthStore
+      .getState()
+      .auth.setUser({ id: 2, role: 10, username: 'viewer' })
+  )
+  expect(remove).toBeDisabled()
+  const row = screen.getByRole('button', { name: 'channel-only' }).closest('tr')
+  if (!row) throw new Error('Expected a model row')
+  expect(
+    within(row).queryByRole('button', { name: 'Open menu' })
+  ).not.toBeInTheDocument()
+  act(() =>
+    useAuthStore.getState().auth.setUser({ id: 1, role: 100, username: 'root' })
+  )
+  await user.click(remove)
+  await user.click(
+    await screen.findByRole('button', { name: 'Remove from channels' })
+  )
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/api/models/delete', {
+      model_ids: [],
+      channel_models: ['channel-only', 'other-channel'],
+      remove_from_channels: true,
+      remove_pricing: false,
+    })
+  )
+  expect(get).toHaveBeenCalled()
 })
 
 it('keeps channel rows individually selectable and disables metadata mutations for mixed selection', async () => {

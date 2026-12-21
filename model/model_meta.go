@@ -283,9 +283,26 @@ type ModelDeleteResult struct {
 // Channel removal requires exact-match metadata records. Pricing removal
 // clears the selected names without expanding metadata matching rules.
 func DeleteModelMetadata(ids []int, removeFromChannels, removePricing bool) (ModelDeleteResult, error) {
+	return DeleteModelSelection(ids, nil, removeFromChannels, removePricing)
+}
+
+// DeleteModelSelection accepts either stored metadata IDs or exact channel-only
+// names. A zero ID is never a deletion target. Recheck both sources under the
+// metadata lock before applying any changes to channel routing or pricing.
+func DeleteModelSelection(ids []int, channelOnly []string, removeFromChannels, removePricing bool) (ModelDeleteResult, error) {
 	result := ModelDeleteResult{}
-	if len(ids) == 0 || len(ids) > 1000 {
+	if n := len(ids) + len(channelOnly); n == 0 || n > 1000 {
 		return result, errors.New("select between 1 and 1000 models")
+	}
+	if len(channelOnly) > 0 && (len(ids) > 0 || !removeFromChannels) {
+		return result, errors.New("select channel-only models separately and confirm channel removal")
+	}
+	names := make(map[string]struct{}, len(ids)+len(channelOnly))
+	for _, name := range channelOnly {
+		if name == "" || strings.TrimSpace(name) != name || strings.ContainsAny(name, ",\x00\r\n") {
+			return result, errors.New("invalid channel model name")
+		}
+		names[name] = struct{}{}
 	}
 	selected := make(map[int]struct{}, len(ids))
 	for _, id := range ids {
@@ -299,14 +316,23 @@ func DeleteModelMetadata(ids []int, removeFromChannels, removePricing bool) (Mod
 		modelIDs = append(modelIDs, id)
 	}
 	sort.Ints(modelIDs)
-	names := make(map[string]struct{}, len(modelIDs))
 	deleteRecords := func(tx *gorm.DB) error {
 		var records []Model
-		if err := lockForUpdate(tx).Where("id IN ?", modelIDs).Order("id").Find(&records).Error; err != nil {
-			return err
-		}
-		if len(records) != len(modelIDs) {
-			return errors.New("selected models changed; reload before deleting")
+		if len(channelOnly) > 0 {
+			var count int64
+			if err := tx.Model(&Model{}).Where("name_rule = ? AND model_name IN ?", NameRuleExact, channelOnly).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 0 {
+				return errors.New("selected models changed; reload before deleting")
+			}
+		} else {
+			if err := lockForUpdate(tx).Where("id IN ?", modelIDs).Order("id").Find(&records).Error; err != nil {
+				return err
+			}
+			if len(records) != len(modelIDs) {
+				return errors.New("selected models changed; reload before deleting")
+			}
 		}
 		for _, record := range records {
 			if removeFromChannels && record.NameRule != NameRuleExact {
@@ -318,28 +344,45 @@ func DeleteModelMetadata(ids []int, removeFromChannels, removePricing bool) (Mod
 			var channels []Channel
 			// Read only routing fields. Lock channels in a consistent order, then
 			// update models and abilities in the same transaction as metadata.
-			if err := lockForUpdate(tx).Select("id", "models", "status", "group", "priority", "weight", "tag").Order("id").Find(&channels).Error; err != nil {
+			if err := lockForUpdate(tx).Select("id", "models", "status", "group", "priority", "weight", "tag", "settings").Order("id").Find(&channels).Error; err != nil {
 				return err
 			}
+			found := make(map[string]struct{}, len(names))
 			for _, channel := range channels {
 				models := channel.GetModels()
 				remaining := make([]string, 0, len(models))
-				for _, name := range models {
-					if _, remove := names[strings.TrimSpace(name)]; !remove {
-						remaining = append(remaining, name)
+				var removed []string
+				for _, raw := range models {
+					name := strings.TrimSpace(raw)
+					if _, ok := names[name]; ok {
+						found[name] = struct{}{}
+						removed = append(removed, name)
+					} else if name != "" {
+						remaining = append(remaining, raw)
 					}
 				}
-				if len(remaining) == len(models) {
+				if len(removed) == 0 {
 					continue
 				}
 				channel.Models = strings.Join(remaining, ",")
-				if err := tx.Model(&Channel{}).Where("id = ?", channel.Id).Update("models", channel.Models).Error; err != nil {
+				updates := map[string]any{"models": channel.Models}
+				if err := preserveChannelModelRemoval(channel.OtherSettings, removed, updates); err != nil {
+					return err
+				}
+				if err := tx.Model(&Channel{}).Where("id = ?", channel.Id).Updates(updates).Error; err != nil {
 					return err
 				}
 				if err := channel.UpdateAbilities(tx); err != nil {
 					return err
 				}
 				result.UpdatedChannels++
+			}
+			if len(channelOnly) > 0 {
+				if len(found) != len(names) {
+					return errors.New("selected models changed; reload before deleting")
+				}
+				result.DeletedCount = len(found)
+				return nil
 			}
 		}
 		if err := tx.Where("id IN ?", modelIDs).Delete(&Model{}).Error; err != nil {
@@ -385,6 +428,40 @@ func DeleteModelMetadata(ids []int, removeFromChannels, removePricing bool) (Mod
 	}
 	RefreshPricing()
 	return result, nil
+}
+
+// An auto-sync channel would otherwise add a manually removed model back at
+// the next discovery. Keep all unrelated settings, including plugin options.
+func preserveChannelModelRemoval(raw string, removed []string, updates map[string]any) error {
+	if raw == "" {
+		return nil
+	}
+	var settings map[string]common.RawMessage
+	if err := common.UnmarshalJsonStr(raw, &settings); err != nil {
+		return err
+	}
+	if string(settings["upstream_model_update_auto_sync_enabled"]) != "true" {
+		return nil
+	}
+	const key = "upstream_model_update_ignored_models"
+	var ignored []string
+	if value, exists := settings[key]; exists {
+		if err := common.Unmarshal(value, &ignored); err != nil {
+			return err
+		}
+	}
+	ignored = normalizeLookupValues(append(ignored, removed...))
+	value, err := common.Marshal(ignored)
+	if err != nil {
+		return err
+	}
+	settings[key] = value
+	encoded, err := common.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	updates["settings"] = string(encoded)
+	return nil
 }
 
 func GetVendorModelCounts() (map[int64]int64, error) {

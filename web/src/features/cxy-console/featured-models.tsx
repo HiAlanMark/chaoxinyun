@@ -27,7 +27,6 @@ function displayName(id: string) {
       : ''
     return `Seedance ${seedance[1]}.${seedance[2]}${suffix}`
   }
-  if (id === 'qwen3-0.6b-local') return 'Qwen3-0.6B'
   return id
 }
 export function FeaturedModels({ models }: { models: readonly string[] }) {

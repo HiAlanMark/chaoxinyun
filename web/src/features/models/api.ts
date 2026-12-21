@@ -653,10 +653,12 @@ export interface ModelDeleteResult {
 export async function deleteModels(
   modelIds: number[],
   removeFromChannels = false,
-  removePricing = false
+  removePricing = false,
+  channelModels: string[] = []
 ): Promise<{ success: boolean; message?: string; data: ModelDeleteResult }> {
   const res = await api.post('/api/models/delete', {
     model_ids: modelIds,
+    ...(channelModels.length > 0 && { channel_models: channelModels }),
     remove_from_channels: removeFromChannels,
     remove_pricing: removePricing,
   })

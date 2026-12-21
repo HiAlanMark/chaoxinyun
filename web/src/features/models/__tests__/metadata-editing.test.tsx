@@ -110,9 +110,11 @@ describe('model pricing entry', () => {
     const client = renderModelActions(channelModel)
     const user = userEvent.setup()
     expect(screen.getByRole('button', { name: 'Add metadata' })).toBeVisible()
-    expect(
-      screen.queryByRole('button', { name: 'Open menu' })
-    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const actions = await screen.findAllByRole('menuitem')
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toHaveTextContent('Remove from channels')
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Pricing' }))
     expect(screen.getByRole('tab', { name: 'Pricing' })).not.toHaveAttribute(
       'aria-disabled',
