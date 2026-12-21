@@ -8597,6 +8597,13 @@
     "No-output failure": "Échec sans réponse",
     "The upstream may still bill; you cover the loss yourself": "Le serveur amont peut facturer quand même ; la perte est à votre charge",
     "Read upstream resource": "Lire une ressource en amont",
-    "Don't charge failures without output?": "Ne pas facturer les échecs sans réponse ?"
+    "Don't charge failures without output?": "Ne pas facturer les échecs sans réponse ?",
+    "A nationwide edge network": "Un réseau de proximité en Chine",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Diffusez vos contenus depuis le nœud le plus proche et protégez votre serveur d’origine contre les attaques.",
+    "Network operations team at work": "Espace de travail des équipes réseau",
+    "Model filters": "Filtres de modèles",
+    "Next model": "Modèle suivant",
+    "Previous model": "Modèle précédent",
+    "Account options": "Compte et apparence"
   }
 }

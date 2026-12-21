@@ -26,6 +26,7 @@
 }
 .cx-business-block {
   padding-top: var(--cx-after-header);
+  padding-bottom: var(--cx-section-gap);
 }
 .cx-business p {
   color: var(--muted);
@@ -37,8 +38,8 @@
 .cx-service-use {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
-  margin-top: 28px;
+  gap: var(--cx-block-gap);
+  margin-top: var(--cx-content-gap);
 }
 .cx-service-use > * {
   display: flex;
@@ -67,48 +68,23 @@
   border-color: var(--blue);
   box-shadow: 0 12px 32px #036aff16;
 }
-.cx-business-heading {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
+.cx-page-servers .cx-business,
+.cx-page-cdn .cx-business {
+  background: var(--cx-page);
 }
-.cx-business-heading > span {
-  color: var(--cx-caption);
-  font-size: 13px;
+.cx-business-block .cx-catalog-bar {
+  padding-bottom: var(--cx-block-gap);
+  margin-bottom: var(--cx-block-gap);
+  border-bottom: 1px solid var(--cx-panel-rule);
 }
-.cx-rate-tabs,
 .cx-rate-tabs button,
 .cx-rate-context,
 .cx-request-rate {
   display: flex;
   align-items: center;
 }
-.cx-rate-tabs {
-  margin-top: var(--cx-content-gap);
-  gap: clamp(25px, 4vw, 58px);
-  border-bottom: 1px solid var(--line);
-}
-.cx-business .cx-rate-tabs button {
-  height: 54px;
-  color: var(--muted);
-  gap: 10px;
-  border-bottom: 3px solid transparent;
-  font-size: 17px;
-  font-weight: 560;
-  margin-bottom: -1px;
-  padding: 0 2px;
-}
-.cx-rate-tabs button[aria-pressed='true'],
-.cx-rate-tabs button:hover {
-  color: var(--emphasis);
-}
-.cx-rate-tabs button[aria-pressed='true'] {
-  border-color: var(--blue);
-}
 .cx-rate-context {
-  margin: 24px 0 18px;
+  margin: 0 0 var(--cx-block-gap);
   gap: 10px;
   flex-wrap: wrap;
   color: var(--ink);
@@ -128,8 +104,8 @@
 .cx-rate-table {
   border: 1px solid var(--line);
   overflow: hidden;
-  border-radius: 14px;
-  box-shadow: 0 6px 22px #0c459606;
+  border-radius: var(--cx-radius-tile);
+  background: var(--cx-surface);
 }
 .cx-rate-table table {
   width: 100%;
@@ -331,15 +307,6 @@
   .cx-estimator {
     grid-template-columns: 1fr;
   }
-  .cx-rate-tabs {
-    margin-top: 12px;
-    gap: 16px;
-  }
-  .cx-business .cx-rate-tabs button {
-    font-size: 15px;
-    height: 48px;
-    padding: 0;
-  }
   .cx-business .cx-rate-tabs button svg {
     display: none;
   }
@@ -428,13 +395,5 @@
   }
   .cx-estimate-fields > label {
     max-width: none;
-  }
-}
-@media (max-width: 370px) {
-  .cx-business .cx-rate-tabs button {
-    font-size: 13px;
-  }
-  .cx-rate-tabs {
-    gap: 13px;
   }
 }

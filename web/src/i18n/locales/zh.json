@@ -8597,6 +8597,13 @@
     "No-output failure": "无输出失败",
     "The upstream may still bill; you cover the loss yourself": "上游可能收费，你需要自行承担亏损",
     "Read upstream resource": "读取上游资源",
-    "Don't charge failures without output?": "开启无输出失败不扣费？"
+    "Don't charge failures without output?": "开启无输出失败不扣费？",
+    "A nationwide edge network": "覆盖全国的边缘网络",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "就近分发网站、图片和视频内容，在边缘节点拦截攻击，保护源站。",
+    "Network operations team at work": "网络运维团队的办公区",
+    "Model filters": "模型筛选",
+    "Next model": "下一个模型",
+    "Previous model": "上一个模型",
+    "Account options": "账号与外观"
   }
 }

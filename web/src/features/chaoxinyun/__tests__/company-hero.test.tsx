@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { expect, it, vi } from 'vitest'
 
-import { AboutPage } from '../business'
-import { Hero } from '../home'
+import { AboutPage, ServerPage, CDNPage } from '../business'
+import { EdgeNetwork, Hero } from '../home'
 
 vi.mock('../index', () => ({
   Portal: ({ reader: Reader }: { reader: ComponentType }) => <Reader />,
@@ -43,7 +43,7 @@ it('publishes the supplied company profile, scenes and original telecom permit',
   expect(container.querySelectorAll('#company img')).toHaveLength(1)
   expect(container.querySelector('#company img')).toHaveAttribute(
     'src',
-    '/cxy/company/team.webp'
+    '/cxy/company/operations.webp'
   )
   expect(container.querySelector('figcaption')).toBeNull()
   expect(container.querySelector('.cx-company-scenes')).toBeNull()
@@ -64,3 +64,47 @@ it('publishes the supplied company profile, scenes and original telecom permit',
     license?.querySelector('a[href="/cxy/company/telecom-permit.jpg"]')
   ).toHaveAttribute('target', '_blank')
 })
+
+it('shows a node network with the published metrics and usable links in place of the code panel', () => {
+  const { container } = render(<EdgeNetwork />)
+  const section = screen.getByRole('region', {
+    name: 'A nationwide edge network',
+  })
+  expect(section).toHaveTextContent('150+')
+  expect(section).toHaveTextContent(/10\s*Tbps/)
+  expect(section.querySelector('img')).toHaveAttribute(
+    'src',
+    '/cxy/edge-earth.svg'
+  )
+  expect(section.querySelector('img')).toHaveAttribute('loading', 'lazy')
+  expect(
+    screen.getByRole('link', { name: 'CDN acceleration' })
+  ).toHaveAttribute('href', '/cdn')
+  expect(
+    screen.getByRole('link', { name: 'About Chaoxinyun' })
+  ).toHaveAttribute('href', '/about')
+  expect(container.querySelector('pre,code')).toBeNull()
+})
+
+it.each([
+  [ServerPage, 'Server reference rates', 'Server type', 'Server colocation'],
+  [
+    CDNPage,
+    'Mainland China reference rates',
+    'Acceleration mode',
+    'Full-site acceleration',
+  ],
+] as const)(
+  'keeps service switching in the labelled %s pricing panel',
+  (Page, title, controls, choice) => {
+    render(<Page />)
+    const rates = screen.getByRole('region', { name: title })
+    const group = screen.getByRole('group', { name: controls })
+    expect(rates).toContainElement(group)
+    const option = screen.getByRole('button', { name: choice })
+    expect(group).toContainElement(option)
+    fireEvent.click(option)
+    expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(rates.querySelector('table')).toBeVisible()
+  }
+)

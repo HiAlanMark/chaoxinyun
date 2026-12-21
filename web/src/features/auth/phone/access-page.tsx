@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useTheme } from '@/context/theme-provider'
 import { CompanyFiling, Navigation } from '@/features/chaoxinyun/navigation'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
@@ -23,6 +24,7 @@ export function AccessPage({
   children?: ReactNode
 }) {
   const { t } = useTranslation()
+  const { resolvedTheme } = useTheme()
   const { status } = useStatus()
   const { systemName, logo, loading } = useSystemConfig()
   const brand = status?.system_name || siteName(systemName, logo, loading)
@@ -52,7 +54,11 @@ export function AccessPage({
           <img
             alt=''
             className='cx-access-glass'
-            src='/cxy/brand-access.webp'
+            src={
+              resolvedTheme === 'dark'
+                ? '/cxy/brand-access-night.webp'
+                : '/cxy/brand-access.webp'
+            }
             fetchPriority='high'
             width='1122'
             height='1402'

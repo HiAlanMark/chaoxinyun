@@ -1089,7 +1089,7 @@
     gap: 14px;
   }
   .cx-cost-data .cx-cost-labels,
-  .cx-cost-views {
+  .cx-root .cx-catalog-panel .cx-cost-views {
     display: none;
   }
   .cx-cost-data .cx-cost-row {

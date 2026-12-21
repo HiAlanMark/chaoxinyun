@@ -8597,6 +8597,13 @@
     "No-output failure": "Сбой без ответа",
     "The upstream may still bill; you cover the loss yourself": "Upstream-сервер может всё равно взять плату; убыток ложится на вас",
     "Read upstream resource": "Получить ресурс провайдера",
-    "Don't charge failures without output?": "Не списывать плату за сбои без ответа?"
+    "Don't charge failures without output?": "Не списывать плату за сбои без ответа?",
+    "A nationwide edge network": "Периферийная сеть по всему Китаю",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Доставляйте контент с ближайших узлов и защищайте исходный сервер от атак.",
+    "Network operations team at work": "Рабочее пространство сетевых инженеров",
+    "Model filters": "Фильтры моделей",
+    "Next model": "Следующая модель",
+    "Previous model": "Предыдущая модель",
+    "Account options": "Профиль и оформление"
   }
 }

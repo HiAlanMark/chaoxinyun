@@ -8597,6 +8597,13 @@
     "No-output failure": "No-output failure",
     "The upstream may still bill; you cover the loss yourself": "The upstream may still bill; you cover the loss yourself",
     "Read upstream resource": "Read upstream resource",
-    "Don't charge failures without output?": "Don't charge failures without output?"
+    "Don't charge failures without output?": "Don't charge failures without output?",
+    "A nationwide edge network": "A nationwide edge network",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Deliver content from nearby nodes and protect your origin against attacks.",
+    "Network operations team at work": "Network operations team at work",
+    "Model filters": "Model filters",
+    "Next model": "Next model",
+    "Previous model": "Previous model",
+    "Account options": "Account options"
   }
 }

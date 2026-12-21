@@ -8597,6 +8597,13 @@
     "No-output failure": "無輸出失敗",
     "The upstream may still bill; you cover the loss yourself": "上游可能收費，你需要自行承擔虧損",
     "Read upstream resource": "讀取上游資源",
-    "Don't charge failures without output?": "開啟無輸出失敗不扣費？"
+    "Don't charge failures without output?": "開啟無輸出失敗不扣費？",
+    "A nationwide edge network": "覆蓋全國的邊緣網路",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "就近分發網站、圖片和影片內容，在邊緣節點攔截攻擊，保護來源站。",
+    "Network operations team at work": "網路維運團隊的辦公區",
+    "Model filters": "模型篩選",
+    "Next model": "下一個模型",
+    "Previous model": "上一個模型",
+    "Account options": "帳號與外觀"
   }
 }

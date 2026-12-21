@@ -33,7 +33,13 @@ import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { ForgotPassword } from '../forgot-password'
 import { SignUp } from '../sign-up'
+import { SignUpForm } from '../sign-up/components/sign-up-form'
 import type { SystemStatus } from '../types'
+
+// Exercise upstream mail delivery directly. The customer route uses phone sign-up.
+function EmailRegistration() {
+  return <SignUpForm />
+}
 
 async function renderAuthPage(page: typeof SignUp, status: SystemStatus) {
   const client = new QueryClient()
@@ -48,7 +54,11 @@ async function renderAuthPage(page: typeof SignUp, status: SystemStatus) {
       <Toaster />
     </QueryClientProvider>
   )
-  await screen.findByRole('heading', { level: 2 })
+  if (page === EmailRegistration) {
+    await screen.findByRole('button', { name: /Create account|GitHub/ })
+    return
+  }
+  await screen.findByRole('heading', { level: page === SignUp ? 1 : 2 })
 }
 
 afterEach(() => {
@@ -64,11 +74,25 @@ it('hides registration and email delivery when registration is closed', async ()
   expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull()
   expect(screen.queryByRole('button', { name: /GitHub/ })).toBeNull()
-  expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  expect(screen.queryByLabelText('Mobile number')).toBeNull()
+  expect(screen.getByRole('link', { name: 'Sign in now' })).toBeVisible()
+})
+
+it('keeps the public registration route phone-only even when email and other providers are enabled', async () => {
+  await renderAuthPage(SignUp, {
+    register_enabled: true,
+    password_register_enabled: true,
+    email_verification: true,
+    github_oauth: true,
+  })
+  expect(screen.getByLabelText('Mobile number')).toBeVisible()
+  expect(screen.queryByRole('textbox', { name: /email/i })).toBeNull()
+  expect(screen.queryByRole('button', { name: /GitHub/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
 })
 
 it('keeps third-party registration available when password registration is closed', async () => {
-  await renderAuthPage(SignUp, {
+  await renderAuthPage(EmailRegistration, {
     register_enabled: true,
     password_register_enabled: false,
     email_verification: true,
@@ -80,7 +104,7 @@ it('keeps third-party registration available when password registration is close
 })
 
 it('allows registration without sending mail when email verification is off', async () => {
-  await renderAuthPage(SignUp, { email_verification: false })
+  await renderAuthPage(EmailRegistration, { email_verification: false })
   expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
 })
@@ -96,7 +120,7 @@ it('shows a conditional notice and cooldown for an accepted registration email r
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, message: '' },
   })
-  await renderAuthPage(SignUp, { email_verification: true })
+  await renderAuthPage(EmailRegistration, { email_verification: true })
   await user.type(
     screen.getByRole('textbox', { name: /email/i }),
     'user@example.org'
@@ -170,7 +194,7 @@ it('waits for a pending Turnstile script after navigating to password recovery',
 })
 
 it.each([
-  { page: SignUp, name: 'Send code', path: '/api/verification' },
+  { page: EmailRegistration, name: 'Send code', path: '/api/verification' },
   {
     page: ForgotPassword,
     name: 'Send reset email',

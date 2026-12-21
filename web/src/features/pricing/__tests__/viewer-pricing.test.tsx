@@ -204,6 +204,9 @@ it('shows actual task unit prices for the active group and links to encoded prov
   const table = within(
     await screen.findByRole('table', { name: 'Model pricing' })
   )
+  expect(screen.getByRole('region', { name: 'Price list' })).toContainElement(
+    screen.getByRole('heading', { name: 'Price list', level: 2 })
+  )
   expect(table.getByRole('link', { name: 'vendor/video-01' })).toHaveAttribute(
     'href',
     '/pricing/vendor%2Fvideo-01'

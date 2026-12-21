@@ -67,6 +67,16 @@
   inset: 0;
   background: linear-gradient(148deg, #004eff92, transparent 54%);
 }
+.dark .cx-access .cx-access-art {
+  background: #080b10;
+  box-shadow: inset -1px 0 0 var(--cx-border);
+}
+.dark .cx-access-art:after {
+  background: linear-gradient(180deg, #ffffff03, transparent 40%);
+}
+.dark .cx-access-slogan span {
+  color: #c4cbd8;
+}
 .cx-access-slogan {
   position: absolute;
   z-index: 1;

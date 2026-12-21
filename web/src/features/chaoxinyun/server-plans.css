@@ -16,7 +16,7 @@
 .cx-region-pick {
   flex-wrap: wrap;
   gap: 9px;
-  margin-block: var(--cx-content-gap);
+  margin: 0 0 var(--cx-content-gap);
 }
 .cx-region-pick > span,
 .cx-server-picks > div > span {
@@ -31,7 +31,7 @@
   color: var(--cx-action);
 }
 .cx-servers .cx-region-pick button {
-  padding: 6px 17px;
+  padding: 6px 14px;
   border-radius: var(--cx-radius-control);
   border: 1px solid var(--cx-border);
   font-size: var(--cx-ui-size);
@@ -41,7 +41,7 @@
 .cx-servers .cx-region-pick button:hover,
 .cx-servers .cx-region-pick button[aria-pressed='true'] {
   color: var(--cx-action);
-  border-color: var(--cx-action);
+  border-color: color-mix(in srgb, var(--cx-action) 30%, transparent);
   background: var(--cx-highlight);
 }
 .cx-server-layout {

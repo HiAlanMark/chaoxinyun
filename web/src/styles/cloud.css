@@ -191,9 +191,65 @@ body .cx-header-tool[data-slot]:is(:hover, [aria-expanded='true']) {
   background: var(--cx-highlight);
 }
 .cx-root .cx-actions .cxc-top-actions {
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid color-mix(in srgb, var(--cx-border) 83%, transparent);
+  background: color-mix(in srgb, var(--cx-raised) 84%, transparent);
+  padding: 3px;
+  border-radius: 13px;
+}
+.cx-root .cx-actions .cxc-top-actions .cxc-tool-divider {
+  height: 18px;
+  margin: 0 5px;
+}
+.cx-root .cx-actions .cxc-top-actions button.cx-header-tool[data-slot],
+.cx-root
+  .cx-actions
+  .cxc-top-actions
+  .cxc-user-trigger.cxc-personal[data-slot] {
+  height: 34px;
+  min-height: 0;
+  border-radius: 9px;
+  background: transparent;
+  border: 0;
+  color: var(--cx-sub);
+  box-shadow: none;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.cx-root .cx-actions .cxc-top-actions button.cx-header-tool[data-slot] {
+  gap: 6px;
+  padding-inline: 10px;
+}
+.cx-root .cx-actions .cxc-top-actions button.cx-header-tool[data-slot] > svg {
+  color: inherit;
+}
+.cx-root
+  .cx-actions
+  .cxc-top-actions
+  button:is(.cx-header-tool, .cxc-user-trigger.cxc-personal)[data-slot]:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded='true']
+  ) {
+  color: var(--cx-action);
+  background: var(--cx-surface);
+  box-shadow: 0 1px 5px #102c5d12;
+}
+.cx-root .cx-actions .cxc-top-actions .cxc-personal .cxc-user-name {
+  color: var(--cx-ink);
+}
+.cx-root .cxc-personal .cxc-profile-mark {
+  width: 28px;
+  height: 28px;
 }
 @media (max-width: 1239px) {
+  .cx-root .cx-actions .cxc-top-actions button.cx-header-tool[data-slot] {
+    padding-inline: 0;
+  }
   .cx-header-tool .cx-tool-label,
   .cx-header-tool .cx-tool-chevron {
     display: none;
@@ -210,7 +266,13 @@ body .cx-header-tool[data-slot]:is(:hover, [aria-expanded='true']) {
     height: 32px;
   }
   .cx-root .cx-actions .cxc-top-actions {
-    gap: 4px;
+    background: transparent;
+    padding: 0;
+    border: 0;
+    gap: 1px;
+  }
+  .cx-root .cx-actions .cxc-top-actions button.cx-header-tool[data-slot] {
+    height: 32px;
   }
 }
 .cx-select-control {
@@ -435,16 +497,9 @@ body
 .dark .cx-root .cx-secondary:hover {
   background: var(--cx-highlight);
 }
-.dark .cx-access .cx-access-art {
-  filter: saturate(0.55) brightness(0.7);
-}
 .dark .cx-access-work {
   background: var(--cx-surface);
 }
-.dark .cx-quick {
-  background: linear-gradient(var(--cx-page), var(--cx-surface));
-}
-.dark .cx-quick-grid .cx-example,
 .dark .cx-doc-code,
 .dark .cx-example {
   background: #131416;

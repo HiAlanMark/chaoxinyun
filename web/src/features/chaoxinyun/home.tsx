@@ -381,3 +381,53 @@ export function Invitation() {
     </section>
   )
 }
+
+export function EdgeNetwork() {
+  const { t } = useTranslation()
+  return (
+    <section className='cx-edge' id='network' aria-labelledby='cx-edge-title'>
+      <div className='cx-container cx-edge-inner'>
+        <div className='cx-edge-copy'>
+          <h2 id='cx-edge-title'>{t('A nationwide edge network')}</h2>
+          <p>
+            {t(
+              'Deliver content from nearby nodes and protect your origin against attacks.'
+            )}
+          </p>
+          <dl className='cx-edge-metrics'>
+            <div>
+              <dt>{t('Edge security nodes')}</dt>
+              <dd>
+                150<span>+</span>
+              </dd>
+            </div>
+            <div>
+              <dt>{t('Network protection capacity')}</dt>
+              <dd>
+                10 <small>Tbps</small>
+                <span>+</span>
+              </dd>
+            </div>
+          </dl>
+          <div className='cx-page-actions'>
+            <a href='/cdn'>
+              {t('CDN acceleration')} <ArrowRight size={17} aria-hidden />
+            </a>
+            <a href='/about'>
+              {t('About Chaoxinyun')} <ArrowRight size={17} aria-hidden />
+            </a>
+          </div>
+        </div>
+        <img
+          className='cx-edge-globe'
+          src='/cxy/edge-earth.svg'
+          width='720'
+          height='558'
+          decoding='async'
+          loading='lazy'
+          alt=''
+        />
+      </div>
+    </section>
+  )
+}

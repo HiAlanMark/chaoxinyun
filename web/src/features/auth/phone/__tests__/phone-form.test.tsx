@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AccessPage } from '../access-page'
 import { PhoneForm } from '../phone-form'
 
 const { solve, send, access, handleLoginResult, status } = vi.hoisted(() => ({
@@ -149,4 +150,35 @@ describe('Phone authentication with Cap', () => {
     expect(button('Register and sign in')).toBeDisabled()
     expect(send).not.toHaveBeenCalled()
   })
+})
+
+const art = vi.hoisted(() => ({ resolvedTheme: 'dark' }))
+vi.mock('@/context/theme-provider', () => ({ useTheme: () => art }))
+vi.mock('@/features/chaoxinyun/navigation', () => ({
+  CompanyFiling: () => null,
+  Navigation: () => null,
+}))
+vi.mock('@/hooks/use-system-config', () => ({
+  useSystemConfig: () => ({ systemName: '超信云' }),
+}))
+it('uses separate art in dark mode without remounting the active phone form', () => {
+  const { container, rerender } = render(<AccessPage />)
+  const field = phone()
+  expect(container.querySelector('aside img')).toHaveAttribute(
+    'src',
+    '/cxy/brand-access-night.webp'
+  )
+  art.resolvedTheme = 'light'
+  rerender(<AccessPage />)
+  expect(phone()).toBe(field)
+  expect(container.querySelector('aside img')).toHaveAttribute(
+    'src',
+    '/cxy/brand-access.webp'
+  )
+  art.resolvedTheme = 'dark'
+  rerender(<AccessPage registering />)
+  expect(container.querySelector('aside img')).toHaveAttribute(
+    'src',
+    '/cxy/brand-access-night.webp'
+  )
 })

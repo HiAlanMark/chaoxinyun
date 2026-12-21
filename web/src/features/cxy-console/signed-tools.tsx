@@ -33,11 +33,11 @@ import { useConsoleNav } from './navigation'
 function ProfileMenu({ can }: { can: (path: string) => boolean }) {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.auth.user)
-  const { displayName, roleLabel } = useUserDisplay(user)
+  const { displayName, roleLabel, initials } = useUserDisplay(user)
   const [signOut, setSignOut] = useState(false)
   const avatar = (
     <span aria-hidden='true' className='cxc-profile-mark'>
-      <UserRound size={18} strokeWidth={1.85} />
+      {initials || <UserRound size={18} strokeWidth={1.85} />}
     </span>
   )
   const actions = [
@@ -115,9 +115,14 @@ function ProfileMenu({ can }: { can: (path: string) => boolean }) {
 /** The very same signed-in controls are mounted on public and console pages. */
 export default function SignedTools() {
   const notices = useNotifications()
+  const { t } = useTranslation()
   const nav = useConsoleNav()
   return (
-    <div className='cxc-top-actions'>
+    <div
+      className='cxc-top-actions'
+      role='group'
+      aria-label={t('Account options')}
+    >
       <ThemeSwitch />
       <NotificationPopover
         open={notices.popoverOpen}

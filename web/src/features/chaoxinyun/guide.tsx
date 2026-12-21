@@ -1,10 +1,3 @@
-import {
-  ArrowRight,
-  BookOpen,
-  KeyRound,
-  MessageSquareText,
-  Terminal,
-} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -130,69 +123,5 @@ export function Example({ entries }: { entries: CatalogEntry[] }) {
       </div>
       <Syntax code={code} />
     </div>
-  )
-}
-
-export function Quickstart({ entries }: { entries: CatalogEntry[] }) {
-  const { t } = useTranslation()
-  const steps = [
-    {
-      title: t('Create an API key'),
-      icon: KeyRound,
-      desc: t(
-        'Save the key in the OPENAI_API_KEY environment variable on your server.'
-      ),
-      url: '/keys',
-    },
-    {
-      title: t('Set the API address'),
-      icon: Terminal,
-      desc: t('Use the Base URL below with an OpenAI-compatible client.'),
-      url: '/guide/authentication',
-    },
-    {
-      title: t('Run the example'),
-      icon: MessageSquareText,
-      desc: t(
-        'Select a chat model and a language, then run the code. Check usage logs for the result.'
-      ),
-      url: '/usage-logs/common',
-    },
-  ]
-  return (
-    <section className='cx-quick' id='quickstart'>
-      <div className='cx-container'>
-        <h2 className='cx-home-title'>
-          {t('Three steps to your first API call')}
-        </h2>
-        <div className='cx-quick-grid'>
-          <div className='cx-steps'>
-            {steps.map(({ title, icon: Icon, desc, url }, index) => (
-              <div key={title} className='cx-step'>
-                <span>
-                  <Icon size={22} strokeWidth={1.65} />
-                </span>
-                <div>
-                  <h3>
-                    <a href={url}>
-                      {title}
-                      <ArrowRight size={16} />
-                    </a>
-                  </h3>
-                  <p>{desc}</p>
-                  {index === 1 && <Endpoint />}
-                </div>
-              </div>
-            ))}
-            <a className='cx-read' href='/guide'>
-              <BookOpen size={17} />
-              {t('Read the docs')}
-              <ArrowRight size={16} />
-            </a>
-          </div>
-          <Example entries={entries} />
-        </div>
-      </div>
-    </section>
   )
 }

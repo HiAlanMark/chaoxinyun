@@ -34,7 +34,7 @@ import { MediaLevels } from './media-formats'
 
 import './library.css'
 
-import { PageHeader } from './page-header'
+import { CatalogPanel, PageHeader } from './page-header'
 
 function Price({ entry, group }: { entry: CatalogEntry; group: string }) {
   const { t } = useTranslation()
@@ -367,7 +367,80 @@ export function Market({
       />
       <div id='catalog' className='cx-container cx-library-table'>
         {enabled && !blocked && (
-          <div className='cx-facets'>
+          <CatalogPanel
+            className='cx-facets'
+            title={t('Model filters')}
+            count={loading || error ? undefined : filtered.length}
+            controls={
+              <div className='cx-library-tools'>
+                <div className='cx-search'>
+                  <Search size={17} />
+                  <input
+                    type='text'
+                    aria-label={t('Search models or providers')}
+                    maxLength={256}
+                    placeholder={t('Search by model ID or provider')}
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value)
+                      setLimit(24)
+                    }}
+                    onBlur={() => {
+                      if ((criteria.q || '') !== query.trim()) {
+                        update(category, vendor)
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') update(category, vendor)
+                    }}
+                  />
+                  {query && (
+                    <button
+                      type='button'
+                      aria-label={t('Clear search')}
+                      onClick={() => {
+                        setQuery('')
+                        update(category, vendor, '')
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+                <span aria-live='polite'>
+                  {!loading &&
+                    !error &&
+                    t('{{size}} providers', { size: groups.length })}
+                </span>
+                {hasFilters && (
+                  <button type='button' onClick={reset}>
+                    <RefreshCw size={14} />
+                    {t('Clear filters')}
+                  </button>
+                )}
+                <div
+                  className='cx-switch'
+                  role='group'
+                  aria-label={t('Display mode')}
+                >
+                  <button
+                    type='button'
+                    aria-pressed={!prices}
+                    onClick={() => setPrices(false)}
+                  >
+                    {t('Overview')}
+                  </button>
+                  <button
+                    type='button'
+                    aria-pressed={prices}
+                    onClick={() => setPrices(true)}
+                  >
+                    {t('Pricing')}
+                  </button>
+                </div>
+              </div>
+            }
+          >
             <div className='cx-library-row'>
               <span>{t('Browse providers')}</span>
               <div
@@ -456,79 +529,7 @@ export function Market({
                 </div>
               </div>
             )}
-          </div>
-        )}
-        {enabled && !blocked && (
-          <div className='cx-library-tools'>
-            <div className='cx-search'>
-              <Search size={17} />
-              <input
-                type='text'
-                aria-label={t('Search models or providers')}
-                maxLength={256}
-                placeholder={t('Search by model ID or provider')}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setLimit(24)
-                }}
-                onBlur={() => {
-                  if ((criteria.q || '') !== query.trim()) {
-                    update(category, vendor)
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') update(category, vendor)
-                }}
-              />
-              {query && (
-                <button
-                  type='button'
-                  aria-label={t('Clear search')}
-                  onClick={() => {
-                    setQuery('')
-                    update(category, vendor, '')
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <span aria-live='polite'>
-              {!loading &&
-                !error &&
-                [
-                  t('{{size}} providers', { size: groups.length }),
-                  t('{{size}} models', { size: filtered.length }),
-                ].join(' · ')}
-            </span>
-            {hasFilters && (
-              <button type='button' onClick={reset}>
-                <RefreshCw size={14} />
-                {t('Clear filters')}
-              </button>
-            )}
-            <div
-              className='cx-switch'
-              role='group'
-              aria-label={t('Display mode')}
-            >
-              <button
-                type='button'
-                aria-pressed={!prices}
-                onClick={() => setPrices(false)}
-              >
-                {t('Overview')}
-              </button>
-              <button
-                type='button'
-                aria-pressed={prices}
-                onClick={() => setPrices(true)}
-              >
-                {t('Pricing')}
-              </button>
-            </div>
-          </div>
+          </CatalogPanel>
         )}
         {renderModels()}
         {!error && !blocked && limit < filtered.length && (

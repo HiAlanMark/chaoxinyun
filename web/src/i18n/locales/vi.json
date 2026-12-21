@@ -8597,6 +8597,13 @@
     "No-output failure": "Lỗi không có đầu ra",
     "The upstream may still bill; you cover the loss yourself": "Upstream có thể vẫn tính phí; bạn phải tự chịu khoản lỗ",
     "Read upstream resource": "Đọc tài nguyên từ nhà cung cấp",
-    "Don't charge failures without output?": "Không tính phí các yêu cầu lỗi không có đầu ra?"
+    "Don't charge failures without output?": "Không tính phí các yêu cầu lỗi không có đầu ra?",
+    "A nationwide edge network": "Mạng biên trên khắp Trung Quốc",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Phân phối nội dung từ các nút gần nhất và bảo vệ máy chủ gốc trước các cuộc tấn công.",
+    "Network operations team at work": "Khu làm việc của đội vận hành mạng",
+    "Model filters": "Bộ lọc mô hình",
+    "Next model": "Mô hình tiếp theo",
+    "Previous model": "Mô hình trước",
+    "Account options": "Tài khoản và giao diện"
   }
 }
