@@ -3,19 +3,21 @@ package authz
 const (
 	ResourceChannel = "channel"
 
-	ActionRead           = "read"
-	ActionOperate        = "operate"
-	ActionWrite          = "write"
-	ActionSensitiveWrite = "sensitive_write"
-	ActionSecretView     = "secret_view"
+	ActionRead             = "read"
+	ActionOperate          = "operate"
+	ActionWrite            = "write"
+	ActionSensitiveWrite   = "sensitive_write"
+	ActionSecretView       = "secret_view"
+	ActionCredentialsWrite = "credentials_write"
 )
 
 var (
-	ChannelRead           = Permission{Resource: ResourceChannel, Action: ActionRead}
-	ChannelOperate        = Permission{Resource: ResourceChannel, Action: ActionOperate}
-	ChannelWrite          = Permission{Resource: ResourceChannel, Action: ActionWrite}
-	ChannelSensitiveWrite = Permission{Resource: ResourceChannel, Action: ActionSensitiveWrite}
-	ChannelSecretView     = Permission{Resource: ResourceChannel, Action: ActionSecretView}
+	ChannelRead             = Permission{Resource: ResourceChannel, Action: ActionRead}
+	ChannelOperate          = Permission{Resource: ResourceChannel, Action: ActionOperate}
+	ChannelWrite            = Permission{Resource: ResourceChannel, Action: ActionWrite}
+	ChannelSensitiveWrite   = Permission{Resource: ResourceChannel, Action: ActionSensitiveWrite}
+	ChannelCredentialsWrite = Permission{Resource: ResourceChannel, Action: ActionCredentialsWrite}
+	ChannelSecretView       = Permission{Resource: ResourceChannel, Action: ActionSecretView}
 )
 
 func init() {
@@ -42,14 +44,19 @@ func init() {
 				DefaultRoles:   []string{BuiltInRoleAdmin},
 			},
 			{
+				Action:         ActionCredentialsWrite,
+				LabelKey:       "Edit channel keys and upstream URLs",
+				DescriptionKey: "After security verification, replace credentials or change the upstream URL of an existing channel.",
+			},
+			{
 				Action:         ActionSensitiveWrite,
 				LabelKey:       "Edit sensitive channel settings",
-				DescriptionKey: "Create channels or edit keys, base URLs, and overrides.",
+				DescriptionKey: "Create, delete or duplicate channels and edit sensitive settings, including keys, upstream URLs, proxies and overrides.",
 			},
 			{
 				Action:         ActionSecretView,
 				LabelKey:       "View channel secrets",
-				DescriptionKey: "Reserved for viewing complete channel keys after secure verification.",
+				DescriptionKey: "View the full API key of one channel after security verification.",
 			},
 		},
 	})

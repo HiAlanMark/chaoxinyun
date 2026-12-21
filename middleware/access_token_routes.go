@@ -220,8 +220,10 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/request_plugin/instances": accessTokenScopeRule("plugin:write"),
 	"POST /api/request_plugin/dry_run":  accessTokenScopeRule("plugin:write"),
 
-	// router/channel-router.go: the key route is RootAuth, not Casbin-guarded.
-	"POST /api/channel/:id/key": accessTokenScopeRule(service.AccessTokenScopeOf(authz.ChannelSecretView)),
+	// Key changes require an interactive session. Non-root operators cannot
+	// delegate channel key disclosure to personal access tokens.
+	"PATCH /api/channel/:id/credentials": accessTokenSessionRule,
+	"POST /api/channel/:id/key":          accessTokenScopeRule(service.AccessTokenScopeOf(authz.ChannelSecretView)),
 
 	// router/authz-router.go
 	"GET /api/authz/catalog": accessTokenScopeRule("user:read"),

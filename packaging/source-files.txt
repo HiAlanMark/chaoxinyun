@@ -178,6 +178,7 @@
 644 controller/channel_billing_sub2api_test.go
 644 controller/channel_billing_test.go
 644 controller/channel_create_test.go
+644 controller/channel_credentials.go
 644 controller/channel_inference.go
 644 controller/channel_inference_test.go
 644 controller/channel_multi_key_test.go
@@ -195,6 +196,7 @@
 644 controller/custom_oauth.go
 644 controller/cxy_cap.go
 644 controller/cxy_cap_test.go
+644 controller/cxy_channel_credentials_test.go
 644 controller/cxy_channel_summary_test.go
 644 controller/cxy_operations_test.go
 644 controller/cxy_phone.go
@@ -1231,6 +1233,7 @@
 644 service/channel_affinity.go
 644 service/channel_affinity_template_test.go
 644 service/channel_affinity_usage_cache_test.go
+644 service/channel_credential_verification.go
 644 service/channel_select.go
 644 service/channel_select_auto_groups_test.go
 644 service/channel_select_test.go
@@ -1882,8 +1885,10 @@
 644 web/src/features/channels/components/data-table-bulk-actions.tsx
 644 web/src/features/channels/components/data-table-row-actions.tsx
 644 web/src/features/channels/components/data-table-tag-row-actions.tsx
+644 web/src/features/channels/components/dialogs/__tests__/channel-credentials-dialog.test.tsx
 644 web/src/features/channels/components/dialogs/advanced-custom-editor-dialog.tsx
 644 web/src/features/channels/components/dialogs/balance-query-dialog.tsx
+644 web/src/features/channels/components/dialogs/channel-credentials-dialog.tsx
 644 web/src/features/channels/components/dialogs/channel-test-dialog.tsx
 644 web/src/features/channels/components/dialogs/codex-usage-dialog.tsx
 644 web/src/features/channels/components/dialogs/configure-models-dialog.tsx

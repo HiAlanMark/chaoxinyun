@@ -70,11 +70,22 @@ func sqliteChannelKeyLock(channelID int) *sync.Mutex {
 // stored channel afterwards is returned, a new key is published to this
 // node's channel cache, and a new status to the channel's abilities.
 func UpdateChannelLocked(channelID int, update func(channel *Channel) error) (*Channel, error) {
+	return updateChannelLocked(channelID, false, update)
+}
+
+// UpdateChannelCredentialsLocked publishes a key and destination in one
+// transaction. A credential refresher must not change the destination.
+func UpdateChannelCredentialsLocked(channelID int, update func(channel *Channel) error) (*Channel, error) {
+	return updateChannelLocked(channelID, true, update)
+}
+
+func updateChannelLocked(channelID int, credentials bool, update func(channel *Channel) error) (*Channel, error) {
 	var channel Channel
 	var keyChanged, statusChanged, written bool
 	// changes runs update on channel and returns the columns it changed.
 	changes := func() (map[string]any, error) {
 		key, status, otherInfo := channel.Key, channel.Status, channel.OtherInfo
+		baseURL := channel.BaseURL
 		info, err := common.Marshal(channel.ChannelInfo)
 		if err != nil {
 			return nil, err
@@ -84,6 +95,9 @@ func UpdateChannelLocked(channelID int, update func(channel *Channel) error) (*C
 		}
 		channel.Keys = nil
 		updates := map[string]any{}
+		if credentials && channel.BaseURL != nil && (baseURL == nil || *baseURL != *channel.BaseURL) {
+			updates["base_url"] = *channel.BaseURL
+		}
 		if channel.Key != key {
 			updates["key"], keyChanged = channel.Key, true
 		}
@@ -141,7 +155,10 @@ func UpdateChannelLocked(channelID int, update func(channel *Channel) error) (*C
 	if written {
 		defer BumpSyncTopic(SyncTopicChannels)
 	}
-	if keyChanged {
+	if written && credentials {
+		// A key must never be published into an entry with the old URL.
+		InitChannelCache()
+	} else if keyChanged {
 		CacheUpdateChannelKey(channelID, channel.Key)
 	}
 	if statusChanged {

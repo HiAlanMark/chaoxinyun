@@ -1,15 +1,41 @@
 package authz
 
 import (
+	"os"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/glebarez/sqlite"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
+
+// Use a unique schema for each policy store. The test connection never
+// includes public in its search path, including after reconnecting.
+func isolatedPolicyDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	dsn := os.Getenv("TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("set TEST_POSTGRES_DSN to an isolated PostgreSQL test database")
+	}
+	cfg, err := pgx.ParseConfig(dsn)
+	require.NoError(t, err)
+	schema := pgx.Identifier{"test_authz_" + common.GetUUID()}.Sanitize()
+	cfg.RuntimeParams["search_path"] = schema
+	pool := stdlib.OpenDB(*cfg)
+	pool.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = pool.Close() })
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.Exec("CREATE SCHEMA "+schema).Error)
+	t.Cleanup(func() { assert.NoError(t, db.Exec("DROP SCHEMA "+schema+" CASCADE").Error) })
+	require.NoError(t, db.AutoMigrate(&model.CasbinRule{}, &model.AuthzRole{}))
+	return db
+}
 
 func newAuthzTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
@@ -18,12 +44,7 @@ func newAuthzTestDB(t *testing.T) *gorm.DB {
 	t.Cleanup(func() {
 		common.IsMasterNode = wasMaster
 	})
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	require.NoError(t, err)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&model.CasbinRule{}, &model.AuthzRole{}))
+	db := isolatedPolicyDB(t)
 	return db
 }
 
@@ -59,12 +80,7 @@ func TestInitOnSlaveOnlyLoadsPolicies(t *testing.T) {
 	t.Cleanup(func() {
 		common.IsMasterNode = wasMaster
 	})
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	require.NoError(t, err)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&model.CasbinRule{}, &model.AuthzRole{}))
+	db := isolatedPolicyDB(t)
 
 	require.NoError(t, Init(db))
 
@@ -148,16 +164,18 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 	assert.False(t, Can(42, common.RoleAdminUser, ChannelWrite))
 	assert.Equal(t, PermissionsMap{
 		ResourceChannel: {
-			ActionRead:           true,
-			ActionOperate:        true,
-			ActionWrite:          false,
-			ActionSensitiveWrite: true,
-			ActionSecretView:     false,
+			ActionRead:             true,
+			ActionOperate:          true,
+			ActionWrite:            false,
+			ActionSensitiveWrite:   true,
+			ActionSecretView:       false,
+			ActionCredentialsWrite: false,
 		},
 		ResourceTaskPlugin: {
 			ActionBind: false,
 		},
-		ResourceAudit: {ActionRead: false},
+		ResourceAudit:      {ActionRead: false},
+		ResourceOperations: {"pricing": false, "members": false, "groups": false, "announcements": false, "usage": false},
 	}, ExplicitUserPermissions(42))
 	assert.Equal(t, PermissionsMap{
 		ResourceChannel: {
@@ -180,16 +198,18 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 	assert.False(t, Can(42, common.RoleAdminUser, ChannelSensitiveWrite))
 	assert.Equal(t, PermissionsMap{
 		ResourceChannel: {
-			ActionRead:           true,
-			ActionOperate:        true,
-			ActionWrite:          true,
-			ActionSensitiveWrite: false,
-			ActionSecretView:     false,
+			ActionRead:             true,
+			ActionOperate:          true,
+			ActionWrite:            true,
+			ActionSensitiveWrite:   false,
+			ActionSecretView:       false,
+			ActionCredentialsWrite: false,
 		},
 		ResourceTaskPlugin: {
 			ActionBind: false,
 		},
-		ResourceAudit: {ActionRead: false},
+		ResourceAudit:      {ActionRead: false},
+		ResourceOperations: {"pricing": false, "members": false, "groups": false, "announcements": false, "usage": false},
 	}, ExplicitUserPermissions(42))
 	assert.Empty(t, ExplicitUserOverrides(42))
 }
@@ -283,6 +303,7 @@ func TestCapabilitiesUseCatalogShape(t *testing.T) {
 	assert.True(t, capabilities[ResourceChannel][ActionWrite])
 	assert.False(t, capabilities[ResourceChannel][ActionSensitiveWrite])
 	assert.False(t, capabilities[ResourceChannel][ActionSecretView])
+	assert.False(t, capabilities[ResourceChannel][ActionCredentialsWrite])
 	assert.False(t, capabilities[ResourceTaskPlugin][ActionBind])
 }
 

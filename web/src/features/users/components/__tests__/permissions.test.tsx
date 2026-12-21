@@ -70,6 +70,10 @@ function renderPermissions(
                           label_key: 'Edit sensitive channel settings',
                         },
                         {
+                          action: 'credentials_write',
+                          label_key: 'Edit channel keys and upstream URLs',
+                        },
+                        {
                           action: 'secret_view',
                           label_key: 'View channel secrets',
                         },
@@ -232,7 +236,10 @@ it('describes the selected administrator, keeps secrets separate from pricing an
   const sensitive = await screen.findByRole('button', {
     name: 'Edit sensitive channel settings',
   })
-  const fullKey = screen.queryByRole('button', { name: 'View channel secrets' })
+  const fullKey = screen.getByRole('button', { name: 'View channel secrets' })
+  const credentials = screen.getByRole('button', {
+    name: 'Edit channel keys and upstream URLs',
+  })
   expect(screen.queryByText('GitHub ID')).not.toBeInTheDocument()
   expect(
     screen.queryByText('Your account can edit sensitive channel settings.')
@@ -251,9 +258,7 @@ it('describes the selected administrator, keeps secrets separate from pricing an
     )
   ).toBeVisible()
   expect(
-    screen.getByText(
-      'Only verified super administrators can view full channel keys.'
-    )
+    screen.getByText('Full channel keys are hidden for this administrator.')
   ).toBeVisible()
   await userEvent.click(sensitive)
   expect(
@@ -261,8 +266,23 @@ it('describes the selected administrator, keeps secrets separate from pricing an
       'This administrator can change channel keys and upstream URLs.'
     )
   ).toBeVisible()
-  expect(fullKey).not.toBeInTheDocument()
+  expect(fullKey).toHaveAttribute('aria-pressed', 'false')
   await userEvent.click(sensitive)
+  await userEvent.click(credentials)
+  expect(
+    screen.getByText(
+      'This administrator can change channel keys and upstream URLs.'
+    )
+  ).toBeVisible()
+  expect(sensitive).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(credentials)
+  await userEvent.click(fullKey)
+  expect(
+    screen.getByText(
+      'This administrator can view full channel keys after security verification.'
+    )
+  ).toBeVisible()
+  expect(credentials).toHaveAttribute('aria-pressed', 'false')
   expect(
     screen.getByText(
       'This administrator cannot change channel keys or upstream URLs.'

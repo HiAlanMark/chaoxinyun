@@ -42,9 +42,15 @@ export function useChannelKeyDisclosure(
   const [isChannelKeyLoading, setIsChannelKeyLoading] = useState(false)
   const operation = useRef<AbortController | null>(null)
 
-  useEffect(() => {
+  const activeId = open ? channelId : null
+  const [previousId, setPreviousId] = useState(activeId)
+  if (previousId !== activeId) {
+    setPreviousId(activeId)
     setDisclosedKey(null)
     setIsChannelKeyLoading(false)
+  }
+
+  useEffect(() => {
     return () => {
       operation.current?.abort()
       operation.current = null
@@ -92,5 +98,18 @@ export function useChannelKeyDisclosure(
 
   const channelKey =
     open && disclosedKey?.channelId === channelId ? disclosedKey.key : null
-  return { channelKey, isChannelKeyLoading, handleRevealKey, verification }
+  const hideKey = useCallback(() => setDisclosedKey(null), [])
+  useEffect(() => {
+    if (channelKey === null) return
+    const timeout = window.setTimeout(hideKey, 60_000)
+    return () => window.clearTimeout(timeout)
+  }, [channelKey, hideKey])
+
+  return {
+    channelKey,
+    isChannelKeyLoading,
+    handleRevealKey,
+    hideKey,
+    verification,
+  }
 }

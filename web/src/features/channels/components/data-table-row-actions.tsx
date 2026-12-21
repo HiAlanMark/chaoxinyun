@@ -56,6 +56,7 @@ import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
+  channelCredentialAccess,
 } from '@/lib/admin-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -276,6 +277,19 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             </DropdownMenuItem>
           )}
 
+          {channelCredentialAccess(currentUser).available && (
+            <DropdownMenuItem
+              onClick={() => {
+                setCurrentRow(channel)
+                setOpen('channel-credentials')
+              }}
+            >
+              {t('Keys and upstream URL')}
+              <DropdownMenuShortcut>
+                <Key size={16} />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
           {/* Test Connection */}
           {relayActions && (
             <DropdownMenuItem onClick={handleTest}>

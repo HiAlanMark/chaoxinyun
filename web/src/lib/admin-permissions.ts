@@ -36,6 +36,7 @@ export const ADMIN_PERMISSION_ACTIONS = {
   WRITE: 'write',
   SENSITIVE_WRITE: 'sensitive_write',
   SECRET_VIEW: 'secret_view',
+  CREDENTIALS_WRITE: 'credentials_write',
   BIND: 'bind',
 } as const
 
@@ -84,6 +85,19 @@ export function hasPermission(
   if (!user) return false
   if (user.role === ROLE.SUPER_ADMIN) return true
   return user.permissions?.admin_permissions?.[resource]?.[action] === true
+}
+
+export function channelCredentialAccess(user: AuthUser | null | undefined) {
+  const resource = ADMIN_PERMISSION_RESOURCES.CHANNEL
+  const actions = ADMIN_PERMISSION_ACTIONS
+  const allowed =
+    !!user &&
+    user.role >= ROLE.ADMIN &&
+    hasPermission(user, resource, actions.READ)
+  const view = allowed && hasPermission(user, resource, actions.SECRET_VIEW)
+  const write =
+    allowed && hasPermission(user, resource, actions.CREDENTIALS_WRITE)
+  return { view, write, available: view || write }
 }
 
 export const operationPages = {

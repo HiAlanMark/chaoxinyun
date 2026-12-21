@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -141,25 +141,7 @@ export function UsersMutateDrawer({
     staleTime: 5 * 60 * 1000,
   })
 
-  // The key reveal endpoint requires RootAuth plus verification. Keep the
-  // reserved value in the original payload but don't offer it as a grant.
-  const assignableResources = useMemo(
-    () =>
-      permissionCatalog.resources
-        .map((resource) => {
-          if (resource.resource !== ADMIN_PERMISSION_RESOURCES.CHANNEL) {
-            return resource
-          }
-          return {
-            ...resource,
-            actions: resource.actions.filter(
-              ({ action }) => action !== ADMIN_PERMISSION_ACTIONS.SECRET_VIEW
-            ),
-          }
-        })
-        .filter(({ actions }) => actions.length > 0),
-    [permissionCatalog.resources]
-  )
+  const assignableResources = permissionCatalog.resources
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
@@ -584,6 +566,9 @@ export function UsersMutateDrawer({
                                 <span className='block'>
                                   {channel[
                                     ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
+                                  ] ||
+                                  channel[
+                                    ADMIN_PERMISSION_ACTIONS.CREDENTIALS_WRITE
                                   ]
                                     ? t(
                                         'This administrator can change channel keys and upstream URLs.'
@@ -593,9 +578,13 @@ export function UsersMutateDrawer({
                                       )}
                                 </span>
                                 <span className='block'>
-                                  {t(
-                                    'Only verified super administrators can view full channel keys.'
-                                  )}
+                                  {channel[ADMIN_PERMISSION_ACTIONS.SECRET_VIEW]
+                                    ? t(
+                                        'This administrator can view full channel keys after security verification.'
+                                      )
+                                    : t(
+                                        'Full channel keys are hidden for this administrator.'
+                                      )}
                                 </span>
                               </FormDescription>
                             )}

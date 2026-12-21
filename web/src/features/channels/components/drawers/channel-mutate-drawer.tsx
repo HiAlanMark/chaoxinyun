@@ -116,6 +116,7 @@ import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
+  channelCredentialAccess,
 } from '@/lib/admin-permissions'
 import {
   parseChannelConnectionInfo,
@@ -464,6 +465,7 @@ export function ChannelMutateDrawer({
     ADMIN_PERMISSION_RESOURCES.TASK_PLUGIN,
     ADMIN_PERMISSION_ACTIONS.BIND
   )
+  const credentialAccess = channelCredentialAccess(currentUser)
   const canRevealChannelKey = currentUser?.role === ROLE.SUPER_ADMIN
   const [isCodexCredentialRefreshing, setIsCodexCredentialRefreshing] =
     useState(false)
@@ -3778,7 +3780,7 @@ export function ChannelMutateDrawer({
           </Alert>
         )}
 
-        {sensitiveLocked && (
+        {sensitiveLocked && !credentialAccess.available && (
           <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
             <AlertDescription>
               {t('No permission to perform this action')}
@@ -5272,7 +5274,30 @@ export function ChannelMutateDrawer({
             />
           )}
 
-          {sensitiveLocked && (
+          {sensitiveLocked && credentialAccess.available && (
+            <Alert>
+              <AlertDescription className='flex flex-wrap items-center justify-between gap-3'>
+                <span>
+                  {t(
+                    'Verify your identity to manage channel credentials separately.'
+                  )}
+                </span>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  type='button'
+                  disabled={isSubmitting || form.formState.isDirty}
+                  onClick={() => setOpen('channel-credentials')}
+                >
+                  {t('Keys and upstream URL')}
+                </Button>
+                {form.formState.isDirty && (
+                  <span>{t('Save or discard pending edits first.')}</span>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          {sensitiveLocked && !credentialAccess.available && (
             <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
               <AlertDescription>
                 {t(

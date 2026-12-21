@@ -72,7 +72,13 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
     canVerify = canVerify && input.code.trim().length >= 6
   }
   // Linked-account verification starts from the provider button itself.
-  const showSubmit = state.phase !== 'error' && input?.method !== 'oauth'
+  const channelSetup =
+    ready &&
+    !input &&
+    (state.request.scope === 'channel.key.read' ||
+      state.request.scope === 'channel.credentials.write')
+  const showSubmit =
+    !channelSetup && state.phase !== 'error' && input?.method !== 'oauth'
   const error = 'error' in state ? state.error : undefined
   const formId = `${inputId}-form`
 
@@ -118,6 +124,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
           : t('Confirm your identity before accessing this sensitive action.'))
       }
       contentClassName='cx-verify sm:max-w-md'
+      descriptionClassName='break-words [overflow-wrap:anywhere]'
       headerClassName='cx-verify-head'
       footerClassName='cx-verify-actions'
       contentHeight='auto'
@@ -163,7 +170,27 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
         >
           {!input ? (
             <div className='space-y-2 text-sm'>
-              <p>{t('No verification method is available for this action.')}</p>
+              {channelSetup && ready.requirements.methods.length === 0 ? (
+                <p>
+                  {t(
+                    'Set up two-factor authentication in account security, then try again.'
+                  )}
+                </p>
+              ) : (
+                <p>
+                  {t('No verification method is available for this action.')}
+                </p>
+              )}
+              {channelSetup && (
+                <a
+                  href='/security'
+                  target='_blank'
+                  rel='noreferrer'
+                  className='text-primary inline-block font-medium hover:underline'
+                >
+                  {t('Go to account security')}
+                </a>
+              )}
               {ready.requirements.methods.map(
                 (option) =>
                   option.reason && (

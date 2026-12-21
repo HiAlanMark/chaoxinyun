@@ -421,6 +421,29 @@ export async function deleteDisabledChannels(): Promise<{
   return res.data
 }
 
+export interface ChannelCredentialChanges {
+  key?: string
+  base_url?: string
+}
+
+export async function updateChannelCredentials(
+  id: number,
+  changes: ChannelCredentialChanges,
+  proofToken: string,
+  signal?: AbortSignal
+): Promise<void> {
+  const response = await api.patch(
+    `/api/channel/${id}/credentials`,
+    changes,
+    channelActionConfig({
+      headers: { 'X-Security-Proof': proofToken },
+      singleUseAuthorization: true,
+      signal,
+    })
+  )
+  requireServerSuccess(response.data)
+}
+
 /**
  * Get channel key (requires 2FA verification)
  */

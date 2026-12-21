@@ -11,31 +11,33 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
+	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"gorm.io/gorm"
 )
 
 const (
-	VerificationMethodTwoFA              = "2fa"
-	VerificationMethodPasskey            = "passkey"
-	VerificationMethodPassword           = "password"
-	VerificationMethodOAuth              = "oauth"
-	VerificationMethodSession            = "session"
-	VerificationScopeChannelKeyRead      = "channel.key.read"
-	VerificationScopePasskeyRegister     = "passkey.register"
-	VerificationScopePasskeyDelete       = "passkey.delete"
-	VerificationScopeTwoFASetup          = "2fa.setup"
-	VerificationScopeTwoFADisable        = "2fa.disable"
-	VerificationScopeTwoFABackupCodes    = "2fa.backup_codes.regenerate"
-	VerificationScopeLogin               = "auth.login"
-	VerificationScopeAccessTokenGenerate = "access_token.generate"
-	VerificationScopeAccessTokenRevoke   = "access_token.revoke"
-	VerificationScopeAccessTokenUpdate   = "access_token.update"
-	VerificationScopeAccountBind         = "account.binding.bind"
-	VerificationScopeAccountUnbind       = "account.binding.unbind"
-	VerificationScopePasswordSet         = "account.password.set"
-	VerificationScopePasswordChange      = "account.password.change"
-	VerificationScopeAccountDelete       = "account.delete"
+	VerificationMethodTwoFA                  = "2fa"
+	VerificationMethodPasskey                = "passkey"
+	VerificationMethodPassword               = "password"
+	VerificationMethodOAuth                  = "oauth"
+	VerificationMethodSession                = "session"
+	VerificationScopeChannelKeyRead          = "channel.key.read"
+	VerificationScopeChannelCredentialsWrite = "channel.credentials.write"
+	VerificationScopePasskeyRegister         = "passkey.register"
+	VerificationScopePasskeyDelete           = "passkey.delete"
+	VerificationScopeTwoFASetup              = "2fa.setup"
+	VerificationScopeTwoFADisable            = "2fa.disable"
+	VerificationScopeTwoFABackupCodes        = "2fa.backup_codes.regenerate"
+	VerificationScopeLogin                   = "auth.login"
+	VerificationScopeAccessTokenGenerate     = "access_token.generate"
+	VerificationScopeAccessTokenRevoke       = "access_token.revoke"
+	VerificationScopeAccessTokenUpdate       = "access_token.update"
+	VerificationScopeAccountBind             = "account.binding.bind"
+	VerificationScopeAccountUnbind           = "account.binding.unbind"
+	VerificationScopePasswordSet             = "account.password.set"
+	VerificationScopePasswordChange          = "account.password.change"
+	VerificationScopeAccountDelete           = "account.delete"
 	// Administrative step-up scopes bind the managed user into the proof so a
 	// proof issued for one account cannot be replayed against another.
 	VerificationScopeAdminUserCreate       = "admin.user.create"
@@ -163,6 +165,15 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 	}
 	var normalized any
 	switch operation.Scope {
+	case VerificationScopeChannelCredentialsWrite:
+		var ctx ChannelCredentialContext
+		if len(fields) != 3 || common.Unmarshal(fields["channel_id"], &ctx.ChannelID) != nil || ctx.ChannelID <= 0 ||
+			common.Unmarshal(fields["key_digest"], &ctx.KeyDigest) != nil || common.Unmarshal(fields["url_digest"], &ctx.URLDigest) != nil ||
+			string(fields["key_digest"]) == "null" || string(fields["url_digest"]) == "null" ||
+			!ctx.Valid() {
+			return VerificationBinding{}, ErrVerificationContextInvalid
+		}
+		normalized = ctx
 	case VerificationScopeChannelKeyRead:
 		var context ChannelKeyReadContext
 		if len(fields) != 1 || common.Unmarshal(fields["channel_id"], &context.ChannelID) != nil || context.ChannelID <= 0 {
@@ -323,7 +334,7 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 		methods = append(methods, VerificationMethodPasskey)
 	}
 	switch scope {
-	case VerificationScopeChannelKeyRead, VerificationScopePasskeyDelete, VerificationScopeLogin:
+	case VerificationScopeChannelKeyRead, VerificationScopeChannelCredentialsWrite, VerificationScopePasskeyDelete, VerificationScopeLogin:
 	case VerificationScopeTwoFADisable, VerificationScopeTwoFABackupCodes:
 		if !state.HasTwoFA {
 			return nil, model.ErrTwoFANotEnabled
@@ -379,8 +390,16 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != identity.UserAuthVersion {
 		return nil, ErrAuthTokenInvalid
 	}
-	if scope == VerificationScopeChannelKeyRead && state.Role != common.RoleRootUser {
-		return nil, ErrVerificationForbidden
+	if scope == VerificationScopeChannelKeyRead || scope == VerificationScopeChannelCredentialsWrite {
+		permission := authz.ChannelSecretView
+		if scope == VerificationScopeChannelCredentialsWrite {
+			permission = authz.ChannelCredentialsWrite
+		}
+		_, token := model.ParseAccessTokenSessionID(identity.SessionID)
+		if state.Role < common.RoleAdminUser || (token && state.Role != common.RoleRootUser) ||
+			!authz.Can(identity.UserID, state.Role, authz.ChannelRead) || !authz.Can(identity.UserID, state.Role, permission) {
+			return nil, ErrVerificationForbidden
+		}
 	}
 	if strings.HasPrefix(scope, verificationScopeAdminUserPrefix) && state.Role < common.RoleAdminUser {
 		return nil, ErrVerificationForbidden
