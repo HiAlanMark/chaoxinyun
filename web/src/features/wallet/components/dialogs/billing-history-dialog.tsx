@@ -258,7 +258,8 @@ export function BillingHistory({
                         </TableCell>
                         {isAdmin && (
                           <TableCell className='cxc-record-action'>
-                            {record.status === 'pending' ? (
+                            {record.status === 'pending' &&
+                            record.payment_provider !== 'alipay_direct' ? (
                               <Button
                                 size='sm'
                                 variant='outline'

@@ -394,6 +394,9 @@ func InitResources() error {
 	ratio_setting.InitRatioSettings()
 
 	service.InitHttpClient()
+	if err := service.LoadAlipayPage(); err != nil {
+		common.SysError(common.LogText("Alipay page checkout disabled: check systemd credentials"))
+	}
 
 	// Initialize SQL Database
 	err = model.InitDB()
@@ -446,6 +449,9 @@ func InitResources() error {
 		return err
 	}
 
+	if common.IsMasterNode && common.RedisEnabled && service.AlipayPageConfigured() {
+		gopool.Go(func() { service.CheckAlipayGateway(context.Background(), false) })
+	}
 	perfmetrics.Init()
 
 	// 启动系统监控

@@ -34,6 +34,7 @@ import { formatLocalCurrencyAmount } from '@/lib/currency'
 
 import { DEFAULT_DISCOUNT_RATE } from '../../constants'
 import { formatCurrency, getPaymentIcon } from '../../lib'
+import { getPaymentMethodName } from '../../lib/billing'
 import type { PaymentMethod } from '../../types'
 
 interface PaymentConfirmDialogProps {
@@ -133,7 +134,11 @@ export function PaymentConfirmDialog({
                   paymentMethod?.icon,
                   paymentMethod?.name
                 )}
-                <span className='font-medium'>{paymentMethod?.name}</span>
+                <span className='font-medium'>
+                  {paymentMethod?.type === 'alipay_page'
+                    ? getPaymentMethodName(paymentMethod.type, t)
+                    : paymentMethod?.name}
+                </span>
               </div>
             </div>
           </div>

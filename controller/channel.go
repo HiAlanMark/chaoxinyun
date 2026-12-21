@@ -862,6 +862,10 @@ func AddChannel(c *gin.Context) {
 		return
 	}
 
+	insertChannelRequest(c, addChannelRequest)
+}
+
+func insertChannelRequest(c *gin.Context, addChannelRequest AddChannelRequest) {
 	// Binding a plugin needs the same permission on a New API channel as the
 	// type-61 channel dedicated to it.
 	if addChannelRequest.Channel != nil &&
@@ -896,6 +900,7 @@ func AddChannel(c *gin.Context) {
 	}
 
 	addChannelRequest.Channel.CreatedTime = common.GetTimestamp()
+	var err error
 	keys := make([]string, 0)
 	inputIndices := make([]int, 0)
 	switch addChannelRequest.Mode {

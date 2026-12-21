@@ -300,6 +300,41 @@ export async function batchUpdateChannelStatus(
   return res.data
 }
 
+export async function createManagedChannel(
+  raw: string,
+  proof: string,
+  signal: AbortSignal
+) {
+  const response = await api.post(
+    '/api/channel/managed',
+    raw,
+    channelActionConfig({
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Security-Proof': proof,
+      },
+      singleUseAuthorization: true,
+      signal,
+    })
+  )
+  requireServerSuccess(response.data)
+}
+export async function deleteManagedChannel(
+  id: number,
+  proof: string,
+  signal: AbortSignal
+) {
+  const response = await api.delete(
+    `/api/channel/managed/${id}`,
+    channelActionConfig({
+      headers: { 'X-Security-Proof': proof },
+      singleUseAuthorization: true,
+      signal,
+    })
+  )
+  requireServerSuccess(response.data)
+}
+
 /**
  * Delete single channel
  */

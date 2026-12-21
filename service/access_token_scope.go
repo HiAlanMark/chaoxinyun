@@ -114,6 +114,10 @@ var accessTokenStaticResources = []AccessTokenResource{
 	}},
 }
 
+func channelSessionOnly(action string) bool {
+	return action == authz.ActionCredentialsWrite || action == authz.ActionCreate || action == authz.ActionDelete
+}
+
 // AccessTokenScopeOf is the token scope key for a Casbin permission.
 func AccessTokenScopeOf(permission authz.Permission) string {
 	return permission.Resource + accessTokenScopeSeparator + permission.Action
@@ -139,7 +143,7 @@ func AccessTokenCatalog(userID, role int) []AccessTokenCatalogGroup {
 			}
 			resource := AccessTokenResource{Resource: definition.Resource, LabelKey: definition.LabelKey}
 			for _, action := range definition.Actions {
-				if definition.Resource == authz.ResourceChannel && (action.Action == authz.ActionCredentialsWrite ||
+				if definition.Resource == authz.ResourceChannel && (channelSessionOnly(action.Action) ||
 					(action.Action == authz.ActionSecretView && role != common.RoleRootUser)) {
 					continue
 				}
@@ -177,7 +181,7 @@ func AccessTokenScopeDictionary() []AccessTokenResource {
 		}
 		actions := definition.Actions
 		if definition.Resource == authz.ResourceChannel {
-			actions = slices.DeleteFunc(slices.Clone(actions), func(action authz.ActionDefinition) bool { return action.Action == authz.ActionCredentialsWrite })
+			actions = slices.DeleteFunc(slices.Clone(actions), func(action authz.ActionDefinition) bool { return channelSessionOnly(action.Action) })
 		}
 		resources = append(resources, AccessTokenResource{Resource: definition.Resource, LabelKey: definition.LabelKey, Actions: actions})
 	}
@@ -221,7 +225,7 @@ func knownAccessTokenScope(scope string) bool {
 			return true
 		}
 	}
-	if resourceName == authz.ResourceChannel && action == authz.ActionCredentialsWrite {
+	if resourceName == authz.ResourceChannel && channelSessionOnly(action) {
 		return false
 	}
 	return resourceName != authz.ResourceOperations && slices.Contains(authz.AllPermissions(), authz.Permission{Resource: resourceName, Action: action})
@@ -237,27 +241,28 @@ func AccessTokenScopeGranted(scopes []string, scope string) bool {
 var accessTokenVerificationScopes = map[string]string{
 	VerificationScopeChannelKeyRead:          AccessTokenScopeOf(authz.ChannelSecretView),
 	VerificationScopeChannelCredentialsWrite: "",
-	VerificationScopeAdminUserCreate:         "user:write",
-	VerificationScopeAdminUserUpdate:         "user:write",
-	VerificationScopeAdminUserDelete:         "user:write",
-	VerificationScopeAdminUserManage:         "user:write",
-	VerificationScopeAdminUserPasskeyReset:   "user:write",
-	VerificationScopeAdminUserTwoFADisable:   "user:write",
-	VerificationScopeAdminUserBindingClear:   "user:write",
-	VerificationScopePasskeyRegister:         "account_security:write",
-	VerificationScopePasskeyDelete:           "account_security:write",
-	VerificationScopeTwoFASetup:              "account_security:write",
-	VerificationScopeTwoFADisable:            "account_security:write",
-	VerificationScopeTwoFABackupCodes:        "account_security:write",
-	VerificationScopePasswordSet:             "account_security:write",
-	VerificationScopePasswordChange:          "account_security:write",
-	VerificationScopeAccountBind:             "account_security:write",
-	VerificationScopeAccountUnbind:           "account_security:write",
-	VerificationScopeAccountDelete:           "account_security:write",
-	VerificationScopeAccessTokenGenerate:     "",
-	VerificationScopeAccessTokenUpdate:       "",
-	VerificationScopeAccessTokenRevoke:       "",
-	VerificationScopeLogin:                   "",
+	VerificationScopeChannelCreate:           "", VerificationScopeChannelDelete: "",
+	VerificationScopeAdminUserCreate:       "user:write",
+	VerificationScopeAdminUserUpdate:       "user:write",
+	VerificationScopeAdminUserDelete:       "user:write",
+	VerificationScopeAdminUserManage:       "user:write",
+	VerificationScopeAdminUserPasskeyReset: "user:write",
+	VerificationScopeAdminUserTwoFADisable: "user:write",
+	VerificationScopeAdminUserBindingClear: "user:write",
+	VerificationScopePasskeyRegister:       "account_security:write",
+	VerificationScopePasskeyDelete:         "account_security:write",
+	VerificationScopeTwoFASetup:            "account_security:write",
+	VerificationScopeTwoFADisable:          "account_security:write",
+	VerificationScopeTwoFABackupCodes:      "account_security:write",
+	VerificationScopePasswordSet:           "account_security:write",
+	VerificationScopePasswordChange:        "account_security:write",
+	VerificationScopeAccountBind:           "account_security:write",
+	VerificationScopeAccountUnbind:         "account_security:write",
+	VerificationScopeAccountDelete:         "account_security:write",
+	VerificationScopeAccessTokenGenerate:   "",
+	VerificationScopeAccessTokenUpdate:     "",
+	VerificationScopeAccessTokenRevoke:     "",
+	VerificationScopeLogin:                 "",
 }
 
 // AccessTokenVerificationScope returns the token scope a PAT needs for a

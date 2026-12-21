@@ -62,6 +62,7 @@ export function getStatusConfig(status: TopupStatus): StatusConfig {
 export const PAYMENT_METHOD_NAMES: Record<string, string> = {
   stripe: 'Stripe',
   alipay: 'Alipay',
+  alipay_page: 'Alipay · Desktop website',
   wxpay: 'WeChat Pay',
   waffo: 'Waffo',
 }

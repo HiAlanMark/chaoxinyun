@@ -32,7 +32,7 @@ func RejectNonCNYCheckout(c *gin.Context) {
 
 func allowsYuanMethod(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "", model.PaymentMethodStripe, model.PaymentMethodCreem, model.PaymentMethodWaffo, model.PaymentMethodWaffoPancake, "waffo-pancake", model.PaymentMethodBalance:
+	case "", model.PaymentMethodAlipayPage, model.PaymentMethodStripe, model.PaymentMethodCreem, model.PaymentMethodWaffo, model.PaymentMethodWaffoPancake, "waffo-pancake", model.PaymentMethodBalance:
 		return false
 	default:
 		return true
@@ -53,6 +53,9 @@ func topupMultiplier(group string) float64 {
 func GetTopUpInfo(c *gin.Context) {
 	confirmed := operation_setting.IsPaymentComplianceConfirmed()
 	methods := []map[string]string{}
+	if confirmed && operation_setting.IsCNYDisplay() && service.AlipayPageConfigured() && service.CheckAlipayGateway(c.Request.Context(), false) == service.AlipayReady {
+		methods = append(methods, map[string]string{"type": model.PaymentMethodAlipayPage, "name": "支付宝 · 电脑网站支付", "color": "#1677FF"})
+	}
 	if isEpayTopUpEnabled() {
 		for _, method := range operation_setting.PayMethods {
 			if allowsYuanMethod(method["type"]) {
@@ -320,6 +323,10 @@ func RequestEpay(c *gin.Context) {
 		return
 	}
 
+	if req.PaymentMethod == model.PaymentMethodAlipayPage {
+		startAlipayPage(c, id, req.Amount, credited, payMoney)
+		return
+	}
 	if !allowsYuanMethod(req.PaymentMethod) || !operation_setting.ContainsPayMethod(req.PaymentMethod) {
 		paymentError(c, common.NewMessage("Payment method does not exist"))
 		return

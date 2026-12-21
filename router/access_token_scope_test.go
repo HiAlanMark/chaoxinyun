@@ -69,6 +69,8 @@ var accessTokenExemptRoutes = []string{
 	"POST /api/creem/webhook",
 	"POST /api/waffo/webhook",
 	"POST /api/waffo-pancake/webhook/:env",
+	"POST /api/user/alipay/notify",
+	"GET /api/user/alipay/return",
 	"GET /api/user/epay/notify",
 	"POST /api/user/epay/notify",
 	"GET /api/subscription/epay/notify",
@@ -213,7 +215,7 @@ func TestAccessTokenCatalogCoversEveryPermission(t *testing.T) {
 		}
 	}
 	for _, permission := range authz.AllPermissions() {
-		if permission.Resource == authz.ResourceOperations || permission == authz.ChannelCredentialsWrite {
+		if permission.Resource == authz.ResourceOperations || permission == authz.ChannelCredentialsWrite || permission == authz.ChannelCreate || permission == authz.ChannelDelete {
 			assert.False(t, scopes[service.AccessTokenScopeOf(permission)], "console grants cannot be delegated to access tokens")
 			continue
 		}

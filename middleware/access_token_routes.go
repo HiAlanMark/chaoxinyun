@@ -165,6 +165,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PATCH /api/option/model_pricing":                            accessTokenScopeRule("option:write"),
 	"POST /api/option/model_pricing/convert":                     accessTokenScopeRule("option:read"),
 	"POST /api/option/model_pricing/preview":                     accessTokenScopeRule("option:read"),
+	"POST /api/option/alipay_page/check":                         accessTokenSessionRule,
+	"GET /api/option/alipay_page":                                accessTokenSessionRule,
 	"POST /api/option/payment_compliance":                        accessTokenSessionRule,
 	"GET /api/option/channel_affinity_cache":                     accessTokenScopeRule("option:read"),
 	"DELETE /api/option/channel_affinity_cache":                  accessTokenScopeRule("option:write"),
@@ -222,6 +224,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 
 	// Key changes require an interactive session. Non-root operators cannot
 	// delegate channel key disclosure to personal access tokens.
+	"POST /api/channel/managed":          accessTokenSessionRule,
+	"DELETE /api/channel/managed/:id":    accessTokenSessionRule,
 	"PATCH /api/channel/:id/credentials": accessTokenSessionRule,
 	"POST /api/channel/:id/key":          accessTokenScopeRule(service.AccessTokenScopeOf(authz.ChannelSecretView)),
 

@@ -22,6 +22,7 @@ type TopUp struct {
 	CreditedQuota   int     `json:"credited_quota" gorm:"type:bigint;not null;default:0"`
 	Money           float64 `json:"money"`
 	TradeNo         string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
+	AlipayTradeNo   *string `json:"-" gorm:"type:varchar(64);uniqueIndex:idx_top_ups_alipay_trade_no"`
 	PaymentMethod   string  `json:"payment_method" gorm:"type:varchar(50)"`
 	PaymentProvider string  `json:"payment_provider" gorm:"type:varchar(50);default:''"`
 	CreateTime      int64   `json:"create_time"`
@@ -30,6 +31,7 @@ type TopUp struct {
 }
 
 const (
+	PaymentMethodAlipayPage   = "alipay_page"
 	PaymentMethodStripe       = "stripe"
 	PaymentMethodCreem        = "creem"
 	PaymentMethodWaffo        = "waffo"
@@ -38,6 +40,7 @@ const (
 )
 
 const (
+	PaymentProviderAlipay       = "alipay_direct"
 	PaymentProviderEpay         = "epay"
 	PaymentProviderStripe       = "stripe"
 	PaymentProviderCreem        = "creem"
@@ -508,6 +511,10 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 			return common.NewMessage("Order is not pending payment and cannot be completed")
 		}
 
+		// A page return or operator action cannot substitute for an Alipay receipt.
+		if topUp.PaymentProvider == PaymentProviderAlipay {
+			return ErrPaymentMethodMismatch
+		}
 		// Preserve the credit quoted on a CNY order. Legacy providers retain their original units.
 		var quotaErr error
 		if topUp.PaymentProvider == PaymentProviderEpay {

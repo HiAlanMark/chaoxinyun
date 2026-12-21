@@ -5,6 +5,15 @@ import (
 	"encoding/hex"
 )
 
+type ChannelCreateContext struct {
+	RequestDigest string `json:"request_digest"`
+}
+
+func validChannelDigest(s string) bool {
+	b, err := hex.DecodeString(s)
+	return err == nil && len(b) == sha256.Size && hex.EncodeToString(b) == s
+}
+
 // ChannelCredentialContext binds the proof to one channel and the exact
 // replacements. Verification endpoints never receive the key or upstream URL.
 type ChannelCredentialContext struct {
@@ -21,8 +30,7 @@ func (c ChannelCredentialContext) Valid() bool {
 		if s == "" {
 			continue
 		}
-		b, err := hex.DecodeString(s)
-		if err != nil || len(b) != sha256.Size || hex.EncodeToString(b) != s {
+		if !validChannelDigest(s) {
 			return false
 		}
 	}

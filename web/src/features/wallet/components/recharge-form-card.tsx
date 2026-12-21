@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Gift, ExternalLink, Loader2, WalletCards } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -43,6 +43,7 @@ import {
   getMinTopupAmount,
   calculatePresetPricing,
 } from '../lib'
+import { getPaymentMethodName } from '../lib/billing'
 import type {
   PaymentMethod,
   PresetAmount,
@@ -110,17 +111,11 @@ export function RechargeFormCard({
   enableWaffoPancakeTopup,
 }: RechargeFormCardProps) {
   const { t } = useTranslation()
-  const [localAmount, setLocalAmount] = useState(topupAmount.toString())
-
-  useEffect(() => {
-    // Empty string must survive, otherwise the field can never be cleared
-    setLocalAmount((prev) =>
-      prev === '' && topupAmount === 0 ? prev : topupAmount.toString()
-    )
-  }, [topupAmount])
-
+  // Keep an empty input while editing. Presets always use the parent value.
+  const [empty, setEmpty] = useState(false)
+  const localAmount = empty && topupAmount === 0 ? '' : String(topupAmount)
   const handleAmountChange = (value: string) => {
-    setLocalAmount(value)
+    setEmpty(value === '')
     const numValue = Number(value)
     onTopupAmountChange(
       Number.isSafeInteger(numValue) && numValue >= 0 ? numValue : 0
@@ -350,6 +345,10 @@ export function RechargeFormCard({
                         ? `${t('Minimum:')} ${minTopup}`
                         : undefined
 
+                      const methodName =
+                        method.type === 'alipay_page'
+                          ? getPaymentMethodName(method.type, t)
+                          : method.name
                       const button = (
                         <Button
                           key={method.type}
@@ -359,9 +358,10 @@ export function RechargeFormCard({
                           title={disabledReason}
                           aria-label={
                             disabledReason
-                              ? `${method.name}. ${disabledReason}`
-                              : method.name
+                              ? `${methodName}. ${disabledReason}`
+                              : methodName
                           }
+                          data-method={method.type}
                           className='min-h-14 min-w-0 justify-start gap-2 rounded-lg px-3 py-2 text-left'
                         >
                           {paymentLoading === method.type ? (
@@ -371,12 +371,12 @@ export function RechargeFormCard({
                               method.type,
                               'h-4 w-4',
                               method.icon,
-                              method.name
+                              methodName
                             )
                           )}
                           <span className='flex min-w-0 flex-col items-start gap-0.5'>
                             <span className='max-w-full truncate'>
-                              {method.name}
+                              {methodName}
                             </span>
                             {disabledLabel && (
                               <span className='text-muted-foreground max-w-full truncate text-(length:--cx-caption-size) leading-4 font-normal'>

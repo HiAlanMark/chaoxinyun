@@ -73,6 +73,29 @@ export async function updatePasskeyDomains(
   return res.data
 }
 
+type AlipayPageInfo = {
+  configured: boolean
+  confirmed: boolean
+  cny: boolean
+  gateway: 'offline' | 'ready' | 'unavailable' | 'unchecked'
+  notify_url: string
+}
+type AlipayPageResponse = { success: boolean; data: AlipayPageInfo }
+export async function getAlipayPageStatus(check = false) {
+  const res = check
+    ? await api.post<AlipayPageResponse>(
+        '/api/option/alipay_page/check',
+        {},
+        { skipErrorHandler: true }
+      )
+    : await api.get<AlipayPageResponse>('/api/option/alipay_page', {
+        skipErrorHandler: true,
+      })
+  if (!res.data.success || !res.data.data)
+    throw new Error('Payment status unavailable')
+  return res.data.data
+}
+
 export async function confirmPaymentCompliance() {
   const res = await api.post<ConfirmPaymentComplianceResponse>(
     '/api/option/payment_compliance',

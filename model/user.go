@@ -1317,7 +1317,8 @@ func GetUserGroup(id int, fromDB bool) (group string, err error) {
 		// Don't return error - fall through to DB
 	}
 	fromDB = true
-	err = DB.Model(&User{}).Where("id = ?", id).Select(commonGroupCol).Find(&group).Error
+	// Let GORM quote the reserved column using the active database dialect.
+	err = DB.Model(&User{}).Where("id = ?", id).Select("Group").Find(&group).Error
 	if err != nil {
 		return "", err
 	}

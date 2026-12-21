@@ -37,6 +37,8 @@ export const ADMIN_PERMISSION_ACTIONS = {
   SENSITIVE_WRITE: 'sensitive_write',
   SECRET_VIEW: 'secret_view',
   CREDENTIALS_WRITE: 'credentials_write',
+  CREATE: 'create',
+  DELETE: 'delete',
   BIND: 'bind',
 } as const
 
@@ -98,6 +100,17 @@ export function channelCredentialAccess(user: AuthUser | null | undefined) {
   const write =
     allowed && hasPermission(user, resource, actions.CREDENTIALS_WRITE)
   return { view, write, available: view || write }
+}
+
+export function channelLifecycleAccess(user: AuthUser | null | undefined) {
+  const r = ADMIN_PERMISSION_RESOURCES.CHANNEL
+  const a = ADMIN_PERMISSION_ACTIONS
+  const read =
+    !!user && user.role >= ROLE.ADMIN && hasPermission(user, r, a.READ)
+  return {
+    create: read && hasPermission(user, r, a.CREATE),
+    remove: read && hasPermission(user, r, a.DELETE),
+  }
 }
 
 export const operationPages = {

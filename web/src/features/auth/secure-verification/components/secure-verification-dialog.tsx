@@ -76,7 +76,9 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
     ready &&
     !input &&
     (state.request.scope === 'channel.key.read' ||
-      state.request.scope === 'channel.credentials.write')
+      state.request.scope === 'channel.credentials.write' ||
+      state.request.scope === 'channel.create' ||
+      state.request.scope === 'channel.delete')
   const showSubmit =
     !channelSetup && state.phase !== 'error' && input?.method !== 'oauth'
   const error = 'error' in state ? state.error : undefined

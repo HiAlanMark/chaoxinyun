@@ -58,6 +58,7 @@ import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
+  channelLifecycleAccess,
 } from '@/lib/admin-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -99,6 +100,8 @@ export function ChannelsPrimaryButtons() {
     ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
   )
 
+  const canCreate =
+    canEditSensitive || channelLifecycleAccess(currentUser).create
   const handleTagModeToggle = (checked: boolean) => {
     localStorage.setItem('enable-tag-mode', String(checked))
     setEnableTagMode(checked)
@@ -164,18 +167,18 @@ export function ChannelsPrimaryButtons() {
           <TooltipTrigger render={<span className='inline-flex' />}>
             <Button
               onClick={() => {
-                if (!canEditSensitive) return
+                if (!canCreate) return
                 setCurrentRow(null)
-                setOpen('create-channel')
+                setOpen(canEditSensitive ? 'create-channel' : 'create-managed')
               }}
-              disabled={!canEditSensitive}
+              disabled={!canCreate}
             >
               <Plus data-icon='inline-start' />
               <span className='max-sm:hidden'>{t('Create Channel')}</span>
               <span className='sm:hidden'>{t('Create')}</span>
             </Button>
           </TooltipTrigger>
-          {!canEditSensitive && (
+          {!canCreate && (
             <TooltipContent>
               {t('No permission to perform this action')}
             </TooltipContent>

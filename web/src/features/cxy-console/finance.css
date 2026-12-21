@@ -208,6 +208,14 @@
   height: auto;
   min-height: 56px;
 }
+.cxc-payment-options [data-method='alipay_page'] .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cxc-payment-options [data-method='alipay_page']:only-child {
+  grid-column: 1 / -1;
+  width: min(100%, 21rem);
+}
 @container recharge (max-width:680px) {
   .cxc-recharge-presets,
   .cxc-payment-options {

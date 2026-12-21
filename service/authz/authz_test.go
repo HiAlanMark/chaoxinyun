@@ -170,6 +170,7 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionSensitiveWrite:   true,
 			ActionSecretView:       false,
 			ActionCredentialsWrite: false,
+			ActionCreate:           false, ActionDelete: false,
 		},
 		ResourceTaskPlugin: {
 			ActionBind: false,
@@ -204,6 +205,7 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionSensitiveWrite:   false,
 			ActionSecretView:       false,
 			ActionCredentialsWrite: false,
+			ActionCreate:           false, ActionDelete: false,
 		},
 		ResourceTaskPlugin: {
 			ActionBind: false,

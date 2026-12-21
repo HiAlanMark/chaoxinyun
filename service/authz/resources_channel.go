@@ -9,9 +9,13 @@ const (
 	ActionSensitiveWrite   = "sensitive_write"
 	ActionSecretView       = "secret_view"
 	ActionCredentialsWrite = "credentials_write"
+	ActionCreate           = "create"
+	ActionDelete           = "delete"
 )
 
 var (
+	ChannelCreate           = Permission{Resource: ResourceChannel, Action: ActionCreate}
+	ChannelDelete           = Permission{Resource: ResourceChannel, Action: ActionDelete}
 	ChannelRead             = Permission{Resource: ResourceChannel, Action: ActionRead}
 	ChannelOperate          = Permission{Resource: ResourceChannel, Action: ActionOperate}
 	ChannelWrite            = Permission{Resource: ResourceChannel, Action: ActionWrite}
@@ -42,6 +46,12 @@ func init() {
 				LabelKey:       "Edit channel routing",
 				DescriptionKey: "Edit non-sensitive settings such as models, groups, and routing rules.",
 				DefaultRoles:   []string{BuiltInRoleAdmin},
+			},
+			{
+				Action: ActionCreate, LabelKey: "Add channels", DescriptionKey: "Add one channel after verification without proxy or override settings.",
+			},
+			{
+				Action: ActionDelete, LabelKey: "Delete channels", DescriptionKey: "Delete one channel after verification. Bulk deletion stays restricted.",
 			},
 			{
 				Action:         ActionCredentialsWrite,

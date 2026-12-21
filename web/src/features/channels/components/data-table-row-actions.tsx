@@ -57,6 +57,7 @@ import {
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
   channelCredentialAccess,
+  channelLifecycleAccess,
 } from '@/lib/admin-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -98,6 +99,8 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     ADMIN_PERMISSION_ACTIONS.SENSITIVE_WRITE
   )
 
+  const canDelete =
+    canEditSensitive || channelLifecycleAccess(currentUser).remove
   const handleEdit = () => {
     setCurrentRow(channel)
     setOpen('update-channel')
@@ -374,10 +377,15 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
           {/* Delete */}
           <DropdownMenuItem
-            disabled={!canEditSensitive}
+            disabled={!canDelete}
             onSelect={(e) => {
               e.preventDefault()
-              if (!canEditSensitive) return
+              if (!canDelete) return
+              if (!canEditSensitive) {
+                setCurrentRow(channel)
+                setOpen('delete-managed')
+                return
+              }
               setDeleteConfirmOpen(true)
             }}
             className='text-destructive focus:text-destructive'

@@ -61,14 +61,28 @@ function isSafariBrowser(): boolean {
  */
 export function submitPaymentForm(
   url: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  method?: string
 ): void {
+  const direct = method === PAYMENT_TYPES.ALIPAY_PAGE
+  if (
+    direct &&
+    (url !== 'https://openapi.alipay.com/gateway.do' ||
+      params.method !== 'alipay.trade.page.pay' ||
+      params.sign_type !== 'RSA2' ||
+      !params.sign)
+  ) {
+    throw new Error('Invalid Alipay checkout')
+  }
   const form = document.createElement('form')
   form.action = url
   form.method = 'POST'
 
   // Don't open in new tab for Safari
-  if (!isSafariBrowser()) {
+  if (direct) {
+    form.target = '_self'
+    form.acceptCharset = 'UTF-8'
+  } else if (!isSafariBrowser()) {
     form.target = '_blank'
   }
 
@@ -82,8 +96,11 @@ export function submitPaymentForm(
   })
 
   document.body.appendChild(form)
-  form.submit()
-  document.body.removeChild(form)
+  try {
+    form.submit()
+  } finally {
+    form.remove()
+  }
 }
 
 /**

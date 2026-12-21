@@ -161,6 +161,7 @@
 644 controller/access_token.go
 644 controller/access_token_audit_test.go
 644 controller/admin_user_verification_test.go
+644 controller/alipay_page.go
 644 controller/audit.go
 644 controller/auth_flow_test.go
 644 controller/auth_session.go
@@ -181,6 +182,7 @@
 644 controller/channel_credentials.go
 644 controller/channel_inference.go
 644 controller/channel_inference_test.go
+644 controller/channel_lifecycle.go
 644 controller/channel_multi_key_test.go
 644 controller/channel_pin_retry_test.go
 644 controller/channel_plugin_gaps_test.go
@@ -194,9 +196,11 @@
 644 controller/checkin.go
 644 controller/codex_usage.go
 644 controller/custom_oauth.go
+644 controller/cxy_alipay_test.go
 644 controller/cxy_cap.go
 644 controller/cxy_cap_test.go
 644 controller/cxy_channel_credentials_test.go
+644 controller/cxy_channel_lifecycle_test.go
 644 controller/cxy_channel_summary_test.go
 644 controller/cxy_operations_test.go
 644 controller/cxy_phone.go
@@ -413,6 +417,7 @@
 644 middleware/utils.go
 644 model/ability.go
 644 model/account_security.go
+644 model/alipay_page.go
 644 model/audit_log.go
 644 model/audit_log_test.go
 644 model/audit_other.go
@@ -1206,6 +1211,7 @@
 644 router/web-router.go
 644 service/access_token_scope.go
 644 service/account_security.go
+644 service/alipay_page.go
 644 service/audio.go
 644 service/auth_cleanup.go
 644 service/auth_session.go
@@ -1886,6 +1892,7 @@
 644 web/src/features/channels/components/data-table-row-actions.tsx
 644 web/src/features/channels/components/data-table-tag-row-actions.tsx
 644 web/src/features/channels/components/dialogs/__tests__/channel-credentials-dialog.test.tsx
+644 web/src/features/channels/components/dialogs/__tests__/managed-channel-dialog.test.tsx
 644 web/src/features/channels/components/dialogs/advanced-custom-editor-dialog.tsx
 644 web/src/features/channels/components/dialogs/balance-query-dialog.tsx
 644 web/src/features/channels/components/dialogs/channel-credentials-dialog.tsx
@@ -1896,6 +1903,7 @@
 644 web/src/features/channels/components/dialogs/edit-tag-dialog.tsx
 644 web/src/features/channels/components/dialogs/fetch-models-dialog.tsx
 644 web/src/features/channels/components/dialogs/inference-status-dialog.tsx
+644 web/src/features/channels/components/dialogs/managed-channel-dialog.tsx
 644 web/src/features/channels/components/dialogs/missing-models-confirmation-dialog.tsx
 644 web/src/features/channels/components/dialogs/multi-key-manage-dialog.tsx
 644 web/src/features/channels/components/dialogs/multi-key-statistics-card.tsx
@@ -1962,6 +1970,7 @@
 644 web/src/features/channels/lib/channel-actions.ts
 644 web/src/features/channels/lib/channel-balance.ts
 644 web/src/features/channels/lib/channel-configuration.ts
+644 web/src/features/channels/lib/channel-credential-input.ts
 644 web/src/features/channels/lib/channel-field-update.ts
 644 web/src/features/channels/lib/channel-form-errors.ts
 644 web/src/features/channels/lib/channel-form.ts
@@ -2576,9 +2585,11 @@
 644 web/src/features/system-settings/hooks/use-system-options.ts
 644 web/src/features/system-settings/hooks/use-update-option.ts
 644 web/src/features/system-settings/index.tsx
+644 web/src/features/system-settings/integrations/__tests__/alipay-page-status.test.tsx
 644 web/src/features/system-settings/integrations/__tests__/email-notifications.test.tsx
 644 web/src/features/system-settings/integrations/__tests__/email-settings-section.test.tsx
 644 web/src/features/system-settings/integrations/__tests__/epay-sign-settings.test.tsx
+644 web/src/features/system-settings/integrations/alipay-page-status.tsx
 644 web/src/features/system-settings/integrations/amount-discount-dialog.tsx
 644 web/src/features/system-settings/integrations/amount-discount-visual-editor.tsx
 644 web/src/features/system-settings/integrations/amount-options-visual-editor.tsx
@@ -2933,6 +2944,7 @@
 644 web/src/features/wallet/hooks/use-waffo-pancake-payment.ts
 644 web/src/features/wallet/hooks/use-waffo-payment.ts
 644 web/src/features/wallet/index.tsx
+644 web/src/features/wallet/lib/__tests__/alipay-page.test.ts
 644 web/src/features/wallet/lib/__tests__/payment-icons.test.tsx
 644 web/src/features/wallet/lib/affiliate.ts
 644 web/src/features/wallet/lib/billing.ts

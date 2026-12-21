@@ -27,6 +27,8 @@ export type VerificationMethod =
 export type SecurityProofScope =
   | 'channel.key.read'
   | 'channel.credentials.write'
+  | 'channel.create'
+  | 'channel.delete'
   | 'passkey.register'
   | 'passkey.delete'
   | '2fa.setup'
@@ -53,6 +55,8 @@ export type AdminUserManageAction = 'disable' | 'enable' | 'promote' | 'demote'
 
 export type VerificationOperation =
   | { scope: 'channel.key.read'; context: { channel_id: number } }
+  | { scope: 'channel.delete'; context: { channel_id: number } }
+  | { scope: 'channel.create'; context: { request_digest: string } }
   | {
       scope: 'channel.credentials.write'
       context: { channel_id: number; key_digest: string; url_digest: string }
@@ -98,6 +102,8 @@ export type VerificationOperation =
         SecurityProofScope,
         | 'channel.key.read'
         | 'channel.credentials.write'
+        | 'channel.create'
+        | 'channel.delete'
         | 'account.binding.bind'
         | 'account.binding.unbind'
         | 'access_token.generate'

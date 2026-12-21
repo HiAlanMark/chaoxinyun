@@ -22,6 +22,8 @@ const (
 	VerificationMethodPassword               = "password"
 	VerificationMethodOAuth                  = "oauth"
 	VerificationMethodSession                = "session"
+	VerificationScopeChannelCreate           = "channel.create"
+	VerificationScopeChannelDelete           = "channel.delete"
 	VerificationScopeChannelKeyRead          = "channel.key.read"
 	VerificationScopeChannelCredentialsWrite = "channel.credentials.write"
 	VerificationScopePasskeyRegister         = "passkey.register"
@@ -165,6 +167,12 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 	}
 	var normalized any
 	switch operation.Scope {
+	case VerificationScopeChannelCreate:
+		var ctx ChannelCreateContext
+		if len(fields) != 1 || common.Unmarshal(fields["request_digest"], &ctx.RequestDigest) != nil || !validChannelDigest(ctx.RequestDigest) {
+			return VerificationBinding{}, ErrVerificationContextInvalid
+		}
+		normalized = ctx
 	case VerificationScopeChannelCredentialsWrite:
 		var ctx ChannelCredentialContext
 		if len(fields) != 3 || common.Unmarshal(fields["channel_id"], &ctx.ChannelID) != nil || ctx.ChannelID <= 0 ||
@@ -174,7 +182,7 @@ func BindVerificationOperation(operation VerificationOperation) (VerificationBin
 			return VerificationBinding{}, ErrVerificationContextInvalid
 		}
 		normalized = ctx
-	case VerificationScopeChannelKeyRead:
+	case VerificationScopeChannelKeyRead, VerificationScopeChannelDelete:
 		var context ChannelKeyReadContext
 		if len(fields) != 1 || common.Unmarshal(fields["channel_id"], &context.ChannelID) != nil || context.ChannelID <= 0 {
 			return VerificationBinding{}, ErrVerificationContextInvalid
@@ -334,7 +342,7 @@ func securityVerificationPolicy(scope string, state model.UserVerificationState)
 		methods = append(methods, VerificationMethodPasskey)
 	}
 	switch scope {
-	case VerificationScopeChannelKeyRead, VerificationScopeChannelCredentialsWrite, VerificationScopePasskeyDelete, VerificationScopeLogin:
+	case VerificationScopeChannelCreate, VerificationScopeChannelDelete, VerificationScopeChannelKeyRead, VerificationScopeChannelCredentialsWrite, VerificationScopePasskeyDelete, VerificationScopeLogin:
 	case VerificationScopeTwoFADisable, VerificationScopeTwoFABackupCodes:
 		if !state.HasTwoFA {
 			return nil, model.ErrTwoFANotEnabled
@@ -390,11 +398,18 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	if state.Status != common.UserStatusEnabled || state.AuthVersion != identity.UserAuthVersion {
 		return nil, ErrAuthTokenInvalid
 	}
-	if scope == VerificationScopeChannelKeyRead || scope == VerificationScopeChannelCredentialsWrite {
-		permission := authz.ChannelSecretView
-		if scope == VerificationScopeChannelCredentialsWrite {
-			permission = authz.ChannelCredentialsWrite
-		}
+	var permission authz.Permission
+	switch scope {
+	case VerificationScopeChannelKeyRead:
+		permission = authz.ChannelSecretView
+	case VerificationScopeChannelCredentialsWrite:
+		permission = authz.ChannelCredentialsWrite
+	case VerificationScopeChannelCreate:
+		permission = authz.ChannelCreate
+	case VerificationScopeChannelDelete:
+		permission = authz.ChannelDelete
+	}
+	if permission.Resource != "" {
 		_, token := model.ParseAccessTokenSessionID(identity.SessionID)
 		if state.Role < common.RoleAdminUser || (token && state.Role != common.RoleRootUser) ||
 			!authz.Can(identity.UserID, state.Role, authz.ChannelRead) || !authz.Can(identity.UserID, state.Role, permission) {
