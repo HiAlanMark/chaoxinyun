@@ -14,7 +14,9 @@ html[data-cxy-console] body,
   --cxc-paper: var(--cx-surface);
   --cxc-raised: var(--cx-raised);
   --cxc-radius: var(--cx-radius-tile);
-  --cxc-shadow: var(--cx-shadow-card);
+  --cxc-shadow: 0 3px 15px color-mix(in srgb, var(--cx-ink) 3%, transparent);
+  --cxc-separator: color-mix(in srgb, var(--cx-border) 78%, transparent);
+  --cxc-work-gap: clamp(12px, 1.35vw, 20px);
   --primary: var(--cx-control-brand);
   --primary-foreground: #fff;
   --ring: var(--cx-action);
@@ -33,6 +35,17 @@ html[data-cxy-console] body,
 }
 .cxc-console .cxc-inset {
   background-color: var(--cxc-bg);
+  background-image:
+    radial-gradient(
+      ellipse 40% 190px at 5% -65px,
+      color-mix(in srgb, var(--cx-action) 14%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 24% 180px at 90% -50px,
+      color-mix(in srgb, var(--cx-action) 8%, transparent),
+      transparent
+    );
   color: var(--cxc-ink);
   border-radius: 0;
 }

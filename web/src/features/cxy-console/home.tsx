@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
-  ArrowRight,
   ChevronRight,
   Eye,
   EyeOff,
@@ -26,6 +25,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { EmptyBox, ProductMark } from './art'
+import { FeaturedModels } from './featured-models'
 import {
   catalog,
   destination,
@@ -95,7 +95,6 @@ export function ConsoleHome() {
     queryFn: async () =>
       requireServerSuccess(await getApiKeys({ p: 1, size: 1 })).data?.total,
   })
-  const featured = models.data?.[0]
   const products = [
     [catalog, t('Model library'), t('Explore models')],
     ['/playground', t('Playground'), t('Try a conversation')],
@@ -241,35 +240,7 @@ export function ConsoleHome() {
                 </div>
               </section>
             )}
-            <section className='cxc-panel cxc-recommended'>
-              <h2 className='cxc-title'>
-                {featured ? t('Recommended for you') : t('Integration guide')}
-              </h2>
-              <div className='cxc-home-banner'>
-                <div>
-                  <h3>{featured || t('Connect your first model')}</h3>
-                  <p>
-                    {featured
-                      ? t('Available in your billing group')
-                      : t(
-                          'Find your endpoint, create a key and run an example request.'
-                        )}
-                  </p>
-                  <Link
-                    className='cxc-primary'
-                    {...(featured
-                      ? { to: catalog, search: { q: featured } }
-                      : {
-                          to: '/guide/$topic',
-                          params: { topic: 'quickstart' },
-                        })}
-                  >
-                    {featured ? t('View model') : t('View guide')}
-                    <ArrowRight size={14} />
-                  </Link>
-                </div>
-              </div>
-            </section>
+            <FeaturedModels models={models.data ?? []} />
             <section className='cxc-panel cxc-help'>
               <h2 className='cxc-title'>{t('Help center')}</h2>
               <div>

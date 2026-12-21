@@ -27,7 +27,7 @@ import {
   type DeliveryType,
   type ServerKind,
 } from './infrastructure'
-import { PageHeader } from './page-header'
+import { CatalogPanel, PageHeader } from './page-header'
 import { ServerPlans } from './server-plans'
 
 import './business.css'
@@ -114,36 +114,40 @@ function Servers() {
   return (
     <div className='cx-business'>
       <Intro page='servers' />
-      <section className='cx-container cx-business-block' id='rates'>
-        <div className='cx-business-heading'>
-          <h2>{t('Server reference rates')}</h2>
-        </div>
-        <div
-          className='cx-rate-tabs'
-          role='group'
-          aria-label={t('Server type')}
-        >
-          {kinds.map(({ title, key, icon: Icon }) => (
-            <button
-              key={key}
-              type='button'
-              aria-pressed={choice === key}
-              onClick={() => setChoice(key)}
+      <div className='cx-container cx-business-block' id='rates'>
+        <CatalogPanel
+          className='cx-infrastructure-panel'
+          title={t('Server reference rates')}
+          controls={
+            <div
+              className='cx-rate-tabs'
+              role='group'
+              aria-label={t('Server type')}
             >
-              <Icon size={18} />
-              {title}
-            </button>
-          ))}
-        </div>
-        <ServerPlans kind={choice} money={money} />
-        <p className='cx-business-note'>
-          {choice === 'colocation' &&
-            t('Rack sizes above 4U need a separate quote. ')}
-          {t(
-            'Prices are in CNY for the configuration shown. Final rates depend on available hardware, network and term.'
-          )}
-        </p>
-      </section>
+              {kinds.map(({ title, key, icon: Icon }) => (
+                <button
+                  key={key}
+                  type='button'
+                  aria-pressed={choice === key}
+                  onClick={() => setChoice(key)}
+                >
+                  <Icon size={18} />
+                  {title}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <ServerPlans kind={choice} money={money} />
+          <p className='cx-business-note'>
+            {choice === 'colocation' &&
+              t('Rack sizes above 4U need a separate quote. ')}
+            {t(
+              'Prices are in CNY for the configuration shown. Final rates depend on available hardware, network and term.'
+            )}
+          </p>
+        </CatalogPanel>
+      </div>
       <section className='cx-business-shade' id='options'>
         <div className='cx-container'>
           <h2>{t('Choosing a service')}</h2>
@@ -273,100 +277,104 @@ function Delivery() {
     <div className='cx-business'>
       <Intro page='cdn' />
       <div className='cx-container cx-business-block' id='rates'>
-        <div className='cx-business-heading'>
-          <h2>{t('Mainland China reference rates')}</h2>
-        </div>
-        <div
-          className='cx-rate-tabs'
-          role='group'
-          aria-label={t('Acceleration mode')}
-        >
-          {types.map(({ key, title, icon: Icon }) => (
-            <button
-              key={key}
-              type='button'
-              aria-pressed={type === key}
-              onClick={() => setType(key)}
+        <CatalogPanel
+          className='cx-infrastructure-panel'
+          title={t('Mainland China reference rates')}
+          controls={
+            <div
+              className='cx-rate-tabs'
+              role='group'
+              aria-label={t('Acceleration mode')}
             >
-              <Icon size={18} />
-              {title}
-            </button>
-          ))}
-        </div>
-        <div className='cx-rate-context'>
-          <Globe2 size={18} />
-          {full
-            ? t('For dynamic pages and APIs with static files.')
-            : t('For images, downloads, video and static website assets.')}
-        </div>
-        <div className='cx-rate-grid'>
-          <div className='cx-rate-table'>
-            <table>
-              <caption>{t('Prepaid traffic packages')}</caption>
-              <thead>
-                <tr>
-                  <th scope='col'>{t('Package size')}</th>
-                  <th scope='col'>{t('Price per GB')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map(({ min, price }, i) => (
-                  <tr key={min}>
-                    <td>
-                      {i === data.length - 1 ? '≥ ' : ''}
-                      {capacity(min)}
-                      {i < data.length - 1 &&
-                        ` – < ${capacity(data[i + 1].min)}`}
-                    </td>
-                    <td>
-                      <b>{money(price)}</b>
-                    </td>
+              {types.map(({ key, title, icon: Icon }) => (
+                <button
+                  key={key}
+                  type='button'
+                  aria-pressed={type === key}
+                  onClick={() => setType(key)}
+                >
+                  <Icon size={18} />
+                  {title}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <div className='cx-rate-context'>
+            <Globe2 size={18} />
+            {full
+              ? t('For dynamic pages and APIs with static files.')
+              : t('For images, downloads, video and static website assets.')}
+          </div>
+          <div className='cx-rate-grid'>
+            <div className='cx-rate-table'>
+              <table>
+                <caption>{t('Prepaid traffic packages')}</caption>
+                <thead>
+                  <tr>
+                    <th scope='col'>{t('Package size')}</th>
+                    <th scope='col'>{t('Price per GB')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className='cx-rate-table'>
-            <table>
-              <caption>{t('Daily peak bandwidth')}</caption>
-              <thead>
-                <tr>
-                  <th scope='col'>{t('Bandwidth range')}</th>
-                  <th scope='col'>{t('Price per Mbps per day')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rates.bandwidth[type].map(({ range, price }) => (
-                  <tr key={range}>
-                    <td>{range}</td>
-                    <td>
-                      <b>{money(price)}</b>
-                    </td>
+                </thead>
+                <tbody>
+                  {data.map(({ min, price }, i) => (
+                    <tr key={min}>
+                      <td>
+                        {i === data.length - 1 ? '≥ ' : ''}
+                        {capacity(min)}
+                        {i < data.length - 1 &&
+                          ` – < ${capacity(data[i + 1].min)}`}
+                      </td>
+                      <td>
+                        <b>{money(price)}</b>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className='cx-rate-table'>
+              <table>
+                <caption>{t('Daily peak bandwidth')}</caption>
+                <thead>
+                  <tr>
+                    <th scope='col'>{t('Bandwidth range')}</th>
+                    <th scope='col'>{t('Price per Mbps per day')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rates.bandwidth[type].map(({ range, price }) => (
+                    <tr key={range}>
+                      <td>{range}</td>
+                      <td>
+                        <b>{money(price)}</b>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        {full && (
-          <div className='cx-request-rate'>
-            <strong>{t('Request charges')}</strong>
-            <span>
-              {t('Static requests (HTTPS / QUIC)')}{' '}
-              <b>{money(rates.requests.static)}</b> / {t('10,000 requests')}
-            </span>
-            <span>
-              {t('Dynamic requests (HTTP / HTTPS / QUIC)')}{' '}
-              <b>{money(rates.requests.dynamic)}</b> / {t('10,000 requests')}
-            </span>
-          </div>
-        )}
-        <p className='cx-business-note'>
-          {t(
-            'Traffic tiers include the lower end. Bandwidth tiers include the upper end. Package and bandwidth prices are alternatives. All prices are in CNY for reference.'
+          {full && (
+            <div className='cx-request-rate'>
+              <strong>{t('Request charges')}</strong>
+              <span>
+                {t('Static requests (HTTPS / QUIC)')}{' '}
+                <b>{money(rates.requests.static)}</b> / {t('10,000 requests')}
+              </span>
+              <span>
+                {t('Dynamic requests (HTTP / HTTPS / QUIC)')}{' '}
+                <b>{money(rates.requests.dynamic)}</b> / {t('10,000 requests')}
+              </span>
+            </div>
           )}
-        </p>
-        <Estimator type={type} />
+          <p className='cx-business-note'>
+            {t(
+              'Traffic tiers include the lower end. Bandwidth tiers include the upper end. Package and bandwidth prices are alternatives. All prices are in CNY for reference.'
+            )}
+          </p>
+          <Estimator type={type} />
+        </CatalogPanel>
       </div>
       <section className='cx-business-shade'>
         <div className='cx-container'>

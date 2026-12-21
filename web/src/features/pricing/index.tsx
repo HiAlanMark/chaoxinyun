@@ -31,6 +31,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MediaLevels } from '@/features/chaoxinyun/media-formats'
+import { CatalogPanel } from '@/features/chaoxinyun/page-header'
 
 import { FILTER_ALL, getQuotaTypeLabels, getSortLabels } from './constants'
 import { useFilters } from './hooks/use-filters'
@@ -149,18 +150,18 @@ export function Pricing() {
     <PricingFrame>
       <PricingBanner />
       <div className='cx-container cx-cost-main'>
-        <section className='cx-price-table' aria-label={t('Price list')}>
-          <div className='cx-cost-heading'>
-            <h2>
-              {t('Price list')}
-              <small>{isLoading ? '…' : rows.length}</small>
-            </h2>
+        <CatalogPanel
+          className='cx-price-table'
+          title={t('Price list')}
+          count={isLoading || error ? undefined : rows.length}
+          controls={
             <UnitSwitch
               options={options}
               onRecharge={f.setShowRechargePrice}
               onUnit={f.setTokenUnit}
             />
-          </div>
+          }
+        >
           <div className='cx-cost-filters'>
             <div className='cx-cost-search'>
               <Search size={17} />
@@ -387,7 +388,7 @@ export function Pricing() {
               {t('Show more')}
             </button>
           )}
-        </section>
+        </CatalogPanel>
         {!isLoading && !error && (
           <CalculatorPanel
             models={rows}

@@ -3284,7 +3284,7 @@
     "footer.columns.related.links.oneApi": "Один API",
     "footer.columns.related.title": "Связанные проекты",
     "footer.defaultCopyright": "Все права защищены.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
+    "footer.newapi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
     "For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.": "Для 4K доступен только MP4. Для HDR задайте для dynamic_range значение hdr.",
     "For a stronger password": "Чтобы сделать пароль надёжнее",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Для расширенных пользовательских каналов это действует только для маршрутов /v1/responses без преобразования протокола.",
@@ -8582,6 +8582,13 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "A nationwide edge network": "Периферийная сеть по всему Китаю",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Доставляйте контент с ближайших узлов и защищайте исходный сервер от атак.",
+    "Network operations team at work": "Рабочее пространство сетевых инженеров",
+    "Model filters": "Фильтры моделей",
+    "Next model": "Следующая модель",
+    "Previous model": "Предыдущая модель",
+    "Account options": "Профиль и оформление"
   }
 }

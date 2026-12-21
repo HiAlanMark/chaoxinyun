@@ -3284,7 +3284,7 @@
     "footer.columns.related.links.oneApi": "1つのAPI",
     "footer.columns.related.title": "関連プロジェクト",
     "footer.defaultCopyright": "すべての権利を留保します。",
-    "footer.new\u0061pi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
+    "footer.newapi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
     "For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.": "4K は MP4 のみ対応しています。HDR を使うには dynamic_range を hdr に設定してください。",
     "For a stronger password": "より強いパスワードにするには",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "高度なカスタムチャネルでは、プロトコル変換を行わない /v1/responses ルートにのみ適用されます。",
@@ -8582,6 +8582,13 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V 4",
-    "Zoom": "ズーム"
+    "Zoom": "ズーム",
+    "A nationwide edge network": "中国全土を結ぶエッジネットワーク",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "ウェブサイト、画像、動画を最寄りのノードから配信し、エッジで攻撃を防いでオリジンを保護します。",
+    "Network operations team at work": "ネットワーク運用チームのオフィス",
+    "Model filters": "モデルの絞り込み",
+    "Next model": "次のモデル",
+    "Previous model": "前のモデル",
+    "Account options": "アカウントと外観"
   }
 }

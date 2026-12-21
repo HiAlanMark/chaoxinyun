@@ -108,8 +108,8 @@ export function Company() {
         </div>
         <img
           className='cx-company-team'
-          src='/cxy/company/team.webp'
-          alt={t('Engineers reviewing server and network activity')}
+          src='/cxy/company/operations.webp'
+          alt={t('Network operations team at work')}
           width='1448'
           height='1086'
           loading='lazy'

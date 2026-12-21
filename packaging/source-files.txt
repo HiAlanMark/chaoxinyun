@@ -1412,6 +1412,7 @@
 644 web/netlify.toml
 644 web/package.json
 644 web/public/cxy/apple-touch-icon.png
+644 web/public/cxy/brand-access-night.webp
 644 web/public/cxy/brand-access.webp
 644 web/public/cxy/brand-home.webp
 644 web/public/cxy/brand.svg
@@ -1420,11 +1421,13 @@
 644 web/public/cxy/company/campus.webp
 644 web/public/cxy/company/datacenter.webp
 644 web/public/cxy/company/entry.webp
+644 web/public/cxy/company/operations.webp
 644 web/public/cxy/company/reception.webp
 644 web/public/cxy/company/team.webp
 644 web/public/cxy/company/telecom-permit.jpg
 644 web/public/cxy/company/workplace.webp
 644 web/public/cxy/delivery.svg
+644 web/public/cxy/edge-earth.svg
 644 web/public/cxy/failure.css
 644 web/public/cxy/favicon.ico
 644 web/public/cxy/license.txt
@@ -1444,6 +1447,7 @@
 644 web/public/waffo-logo-light.svg
 644 web/rsbuild.config.ts
 644 web/scripts/add-copyright.mjs
+644 web/scripts/edge-earth.mjs
 644 web/scripts/format-with-protected-headers.mjs
 644 web/scripts/oxlint/__tests__/intl-locale.test.ts
 644 web/scripts/oxlint/intl-locale.mjs
@@ -2003,6 +2007,7 @@
 644 web/src/features/chat/lib/send-to-fluent.ts
 644 web/src/features/cxy-console/__tests__/console.test.ts
 644 web/src/features/cxy-console/__tests__/controls.test.tsx
+644 web/src/features/cxy-console/__tests__/featured-models.test.tsx
 644 web/src/features/cxy-console/__tests__/navigation.test.ts
 644 web/src/features/cxy-console/__tests__/site-header.test.tsx
 644 web/src/features/cxy-console/__tests__/teams.test.tsx
@@ -2014,6 +2019,7 @@
 644 web/src/features/cxy-console/console-header.tsx
 644 web/src/features/cxy-console/console.css
 644 web/src/features/cxy-console/directory.ts
+644 web/src/features/cxy-console/featured-models.tsx
 644 web/src/features/cxy-console/finance.css
 644 web/src/features/cxy-console/frame.tsx
 644 web/src/features/cxy-console/header-panels.css

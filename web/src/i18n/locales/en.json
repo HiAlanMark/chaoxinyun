@@ -3284,7 +3284,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Related Projects",
     "footer.defaultCopyright": "All rights reserved.",
-    "footer.new\u0061pi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
+    "footer.newapi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
     "For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.": "For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.",
     "For a stronger password": "For a stronger password",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.",
@@ -8582,6 +8582,13 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "A nationwide edge network": "A nationwide edge network",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Deliver content from nearby nodes and protect your origin against attacks.",
+    "Network operations team at work": "Network operations team at work",
+    "Model filters": "Model filters",
+    "Next model": "Next model",
+    "Previous model": "Previous model",
+    "Account options": "Account options"
   }
 }

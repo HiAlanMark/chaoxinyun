@@ -9,8 +9,7 @@ import { getModuleAccessFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { catalog, type CatalogEntry } from './catalog'
-import { Quickstart } from './guide'
-import { Hero, Invitation, Products } from './home'
+import { EdgeNetwork, Hero, Invitation, Products } from './home'
 import { Market } from './market'
 import { Navigation, SiteFooter, type Page } from './navigation'
 
@@ -41,7 +40,7 @@ export function Portal({
   const [requested, setRequested] = useState(false)
   const priced =
     (needsInventory || requested) &&
-    !['about', 'servers', 'cdn'].includes(page) &&
+    !['home', 'about', 'servers', 'cdn'].includes(page) &&
     !loading &&
     !!status &&
     pricing.enabled &&
@@ -59,7 +58,10 @@ export function Portal({
     window.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
     const anchor = window.location.hash.slice(1)
-    if (page !== 'guide' && ['models', 'quickstart'].includes(anchor)) {
+    if (page === 'home' && anchor === 'quickstart') {
+      window.location.replace('/guide/quickstart')
+    }
+    if (page !== 'guide' && ['models', 'network'].includes(anchor)) {
       requestAnimationFrame(() =>
         document.querySelector(`#${anchor}`)?.scrollIntoView()
       )
@@ -74,7 +76,7 @@ export function Portal({
           <>
             <Hero />
             <Products />
-            <Quickstart entries={entries} />
+            <EdgeNetwork />
             <Invitation />
           </>
         )}

@@ -3284,7 +3284,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Các Dự Án Liên Quan",
     "footer.defaultCopyright": "Bản quyền được bảo lưu.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
+    "footer.newapi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
     "For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.": "4K chỉ hỗ trợ MP4. Để dùng HDR, đặt dynamic_range thành hdr.",
     "For a stronger password": "Để mật khẩu mạnh hơn",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Với kênh tùy chỉnh nâng cao, thiết lập này chỉ áp dụng cho các route /v1/responses không chuyển đổi giao thức.",
@@ -8582,6 +8582,13 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "A nationwide edge network": "Mạng biên trên khắp Trung Quốc",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "Phân phối nội dung từ các nút gần nhất và bảo vệ máy chủ gốc trước các cuộc tấn công.",
+    "Network operations team at work": "Khu làm việc của đội vận hành mạng",
+    "Model filters": "Bộ lọc mô hình",
+    "Next model": "Mô hình tiếp theo",
+    "Previous model": "Mô hình trước",
+    "Account options": "Tài khoản và giao diện"
   }
 }

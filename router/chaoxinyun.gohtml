@@ -85,19 +85,20 @@
    </article>
  </div>
 </div></section>
-<section id="quickstart" class="cx-quick"><div class="cx-container">
- <h2 class="cx-home-title">三步接入超信云 API</h2>
- <div class="cx-quick-grid">
-  <div class="cx-steps">
-   <div class="cx-step"><span>1</span><div><h3><a href="/keys">创建 API 密钥</a></h3><p>在控制台创建密钥，将它保存到服务端的 OPENAI_API_KEY 环境变量中。</p></div></div>
-   <div class="cx-step"><span>2</span><div><h3><a href="/guide/authentication">设置接口地址</a></h3><p>将兼容 OpenAI 的客户端地址设为下方 Base URL。</p><div class="cx-endpoint"><span>Base URL</span><code>{{.APIOrigin}}/v1</code></div></div></div>
-   <div class="cx-step"><span>3</span><div><h3><a href="/usage-logs/common">发送首次请求</a></h3><p>使用已接入的对话模型发送请求，然后在使用日志中查看明细。</p></div></div>
-   <a class="cx-read" href="/guide">查看文档 →</a>
+<section id="network" class="cx-edge" aria-labelledby="cx-edge-title">
+ <div class="cx-container cx-edge-inner">
+  <div class="cx-edge-copy">
+   <h2 id="cx-edge-title">覆盖全国的边缘网络</h2>
+   <p>就近分发网站、图片和视频内容，在边缘节点拦截攻击，保护源站。</p>
+   <dl class="cx-edge-metrics">
+    <div><dt>边缘安全节点</dt><dd>150<span>+</span></dd></div>
+    <div><dt>网络安全防护能力</dt><dd>10 <small>Tbps</small><span>+</span></dd></div>
+   </dl>
+   <div class="cx-page-actions"><a href="/cdn">CDN 加速 →</a><a href="/about">关于超信云 →</a></div>
   </div>
-  {{template "sample" .}}
+  <img class="cx-edge-globe" src="/cxy/edge-earth.svg" width="720" height="558" loading="lazy" decoding="async" alt="">
  </div>
- {{if .Models}}<nav class="cx-initial-links" aria-label="当前已接入模型">{{range .Models}}<a href="/pricing/{{pathID .}}">{{.}}</a>{{end}}</nav>{{end}}
-</div></section>
+</section>
 <section class="cx-invitation"><h2>用超信云构建你的下一个 AI 应用</h2><a href="/keys">创建 API 密钥 →</a></section>
 {{end}}
 
@@ -249,7 +250,7 @@ JSON</code></pre></div>
 <a href="/cdn">CDN 加速 ↗</a>
 </nav>
 </div>
-<img class="cx-company-team" src="/cxy/company/team.webp" alt="工程师查看服务器和网络运行情况" width="1448" height="1086" loading="lazy" decoding="async" />
+<img class="cx-company-team" src="/cxy/company/operations.webp" alt="网络运维团队的办公区" width="1448" height="1086" loading="lazy" decoding="async" />
 </section>
 <section class="cx-container cx-company-credentials" id="credentials" aria-label="经营资质">
 <div class="cx-license-summary">

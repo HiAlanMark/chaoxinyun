@@ -3,11 +3,7 @@
   position: relative;
   isolation: isolate;
   background:
-    linear-gradient(
-      to bottom,
-      transparent 28%,
-      var(--cx-intro-end, var(--cx-page)) 100%
-    ),
+    linear-gradient(to bottom, transparent 28%, var(--cx-page) 100%),
     var(--cx-hero-bg);
   overflow: clip;
   color: var(--cx-ink);
@@ -35,7 +31,7 @@
 }
 .cx-page-header > .cx-container {
   position: relative;
-  padding-block: var(--cx-intro-top);
+  padding-block: var(--cx-intro-top) calc(var(--cx-intro-top) + 10px);
   min-height: var(--cx-intro-height);
   display: grid;
   align-items: center;
@@ -79,6 +75,10 @@
   font-size: var(--cx-body-size);
   font-weight: 560;
   line-height: 1.4;
+  transition:
+    box-shadow 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease;
 }
 .cx-root .cx-page-actions a:hover {
   background: var(--cx-surface);
@@ -98,7 +98,7 @@
   right: 0;
   width: 38%;
   top: 0;
-  height: 100%;
+  height: calc(100% - 15px);
   z-index: -1;
   display: grid;
   place-items: center;
@@ -115,13 +115,156 @@
 .dark .cx-page-art > img {
   filter: saturate(0.78) brightness(0.88) drop-shadow(0 12px 20px #0004);
 }
+/* One content edge and one grid rhythm for the four public catalogs. */
 .cx-root {
   --cx-after-header: var(--cx-s2);
 }
-.cx-page-servers,
-.cx-page-cdn,
-.cx-page-about {
-  --cx-intro-end: var(--cx-surface);
+.cx-root:is(.cx-page-market, .cx-page-servers, .cx-page-cdn, .cx-page-pricing) {
+  --cx-panel-rule: color-mix(in srgb, var(--cx-border) 76%, transparent);
+  --cx-segment-surface: color-mix(
+    in srgb,
+    var(--cx-raised) 78%,
+    var(--cx-border)
+  );
+  --cx-segment-shadow: 0 1px 4px #11234714;
+}
+.cx-root .cx-catalog-panel {
+  position: relative;
+  min-width: 0;
+  padding: var(--cx-panel-pad);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-panel);
+  box-shadow: var(--cx-shadow-card);
+}
+.cx-catalog-bar,
+.cx-catalog-name {
+  display: flex;
+  align-items: center;
+}
+.cx-catalog-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--cx-block-gap);
+  min-block-size: var(--cx-field-height);
+  margin-bottom: var(--cx-content-gap);
+}
+.cx-catalog-name {
+  gap: 10px;
+  min-width: 0;
+}
+.cx-root .cx-catalog-name h2 {
+  margin: 0;
+  color: var(--cx-ink);
+  font-size: var(--cx-title-panel);
+  font-weight: var(--cx-title-weight);
+  line-height: var(--cx-title-height);
+  text-wrap: balance;
+}
+.cx-catalog-name > span,
+.cx-catalog-panel ~ .cx-library-group h2 span {
+  color: var(--cx-action);
+  background: var(--cx-highlight);
+  border-radius: 7px;
+  padding: 2px 8px;
+  font-size: var(--cx-caption-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 580;
+}
+.cx-catalog-bar :is(.cx-rate-tabs, .cx-switch, .cx-cost-units > div),
+.cx-catalog-panel .cx-cost-views {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  gap: 3px;
+  border-radius: calc(var(--cx-radius-control) + 2px);
+  background: var(--cx-segment-surface);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.cx-root .cx-catalog-bar :is(.cx-rate-tabs, .cx-switch, .cx-cost-units) button,
+.cx-root .cx-catalog-panel .cx-cost-views button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  height: auto;
+  line-height: 1.35;
+  gap: 7px;
+  padding: 6px clamp(10px, 1.1vw, 16px);
+  border: 0;
+  border-radius: calc(var(--cx-radius-control) - 1px);
+  color: var(--cx-sub);
+  font-weight: 510;
+  font-size: var(--cx-ui-size);
+  transition:
+    background 0.16s,
+    box-shadow 0.16s,
+    color 0.16s;
+}
+.cx-root .cx-catalog-panel .cx-cost-views button {
+  padding: 6px;
+}
+.cx-root .cx-catalog-bar button:hover,
+.cx-root .cx-catalog-panel .cx-cost-views button:hover {
+  color: var(--cx-action);
+}
+.cx-root
+  .cx-catalog-bar
+  :is(.cx-rate-tabs, .cx-switch, .cx-cost-units)
+  button[aria-pressed='true'],
+.cx-root .cx-catalog-panel .cx-cost-views button[aria-pressed='true'] {
+  color: var(--cx-action);
+  font-weight: 600;
+  background: var(--cx-surface);
+  box-shadow: var(--cx-segment-shadow);
+}
+.cx-root .cx-catalog-panel :is(.cx-search, .cx-cost-search) {
+  height: var(--cx-field-height);
+  background: var(--cx-surface);
+  color: var(--cx-sub);
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-control);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.cx-root .cx-catalog-panel :is(.cx-search, .cx-cost-search):focus-within {
+  border-color: var(--cx-action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cx-action) 12%, transparent);
+}
+.cx-root .cx-catalog-panel :is(.cx-rate-table th, .cx-cost-labels) {
+  background: var(--cx-raised);
+  color: var(--cx-sub);
+  font-weight: 550;
+  font-size: var(--cx-ui-size);
+}
+.cx-root .cx-catalog-panel :is(.cx-rate-table td, .cx-cost-row) {
+  font-variant-numeric: tabular-nums;
+  border-color: var(--cx-panel-rule);
+}
+@media (max-width: 720px) {
+  .cx-catalog-bar {
+    gap: 14px;
+  }
+  .cx-root
+    .cx-catalog-bar
+    :is(.cx-rate-tabs, .cx-switch, .cx-cost-units)
+    button {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .cx-catalog-bar .cx-rate-tabs {
+    width: 100%;
+  }
+  .cx-catalog-bar .cx-rate-tabs button {
+    flex: 1 1 auto;
+  }
+}
+@media (max-width: 385px) {
+  .cx-root .cx-catalog-bar .cx-rate-tabs button {
+    padding-inline: 4px;
+  }
 }
 .cx-root .cx-page-header + .cx-container {
   scroll-margin-top: calc(var(--cx-bar-height) + var(--cx-s4));

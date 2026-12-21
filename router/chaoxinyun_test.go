@@ -127,13 +127,19 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 		if !strings.Contains(html, `class="cx-nav-link" href="/"`) || !strings.Contains(html, ">首页</a>") || (path == "/") != strings.Contains(html, `href="/" aria-current="page">首页</a>`) {
 			t.Fatalf("public home link missing or inactive on %s", path)
 		}
+		if path == "/" {
+			assert.Contains(t, html, "/cxy/edge-earth.svg")
+			assert.Contains(t, html, "/guide/quickstart")
+			assert.NotContains(t, html, "三步接入超信云 API")
+			assert.NotContains(t, html, "cx-quick-grid")
+		}
 		if path == "/about" {
 			for _, removed := range []string{"cx-company-scenes", "办公与数据中心场景示意", "/cxy/company/entry.webp", "/cxy/company/campus.webp", "北京、天津、大连", "全国业务范围"} {
 				if strings.Contains(html, removed) {
 					t.Fatalf("obsolete company detail %q", removed)
 				}
 			}
-			for _, want := range []string{"cx-business cx-company-profile", "嘉兴", "2022", "150<span>+</span>", "10 <small>Tbps</small>", "100<span>+</span>", "70%", "/cxy/company/reception.webp", "/cxy/company/team.webp", "B1-20233024", "2028", "公司简介", "/cxy/company/telecom-permit.jpg"} {
+			for _, want := range []string{"cx-business cx-company-profile", "嘉兴", "2022", "150<span>+</span>", "10 <small>Tbps</small>", "100<span>+</span>", "70%", "/cxy/company/reception.webp", "/cxy/company/operations.webp", "B1-20233024", "2028", "公司简介", "/cxy/company/telecom-permit.jpg"} {
 				if !strings.Contains(html, want) {
 					t.Fatalf("missing company profile content %q in public HTML", want)
 				}

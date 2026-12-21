@@ -3284,7 +3284,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "相關項目",
     "footer.defaultCopyright": "版權所有。",
-    "footer.new\u0061pi.projectAttributionSuffix": "版權所有，由項目貢獻者設計與開發。",
+    "footer.newapi.projectAttributionSuffix": "版權所有，由項目貢獻者設計與開發。",
     "For 4K HDR, add the dynamic_range field with the value hdr. Only MP4 is available in 4K.": "4K 僅支援 MP4。如需 HDR，請將 dynamic_range 設為 hdr。",
     "For a stronger password": "讓密碼更強",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "進階自訂渠道僅對 /v1/responses 且不做協定轉換的路由生效。",
@@ -8582,6 +8582,13 @@
     "Zhipu": "智譜",
     "Zhipu GLM": "智譜GLM",
     "Zhipu V4": "智譜 V4",
-    "Zoom": "縮放"
+    "Zoom": "縮放",
+    "A nationwide edge network": "覆蓋全國的邊緣網路",
+    "Deliver content from nearby nodes and protect your origin against attacks.": "就近分發網站、圖片和影片內容，在邊緣節點攔截攻擊，保護來源站。",
+    "Network operations team at work": "網路維運團隊的辦公區",
+    "Model filters": "模型篩選",
+    "Next model": "下一個模型",
+    "Previous model": "上一個模型",
+    "Account options": "帳號與外觀"
   }
 }

@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 
 type PageLink = { href: string; label: string }
 type PageHeaderProps = {
@@ -44,5 +44,39 @@ export function PageHeader({
         </div>
       </div>
     </header>
+  )
+}
+
+type CatalogPanelProps = {
+  className: string
+  title: string
+  count?: number
+  controls: ReactNode
+  children: ReactNode
+}
+
+/** Shared layout for the main controls and data on public product pages. */
+export function CatalogPanel({
+  className,
+  title,
+  count,
+  controls,
+  children,
+}: CatalogPanelProps) {
+  const heading = useId()
+  return (
+    <section
+      className={`cx-catalog-panel ${className}`}
+      aria-labelledby={heading}
+    >
+      <div className='cx-catalog-bar'>
+        <div className='cx-catalog-name'>
+          <h2 id={heading}>{title}</h2>
+          {count !== undefined && <span>{count}</span>}
+        </div>
+        {controls}
+      </div>
+      {children}
+    </section>
   )
 }
