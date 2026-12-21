@@ -84,6 +84,7 @@ function QuotaTable(props: { apiKey: ApiKey }) {
   const columns = useApiKeysColumns(now).filter(
     (column) => column.id === 'quota'
   )
+  // oxlint-disable-next-line react/incompatible-library -- This test renders the mutable TanStack Table instance directly, without memoization.
   const table = useReactTable({
     columns,
     data: [props.apiKey],
@@ -304,7 +305,11 @@ function KeysPage() {
   )
 }
 
-async function renderKeysPage(status = 1, overrides: Partial<ApiKey> = {}) {
+async function renderKeysPage(
+  status = 1,
+  overrides: Partial<ApiKey> = {},
+  systemStatus: Record<string, unknown> = {}
+) {
   let currentKey = { ...key, status, ...overrides }
   vi.mocked(api.get).mockImplementation(async (url) => {
     if (url.startsWith('/api/token/')) {
@@ -328,7 +333,7 @@ async function renderKeysPage(status = 1, overrides: Partial<ApiKey> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  client.setQueryData(['status'], {})
+  client.setQueryData(['status'], systemStatus)
   clients.push(client)
   const root = createRootRoute()
   const auth = createRoute({ getParentRoute: () => root, id: '_authenticated' })
@@ -495,6 +500,23 @@ it.each([true, false])(
     }
   }
 )
+
+it('keeps the branded menu local without requesting a secret for an external handoff', async () => {
+  const user = userEvent.setup()
+  const { post } = await renderKeysPage(
+    1,
+    { name: 'personal' },
+    {
+      server_address: 'https://relay.example.com/',
+    }
+  )
+  await user.click(screen.getByRole('button', { name: 'Open menu' }))
+  expect(screen.getByRole('menu')).toBeVisible()
+  expect(
+    screen.queryByRole('menuitem', { name: 'AstrLink' })
+  ).not.toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+})
 
 it('keeps full mobile information without group or quota section headings', async () => {
   const matchMedia = window.matchMedia

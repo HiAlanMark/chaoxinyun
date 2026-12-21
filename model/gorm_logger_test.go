@@ -3,15 +3,16 @@ package model
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/proto"
 	"github.com/QuantumNous/new-api/common"
-	"github.com/glebarez/sqlite"
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -64,17 +65,6 @@ func TestSanitizeDBErrorStripsDriverMessage(t *testing.T) {
 	}
 }
 
-func TestSanitizeDBErrorSQLiteDriver(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	require.NoError(t, err)
-	execErr := db.Exec("INSERT INTO missing_table (k) VALUES (?)", "secret-value").Error
-	require.Error(t, execErr)
-
-	got := sanitizeDBError(execErr)
-	assert.Regexp(t, `^sqlite error \d+$`, got.Error())
-	assert.NotContains(t, got.Error(), "secret-value")
-}
-
 func TestSanitizeDBErrorKeepsNonDriverErrors(t *testing.T) {
 	err := fmt.Errorf("dial tcp 127.0.0.1:3306: connect: connection refused")
 	assert.Equal(t, err, sanitizeDBError(err))
@@ -83,26 +73,35 @@ func TestSanitizeDBErrorKeepsNonDriverErrors(t *testing.T) {
 // 保护契约:经 gorm 真实链路,错误日志同时满足 SQL 参数化、驱动错误脱敏、
 // 调用点归因到业务代码;DEBUG=true 恢复参数值与错误原文。
 func TestGormLoggerEndToEndSanitizedOutput(t *testing.T) {
+	dsn := os.Getenv("TEST_POSTGRES_DSN")
+	if !common.ValidPostgreSQLDSN(dsn) {
+		t.Skip("requires a PostgreSQL URL in TEST_POSTGRES_DSN")
+	}
 	previousDebug := common.DebugEnabled
 	t.Cleanup(func() { common.DebugEnabled = previousDebug })
 
 	execQuery := func() string {
 		var buf bytes.Buffer
-		db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: newGormLogger(&buf)})
+		db, err := openDatabase(postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{DSN: dsn, PreferSimpleProtocol: true}}}, false)
 		require.NoError(t, err)
-		db.Exec("SELECT * FROM missing_table WHERE k = ?", "secret-value")
+		pool, err := db.DB()
+		require.NoError(t, err)
+		defer pool.Close()
+		db = db.Session(&gorm.Session{Logger: newGormLogger(&buf)})
+		err = db.Exec("SELECT * FROM missing_table WHERE k = ?", "secret-value").Error
+		require.EqualError(t, err, "Database error, please contact the administrator")
 		return buf.String()
 	}
 
 	common.DebugEnabled = false
 	out := execQuery()
-	assert.Contains(t, out, "k = ?")
+	assert.Contains(t, out, "k = $1")
 	assert.NotContains(t, out, "secret-value")
-	assert.Contains(t, out, "sqlite error")
+	assert.Contains(t, out, "postgres error SQLSTATE 42P01")
 	assert.Contains(t, out, "gorm_logger_test.go")
 
 	common.DebugEnabled = true
 	debugOut := execQuery()
 	assert.Contains(t, debugOut, "secret-value")
-	assert.Contains(t, debugOut, "no such table")
+	assert.Contains(t, debugOut, "42P01")
 }

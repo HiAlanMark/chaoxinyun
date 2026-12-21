@@ -189,10 +189,8 @@ export function PhoneBinding({ disabled }: { disabled: boolean }) {
           </div>
           {sms.turnstile.isTurnstileEnabled && !sms.remaining && (
             <Turnstile
-              key={sms.captchaKey}
-              siteKey={sms.turnstile.turnstileSiteKey}
-              onVerify={sms.turnstile.setTurnstileToken}
-              onExpire={() => sms.turnstile.setTurnstileToken('')}
+              key={sms.turnstile.turnstileWidgetKey}
+              {...sms.turnstile.turnstileProps}
             />
           )}
           {sms.error ? (

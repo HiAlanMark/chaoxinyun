@@ -146,7 +146,7 @@ func chooseDB(envName string, _ bool) (*gorm.DB, common.DatabaseType, error) {
 	}
 	common.SysLog(common.LogText("using PostgreSQL as database"))
 	// PgBouncer transaction pooling cannot safely reuse session statements.
-	db, err := gorm.Open(postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{DSN: dsn, PreferSimpleProtocol: true}}}, newGormConfig(false))
+	db, err := openDatabase(postgresMigrationDialector{postgres.Dialector{Config: &postgres.Config{DSN: dsn, PreferSimpleProtocol: true}}}, false)
 	if err != nil {
 		return nil, "", fmt.Errorf("cannot connect using %s, check PostgreSQL availability and access", envName)
 	}
@@ -810,13 +810,13 @@ func PingDB() error {
 	sqlDB, err := DB.DB()
 	if err != nil {
 		log.Print(common.LogText("Error getting sql.DB from GORM: %v", err))
-		return err
+		return protectDatabaseError(err)
 	}
 
 	err = sqlDB.Ping()
 	if err != nil {
 		log.Print(common.LogText("Error pinging DB: %v", err))
-		return err
+		return protectDatabaseError(err)
 	}
 
 	lastPingTime = time.Now()

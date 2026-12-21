@@ -43,6 +43,8 @@ type SettingsSwitchFieldProps = SettingsSwitchRowProps & {
   label: ReactNode
   description?: ReactNode
   disabled?: boolean
+  /** Extra classes for the switch, e.g. a warning color while it is on. */
+  switchClassName?: string
 }
 
 const settingsSwitchRowClassName =
@@ -111,6 +113,7 @@ export function SettingsSwitchField({
   description,
   disabled,
   className,
+  switchClassName,
   ...props
 }: SettingsSwitchFieldProps) {
   return (
@@ -136,6 +139,7 @@ export function SettingsSwitchField({
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
+        className={switchClassName}
       />
     </SettingsSwitchRow>
   )

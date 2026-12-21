@@ -53,7 +53,7 @@ spec:
               app.kubernetes.io/name: chaoxinyun
       containers:
         - name: api
-          image: registry.example.com/chaoxinyun/gateway:v1.0.0-rc.52
+          image: registry.example.com/chaoxinyun/gateway:v1.0.0-rc.53
           imagePullPolicy: IfNotPresent
           args: ["--log-dir="]
           securityContext:
@@ -145,7 +145,7 @@ spec:
               app.kubernetes.io/name: chaoxinyun
       containers:
         - name: api
-          image: registry.example.com/chaoxinyun/gateway:v1.0.0-rc.52
+          image: registry.example.com/chaoxinyun/gateway:v1.0.0-rc.53
           imagePullPolicy: IfNotPresent
           args: ["--log-dir="]
           securityContext:

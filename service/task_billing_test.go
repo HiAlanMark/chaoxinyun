@@ -2,12 +2,15 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,15 +23,47 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
-	"github.com/glebarez/sqlite"
+	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 func TestMain(m *testing.M) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	os.Exit(runPostgresTests(m))
+}
+
+func runPostgresTests(m *testing.M) int {
+	dsn := os.Getenv("TEST_POSTGRES_DSN")
+	if !common.ValidPostgreSQLDSN(dsn) || dsn == os.Getenv("SQL_DSN") || dsn == os.Getenv("LOG_SQL_DSN") {
+		panic("service tests require a dedicated PostgreSQL test database")
+	}
+	u, err := url.Parse(dsn)
+	if err != nil {
+		panic("invalid TEST_POSTGRES_DSN")
+	}
+	ctx := context.Background()
+	owner, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		panic("could not open the PostgreSQL test database")
+	}
+	defer owner.Close(ctx)
+	schema := "cxy_service_" + strings.ToLower(rand.Text())
+	quoted := pgx.Identifier{schema}.Sanitize()
+	if _, err := owner.Exec(ctx, "CREATE SCHEMA "+quoted); err != nil {
+		panic("cannot create an isolated schema for service tests")
+	}
+	defer func() {
+		if _, err := owner.Exec(ctx, "DROP SCHEMA "+quoted+" CASCADE"); err != nil {
+			panic("cannot clean up service test schema")
+		}
+	}()
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	db, err := gorm.Open(postgres.New(postgres.Config{DSN: u.String(), PreferSimpleProtocol: true}), &gorm.Config{})
 	if err != nil {
 		panic("failed to open test db: " + err.Error())
 	}
@@ -36,12 +71,17 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic("failed to get sql.DB: " + err.Error())
 	}
+	defer sqlDB.Close()
+	var actual string
+	if err := db.Raw("SELECT current_schema()").Scan(&actual).Error; err != nil || actual != schema {
+		panic("test schema isolation failed")
+	}
 	sqlDB.SetMaxOpenConns(1)
 
 	model.DB = db
 	model.LOG_DB = db
 
-	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 	common.RedisEnabled = false
 	common.BatchUpdateEnabled = false
 	common.LogConsumeEnabled = true
@@ -64,7 +104,7 @@ func TestMain(m *testing.M) {
 		panic("failed to migrate: " + err.Error())
 	}
 
-	os.Exit(m.Run())
+	return m.Run()
 }
 
 // ---------------------------------------------------------------------------

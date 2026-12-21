@@ -430,7 +430,7 @@ func bootstrap(s secrets, dsn string) error {
 			return err
 		}
 	}
-	return os.WriteFile("provisioned", []byte("v1.0.0-rc.52"), 0600)
+	return os.WriteFile("provisioned", []byte("v1.0.0-rc.53"), 0600)
 }
 
 type child struct {

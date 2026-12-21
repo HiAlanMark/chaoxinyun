@@ -28,8 +28,13 @@ func channelTestDSN(t *testing.T) (string, string) {
 	if dsn == "" {
 		dsn = os.Getenv("TEST_POSTGRES_DSN")
 	}
+	return isolatedPostgresSchema(t, dsn)
+}
+
+func isolatedPostgresSchema(t *testing.T, dsn string) (string, string) {
+	t.Helper()
 	if !common.ValidPostgreSQLDSN(dsn) || dsn == os.Getenv("SQL_DSN") || dsn == os.Getenv("LOG_SQL_DSN") {
-		t.Fatal("channel tests require a dedicated PostgreSQL test database")
+		t.Fatal("requires a dedicated PostgreSQL test database")
 	}
 	u, err := url.Parse(dsn)
 	require.NoError(t, err)

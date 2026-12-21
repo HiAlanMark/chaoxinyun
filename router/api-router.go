@@ -43,7 +43,7 @@ func SetApiRouter(router *gin.Engine) {
 			perfMetricsRoute.GET("", controller.GetPerfMetrics)
 		}
 		apiRouter.GET("/rankings", middleware.HeaderNavModuleAuth("rankings"), controller.GetRankings)
-		apiRouter.GET("/verification", middleware.EmailVerificationRateLimit(), middleware.TurnstileCheck(), controller.SendEmailVerification)
+		apiRouter.GET("/verification", middleware.DisableCache(), middleware.PhonePrimaryOnly)
 		apiRouter.GET("/reset_password", middleware.DisableCache(), middleware.PhonePrimaryOnly)
 		apiRouter.POST("/user/reset", middleware.DisableCache(), middleware.PhonePrimaryOnly)
 		// OAuth routes - specific routes must come before :provider wildcard

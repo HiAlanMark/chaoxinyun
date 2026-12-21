@@ -830,6 +830,23 @@ func (releasedAuditLog) TableName() string { return "logs" }
 // instance. They never drop databases or tables supplied through an environment variable.
 func newAuditTestDatabase(t *testing.T, kind, dsn string) (*gorm.DB, string) {
 	t.Helper()
+	if kind == "postgres" {
+		parsed, err := url.Parse(dsn)
+		require.NoError(t, err)
+		require.True(t, net.ParseIP(parsed.Hostname()).IsLoopback(), "database tests only permit loopback instances")
+		// A short-lived schema also isolates constraints and indexes. The
+		// test user does not need CREATE DATABASE on the local cluster.
+		isolated, schema := isolatedPostgresSchema(t, dsn)
+		db, err := gorm.Open(postgres.Open(isolated), &gorm.Config{})
+		require.NoError(t, err)
+		conn, err := db.DB()
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conn.Close() })
+		var actual string
+		require.NoError(t, db.Raw("SELECT current_schema()").Scan(&actual).Error)
+		require.Equal(t, schema, actual)
+		return db, isolated
+	}
 	if kind == "sqlite" {
 		path := t.TempDir() + "/audit.db"
 		db, err := gorm.Open(sqlite.Open(path), &gorm.Config{})

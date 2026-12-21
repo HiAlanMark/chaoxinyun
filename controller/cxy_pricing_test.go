@@ -90,3 +90,23 @@ func TestCustomerPricingUsesOnlyRoutableTaskProviders(t *testing.T) {
 	require.Empty(t, other[0].BillingPluginVariants)
 	require.Empty(t, other[0].BillingExpr)
 }
+
+func TestCustomerPricingTaskPolicyRespectsKeyLimits(t *testing.T) {
+	const name = "cxy-test-provider-specific-tariff"
+	lookups := 0
+	policy := modelListPolicy{limited: true, models: map[string]bool{"other": true},
+		taskPrice: func(modelName string) bool {
+			lookups++
+			return modelName == name
+		},
+	}
+	require.False(t, policy.allows(name))
+	require.Zero(t, lookups)
+	policy.models[name] = true
+	require.True(t, policy.allows(name))
+	require.Equal(t, 1, lookups)
+	require.False(t, policy.allows("cxy-test-unlisted"))
+	delete(policy.models, name)
+	policy.acceptUnsetPrice = true
+	require.False(t, policy.allows(name))
+}

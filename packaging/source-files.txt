@@ -93,6 +93,7 @@
 644 common/endpoint_defaults.go
 644 common/endpoint_type.go
 644 common/env.go
+644 common/error_fields.go
 644 common/etag.go
 644 common/gin.go
 644 common/go-channel.go
@@ -219,6 +220,7 @@
 644 controller/model_pricing_config.go
 644 controller/model_pricing_conversion_endpoints_test.go
 644 controller/model_sync.go
+644 controller/network_error_test.go
 644 controller/oauth.go
 644 controller/option.go
 644 controller/option_claude_test.go
@@ -239,6 +241,7 @@
 644 controller/plugin_protocol_limiter_test.go
 644 controller/plugin_protocol_sdk_test.go
 644 controller/plugin_protocol_test.go
+644 controller/plugin_read.go
 644 controller/prefill_group.go
 644 controller/pricing.go
 644 controller/provider_plugin.go
@@ -441,6 +444,7 @@
 644 model/cxy_team.go
 644 model/cxy_team_test.go
 644 model/cxy_usage_test.go
+644 model/database_error.go
 644 model/db_time.go
 644 model/email_binding.go
 644 model/errors.go
@@ -487,6 +491,7 @@
 644 model/pricing_endpoint_test.go
 644 model/pricing_refresh.go
 644 model/pricing_usage_schema_test.go
+644 model/quota_reminder.go
 644 model/quota_reserve.go
 644 model/quota_reserve_test.go
 644 model/redemption.go
@@ -549,6 +554,7 @@
 644 oauth/registry.go
 644 oauth/telegram.go
 644 oauth/types.go
+644 packaging/compare-upstream.py
 644 packaging/launcher/go.mod
 644 packaging/launcher/go.sum
 644 packaging/launcher/main_windows.go
@@ -822,6 +828,7 @@
 644 relay/channel/openai/relay_responses_billing_test.go
 644 relay/channel/openai/relay_responses_compact.go
 644 relay/channel/openai/responses_via_chat.go
+644 relay/channel/openai/stream_first_response_test.go
 644 relay/channel/openai/stream_tool_billing_test.go
 644 relay/channel/openai/usage.go
 644 relay/channel/openai/web_search.go
@@ -960,6 +967,7 @@
 644 relay/relay_task.go
 644 relay/relay_task_test.go
 644 relay/request_billing.go
+644 relay/request_billing_test.go
 644 relay/request_clone_test.go
 644 relay/requestplugin/attachments.go
 644 relay/requestplugin/attachments_test.go
@@ -1098,6 +1106,7 @@
 644 relaykit/relayconvert/kitutil/log_test.go
 644 relaykit/relayconvert/kitutil/mask.go
 644 relaykit/relayconvert/kitutil/mask_test.go
+644 relaykit/relayconvert/kitutil/network_error.go
 644 relaykit/relayconvert/kitutil/value.go
 644 relaykit/relayconvert/media.go
 644 relaykit/relayconvert/reasoning/claude.go
@@ -1152,6 +1161,7 @@
 644 relaykit/types/request_meta.go
 644 router/access_token_scope_test.go
 644 router/api-router.go
+644 router/auth_email_test.go
 644 router/authz-router.go
 644 router/channel-router.go
 644 router/channel_router_test.go
@@ -1288,6 +1298,7 @@
 644 service/security_verification.go
 644 service/str.go
 644 service/subscription_reset_task.go
+644 service/subscription_settle_test.go
 644 service/system_instance.go
 644 service/system_task.go
 644 service/system_task_test.go
@@ -1602,6 +1613,7 @@
 644 web/src/components/json-code-editor/json-code-editor-utils.ts
 644 web/src/components/json-editor.tsx
 644 web/src/components/language-switcher.tsx
+644 web/src/components/layout/components/__tests__/footer-html.test.tsx
 644 web/src/components/layout/components/app-header.tsx
 644 web/src/components/layout/components/app-sidebar.tsx
 644 web/src/components/layout/components/authenticated-layout.tsx
@@ -1752,6 +1764,7 @@
 644 web/src/features/about/api.ts
 644 web/src/features/about/index.tsx
 644 web/src/features/about/types.ts
+644 web/src/features/auth/__tests__/email-delivery.test.tsx
 644 web/src/features/auth/api.test.ts
 644 web/src/features/auth/api.ts
 644 web/src/features/auth/auth-layout.tsx
@@ -1824,6 +1837,7 @@
 644 web/src/features/channels/components/__tests__/channel-quick-options.test.tsx
 644 web/src/features/channels/components/__tests__/channel-test-dialog-endpoints.test.tsx
 644 web/src/features/channels/components/__tests__/channels-columns-status-tooltip-content.test.tsx
+644 web/src/features/channels/components/__tests__/group-filter.test.tsx
 644 web/src/features/channels/components/__tests__/inference-status.test.tsx
 644 web/src/features/channels/components/__tests__/model-mapping-batch-dialog.test.tsx
 644 web/src/features/channels/components/__tests__/model-mapping-editor.test.tsx
@@ -2133,8 +2147,10 @@
 644 web/src/features/keys/components/dialogs/cc-switch-dialog.tsx
 644 web/src/features/keys/constants.ts
 644 web/src/features/keys/index.tsx
+644 web/src/features/keys/lib/__tests__/astrlink.test.ts
 644 web/src/features/keys/lib/__tests__/auto-group-form.test.ts
 644 web/src/features/keys/lib/api-key-form.ts
+644 web/src/features/keys/lib/astrlink.ts
 644 web/src/features/keys/lib/index.ts
 644 web/src/features/keys/types.ts
 644 web/src/features/legal/api.ts
@@ -2933,6 +2949,7 @@
 644 web/src/hooks/use-table-url-state.ts
 644 web/src/hooks/use-top-nav-links.ts
 644 web/src/hooks/use-user-display.ts
+644 web/src/i18n/__tests__/usage-log-headers.test.ts
 644 web/src/i18n/config.ts
 644 web/src/i18n/languages.test.ts
 644 web/src/i18n/languages.ts

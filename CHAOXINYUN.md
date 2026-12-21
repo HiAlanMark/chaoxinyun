@@ -1,6 +1,6 @@
 # 超信云 · 源码与构建
 
-本发行版于 2026-12-16 基于 [QuantumNous/new-api v1.0.0-rc.52](https://github.com/QuantumNous/new-api/releases/tag/v1.0.0-rc.52) 制作。保留上游的 GNU AGPL v3、附加条款、版权和第三方声明。请一并阅读 LICENSE、NOTICE 和 THIRD-PARTY-LICENSES.md。Frontend design and development by New API contributors.
+本发行版于 2026-12-21 基于 [QuantumNous/new-api v1.0.0-rc.53](https://github.com/QuantumNous/new-api/releases/tag/v1.0.0-rc.53) 制作。保留上游的 GNU AGPL v3、附加条款、版权和第三方声明。请一并阅读 LICENSE、NOTICE 和 THIRD-PARTY-LICENSES.md。Frontend design and development by New API contributors.
 
 ## 定制内容
 
@@ -45,9 +45,25 @@
 - 代理应保留 `Origin` 头，以 `application/wasm` 返回 `/static/wasm/` 资源，放行同源脚本、WebAssembly 与 Blob Worker。所有副本共用相同的 Redis 与 `CRYPTO_SECRET`。构建时若升级 `@cap.js/wasm`，同步核对 `internal/capgate/hashwx.wasm` 和兼容性测试的校验值。
 - 验证参考 [OWASP ASVS 5.0.0 第六章](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md) 6.1.1、6.1.3、6.3.1、6.3.4、6.5.1、6.6.2 和 6.6.3，以及 [OWASP 认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)和 [CSRF 防护](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)。回归覆盖错误答案、跨用途、过期、并发重复使用、旧注册路径、跨站请求和存储失败。独立 PostgreSQL 测试站验证了密码登录、模拟短信登录及注册取码。未验证运营商真实投递。以上是本次变更的检查范围。
 
+## 保留定制功能的版本升级
+
+当前官方基线为 [v1.0.0-rc.53](https://github.com/QuantumNous/new-api/releases/tag/v1.0.0-rc.53)，提交 `0143253591179419b6a1a374ee8e350018dd6c66`。超信云有独立的提交历史。先在另一个目录取得官方仓库与目标标签，再在干净的项目 Git 工作树中比较三个已提交的版本。把命令里的 `TARGET_TAG` 换成已核实的官方标签。
+
+```bash
+git -C ../new-api-upstream fetch --tags
+python3 packaging/compare-upstream.py ../new-api-upstream v1.0.0-rc.53 TARGET_TAG
+git switch -c integration/TARGET_TAG
+```
+
+1. 工具只读取 Git 对象，不修改项目。`review` 列出两边都改过且结果不同的文件。`upstream_only` 包含新增、删除和权限变化，仍须检查依赖和迁移。`already_applied` 表示内容和权限相同。加 `--json` 可导出完整路径和三个提交号。
+2. 以旧官方文件为基准做三方合并，逐个审查登录与 Cap、用户组和令牌限权、渠道插件、人民币计费、结算、前端路由和服务端 HTML。保留超信云的 PostgreSQL 限制、站点组件和配置。不要把官方镜像直接部署到定制实例。
+3. 在隔离的 PostgreSQL 测试库演练升级，核对表结构，再用旧版本检查回退兼容性。若存在不兼容的数据库变动，先做向前、向后兼容的分步迁移。确保新旧版本可共用会话、缓存和任务记录后，才允许滚动切换。
+4. 按下文构建、回归并复核源码包。发布前记录旧程序和静态资源版本，校验备份。逐台摘流、排空请求、更新、检查健康与关键接口、恢复流量。全部成功后再清理非回退所需的历史资源。旧网页仍可能请求旧版带哈希的资源。
+5. 若出现异常，停止后续切换，先恢复旧程序、站点资源和路由。数据库恢复须单独评估新增订单、额度与在途任务，禁止直接覆盖上线后的业务数据。
+
 ## 构建站点
 
-使用 Go 1.26.10、Bun 1.4.4 和 Python 3.10 或更新版本。在解压后的源码根目录运行下列命令。Windows 可在 Git Bash 中执行，输出文件按平台加上 .exe。构建过程需要下载外部开源依赖。运行数据库测试前，使用两个隔离、空白、可丢弃的 PostgreSQL 测试库分别设置 `TEST_POSTGRES_DSN` 和 `CXY_TEST_PG_DSN`，不要填写实际站点的数据库。渠道测试使用 `TEST_POSTGRES_DSN`，也可用 `TEST_CHANNEL_SQL_DSN` 指向另一套隔离的 PostgreSQL 测试库。测试账号需要创建模式的权限，每条渠道用例结束时会清理自己创建的模式。
+使用 Go 1.26.12、Bun 1.4.4 和 Python 3.10 或更新版本。在解压后的源码根目录运行下列命令。Windows 可在 Git Bash 中执行，输出文件按平台加上 .exe。构建过程需要下载外部开源依赖。运行数据库测试前，使用两个隔离、空白、可丢弃的 PostgreSQL 测试库分别设置 `TEST_POSTGRES_DSN` 和 `CXY_TEST_PG_DSN`，不要填写实际站点的数据库。渠道测试使用 `TEST_POSTGRES_DSN`，也可用 `TEST_CHANNEL_SQL_DSN` 指向另一套隔离的 PostgreSQL 测试库。测试账号需要创建模式的权限，每条渠道用例结束时会清理自己创建的模式。
 
 ```bash
 cd web
@@ -56,68 +72,14 @@ bun check -b
 bun run test src/features/auth src/features/security src/features/chaoxinyun src/features/pricing src/features/cxy-console src/features/keys
 cd ..
 CGO_ENABLED=0 GOWORK=off go test -trimpath ./common ./model ./router -count=1 -run 'TestCXYPhone|TestCustomerTeams|TestCluster|TestEmptyPricing|TestConcurrentPricing|TestPublic|TestHandbook|TestCNYHistory|TestInviteSummary|TestUsageSummary'
-CGO_ENABLED=0 GOWORK=off go test -trimpath ./controller -count=1 -run '^(TestCxyChannelSummaryFollowsTheWholeFilter|TestYuan.*|TestAddChannel.*|TestMultiKeyEnableRestoresOnlyExhaustedChannels) 'TestPublicPagesServe|TestPublicMetadata|TestHeaderNav|TestServeFrontendFiles'
-python3 packaging/make-source.py
-cd web
-VITE_REACT_APP_VERSION=v1.0.0-rc.52 bun run build
-cd ..
-CGO_ENABLED=0 GOWORK=off go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.0.0-rc.52" -o new-api .
-```
-
-按需在 go build 前设置 GOOS=linux GOARCH=amd64 或 GOOS=windows GOARCH=amd64。前端路由树由构建生成。打包前如有新增、移动或删除源码，请先审查并更新 `packaging/source-files.txt` 中的相对路径和权限，再执行 make-source.py，保证 `/cxy/source.zip` 与实际部署版本对应。清单只包含发布源码，排除依赖目录、运行数据、生成的源码包自身和私密环境文件。不要把运行目录作为网站静态目录。
-
-## Linux 服务器
-
-把编译出的 Linux 可执行文件命名为 new-api，和根目录下的 LICENSE、NOTICE、THIRD-PARTY-LICENSES.md、CHAOXINYUN.md 一起放到 `packaging/server` 的副本中。保留隐藏的 .dockerignore。执行 `chmod +x new-api *.sh`，按《启动指南》操作。使用预编译包时请采用包内的脚本。
-
-在源码根目录也可以直接构建单节点镜像。首次运行先确认使用的是全新目录和空数据卷，然后创建仅当前用户可读的 `.env`。已有配置需要原样恢复，不能重新生成。请保留 `packaging/server/postgres-init.sh` 的可执行权限。
-
-```bash
-umask 077
-( set -C
-  for k in SESSION_SECRET CRYPTO_SECRET PG_ADMIN_PASSWORD PG_PASSWORD REDIS_PASSWORD
-  do
-    printf '%s=%s\n' "$k" "$(openssl rand -hex 32)"
-  done > .env
-) || exit 1
-docker compose -f docker-compose.yml config --quiet
-docker compose -f docker-compose.yml up -d --build
-```
-
-默认访问 `127.0.0.1:3000`，先通过本机或 SSH 隧道初始化。开发环境可将上面两条命令中的文件换成 `docker-compose.dev.yml`，另在 web 目录启动前端开发服务。两个 Compose 项目分开存储数据，同机运行要用不同的端口。源码构建时由 Python 独立构建阶段生成对应源码包。
-
-### 集群模式
-
-`packaging/server/init.sh` 默认使用 PostgreSQL、Redis 和 HAProxy，生成权限为 600 的环境文件。主节点和工作节点共享数据库、缓存及配套的服务密钥。使用外部服务时请先在新目录执行 `./init.sh prepare external` 并配置地址。跨主机可用原生进程或包内的 Kubernetes 模板。自带的入口、数据库和缓存各为单实例。单进程版也使用 PostgreSQL 和 Redis。
-
-`common/cxy_cluster.go` 检查集群必需参数。`router/cxy_cluster.go` 只在集群模式下注册 `/health/live` 和 `/health/ready`。工作节点在主库初始化前等待。主节点故障时已完成设置的工作节点可以继续接受业务请求。数据库和 Redis 均须可用。新站点上线前须通过内网完成 `/setup`，并核实反向代理和 HTTPS 配置。
-
-## Windows x64 分发目录
-
-```bash
-cd packaging/launcher
-GOWORK=off GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o cxyctl.exe .
-```
-
-1. 将 `packaging/windows` 下的启动文件和使用说明复制到一个新目录。在 engine 子目录放入 cxyctl.exe 和 Windows 版 new-api.exe。在“开源许可”子目录保留上述版权、变更及许可文件。在 `engine/pgsql` 放入 PostgreSQL 16.16 Windows x64 的 `bin`、`lib`、`share` 和许可文件。新建实例用本机 39072 端口启动数据库。
-2. “本地模型”目录使用独立发行的开源组件。下载 [llama.cpp b12977 Windows CPU x64](https://github.com/ggml-org/llama.cpp/releases/download/b12977/llama-b12977-bin-win-cpu-x64.zip)，保留 llama-server.exe、所有随附的 DLL、LLVM/OpenMP 许可和 [llama.cpp 许可](https://github.com/ggml-org/llama.cpp/blob/b12977/LICENSE)。压缩包 SHA-256 为 `1c61e1b217253870cd32b1f8b066c8d9873776b30a3f26720f33468361dd78f8`。
-3. 同目录放入 [Qwen3-0.6B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf) 和[对应许可](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/23749fefcc72300e3a2ad315e1317431b06b590a/LICENSE)。模型 SHA-256 为 `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031`。
-4. 双击“启动超信云.cmd”，按提示输入管理员手机号，随后用“查看初始账号.cmd”查看首次密码。分发时只打包新目录，禁止带入运行后的 data 目录。
-
-## 验收范围
-
-前端回归覆盖登录、两步验证、密钥、团队、用量、模型定价、在线体验和公开页面。定制数据库用例在独立 PostgreSQL 测试库运行。手机号泄露保护、并发验证、过期、禁止重复消费、用户状态、绑定会话、团队隔离和额度锁分别测试。测试会创建和清理数据，严禁指向真实业务库。
-
-采用独立测试站和模拟短信发送器验证模板、注册、两种登录、错误验证码、发送失败、重发冷却、来源限制、禁止单独解绑、更换后旧号码失效、跨设备会话撤销、两步验证及重复提交拦截。模拟发送器与测试凭据未打入程序。没有使用真实 AccessKey，签名审核、权限、余额、真实投递和费用需由运营方在阿里云及授权手机上核验。原站本机验收包括管理员登录、重启持久化、模型调用、SSE、用量和令牌撤销。
-
-安全设计参考 [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/) 的 6.3.1、6.3.4、6.3.8、6.5.1 至 6.5.5、6.6.1 至 6.6.3，以及 OWASP 的[认证](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)、[会话](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)、[密码存储](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)、[多因素验证](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)、[CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)和[密钥管理](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)指南。短信存在补卡和拦截风险，不能满足高保证级别的认证要求。管理员应启用通行密钥或 TOTP 两步验证。未完成外部投递、所有登录途径的时序差异、生产环境和全量 ASVS 审计，不能据此宣称合规。
-
+CGO_ENABLED=0 GOWORK=off go test -trimpath ./controller -count=1 -run '^(TestCxyChannelSummaryFollowsTheWholeFilter|TestYuan.*|TestAddChannel.*|TestMultiKeyEnableRestoresOnlyExhaustedChannels|TestListModels.*|TestModelSquare.*|TestGetUserModels.*)$'
 CGO_ENABLED=0 GOWORK=off go test -trimpath ./router ./middleware -run 'TestPublicPagesServe|TestPublicMetadata|TestHeaderNav|TestServeFrontendFiles'
+CGO_ENABLED=0 GOWORK=off go test -trimpath ./controller -count=1 -run '^TestPluginReadDatabaseMatrix$/^postgres$'
 python3 packaging/make-source.py
 cd web
-VITE_REACT_APP_VERSION=v1.0.0-rc.52 bun run build
+VITE_REACT_APP_VERSION=v1.0.0-rc.53 bun run build
 cd ..
-CGO_ENABLED=0 GOWORK=off go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.0.0-rc.52" -o new-api .
+CGO_ENABLED=0 GOWORK=off go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.0.0-rc.53" -o new-api .
 ```
 
 按需在 go build 前设置 GOOS=linux GOARCH=amd64 或 GOOS=windows GOARCH=amd64。前端路由树由构建生成。打包前如有新增、移动或删除源码，请先审查并更新 `packaging/source-files.txt` 中的相对路径和权限，再执行 make-source.py，保证 `/cxy/source.zip` 与实际部署版本对应。清单只包含发布源码，排除依赖目录、运行数据、生成的源码包自身和私密环境文件。不要把运行目录作为网站静态目录。
