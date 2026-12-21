@@ -141,12 +141,21 @@ func TestCxyAlipayPage(t *testing.T) {
 		}
 		require.Equal(t, "alipay.trade.page.pay", p.Get("method"))
 		require.Equal(t, "RSA2", p.Get("sign_type"))
+		require.Equal(t, "utf-8", p.Get("charset"))
+		require.Equal(t, "https://pay.example.com/api/user/alipay/return", p.Get("return_url"))
 		require.Equal(t, "https://pay.example.com/api/user/alipay/notify", p.Get("notify_url"))
+		// The direct browser checkout sends these common fields in the query
+		// and only the signed biz_content string in the UTF-8 form body.
+		require.Len(t, p, 11)
+		for _, key := range []string{"app_id", "method", "format", "charset", "sign_type", "sign", "timestamp", "version", "notify_url", "return_url", "biz_content"} {
+			require.NotEmpty(t, p.Get(key), key)
+		}
 		sig, e := base64.StdEncoding.DecodeString(p.Get("sign"))
 		require.NoError(t, e)
 		require.NoError(t, rsa.VerifyPKCS1v15(&app.PublicKey, crypto.SHA256, testAlipayDigest(p), sig))
 		var item map[string]any
 		require.NoError(t, common.Unmarshal([]byte(p.Get("biz_content")), &item))
+		require.Equal(t, "超信云账户充值", item["subject"])
 		require.Equal(t, pid, item["seller_id"])
 		require.Equal(t, "90.00", item["total_amount"])
 		require.Equal(t, "FAST_INSTANT_TRADE_PAY", item["product_code"])

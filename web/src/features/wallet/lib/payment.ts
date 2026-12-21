@@ -56,6 +56,45 @@ function isSafariBrowser(): boolean {
   )
 }
 
+// Alipay pageExecute POST reads the charset from the query before decoding
+// the form body. The server has already signed the unencoded field values.
+const ALIPAY_PAGE_QUERY = [
+  'app_id',
+  'method',
+  'format',
+  'charset',
+  'sign_type',
+  'sign',
+  'timestamp',
+  'version',
+  'notify_url',
+  'return_url',
+] as const
+
+function alipayPagePost(url: string, params: Record<string, unknown>) {
+  if (
+    url !== 'https://openapi.alipay.com/gateway.do' ||
+    params.method !== 'alipay.trade.page.pay' ||
+    params.sign_type !== 'RSA2' ||
+    params.charset !== 'utf-8' ||
+    typeof params.biz_content !== 'string' ||
+    !params.biz_content ||
+    Object.keys(params).length !== ALIPAY_PAGE_QUERY.length + 1
+  ) {
+    throw new Error('Invalid Alipay checkout')
+  }
+  const gateway = new URL(url)
+  for (const key of ALIPAY_PAGE_QUERY) {
+    const value = params[key]
+    if (typeof value !== 'string' || !value) {
+      throw new Error('Invalid Alipay checkout')
+    }
+    gateway.searchParams.set(key, value)
+  }
+  // Do not parse, stringify or pre-encode the signed JSON.
+  return { action: gateway.href, fields: { biz_content: params.biz_content } }
+}
+
 /**
  * Submit payment form (for non-Stripe payments)
  */
@@ -65,29 +104,24 @@ export function submitPaymentForm(
   method?: string
 ): void {
   const direct = method === PAYMENT_TYPES.ALIPAY_PAGE
-  if (
-    direct &&
-    (url !== 'https://openapi.alipay.com/gateway.do' ||
-      params.method !== 'alipay.trade.page.pay' ||
-      params.sign_type !== 'RSA2' ||
-      !params.sign)
-  ) {
-    throw new Error('Invalid Alipay checkout')
-  }
+  const { action, fields } = direct
+    ? alipayPagePost(url, params)
+    : { action: url, fields: params }
   const form = document.createElement('form')
-  form.action = url
+  form.action = action
   form.method = 'POST'
 
   // Don't open in new tab for Safari
   if (direct) {
     form.target = '_self'
     form.acceptCharset = 'UTF-8'
+    form.enctype = 'application/x-www-form-urlencoded'
   } else if (!isSafariBrowser()) {
     form.target = '_blank'
   }
 
   // Add form parameters
-  Object.entries(params).forEach(([key, value]) => {
+  Object.entries(fields).forEach(([key, value]) => {
     const input = document.createElement('input')
     input.type = 'hidden'
     input.name = key
