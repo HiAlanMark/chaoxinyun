@@ -500,24 +500,9 @@ body
 .dark .cx-access-work {
   background: var(--cx-surface);
 }
-.dark .cx-doc-code,
-.dark .cx-example {
-  background: #131416;
-  border-color: var(--cx-rule);
-  box-shadow: 0 15px 50px #0002;
-}
 .dark .cx-root .cx-card:has(.cx-state.live) {
   background: var(--cx-surface);
   border-color: var(--cx-border);
-}
-.dark .cx-root .cx-code-head,
-.dark .cx-root .cx-code-config {
-  background: var(--cx-raised);
-  border-color: var(--cx-rule);
-  color: var(--cx-ink);
-}
-.dark .cx-root :is(.cx-doc-code, .cx-example) pre {
-  background: #131416;
 }
 .dark
   body

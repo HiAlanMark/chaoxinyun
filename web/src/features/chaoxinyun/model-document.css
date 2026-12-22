@@ -184,12 +184,14 @@
 .cx-mg-fields td:nth-child(3) {
   white-space: nowrap;
 }
-.cx-doc-article .cx-mg-code {
-  margin-top: 14px;
+.cx-doc-article .cx-mg-code + p {
+  margin-top: var(--cx-s3);
+  color: var(--cx-caption);
+  font-size: var(--cx-ui-size);
 }
-.cx-page-guide .cx-mg-code .cx-code-head {
-  height: auto;
-  min-height: 45px;
+.cx-mg-code + p code {
+  color: var(--cx-ink);
+  font-size: 0.96em;
 }
 .cx-doc-article .cx-doc-row .cx-doc-id {
   min-width: 0;
@@ -232,9 +234,6 @@
   }
 }
 @media (max-width: 666px) {
-  .cx-mg-code .cx-code-head small {
-    display: none;
-  }
   .cx-mg-article .cx-doc-endpoint small {
     flex-shrink: 0;
     max-width: 38%;
@@ -250,16 +249,6 @@
   }
   .cx-doc-row .cx-mg-actions {
     grid-column: 2;
-  }
-  .cx-page-guide .cx-mg-code .cx-code-head {
-    padding: 0 9px;
-    gap: 4px;
-  }
-  .cx-mg-code .cx-languages {
-    gap: 14px;
-  }
-  .cx-mg-code .cx-languages button {
-    font-size: 12px;
   }
   .cx-mg-operations {
     grid-template-columns: repeat(2, minmax(0, 1fr));

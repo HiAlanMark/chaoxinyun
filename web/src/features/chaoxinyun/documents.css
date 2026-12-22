@@ -592,24 +592,199 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Shared by quickstart, per-model samples and single-language snippets. */
+.cx-example,
 .cx-doc-code {
-  border: 1px solid #14233d;
-  background: #101d35;
-  border-radius: 9px;
+  --code-gutter: var(--cx-s5);
+  --code-string: #08735d;
+  --code-number: #a5460a;
+  --code-keyword: #1659c4;
+  --code-variable: #773bb8;
+  min-width: 0;
   overflow: hidden;
-  color: #cde0ff;
+  border: 1px solid var(--cx-rule);
+  border-radius: var(--cx-radius-tile);
+  color: var(--cx-ink);
+  background: var(--cx-night-base, #f7f9fc);
 }
-.cx-doc-code .cx-code-head {
-  height: 41px;
-  font:
-    13px/1.6 Consolas,
-    monospace;
+.dark :is(.cx-example, .cx-doc-code) {
+  --code-string: #91dfbf;
+  --code-number: #ffc283;
+  --code-keyword: #91baff;
+  --code-variable: #deb2ff;
 }
-.cx-doc-code pre {
-  padding: 16px;
-  font-size: 13.5px;
+.cx-code-head,
+.cx-code-config,
+.cx-code-config label,
+.cx-languages {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.cx-code-head,
+.cx-code-config {
+  gap: var(--cx-s3);
+  justify-content: space-between;
+  padding-inline: var(--code-gutter);
+  border-bottom: 1px solid var(--cx-rule);
+  font-size: var(--cx-caption-size);
+  line-height: 1.5;
+  color: var(--cx-sub);
+}
+.cx-code-head {
+  min-height: var(--cx-action-height);
+  padding-right: calc(var(--code-gutter) - 6px);
+  background: var(--cx-surface);
+  font-weight: 550;
+}
+.cx-code-head small {
+  font-size: 12px;
+  font-weight: 400;
+  max-width: 38%;
+}
+.cx-languages {
+  gap: var(--cx-s6);
   overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Keep the indicator independent of the base button border and focus ring. */
+.cx-root .cx-languages button {
+  position: relative;
+  height: var(--cx-s12);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cx-sub);
+  font: 550 var(--cx-ui-size)/1.5 var(--cx-font);
+  translate: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cx-languages button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px solid currentColor;
+  transform: scaleX(0);
+}
+.cx-languages button[aria-pressed='true']::after {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cx-languages button::after {
+    transition: transform 160ms ease-out;
+  }
+}
+.cx-root
+  .cx-languages
+  button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  color: var(--cx-action);
+}
+.cx-root .cx-languages button:focus-visible {
+  outline: none;
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 5px;
+}
+.cx-root .cx-code-head .cx-copy {
+  margin: 0;
+  width: var(--cx-s8);
+  height: var(--cx-s8);
+  border: 0;
+  border-radius: var(--cx-radius-control);
+  color: var(--cx-caption);
+}
+.cx-root .cx-code-head .cx-copy:is(:hover, :focus-visible) {
+  color: var(--cx-action);
+  background: var(--cx-highlight);
+}
+.cx-code-config {
+  flex-wrap: wrap;
+  padding-block: var(--cx-s3);
+}
+.cx-code-config label {
+  gap: var(--cx-s2);
+}
+.cx-code-config .cx-select-control {
+  max-width: min(220px, 56vw);
+  min-width: 0;
+}
+.cx-code-config code {
+  overflow-wrap: anywhere;
+}
+:is(.cx-example, .cx-doc-code) pre {
+  margin: 0;
+  padding: var(--cx-s4) var(--code-gutter);
+  overflow: auto;
+  white-space: pre;
   tab-size: 2;
+  font-size: 13.5px;
+  line-height: 1.8;
+  scrollbar-color: color-mix(in srgb, var(--cx-caption) 46%, transparent)
+    transparent;
+  scrollbar-width: thin;
+}
+.cx-example pre {
+  max-height: 475px;
+}
+.cx-root :is(.cx-example, .cx-doc-code) pre:focus-visible {
+  outline-offset: -3px;
+}
+:is(.cx-example, .cx-doc-code) pre code {
+  counter-reset: line;
+}
+.cx-line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  margin-right: var(--cx-s4);
+  padding-right: var(--cx-s4);
+  border-right: 1px solid var(--cx-rule);
+  color: var(--cx-caption);
+  font-variant-numeric: tabular-nums;
+  box-sizing: content-box;
+  user-select: none;
+}
+.cx-syntax-string {
+  color: var(--code-string);
+}
+.cx-syntax-number {
+  color: var(--code-number);
+}
+.cx-syntax-keyword {
+  color: var(--code-keyword);
+}
+.cx-syntax-variable {
+  color: var(--code-variable);
+}
+.cx-syntax-comment {
+  color: var(--cx-caption);
+}
+@media (max-width: 610px) {
+  .cx-example,
+  .cx-doc-code {
+    --code-gutter: var(--cx-s3);
+  }
+  .cx-code-head {
+    gap: var(--cx-s1);
+  }
+  .cx-languages {
+    gap: clamp(10px, 4vw, 20px);
+  }
+  .cx-root .cx-languages button {
+    height: var(--cx-action-height);
+    font-size: var(--cx-caption-size);
+  }
+  :is(.cx-example, .cx-doc-code) pre {
+    font-size: 12px;
+    padding-block: var(--cx-s3);
+  }
+  .cx-line::before {
+    margin-right: var(--cx-s2);
+    padding-right: var(--cx-s2);
+  }
 }
 .cx-doc-neighbors {
   border-top: 1px solid var(--rule);
@@ -866,10 +1041,6 @@
   .cx-doc-scroll :is(th, td) {
     padding: 9px 10px;
     font-size: 13px;
-  }
-  .cx-doc-code pre {
-    font-size: 12px;
-    padding: 12px 8px;
   }
   .cx-doc-neighbors {
     gap: 10px;
