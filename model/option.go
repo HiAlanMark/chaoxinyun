@@ -240,6 +240,21 @@ func validateOptionValue(key string, value string) error {
 	if err := operation_setting.ValidateSettlementOption(key, value); err != nil {
 		return err
 	}
+	// Revaluing an existing quota unit also changes every wallet and every
+	// saved price. Only an explicit data migration may change that unit.
+	// Legacy rates still load through updateOptionMap on startup and sync.
+	if key == "USDExchangeRate" || key == "QuotaPerUnit" {
+		common.OptionMapRWMutex.RLock()
+		current := operation_setting.USDExchangeRate
+		if key == "QuotaPerUnit" {
+			current = common.QuotaPerUnit
+		}
+		common.OptionMapRWMutex.RUnlock()
+		amount, err := strconv.ParseFloat(value, 64)
+		if err != nil || amount != current {
+			return common.NewMessage("Changing the settlement unit requires migrating balances and prices together")
+		}
+	}
 	if key == legacyAccessTokenRetireAtKey {
 		return errLegacyRetireAtReadOnly
 	}

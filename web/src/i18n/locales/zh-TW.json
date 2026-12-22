@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Enter prices and expression amounts in yuan.": "單價和計費運算式中的金額均以人民幣（元）填寫。",
+    "These providers use separate prices. Changing the default price does not change what they charge.": "以下服務商優先使用獨立定價。修改預設價格不會影響實際扣款，請選擇對應服務商調價。",
+    "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.": "使用 tier(name, fixed(amount)) 設定每次請求的人民幣價格，仍會套用群組與請求倍率。",
+    "Price (¥/1K calls)": "單價（元/千次）",
+    "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.": "按每千次呼叫設定工具價格，單位為元。按次計費的模型不另收工具費。",
+    "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.": "用 JSON 設定各模型每次請求的人民幣價格。固定價格優先於倍率計費。",
     "Password verification": "密碼驗證",
     "SMS verification": "簡訊驗證",
     "Linked mobile number": "已綁定的手機號碼",

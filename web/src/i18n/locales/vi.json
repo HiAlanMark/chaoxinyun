@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Enter prices and expression amounts in yuan.": "Nhập đơn giá và số tiền trong biểu thức bằng nhân dân tệ.",
+    "These providers use separate prices. Changing the default price does not change what they charge.": "Các nhà cung cấp này có giá riêng. Thay đổi giá mặc định không ảnh hưởng đến mức phí của họ.",
+    "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.": "Dùng tier(name, fixed(amount)) để đặt giá theo yêu cầu bằng nhân dân tệ. Vẫn áp dụng hệ số nhóm và yêu cầu.",
+    "Price (¥/1K calls)": "Giá (¥/1.000 lượt gọi)",
+    "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.": "Đặt giá công cụ bằng nhân dân tệ cho mỗi 1.000 lượt gọi. Mô hình tính theo yêu cầu không chịu thêm phí công cụ.",
+    "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.": "Dùng JSON để đặt giá mỗi yêu cầu bằng nhân dân tệ cho từng mô hình. Giá cố định được ưu tiên hơn hệ số.",
     "Password verification": "Xác minh bằng mật khẩu",
     "SMS verification": "Xác minh qua SMS",
     "Linked mobile number": "Số điện thoại đã liên kết",

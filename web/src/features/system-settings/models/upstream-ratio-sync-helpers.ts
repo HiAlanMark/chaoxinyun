@@ -21,7 +21,7 @@ import { createContext, useContext } from 'react'
 
 import {
   formatPricingAmount,
-  USD_PRICING_CURRENCY,
+  defaultPricingCurrency,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
 import {
@@ -115,7 +115,7 @@ function formatSyncPriceAmount(
 export function getSyncPriceLines(
   values: PricingSyncValues,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  currency = defaultPricingCurrency()
 ): Array<{ label: string; value: string }> {
   if (getSyncPriceKind(values) === 'request') {
     return [
@@ -165,7 +165,7 @@ export function getSyncPriceLines(
 export function getSyncExpressionPricing(
   expression: string,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  currency = defaultPricingCurrency()
 ) {
   if (compileBillingExpression(expression).status !== 'ready') return null
   const { billingExpr, requestRuleExpr } =
@@ -214,7 +214,7 @@ export function getSyncExpressionPricing(
 export function describeSyncPrice(
   values: PricingSyncValues,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  currency = defaultPricingCurrency()
 ): string {
   const kind = getSyncPriceKind(values)
   if (kind === 'expression') {

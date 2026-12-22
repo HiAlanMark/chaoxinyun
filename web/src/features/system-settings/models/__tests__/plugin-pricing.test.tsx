@@ -660,3 +660,36 @@ it.each([
     ).toBe(!testCase.configured)
   }
 )
+
+it('links from the default price to the independent task price that takes precedence', async () => {
+  const expr = 'tier("base", u("seconds") * 0.5)'
+  render(
+    <TaskPluginPricingEditor
+      variants={[
+        {
+          plugin_key: 'alpha',
+          plugin_name: 'Alpha',
+          usage_schema: { seconds: { type: 'number', unit: 'second' } },
+          configured: expr,
+          effective: expr,
+          compatible: true,
+        },
+      ]}
+      expressions={{ alpha: expr }}
+      onChange={vi.fn()}
+      modelExpression='1'
+      currency={{ symbol: '¥', label: 'CNY', exchangeRate: 1 }}
+    >
+      <span>Default editor</span>
+    </TaskPluginPricingEditor>
+  )
+  expect(screen.getByText(/These providers use separate prices/)).toBeVisible()
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Alpha' }))
+  expect(screen.getByRole('tab', { name: 'Alpha' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  expect(
+    screen.getByText('Enter prices and expression amounts in yuan.')
+  ).toBeVisible()
+})

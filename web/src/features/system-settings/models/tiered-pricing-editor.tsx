@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  expressionCurrency,
   formatPricingAmount,
   USD_PRICING_CURRENCY,
   type PricingCurrency,
@@ -308,11 +309,12 @@ const PRESET_GROUPS: PresetGroup[] = [
 // ---------------------------------------------------------------------------
 
 type RawExprEditorProps = {
+  yuan: boolean
   exprString: string
   onChange: (value: string) => void
 }
 
-function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
+function RawExprEditor({ exprString, onChange, yuan }: RawExprEditorProps) {
   const { t } = useTranslation()
   return (
     <div className='space-y-3'>
@@ -332,9 +334,13 @@ function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
             <code>has(source, text)</code>
           </div>
           <div>
-            {t(
-              'Use tier(name, fixed(amount)) for a USD price per request. Group and request multipliers still apply.'
-            )}
+            {yuan
+              ? t(
+                  'Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.'
+                )
+              : t(
+                  'Use tier(name, fixed(amount)) for a USD price per request. Group and request multipliers still apply.'
+                )}
           </div>
         </AlertDescription>
       </Alert>
@@ -1046,19 +1052,23 @@ len <= 128000
 Please generate a billing expression based on the model information and pricing requirements provided.`
 
 type LlmPromptHelperProps = {
+  yuan: boolean
   modelName?: string
 }
 
-function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
+function LlmPromptHelper({ modelName, yuan }: LlmPromptHelperProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
   const prompt = useMemo(() => {
+    const template = yuan
+      ? LLM_PROMPT_TEMPLATE.replaceAll('USD', 'CNY').replaceAll('$', '¥')
+      : LLM_PROMPT_TEMPLATE
     if (modelName) {
-      return `${LLM_PROMPT_TEMPLATE}\n\nCurrent model: ${modelName}`
+      return `${template}\n\nCurrent model: ${modelName}`
     }
-    return LLM_PROMPT_TEMPLATE
-  }, [modelName])
+    return template
+  }, [modelName, yuan])
 
   const handleCopy = useCallback(async () => {
     try {
@@ -1291,15 +1301,20 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
         </Field>
         {editorMode === 'raw' && (
           <div className='sm:pb-0.5'>
-            <LlmPromptHelper modelName={modelName} />
+            <LlmPromptHelper
+              yuan={expressionCurrency(currency) === 'CNY'}
+              modelName={modelName}
+            />
           </div>
         )}
       </div>
 
       <p className='text-muted-foreground text-xs'>
-        {t(
-          'Raw expressions and presets use USD. Currency selection only converts visual price inputs and monetary previews.'
-        )}
+        {expressionCurrency(currency) === 'CNY'
+          ? t('Enter prices and expression amounts in yuan.')
+          : t(
+              'Raw expressions and presets use USD. Currency selection only converts visual price inputs and monetary previews.'
+            )}
       </p>
       <PresetSection applyPreset={applyPreset} />
 
@@ -1319,7 +1334,11 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
           />
         )}
         {editorMode === 'raw' && (
-          <RawExprEditor exprString={rawExpr} onChange={handleRawChange} />
+          <RawExprEditor
+            yuan={expressionCurrency(currency) === 'CNY'}
+            exprString={rawExpr}
+            onChange={handleRawChange}
+          />
         )}
         {invalidDraft && (
           <p role='alert' className='text-destructive text-sm'>

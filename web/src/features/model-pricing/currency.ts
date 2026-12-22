@@ -17,7 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
-import type { CurrencyConfig } from '@/stores/system-config-store'
+import {
+  useSystemConfigStore,
+  type CurrencyConfig,
+} from '@/stores/system-config-store'
 
 export type PricingCurrency = {
   label: string
@@ -58,9 +61,25 @@ export function isValidPricingCurrency(
   )
 }
 
+// Use the same settlement currency in table cells, change previews and
+// the editor, even when an older saved preference still says USD.
+export function defaultPricingCurrency(): PricingCurrency {
+  const { settlementCurrency, currency } =
+    useSystemConfigStore.getState().config
+  if (settlementCurrency === 'CNY') {
+    const site = getSitePricingCurrency(currency)
+    if (isValidPricingCurrency(site)) return site
+  }
+  return USD_PRICING_CURRENCY
+}
+
+export function expressionCurrency(currency: PricingCurrency): string {
+  return currency.label === 'CNY' && currency.exchangeRate === 1 ? 'CNY' : 'USD'
+}
+
 export function formatPricingAmount(
   value: string | number,
-  currency = USD_PRICING_CURRENCY
+  currency = defaultPricingCurrency()
 ): string {
   if (value === '') return ''
   const amount = Number(value) * currency.exchangeRate

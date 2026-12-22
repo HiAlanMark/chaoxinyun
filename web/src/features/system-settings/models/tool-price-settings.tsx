@@ -27,6 +27,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  defaultPricingCurrency,
+  expressionCurrency,
+} from '@/features/model-pricing/currency'
 
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -136,6 +140,8 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
   defaultValue,
 }: ToolPriceSettingsProps) {
   const { t } = useTranslation()
+  const yuan = expressionCurrency(defaultPricingCurrency()) === 'CNY'
+  const priceLabel = yuan ? t('Price (¥/1K calls)') : t('Price ($/1K calls)')
   const updateOption = useUpdateOption()
   const [editMode, setEditMode] = useState<'visual' | 'json'>('visual')
   const [rows, setRows] = useState<ToolPriceRow[]>([])
@@ -264,9 +270,13 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
       <Alert>
         <AlertDescription className='space-y-1 text-sm'>
           <div>
-            {t(
-              'Configure per-tool unit prices ($/1K calls). Per-request models do not incur additional tool fees.'
-            )}
+            {yuan
+              ? t(
+                  'Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.'
+                )
+              : t(
+                  'Configure per-tool unit prices ($/1K calls). Per-request models do not incur additional tool fees.'
+                )}
           </div>
           <div>
             <span className='font-medium'>{t('Format')}:</span>{' '}
@@ -341,7 +351,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
             },
             {
               id: 'price',
-              header: t('Price ($/1K calls)'),
+              header: priceLabel,
               className: 'w-[200px]',
               cell: (row) => {
                 const isInvalid = invalidRowIds.has(row.id)
@@ -353,7 +363,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                       step={0.0001}
                       value={row.price}
                       aria-invalid={isInvalid}
-                      aria-label={`${t('Price ($/1K calls)')}: ${row.key || t('Tool identifier')}`}
+                      aria-label={`${priceLabel}: ${row.key || t('Tool identifier')}`}
                       onChange={(e) =>
                         updateRow(row.id, 'price', e.target.value)
                       }

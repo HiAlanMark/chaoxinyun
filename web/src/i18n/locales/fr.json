@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Enter prices and expression amounts in yuan.": "Saisissez les prix et les montants des expressions en yuans.",
+    "These providers use separate prices. Changing the default price does not change what they charge.": "Ces fournisseurs ont leurs propres tarifs. Changer le prix par défaut ne modifie pas leur facturation.",
+    "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.": "Utilisez tier(name, fixed(amount)) pour fixer le prix par requête en yuans. Les multiplicateurs de groupe et de requête restent applicables.",
+    "Price (¥/1K calls)": "Prix (¥/1 000 appels)",
+    "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.": "Indiquez les prix en yuans pour 1 000 appels. Les modèles facturés par requête ne paient pas de supplément pour les outils.",
+    "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.": "Associez chaque modèle à un prix par requête en yuans dans le JSON. Les prix fixes sont prioritaires sur les coefficients.",
     "Password verification": "Par mot de passe",
     "SMS verification": "Par SMS",
     "Linked mobile number": "Numéro de mobile associé",

@@ -21,6 +21,7 @@ import * as z from 'zod'
 import type { ModelPricingPluginVariant } from '@/features/model-pricing/api'
 import {
   formatPricingAmount,
+  expressionCurrency,
   USD_PRICING_CURRENCY,
   type PricingCurrency,
 } from '@/features/model-pricing/currency'
@@ -277,7 +278,7 @@ export function buildPreviewRows(
       { key: 'mode', label: t('Pricing'), value: t('Expression') },
       {
         key: 'expr',
-        label: `${t('Expression')} (USD)`,
+        label: `${t('Expression')} (${expressionCurrency(currency)})`,
         value: effectiveExpr || t('Empty'),
         multiline: true,
       },

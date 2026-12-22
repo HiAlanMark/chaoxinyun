@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Enter prices and expression amounts in yuan.": "Введите цены и суммы в формулах в юанях.",
+    "These providers use separate prices. Changing the default price does not change what they charge.": "У этих поставщиков свои цены. Изменение цены по умолчанию не влияет на их тарифы.",
+    "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.": "Задайте цену запроса в юанях с помощью tier(name, fixed(amount)). Коэффициенты группы и запроса сохраняются.",
+    "Price (¥/1K calls)": "Цена (¥ за 1000 вызовов)",
+    "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.": "Задайте цену инструмента в юанях за 1000 вызовов. При оплате за запрос инструменты не оплачиваются отдельно.",
+    "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.": "Укажите в JSON цену запроса в юанях для каждой модели. Фиксированные цены имеют приоритет над коэффициентами.",
     "Password verification": "По паролю",
     "SMS verification": "По СМС",
     "Linked mobile number": "Привязанный номер телефона",

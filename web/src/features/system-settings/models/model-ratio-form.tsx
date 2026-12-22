@@ -28,6 +28,10 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { getEnabledModels } from '@/features/channels/api'
 import {
+  defaultPricingCurrency,
+  expressionCurrency,
+} from '@/features/model-pricing/currency'
+import {
   buildPriceChangeRows,
   pricingOptions,
 } from '@/features/model-pricing/pricing'
@@ -500,7 +504,14 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   form={form}
                   name={config.name}
                   label={t(config.labelKey)}
-                  description={t(config.descriptionKey)}
+                  description={
+                    config.name === 'ModelPrice' &&
+                    expressionCurrency(defaultPricingCurrency()) === 'CNY'
+                      ? t(
+                          'Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.'
+                        )
+                      : t(config.descriptionKey)
+                  }
                 />
               ))}
             </div>

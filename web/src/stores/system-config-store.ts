@@ -71,7 +71,7 @@ export function yuanCurrency(input?: CurrencyConfig): CurrencyConfig {
       Number.isFinite(input.usdExchangeRate) &&
       input.usdExchangeRate > 0
         ? input.usdExchangeRate
-        : 7.3,
+        : DEFAULT_CURRENCY_CONFIG.usdExchangeRate,
     quotaPerUnit:
       input && Number.isFinite(input.quotaPerUnit) && input.quotaPerUnit > 0
         ? input.quotaPerUnit

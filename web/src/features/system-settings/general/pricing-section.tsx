@@ -190,6 +190,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                       type='number'
                       step='any'
                       min='0.0001'
+                      readOnly
                       {...safeNumberFieldProps(field)}
                     />
                   </FormControl>

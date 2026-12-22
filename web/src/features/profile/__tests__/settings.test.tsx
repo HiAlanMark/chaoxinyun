@@ -30,9 +30,10 @@ import { updateUserSettings } from '../api'
 import { NotificationTab } from '../components/tabs/notification-tab'
 import type { UserProfile } from '../types'
 
-useSystemConfigStore
-  .getState()
-  .setConfig({ settlementCurrency: 'CNY', currency: yuanCurrency() })
+useSystemConfigStore.getState().setConfig({
+  settlementCurrency: 'CNY',
+  currency: { ...yuanCurrency(), usdExchangeRate: 7.3 },
+})
 const profile: UserProfile = {
   id: 1,
   username: 'alice',

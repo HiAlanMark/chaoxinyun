@@ -88,6 +88,7 @@ function DetailPreview(props: {
   isAdmin: boolean
   type?: number
 }) {
+  // oxlint-disable-next-line react/incompatible-library -- This test renders the mutable TanStack Table instance directly, without memoization.
   const table = useReactTable({
     data: [makeLog(props.other, props.type)],
     columns: useCommonLogsColumns(props.isAdmin, false),
@@ -515,26 +516,32 @@ test.each(['missing schema', 'unsupported expression', 'unknown tier'])(
   }
 )
 
-test('the Chaoxinyun task log applies the yuan rate once to a recorded unit price', () => {
-  useSystemConfigStore.getState().setConfig({
-    settlementCurrency: 'CNY',
-    currency: yuanCurrency(),
-  })
-  client.setQueryData(['pricing', 0, ''], {
-    data: [
-      {
-        model_name: 'wan2.5-i2v-preview',
-        billing_usage_schema: { clips: { type: 'number', unit: 'count' } },
-      },
-    ],
-    vendors: [],
-  })
-  const preview = renderPreview({
-    is_task: true,
-    billing_mode: 'tiered_expr',
-    expr_b64: btoa('tier("music", u("clips") * 0.25)'),
-    matched_tier: 'music',
-  })
-  expect(preview).toHaveTextContent('music · clips ¥1.825/unit')
-  expect(preview).not.toHaveTextContent('$')
-})
+test.each([
+  [1, '0.25'],
+  [7.3, '1.825'],
+] as const)(
+  'the Chaoxinyun task log applies the yuan rate %s once to a recorded unit price',
+  (usdExchangeRate, display) => {
+    useSystemConfigStore.getState().setConfig({
+      settlementCurrency: 'CNY',
+      currency: { ...yuanCurrency(), usdExchangeRate },
+    })
+    client.setQueryData(['pricing', 0, ''], {
+      data: [
+        {
+          model_name: 'wan2.5-i2v-preview',
+          billing_usage_schema: { clips: { type: 'number', unit: 'count' } },
+        },
+      ],
+      vendors: [],
+    })
+    const preview = renderPreview({
+      is_task: true,
+      billing_mode: 'tiered_expr',
+      expr_b64: btoa('tier("music", u("clips") * 0.25)'),
+      matched_tier: 'music',
+    })
+    expect(preview).toHaveTextContent(`music · clips ¥${display}/unit`)
+    expect(preview).not.toHaveTextContent('$')
+  }
+)

@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Enter prices and expression amounts in yuan.": "Enter prices and expression amounts in yuan.",
+    "These providers use separate prices. Changing the default price does not change what they charge.": "These providers use separate prices. Changing the default price does not change what they charge.",
+    "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.": "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.",
+    "Price (¥/1K calls)": "Price (¥/1K calls)",
+    "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.": "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.",
+    "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.": "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.",
     "Password verification": "Password verification",
     "SMS verification": "SMS verification",
     "Linked mobile number": "Linked mobile number",

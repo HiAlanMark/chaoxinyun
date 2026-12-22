@@ -103,10 +103,7 @@ export function mapStatusDataToConfig(
     ...(data.settlement_currency === 'CNY'
       ? {
           settlementCurrency: 'CNY' as const,
-          currency: yuanCurrency({
-            ...currency,
-            usdExchangeRate: toNumber(data.usd_exchange_rate, 7.3),
-          }),
+          currency: yuanCurrency(currency),
         }
       : { currency }),
   }

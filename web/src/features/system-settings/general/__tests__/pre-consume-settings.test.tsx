@@ -153,7 +153,10 @@ test.each(['', '-1'])(
 test('yuan rewards and the pre-consumption threshold save in their own backing units', async () => {
   const state = useSystemConfigStore.getState()
   try {
-    state.setConfig({ settlementCurrency: 'CNY', currency: yuanCurrency() })
+    state.setConfig({
+      settlementCurrency: 'CNY',
+      currency: { ...yuanCurrency(), usdExchangeRate: 7.3 },
+    })
     await renderSettings()
     const threshold = screen.getByRole('spinbutton', {
       name: 'Wallet pre-consume bypass threshold (CNY)',

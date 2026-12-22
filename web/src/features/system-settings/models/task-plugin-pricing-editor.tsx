@@ -64,6 +64,10 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
   const id = useId()
   const [selected, setSelected] = useState('__model__')
   const usesExpression = props.modelBillingMode !== 'ratio'
+  const overrides = props.variants.filter(
+    (variant) =>
+      !variant.stale && Object.hasOwn(props.expressions, variant.plugin_key)
+  )
   const incompatible = props.variants.filter((variant) => {
     if (
       variant.stale ||
@@ -117,6 +121,30 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
         ))}
       </TabsList>
       <TabsContent value='__model__' keepMounted className='space-y-3'>
+        {overrides.length > 0 && (
+          <Alert>
+            <AlertDescription>
+              <p>
+                {t(
+                  'These providers use separate prices. Changing the default price does not change what they charge.'
+                )}
+              </p>
+              <div className='flex flex-wrap gap-1'>
+                {overrides.map((variant) => (
+                  <Button
+                    key={variant.plugin_key}
+                    type='button'
+                    variant='link'
+                    size='sm'
+                    onClick={() => setSelected(variant.plugin_key)}
+                  >
+                    {variant.plugin_name}
+                  </Button>
+                ))}
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
         {incompatible.length > 0 && (
           <Alert>
             <AlertDescription>

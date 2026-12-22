@@ -1,5 +1,11 @@
 {
   "translation": {
+    "Enter prices and expression amounts in yuan.": "単価と料金式の金額は人民元で入力してください。",
+    "These providers use separate prices. Changing the default price does not change what they charge.": "以下のプロバイダーには個別料金が適用されます。既定料金を変更しても請求額は変わりません。",
+    "Use tier(name, fixed(amount)) for a fixed price in yuan per request. Group and request multipliers still apply.": "tier(name, fixed(amount)) でリクエスト単価を人民元で設定します。グループとリクエストの倍率は適用されます。",
+    "Price (¥/1K calls)": "単価（元/千回）",
+    "Set tool prices in yuan per 1,000 calls. Models priced per request have no extra tool charges.": "ツールの料金を千回あたりの人民元で設定します。リクエスト単位のモデルには追加のツール料金はかかりません。",
+    "Map model names to yuan per request in JSON. Fixed prices take precedence over ratios.": "JSON でモデル別のリクエスト単価を人民元で設定します。固定料金は倍率より優先されます。",
     "Password verification": "パスワード認証",
     "SMS verification": "SMS 認証",
     "Linked mobile number": "登録済みの携帯電話番号",
