@@ -50,7 +50,7 @@ function seedProfile(names, levels) {
 export const meta = {
   apiVersion: 1,
   key: "cxy-video",
-  version: "1.3.0",
+  version: "1.3.1",
   name: { en: "Chaoxinyun Video", zh: "超信云视频生成" },
   icon: "text:视频",
   description: {
@@ -407,6 +407,7 @@ export function parseSubmitResponse(ctx, resp) {
   if (ctx.requestBody && (ctx.requestBody.prompt !== undefined || ctx.verifiedVideos)) {
     const { usage } = prepare(ctx);
     state.output = usage.seconds;
+    if (state.verifiedInput && usage.input_seconds > 0) state.measuredInput = usage.input_seconds;
     state.auto = Number(ctx.requestBody.seconds ?? ctx.requestBody.duration) === -1;
   }
   return { taskId, taskData: { id: taskId }, state };
@@ -481,7 +482,8 @@ export function extractUsageOnComplete(ctx, result, raw) {
     return { seconds: model === "minimax-h3-fast" ? Math.min(sec, 14) : sec };
   }
   const cap = happy.includes(model) ? 45 : 30;
-  const inputSec = actual(usage.input_video_duration, 0, happy.includes(model) ? 45 : 15);
+  const maxInput = happy.includes(model) ? 45 : 15;
+  const inputSec = actual(usage.input_video_duration, 0, maxInput);
   const total = actual(usage.duration, 0.01, 2 * cap);
   let sec = actual(usage.output_video_duration, 0.01, cap + 1);
   if (sec === undefined && total !== undefined && inputSec !== undefined) sec = actual(total - inputSec, 0.01, cap + 1);
@@ -490,9 +492,14 @@ export function extractUsageOnComplete(ctx, result, raw) {
   if (inputSec !== undefined || !ctx.state?.verifiedInput) facts.input_seconds = inputSec ?? 0;
   if (sec !== undefined) facts.seconds = sec;
   else if (ctx.state && ctx.state.auto) {
-    const fallback = actual(body.seconds ?? body.duration ?? total, 0.01, cap);
-    if (fallback !== undefined) facts.seconds = fallback;
-    else facts.seconds = 0;
+    // A combined duration includes the measured reference. Never add the
+    // whole total to a separately billed input on automatic-length jobs.
+    const measured = ctx.state.verifiedInput ? actual(ctx.state.measuredInput, 0, maxInput) : 0;
+    let outputSeconds = actual(body.seconds ?? body.duration, 0.01, cap);
+    if (outputSeconds === undefined && total !== undefined && inputSec === undefined && measured !== undefined) {
+      outputSeconds = actual(total - measured, 0.01, cap);
+    }
+    facts.seconds = outputSeconds ?? 0;
   }
   const sr = String(usage.SR || usage.resolution || "")
     .toUpperCase()

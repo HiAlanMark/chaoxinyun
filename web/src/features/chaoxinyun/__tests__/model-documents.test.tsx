@@ -207,6 +207,11 @@ it('uses the selected video model in a copyable request, then changes the payloa
   ).toHaveAttribute('data-value', 'https://cloud.example/v1/videos')
   const code = () =>
     page.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
+  expect(page.getByText('input_video')).toBeTruthy()
+  expect(page.getByRole('link', { name: /上传参考视频/ })).toHaveAttribute(
+    'href',
+    expect.stringContaining('/guide/video-assets?model=MiniMax-H3')
+  )
   expect(code()).toContain('"model": "MiniMax-H3"')
   expect(code()).toContain('"resolution": "768P"')
   expect(code()).toContain('"prompt"')
@@ -217,6 +222,13 @@ it('uses the selected video model in a copyable request, then changes the payloa
   )
   expect(page.queryByRole('button', { name: /images\/generations/ })).toBeNull()
   fireEvent.click(page.getByRole('button', { name: /\/v1\/responses/ }))
+  expect(
+    page.getByRole('link', { name: /用素材编号生成视频/ })
+  ).toHaveAttribute('href', expect.stringContaining('#video-reference'))
+  expect(page.getByRole('link', { name: /查询素材时长/ })).toHaveAttribute(
+    'href',
+    expect.stringContaining('/guide/video-asset-info')
+  )
   expect(code()).toContain('"input"')
   expect(code()).toContain('"background": true')
   expect(code()).not.toContain('"prompt"')
@@ -265,6 +277,7 @@ it('never introduces editing, video, or unrelated resolution options for a gener
   expect(code).not.toContain('seconds')
   expect(page.queryByText('/v1/images/edits')).toBeNull()
   expect(page.queryByText('/v1/videos')).toBeNull()
+  expect(page.queryByText('/v1/video-assets')).toBeNull()
 })
 it('gives namespaced chat models a canonical API guide and keeps the exact ID in examples', () => {
   const route = '/guide/models/provider%2Ftest-a'

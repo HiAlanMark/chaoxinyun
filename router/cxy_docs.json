@@ -3939,7 +3939,7 @@
           [
             "HappyWan / Prime",
             "最多 10 段，合计 ≤ 45 秒",
-            "按分辨率分别计算输入和输出费用。编辑模式仍需满足画幅和自动时长要求。"
+            "按分辨率分别计算输入和输出费用。编辑使用 seconds=-1 和 ratio=adaptive。自动时长优先使用回执的分项秒数。若只有合计时长，则扣除已测输入时长后计算输出。例如合计 10.25 秒、素材 5.25 秒，按输入 5.25 秒、输出 5 秒计费。"
           ],
           [
             "万相 3.0 系列",
@@ -3975,6 +3975,10 @@
           [
             "查询素材时长",
             "/guide/video-asset-info"
+          ],
+          [
+            "Responses 后台生成示例",
+            "/guide/responses#video-reference"
           ]
         ]
       },
@@ -4431,6 +4435,10 @@
           [
             "提交生成任务",
             "/guide/videos#video-assets"
+          ],
+          [
+            "通过 Responses 提交参考视频",
+            "/guide/responses#video-reference"
           ]
         ]
       }
@@ -4486,6 +4494,10 @@
           [
             "用素材创建视频",
             "/guide/videos#video-assets"
+          ],
+          [
+            "通过 Responses 提交参考视频",
+            "/guide/responses#video-reference"
           ]
         ]
       }
@@ -5393,7 +5405,7 @@
           [
             "content[].video_url",
             "string",
-            "参考视频的 HTTPS 地址。也可使用同一项目密钥为目标模型上传的素材编号。"
+            "input_video 片段使用完整素材编号或 HTTPS 视频地址。请勿填写 upload_url。编号须由同一项目密钥在对应存储中创建。"
           ],
           [
             "tools[].type、tools[].name",
@@ -5426,6 +5438,63 @@
           [
             "参考视频上传与时长校验",
             "/guide/videos#video-assets"
+          ]
+        ]
+      },
+      {
+        "id": "video-reference",
+        "title": "通过 Responses 提交参考视频",
+        "body": "完整请求路径为 POST /v1/responses。客户端的 Base URL 已包含 /v1 时，按相对路径 responses 调用，避免重复拼接 /v1。示例会创建付费任务。请先按下表上传并查询素材，在同一 Bash 终端保留 OPENAI_API_KEY 和 ASSET_ID。示例使用 happywan，切换型号时请同时修改申请上传和提交任务的 model。已有可直接读取的 HTTPS 视频链接也可填入 video_url。",
+        "language": "cURL · Bash",
+        "code": "set -euo pipefail\n: \"${OPENAI_API_KEY:?请先设置项目密钥}\" \"${ASSET_ID:?请先上传视频并保存完整编号}\"\nbase=\"{{origin}}/v1\"\nauth=\"Authorization: Bearer $OPENAI_API_KEY\"\ncurl -fsS \"$base/video-assets/$ASSET_ID\" -H \"$auth\" | jq -e 'select(.duration > 0) | {id,duration,width,height}'\npayload=$(jq -n --arg video \"$ASSET_ID\" '{\n  model: \"happywan\", background: true, stream: false,\n  input: [\n    {type: \"input_text\", text: \"保留参考视频的镜头运动，将场景换成清晨的湖面。\"},\n    {type: \"input_video\", video_url: $video}\n  ],\n  seconds: 5, resolution: \"720P\", ratio: \"16:9\"\n}')\nresult=$(curl -fsS \"$base/responses\" -H \"$auth\" -H 'Content-Type: application/json' --data-binary \"$payload\")\nRESPONSE_ID=$(printf '%s' \"$result\" | jq -er '.id | select(startswith(\"resp_\"))')\nprintf '%s\\n' \"$RESPONSE_ID\"\n# 等待生成时仅重复下面这一行，避免重复提交和扣费。\ncurl -fsS \"$base/responses/$RESPONSE_ID\" -H \"$auth\"",
+        "links": [
+          [
+            "申请上传并取得 ASSET_ID",
+            "/guide/video-assets#request"
+          ],
+          [
+            "按模型核对时长与计费",
+            "/guide/videos#video-assets"
+          ],
+          [
+            "查询响应与错误处理",
+            "/guide/get-response"
+          ],
+          [
+            "按任务编号查询文件",
+            "/guide/artifacts"
+          ]
+        ],
+        "table": [
+          [
+            "步骤",
+            "接口",
+            "填写方式"
+          ],
+          [
+            "申请上传",
+            "POST /v1/video-assets",
+            "提交 model、content_type 和实际文件字节数 size。Seedance 用火山 TOS，编号为 vid_ 加时间戳。其他已接入视频生成模型用阿里云 OSS，编号以 vid_oss_ 开头。"
+          ],
+          [
+            "直传原文件",
+            "PUT upload_url",
+            "在 10 分钟内带上返回的 headers，发送原始文件字节。不要向存储服务发送项目密钥。"
+          ],
+          [
+            "检查素材",
+            "GET /v1/video-assets/{id}",
+            "用申请时的项目密钥读取 duration、width 和 height。ASSET_ID 取完整 id，保留扩展名，有效期 24 小时。"
+          ],
+          [
+            "后台生成",
+            "POST /v1/responses",
+            "input_video 片段的 video_url 填完整 id。不要填 upload_url 或本地路径。seconds 指期望输出秒数。参考视频不可混用两个库或混用编号和直链。"
+          ],
+          [
+            "读取结果",
+            "GET /v1/responses/{response_id}",
+            "用同一项目密钥和本次响应的 resp_ 编号查询。queued 或 in_progress 时继续查询原编号，completed 时读取 output。失败时先查看 error。下载文件用 metadata.task_id。"
           ]
         ]
       },

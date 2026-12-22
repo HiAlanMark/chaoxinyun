@@ -139,7 +139,15 @@ func TestYikePlugin(t *testing.T) {
 	t.Run("OSS references are private and only Wan 3 meters input seconds", func(t *testing.T) {
 		const id = "vid_oss_1800000000_0123456789abcdef0123456789abcdef.mp4"
 		for _, name := range []string{"wan3.0-video", "wan3.0-video-prime", "happyhorse-1.0", "happyhorse-1.1", "wan2.7", "Wonder-Pro"} {
-			ctx := decode(t, "/v1/videos", name, map[string]any{"model": name, "prompt": "move", "medias": []any{map[string]any{"type": "video", "url": id}}, "verifiedVideos": "ignored"})
+			path := "/v1/videos"
+			payload := map[string]any{"model": name, "prompt": "move", "medias": []any{map[string]any{"type": "video", "url": id}}, "verifiedVideos": "ignored"}
+			if name == "wan3.0-video" {
+				path = "/v1/responses"
+				delete(payload, "medias")
+				delete(payload, "prompt")
+				payload["input"] = []any{map[string]any{"type": "input_text", "text": "move"}, map[string]any{"type": "input_video", "video_url": id}}
+			}
+			ctx := decode(t, path, name, payload)
 			req := ctx["requestBody"].(map[string]any)
 			require.Equal(t, []any{id}, req["libraryVideos"])
 			require.NotContains(t, req, "verifiedVideos")

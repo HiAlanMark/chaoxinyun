@@ -2,6 +2,7 @@ package plugins_test
 
 import (
 	"net/http"
+	"os"
 	"slices"
 	"testing"
 
@@ -167,6 +168,59 @@ func TestCXYVideo(t *testing.T) {
 			}
 			_, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
 			require.Error(t, err)
+		}
+	})
+	t.Run("OpenAPI reference video example reaches the DashScope adapter", func(t *testing.T) {
+		raw, err := os.ReadFile("../web/public/cxy/openapi.json")
+		require.NoError(t, err)
+		var doc map[string]any
+		require.NoError(t, common.Unmarshal(raw, &doc))
+		for _, k := range []string{"paths", "/v1/responses", "post", "requestBody", "content", "application/json", "examples", "referenceVideo", "value"} {
+			child, ok := doc[k].(map[string]any)
+			require.True(t, ok, "missing %s", k)
+			doc = child
+		}
+		require.Equal(t, "happywan", doc["model"])
+		ctx := decode(t, "/v1/responses", "happywan", base, doc)
+		ids := ctx["requestBody"].(map[string]any)["libraryVideos"].([]any)
+		require.Len(t, ids, 1)
+		id := ids[0].(string)
+		require.Contains(t, id, "vid_oss_")
+		ctx["verifiedVideos"] = map[string]any{id: map[string]any{"url": video, "seconds": 5.25}}
+		body := build(t, ctx, base+modelURL)
+		require.Equal(t, []any{map[string]any{"url": video, "type": "reference_video"}}, body["input"].(map[string]any)["media"])
+		params := body["parameters"].(map[string]any)
+		require.EqualValues(t, 5, params["duration"])
+		require.Equal(t, "720P", params["resolution"])
+		require.Equal(t, "16:9", params["ratio"])
+	})
+	t.Run("Responses reference inputs are not double counted when automatic output only reports a combined duration", func(t *testing.T) {
+		const id = "vid_oss_1800000000_0123456789abcdef0123456789abcdef.mp4"
+		ctx := decode(t, "/v1/responses", "happywan", base, map[string]any{"background": true, "seconds": -1, "ratio": "adaptive", "reference_task_type": "edit", "input": []any{map[string]any{"type": "input_text", "text": "move"}, map[string]any{"type": "input_video", "video_url": id}}})
+		require.Equal(t, []any{id}, ctx["requestBody"].(map[string]any)["libraryVideos"])
+		ctx["verifiedVideos"] = map[string]any{id: map[string]any{"url": video, "seconds": 5.25}}
+		ack, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": "job_private"}})
+		require.NoError(t, err)
+		require.NotContains(t, string(ack.State), video)
+		require.NotContains(t, string(ack.State), id)
+		poll := map[string]any{"state": ack.State, "model": "happywan"}
+		for _, tc := range []struct {
+			usage map[string]any
+			want  float64
+		}{
+			{map[string]any{"duration": 10.25}, 5},
+			{map[string]any{"duration": 3}, 0},
+			{map[string]any{"duration": 10.25, "input_video_duration": -1}, 5},
+			{map[string]any{"duration": 10.25, "output_video_duration": 4}, 4},
+			{map[string]any{"duration": 10.25, "input_video_duration": 0}, 10.25},
+			{map[string]any{"duration": 10.25, "input_video_duration": 4}, 6.25},
+		} {
+			facts, e := plugin.CallUsage(t.Context(), "extractUsageOnComplete", poll, map[string]any{"status": "SUCCESS"}, map[string]any{"usage": tc.usage})
+			require.NoError(t, e)
+			require.EqualValues(t, tc.want, facts["seconds"])
+			if input, ok := tc.usage["input_video_duration"]; !ok || input == -1 {
+				require.NotContains(t, facts, "input_seconds")
+			}
 		}
 	})
 	t.Run("Seedance library references require verified metadata and never send the asset ID", func(t *testing.T) {

@@ -136,6 +136,31 @@ func (a *taskPollingFetchAdaptor) fetchedTaskIDs() []string {
 	return append([]string(nil), a.taskIDs...)
 }
 
+func TestRedactVideoPrivateReferences(t *testing.T) {
+	const oss = "https://aliaigc.oss-cn-beijing.aliyuncs.com/chaoxinyun/oss-ref-v1/one.mp4?key=private&sign=secret"
+	const tos = "https://aigc-ark.tos-cn-beijing.volces.com/chaoxinyun/ark-ref-v1/two.mov?key=private&sign=secret"
+	const result = "https://aliaigc.oss-cn-beijing.aliyuncs.com/output/result.mp4?sign=keep"
+	const other = "https://other.example/chaoxinyun/oss-ref-v1/video.mp4?sign=keep"
+	nested, err := common.Marshal(map[string]string{"src": tos, "result": result})
+	require.NoError(t, err)
+	raw, err := common.Marshal(map[string]string{"nested": string(nested), "input": oss, "external": other, "result": result, "detail": "error fetching " + tos + " retry"})
+	require.NoError(t, err)
+	for _, body := range [][]byte{raw, bytes.ReplaceAll(raw, []byte("/"), []byte(`\/`))} {
+		clean := redactPrivateVideoReferences(body)
+		require.NotContains(t, string(clean), "secret")
+		var reply, inner map[string]string
+		require.NoError(t, common.Unmarshal(clean, &reply))
+		require.NoError(t, common.Unmarshal([]byte(reply["nested"]), &inner))
+		require.Equal(t, "[private-video]", inner["src"])
+		require.Equal(t, "[private-video]", reply["input"])
+		require.Equal(t, "error fetching [private-video] retry", reply["detail"])
+		require.Equal(t, result, reply["result"])
+		require.Equal(t, result, inner["result"])
+		require.Equal(t, other, reply["external"])
+	}
+	require.Equal(t, []byte(result), redactPrivateVideoReferences([]byte(result)))
+}
+
 func TestRedactVideoResponseBodyPreservesPollingPayloadShape(t *testing.T) {
 	rawVideo := strings.Repeat("a", 300)
 	body, err := common.Marshal(map[string]any{

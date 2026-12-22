@@ -922,7 +922,7 @@
           "Responses"
         ],
         "summary": "创建响应",
-        "description": "使用一个入口提交图片或视频任务。后台模式先返回 resp_ 响应 ID，适合耗时任务。普通文字对话请优先使用对话补全接口。",
+        "description": "可提交图片或视频任务。后台模式先返回 resp_ 响应 ID。视频参考素材可使用 HTTPS 直链，或用相同 model 申请上传并完成 PUT 后，将素材 id 填入 input_video 片段的 video_url。通过 GET /v1/responses/{response_id} 查询响应。",
         "security": [
           {
             "BearerAuth": []
@@ -935,14 +935,40 @@
               "schema": {
                 "$ref": "#/components/schemas/ResponsesRequest"
               },
-              "example": {
-                "model": "qwen-image-3.0",
-                "input": "为咖啡店绘制横版开业插画，清晨阳光照在木桌与白瓷杯上，右侧留白。",
-                "background": true,
-                "stream": false,
-                "resolution": "1K",
-                "ratio": "1:1",
-                "n": 1
+              "examples": {
+                "image": {
+                  "summary": "后台图片生成",
+                  "value": {
+                    "model": "qwen-image-3.0",
+                    "input": "为咖啡店绘制横版开业插画，清晨阳光照在木桌与白瓷杯上，右侧留白。",
+                    "background": true,
+                    "stream": false,
+                    "resolution": "1K",
+                    "ratio": "1:1",
+                    "n": 1
+                  }
+                },
+                "referenceVideo": {
+                  "summary": "后台视频生成，请将 video_url 换成当前项目的完整素材编号",
+                  "value": {
+                    "model": "happywan",
+                    "background": true,
+                    "stream": false,
+                    "input": [
+                      {
+                        "type": "input_text",
+                        "text": "保留参考视频的镜头运动，将场景换成清晨的湖面。"
+                      },
+                      {
+                        "type": "input_video",
+                        "video_url": "vid_oss_1800000000_0123456789abcdef0123456789abcdef.mp4"
+                      }
+                    ],
+                    "seconds": 5,
+                    "resolution": "720P",
+                    "ratio": "16:9"
+                  }
+                }
               }
             }
           }
@@ -7296,7 +7322,7 @@
             "type": "string",
             "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+            "description": "当 type 为 input_video 时，填写 HTTPS 直链或同一项目密钥从 POST /v1/video-assets 取得的完整素材 id。Seedance 使用 TOS，其他已接入的视频生成模型使用 OSS。不要填写 upload_url。"
           }
         },
         "required": [

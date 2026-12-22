@@ -1,11 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -585,7 +587,8 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		return recordPollFailure(ctx, adaptor, task, snap.Status, pollClassTransport, resp.StatusCode, err.Error())
 	}
 
-	logger.LogDebug(ctx, "updateVideoSingleTask response: %s", responseBody)
+	responseBody = redactPrivateVideoReferences(responseBody)
+	logger.LogDebug(ctx, "updateVideoSingleTask response status=%d bytes=%d", resp.StatusCode, len(responseBody))
 
 	switch classifyPollHTTP(resp.StatusCode) {
 	case pollClassNotFound:
@@ -602,7 +605,7 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 	// try parse as New API response format
 	var responseItems taskdto.TaskResponse[model.Task]
 	if err = common.Unmarshal(responseBody, &responseItems); err == nil && responseItems.IsSuccess() {
-		logger.LogDebug(ctx, "updateVideoSingleTask parsed as new api response format: %+v", responseItems)
+		logger.LogDebug(ctx, "updateVideoSingleTask gateway response status=%s", responseItems.Data.Status)
 		t := responseItems.Data
 		taskResult.TaskID = t.TaskID
 		taskResult.Status = string(t.Status)
@@ -614,7 +617,7 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		return recordPollFailure(ctx, adaptor, task, snap.Status, pollClassHookError, resp.StatusCode, err.Error())
 	}
 
-	logger.LogDebug(ctx, "updateVideoSingleTask taskResult: %+v", taskResult)
+	logger.LogDebug(ctx, "updateVideoSingleTask status=%s", taskResult.Status)
 
 	parsedStatus := model.TaskStatus(taskResult.Status)
 	if parsedStatus == model.TaskStatusUnknown || parsedStatus == "" || !knownPollStatus(parsedStatus) {
@@ -721,6 +724,17 @@ func bulkFailedTasks(upstreamIDs []string, tasks map[string]*model.Task) []*mode
 		failed = append(failed, tasks[upstreamID])
 	}
 	return failed
+}
+
+// Providers may echo signed inputs, even inside a JSON string. Keep the
+// closing quote and its escapes, and leave output and external URLs alone.
+var privateVideoReference = regexp.MustCompile(`https:(?:\\*/){2}(?:aliaigc\.oss-cn-beijing\.aliyuncs\.com\\*/chaoxinyun\\*/oss|aigc-ark\.tos-cn-beijing\.volces\.com\\*/chaoxinyun\\*/ark)-ref-v1\\*/[^"\s<>]*?(\\*["\s<>]|$)`)
+
+func redactPrivateVideoReferences(body []byte) []byte {
+	if !bytes.Contains(body, []byte("-ref-v1")) {
+		return body
+	}
+	return privateVideoReference.ReplaceAll(body, []byte("[private-video]$1"))
 }
 
 func redactVideoResponseBody(body []byte) []byte {

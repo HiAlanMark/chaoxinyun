@@ -195,6 +195,9 @@ export function modelFlow(model: GuideModel, api: ModelAPI, level?: string) {
     hints.resolution = `${spec.levels.join(' / ')}，默认 ${spec.defaultResolution}。`
     hints.ratio = spec.ratios.join('、')
     if (spec.seconds) {
+      if (api.slug === 'responses' || api.slug === 'videos') {
+        keys.add('input_video')
+      }
       hints.seconds = `${spec.seconds.join('–')} 秒，示例为 5 秒。`
       if (id === 'minimax-h3-fast') {
         hints.seconds += ' 选择 15 秒时按 14 秒计费。'
@@ -254,16 +257,28 @@ export function modelFlow(model: GuideModel, api: ModelAPI, level?: string) {
       required,
       hints[key] ?? detail,
     ])
-  const links = (flow?.links ?? []).map(([slug, fragment, title]) => {
-    const chapter = handbook.find((page) => page.slug === slug)
-    return {
-      slug,
-      title,
-      fragment,
-      path: chapter?.path,
-      method: chapter?.method,
-    }
-  })
+  const links = (flow?.links ?? [])
+    .filter(([slug, fragment]) => {
+      if (
+        slug === 'video-assets' ||
+        slug === 'video-asset-info' ||
+        fragment === 'video-reference' ||
+        fragment === 'video-assets'
+      ) {
+        return Boolean(spec?.seconds)
+      }
+      return true
+    })
+    .map(([slug, fragment, title]) => {
+      const chapter = handbook.find((page) => page.slug === slug)
+      return {
+        slug,
+        title,
+        fragment,
+        path: chapter?.path,
+        method: chapter?.method,
+      }
+    })
   return { params, links, summary: flow?.summary ?? api.summary }
 }
 
