@@ -316,7 +316,7 @@ JSON</code></pre></div>
    <nav class="cx-nav" aria-label="主导航"><a class="cx-nav-link" href="/"{{if eq .Kind "home"}} aria-current="page"{{end}}>首页</a>
     <a class="cx-nav-link" href="/market">模型库</a>
     {{if .Pricing}}<a class="cx-nav-link" href="/pricing">模型定价</a>{{end}}
-    <a class="cx-nav-link" href="/servers">服务器</a><a class="cx-nav-link" href="/cdn">CDN</a><a class="cx-nav-link" href="/guide">API 文档</a><a class="cx-nav-link" href="/about">关于</a>
+    <a class="cx-nav-link" href="/servers">服务器</a><a class="cx-nav-link" href="/cdn">CDN</a><a class="cx-nav-link" href="/storage">素材库</a><a class="cx-nav-link" href="/guide">API 文档</a><a class="cx-nav-link" href="/about">关于</a>
    </nav>
    <div class="cx-actions"><a class="cx-nav-link cx-large-only" href="/dashboard/overview">控制台</a>
     {{if .Signup}}<a class="cx-nav-link cx-login" href="/sign-in">登录</a><a class="cx-register" href="/sign-up">立即注册</a>{{else}}<a class="cx-register" href="/sign-in">登录</a>{{end}}
@@ -336,6 +336,7 @@ JSON</code></pre></div>
    {{if eq .Kind "home"}}{{template "intro" .}}{{end}}
    {{if eq .Kind "about"}}{{template "company" .}}{{end}}
    {{if or (eq .Kind "servers") (eq .Kind "cdn")}}{{template "services" .}}{{end}}
+   {{if eq .Kind "storage"}}<section class="cx-container cx-storage"><h2>空间与流量价格</h2><div class="cx-storage-grid"><article><h3>临时空间</h3><strong>1 GB 免费</strong><p>每个账号共享。申请后 24 小时失效，过期文件异步清理。</p></article><article><h3>长期空间</h3><strong>¥15 / 100 GB / 月</strong><p>年付 ¥180，每份 100 GB，支持叠加。手动续费，到期停用并保留 7 天，之后自动清理。</p></article><article><h3>下行流量</h3><strong>¥0.15 / GB</strong><p>按北京时间汇总模型拉取、预览和下载的实际下行字节，次日从余额扣款。上传和平台校验免费，模型费用另计。</p></article></div><h2>费用示例</h2><p>购买 200 GB 一个月，期间下行 20 GB，共 30 + 3 = 33 元。1 GB 为 10 亿字节。</p></section>{{end}}
    {{if eq .Kind "market"}}{{template "catalog" .}}{{end}}
    {{if eq .Kind "guide"}}{{template "guide" .}}{{end}}
    {{if eq .Kind "pricing"}}{{template "pricing" .}}{{end}}
@@ -344,7 +345,7 @@ JSON</code></pre></div>
  <footer class="cx-footer"><div class="cx-container">
    <div class="cx-foot-grid">
     <div class="cx-foot-brand">{{template "brand" .}}<p>一个接口，连接多种大模型</p><p>面向开发者的 AI API 服务平台</p></div>
-    <nav aria-label="产品服务"><h3>产品服务</h3><a href="/market">模型库</a><a href="/servers">服务器租赁与托管</a><a href="/cdn">CDN 加速</a>{{if .Pricing}}<a href="/pricing">模型定价</a>{{end}}</nav>
+    <nav aria-label="产品服务"><h3>产品服务</h3><a href="/market">模型库</a><a href="/servers">服务器租赁与托管</a><a href="/cdn">CDN 加速</a><a href="/storage">素材库</a>{{if .Pricing}}<a href="/pricing">模型定价</a>{{end}}</nav>
     <nav aria-label="开发者"><h3>开发者</h3><a href="/guide">开发文档</a><a href="/guide/quickstart">快速开始</a><a href="/guide/api">API 参考</a><a href="/guide/sdks">SDK 示例</a></nav>
     <nav aria-label="控制台"><h3>控制台</h3><a href="/playground">在线体验</a><a href="/keys">API 密钥</a><a href="/usage-logs/common">用量明细</a><a href="/wallet">余额充值</a></nav>
     <nav aria-label="帮助与支持"><h3>帮助与支持</h3><a href="/about">关于超信云</a><a href="/guide/faq">常见问答</a><a href="/guide/errors">错误代码</a><a href="/guide/security">账号安全</a></nav>

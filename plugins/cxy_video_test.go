@@ -81,6 +81,19 @@ func TestCXYVideo(t *testing.T) {
 		assert.Equal(t, "GET", req.Method)
 		assert.Equal(t, "Bearer "+key, req.Headers["Authorization"])
 	}
+	t.Run("asset IDs resolve only from verified media and images do not add video seconds", func(t *testing.T) {
+		const id = "img_oss_1800000000_0123456789abcdef0123456789abcdef.jpg"
+		ctx := decode(t, "/v1/videos", "happywan", base+modelURL, map[string]any{"prompt": "move", "image_url": id})
+		require.Equal(t, []any{id}, ctx["requestBody"].(map[string]any)["libraryVideos"])
+		_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+		require.Error(t, err)
+		ctx["verifiedVideos"] = map[string]any{id: map[string]any{"url": reference, "seconds": 0}}
+		body := build(t, ctx, base+modelURL)
+		require.Equal(t, []any{map[string]any{"type": "first_frame", "url": reference}}, body["input"].(map[string]any)["media"])
+		facts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+		require.NoError(t, err)
+		require.EqualValues(t, 0, facts["input_seconds"])
+	})
 	t.Run("DashScope workspace and CoVect use the documented model, unit and query path", func(t *testing.T) {
 		for _, m := range []string{"happywan", "happywan-prime", "wan3.0"} {
 			resolution := "720P"

@@ -327,6 +327,7 @@ func migrateDB() error {
 		&Token{},
 		&User{},
 		&UserSession{},
+		&MediaAsset{}, &MediaGrant{}, &MediaDay{}, &MediaOrder{}, &MediaRead{},
 		&CustomerTeam{},
 		&CustomerMember{},
 		&CustomerInvitation{},

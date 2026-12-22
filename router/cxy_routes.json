@@ -35,6 +35,11 @@
       "description": "查看杭州、湖州、嘉兴、台州、金华、绍兴、福州和常州的可选机房与线路，比较租赁、托管年费及高防服务器月费。",
       "type": "CollectionPage"
     },
+    "/storage": {
+      "title": "素材库 · 图片、视频与音频存储价格 | {site}",
+      "description": "了解{site}素材直传、1 GB 临时空间和长期存储套餐。100 GB 每月 15 元，年付 180 元，实际下行流量每 GB 0.15 元，每日独立结算。",
+      "type": "WebPage"
+    },
     "/cdn": {
       "title": "CDN 加速 · 静态与全站加速参考价格 | {site}",
       "description": "比较中国境内 CDN 流量包、日峰值带宽与请求费用，按预估用量计算静态加速和全站加速费用。",
@@ -49,6 +54,8 @@
     "/dashboard/users": "用户统计",
     "/playground": "在线体验",
     "/keys": "API Keys",
+    "/media-library": "素材库",
+    "/media-admin": "素材管理",
     "/teams": "团队管理",
     "/usage-logs": "日志中心",
     "/usage-logs/common": "请求日志",

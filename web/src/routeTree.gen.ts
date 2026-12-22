@@ -17,6 +17,7 @@ import { Route as GuideRouteImport } from './routes/guide'
 import { Route as MarketRouteImport } from './routes/market'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as ServersRouteImport } from './routes/servers'
+import { Route as StorageRouteImport } from './routes/storage'
 import { Route as UserAgreementRouteImport } from './routes/user-agreement'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
 import { Route as authOauthRouteImport } from './routes/(auth)/oauth'
@@ -45,6 +46,8 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedDashboardSectionRouteImport } from './routes/_authenticated/dashboard/$section'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedKeysIndexRouteImport } from './routes/_authenticated/keys/index'
+import { Route as AuthenticatedMediaAdminIndexRouteImport } from './routes/_authenticated/media-admin/index'
+import { Route as AuthenticatedMediaLibraryIndexRouteImport } from './routes/_authenticated/media-library/index'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models/index'
 import { Route as AuthenticatedModelsSectionRouteImport } from './routes/_authenticated/models/$section'
 import { Route as AuthenticatedOperationsSectionRouteImport } from './routes/_authenticated/operations/$section'
@@ -121,6 +124,11 @@ const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
 const ServersRoute = ServersRouteImport.update({
   id: '/servers',
   path: '/servers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StorageRoute = StorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserAgreementRoute = UserAgreementRouteImport.update({
@@ -268,6 +276,18 @@ const AuthenticatedKeysIndexRoute = AuthenticatedKeysIndexRouteImport.update({
   path: '/keys/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMediaAdminIndexRoute =
+  AuthenticatedMediaAdminIndexRouteImport.update({
+    id: '/media-admin/',
+    path: '/media-admin/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMediaLibraryIndexRoute =
+  AuthenticatedMediaLibraryIndexRouteImport.update({
+    id: '/media-library/',
+    path: '/media-library/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedModelsIndexRoute =
   AuthenticatedModelsIndexRouteImport.update({
     id: '/models/',
@@ -506,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/market': typeof MarketRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/servers': typeof ServersRoute
+  '/storage': typeof StorageRoute
   '/user-agreement': typeof UserAgreementRoute
   '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   '/forgot-password': typeof authForgotPasswordRoute
@@ -541,6 +562,8 @@ export interface FileRoutesByFullPath {
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
+  '/media-admin/': typeof AuthenticatedMediaAdminIndexRoute
+  '/media-library/': typeof AuthenticatedMediaLibraryIndexRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
   '/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/profile/': typeof AuthenticatedProfileIndexRoute
@@ -581,6 +604,7 @@ export interface FileRoutesByTo {
   '/market': typeof MarketRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/servers': typeof ServersRoute
+  '/storage': typeof StorageRoute
   '/user-agreement': typeof UserAgreementRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/oauth': typeof authOauthRoute
@@ -615,6 +639,8 @@ export interface FileRoutesByTo {
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
+  '/media-admin': typeof AuthenticatedMediaAdminIndexRoute
+  '/media-library': typeof AuthenticatedMediaLibraryIndexRoute
   '/models': typeof AuthenticatedModelsIndexRoute
   '/playground': typeof AuthenticatedPlaygroundIndexRoute
   '/profile': typeof AuthenticatedProfileIndexRoute
@@ -658,6 +684,7 @@ export interface FileRoutesById {
   '/market': typeof MarketRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/servers': typeof ServersRoute
+  '/storage': typeof StorageRoute
   '/user-agreement': typeof UserAgreementRoute
   '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   '/(auth)/forgot-password': typeof authForgotPasswordRoute
@@ -693,6 +720,8 @@ export interface FileRoutesById {
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
+  '/_authenticated/media-admin/': typeof AuthenticatedMediaAdminIndexRoute
+  '/_authenticated/media-library/': typeof AuthenticatedMediaLibraryIndexRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
   '/_authenticated/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
@@ -735,6 +764,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/privacy-policy'
     | '/servers'
+    | '/storage'
     | '/user-agreement'
     | '/system-settings'
     | '/forgot-password'
@@ -770,6 +800,8 @@ export interface FileRouteTypes {
     | '/channels/'
     | '/dashboard/'
     | '/keys/'
+    | '/media-admin/'
+    | '/media-library/'
     | '/models/'
     | '/playground/'
     | '/profile/'
@@ -810,6 +842,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/privacy-policy'
     | '/servers'
+    | '/storage'
     | '/user-agreement'
     | '/forgot-password'
     | '/oauth'
@@ -844,6 +877,8 @@ export interface FileRouteTypes {
     | '/channels'
     | '/dashboard'
     | '/keys'
+    | '/media-admin'
+    | '/media-library'
     | '/models'
     | '/playground'
     | '/profile'
@@ -886,6 +921,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/privacy-policy'
     | '/servers'
+    | '/storage'
     | '/user-agreement'
     | '/_authenticated/system-settings'
     | '/(auth)/forgot-password'
@@ -921,6 +957,8 @@ export interface FileRouteTypes {
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/keys/'
+    | '/_authenticated/media-admin/'
+    | '/_authenticated/media-library/'
     | '/_authenticated/models/'
     | '/_authenticated/playground/'
     | '/_authenticated/profile/'
@@ -964,6 +1002,7 @@ export interface RootRouteChildren {
   MarketRoute: typeof MarketRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   ServersRoute: typeof ServersRoute
+  StorageRoute: typeof StorageRoute
   UserAgreementRoute: typeof UserAgreementRoute
   errors401Route: typeof errors401Route
   errors403Route: typeof errors403Route
@@ -1036,6 +1075,13 @@ declare module '@tanstack/react-router' {
       path: '/servers'
       fullPath: '/servers'
       preLoaderRoute: typeof ServersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/storage': {
+      id: '/storage'
+      path: '/storage'
+      fullPath: '/storage'
+      preLoaderRoute: typeof StorageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-agreement': {
@@ -1232,6 +1278,20 @@ declare module '@tanstack/react-router' {
       path: '/keys'
       fullPath: '/keys/'
       preLoaderRoute: typeof AuthenticatedKeysIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/media-admin/': {
+      id: '/_authenticated/media-admin/'
+      path: '/media-admin'
+      fullPath: '/media-admin/'
+      preLoaderRoute: typeof AuthenticatedMediaAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/media-library/': {
+      id: '/_authenticated/media-library/'
+      path: '/media-library'
+      fullPath: '/media-library/'
+      preLoaderRoute: typeof AuthenticatedMediaLibraryIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/models/': {
@@ -1614,6 +1674,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
+  AuthenticatedMediaAdminIndexRoute: typeof AuthenticatedMediaAdminIndexRoute
+  AuthenticatedMediaLibraryIndexRoute: typeof AuthenticatedMediaLibraryIndexRoute
   AuthenticatedModelsIndexRoute: typeof AuthenticatedModelsIndexRoute
   AuthenticatedPlaygroundIndexRoute: typeof AuthenticatedPlaygroundIndexRoute
   AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
@@ -1646,6 +1708,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,
+  AuthenticatedMediaAdminIndexRoute: AuthenticatedMediaAdminIndexRoute,
+  AuthenticatedMediaLibraryIndexRoute: AuthenticatedMediaLibraryIndexRoute,
   AuthenticatedModelsIndexRoute: AuthenticatedModelsIndexRoute,
   AuthenticatedPlaygroundIndexRoute: AuthenticatedPlaygroundIndexRoute,
   AuthenticatedProfileIndexRoute: AuthenticatedProfileIndexRoute,
@@ -1677,6 +1741,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketRoute: MarketRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   ServersRoute: ServersRoute,
+  StorageRoute: StorageRoute,
   UserAgreementRoute: UserAgreementRoute,
   errors401Route: errors401Route,
   errors403Route: errors403Route,

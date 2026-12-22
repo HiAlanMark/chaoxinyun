@@ -105,7 +105,7 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 	}
 	site := publicSite{Name: "超信云", Origin: "https://cloud.example", Enabled: true, Home: true, Pricing: true, Signup: true, Logo: "/cxy/mark.svg", Models: []string{"a&b", "qwen3-0.6b-local"}}
 	titles := map[string]bool{}
-	paths := []string{"/", "/market", "/about", "/servers", "/cdn", "/pricing", "/pricing/qwen3-0.6b-local"}
+	paths := []string{"/", "/market", "/about", "/servers", "/cdn", "/storage", "/pricing", "/pricing/qwen3-0.6b-local"}
 	for _, chapter := range guideArticles {
 		paths = append(paths, chapter.URL())
 	}
@@ -135,6 +135,11 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 			assert.Contains(t, html, "/guide/quickstart")
 			assert.NotContains(t, html, "三步接入超信云 API")
 			assert.NotContains(t, html, "cx-quick-grid")
+		}
+		if path == "/storage" {
+			for _, want := range []string{"/media-library", "/guide/assets", "¥0.15 / GB", "100 GB", "¥180", "7 天"} {
+				require.Contains(t, html, want)
+			}
 		}
 		if path == "/about" {
 			for _, removed := range []string{"cx-company-scenes", "办公与数据中心场景示意", "/cxy/company/entry.webp", "/cxy/company/campus.webp", "北京、天津、大连", "全国业务范围"} {
@@ -181,9 +186,10 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 	var result struct {
 		URLs []sitemapURL `xml:"url"`
 	}
-	if err = xml.Unmarshal(site.sitemap(), &result); err != nil || len(result.URLs) != 6+2*len(site.Models)+len(guideArticles) {
+	if err = xml.Unmarshal(site.sitemap(), &result); err != nil || len(result.URLs) != 7+2*len(site.Models)+len(guideArticles) {
 		t.Fatalf("invalid sitemap: %v", err)
 	}
+	assert.Contains(t, result.URLs, sitemapURL{Location: "https://cloud.example/storage"})
 	assert.Contains(t, result.URLs, sitemapURL{Location: "https://cloud.example/pricing/a&b"})
 	assert.Contains(t, result.URLs, sitemapURL{Location: "https://cloud.example/guide/models/a&b"})
 	site.Pricing = false

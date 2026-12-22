@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import {
   Boxes,
+  FolderOpen,
   Tags,
   Megaphone,
   Group,
@@ -53,6 +54,7 @@ export function buildDirectory(
       .filter(([path, , , required]) => visible.has(required ?? path))
       .map(([path, label, icon]) => ({ path, label, icon }))
   const administration: Record<string, [string, LucideIcon]> = {
+    '/media-admin': [t('Media administration'), FolderOpen],
     '/operations/pricing': [t('Edit model prices'), Tags],
     '/operations/groups': [t('Manage model groups'), Group],
     '/operations/announcements': [t('Manage announcements'), Megaphone],
@@ -74,6 +76,7 @@ export function buildDirectory(
         [home, t('Account overview'), LayoutDashboard],
         ['/keys', t('Developer API keys'), KeyRound],
         ['/playground', t('Playground'), SquareTerminal],
+        ['/media-library', t('Media library'), FolderOpen],
         ['/dashboard/models', t('Token usage'), ChartNoAxesCombined],
         ['/usage-logs/common', t('Request logs'), FileClock],
         ['/teams', t('Team management'), UsersRound],

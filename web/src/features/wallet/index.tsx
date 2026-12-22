@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { WalletCards, ReceiptText, Gift } from 'lucide-react'
+import { WalletCards, ReceiptText, Gift, HardDrive } from 'lucide-react'
 
 import '@/features/cxy-console/finance.css'
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -114,23 +114,35 @@ export function Wallet(props: WalletProps) {
 
   // Fetch and refresh user data
   const fetchUser = useCallback(async () => {
+    setUserLoading(true)
     try {
-      setUserLoading(true)
       const response = await getSelf()
       if (response.success && response.data) {
         setUser(response.data as UserWalletData)
       }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to fetch user data:', error)
+    } catch {
+      // Preserve the last known balance if the wallet refresh fails.
     } finally {
       setUserLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    fetchUser()
-  }, [fetchUser])
+    let active = true
+    void getSelf()
+      .then((response) => {
+        if (active && response.success && response.data) {
+          setUser(response.data as UserWalletData)
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setUserLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Initialize topup amount when topup info is loaded
   const topupAmountInitializedRef = useRef(false)
@@ -310,6 +322,10 @@ export function Wallet(props: WalletProps) {
               >
                 <Gift />
                 {t('Invite and earn')}
+              </Link>
+              <Link to='/media-library' hash='billing'>
+                <HardDrive />
+                {t('Media library billing')}
               </Link>
             </nav>
             {inHistory && <BillingHistory onCompleted={fetchUser} />}

@@ -1,5 +1,9 @@
 import type { NavGroup } from '@/components/layout/types'
-import { canOpenOperation, operationPages } from '@/lib/admin-permissions'
+import {
+  canOpenOperation,
+  hasOperation,
+  operationPages,
+} from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
 import type { AuthUser } from '@/stores/auth-store'
 
@@ -61,6 +65,13 @@ export function visibleRoutes(
       visible.add(path)
       admin.push({ path, label })
     }
+  }
+  if (role >= ROLE.USER && configured.some((g) => g.id !== 'admin')) {
+    visible.add('/media-library')
+  }
+  if (role >= ROLE.ADMIN && hasOperation(user, 'usage')) {
+    visible.add('/media-admin')
+    admin.push({ path: '/media-admin', label: 'Media administration' })
   }
   return { visible, admin }
 }

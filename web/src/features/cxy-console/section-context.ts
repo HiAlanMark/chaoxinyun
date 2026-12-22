@@ -17,6 +17,10 @@ export function describeSection(path: string, t: TFunction) {
       )
     case '/dashboard/models':
       return t('Track token usage, requests and charges by model over time.')
+    case '/media-library':
+      return t('Manage assets, storage and daily traffic.')
+    case '/media-admin':
+      return t('Review customer storage, expiry and usage by account.')
     case '/teams':
       return t(
         'Create a team, join with an invitation or manage existing members.'

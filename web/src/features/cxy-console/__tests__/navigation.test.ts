@@ -119,6 +119,7 @@ test('the personal rail puts the playground right after API keys', () => {
     home,
     '/keys',
     '/playground',
+    '/media-library',
     '/dashboard/models',
     '/usage-logs/common',
     '/teams',
@@ -145,6 +146,14 @@ test('platform menus and direct links follow individual operation grants', () =>
   const paths = buildDirectory(visibleRoutes(configured, user.role, user), t)
     .find((s) => s.id === 'admin')
     ?.items.map((i) => i.path)
+  expect(paths).not.toContain('/media-admin')
+  expect(
+    visibleRoutes(
+      configured,
+      ROLE.ADMIN,
+      account(ROLE.ADMIN, { usage: true })
+    ).visible.has('/media-admin')
+  ).toBe(true)
   expect(paths).toContain('/operations/pricing')
   expect(paths).toContain('/operations/announcements')
   expect(paths).not.toContain('/operations/groups')

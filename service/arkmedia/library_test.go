@@ -1,6 +1,7 @@
 package arkmedia
 
 import (
+	"github.com/QuantumNous/new-api/model"
 	"math"
 	"net/url"
 	"strings"
@@ -153,5 +154,38 @@ func TestOSSContainer(t *testing.T) {
 	for i := range len(web) {
 		check(web[:i], true, false)
 		check(web[:i], false, false)
+	}
+}
+
+func TestMediaDeliveryLinks(t *testing.T) {
+	now := time.Now().Unix()
+	a := model.MediaAsset{ID: "img_example.jpg", UserID: 2, Kind: "image", Provider: "oss", Expires: now + 70, State: "ready"}
+	link, err := DeliveryURL(a, "preview")
+	require.NoError(t, err)
+	u, err := url.Parse(link)
+	require.NoError(t, err)
+	q := u.Query()
+	sign := q.Get("sig")
+	deadline := q.Get("until")
+	require.True(t, ValidDelivery(a.ID, "preview", deadline, sign, now))
+	require.False(t, ValidDelivery(a.ID, "model", deadline, sign, now))
+	require.False(t, ValidDelivery(a.ID, "preview", deadline, sign, now+70))
+	require.False(t, ValidDelivery("img_other.jpg", "preview", deadline, sign, now))
+	temp := objectKey(a)
+	a.GrantID = 4
+	require.NotEqual(t, temp, objectKey(a))
+	require.NotContains(t, objectKey(a), ossPrefix)
+}
+
+func TestMediaRejectsIncorrectFormats(t *testing.T) {
+	for _, a := range []model.MediaAsset{
+		{UserID: 3, Size: 15, Kind: "video", MIME: "image/jpeg"},
+		{UserID: 3, Size: 15, Kind: "image", MIME: "image/svg+xml"},
+		{UserID: 3, Size: 30000001, Kind: "image", MIME: "image/png"},
+		{UserID: 3, Size: 15, Kind: "video", MIME: "video/webm"},
+		{UserID: 3, Size: 15000001, Kind: "audio", MIME: "audio/wav"},
+	} {
+		_, err := NewAsset(&a, "doubao-seedance-2-0-260128")
+		require.ErrorIs(t, err, ErrInvalid)
 	}
 }

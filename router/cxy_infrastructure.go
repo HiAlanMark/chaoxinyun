@@ -101,6 +101,8 @@ func (p publicPage) Mast() *pageMast {
 	switch p.Kind {
 	case "servers":
 		return &pageMast{"服务器租赁与托管", "比较多地机房的租赁、托管与高防配置，按实际需求估算费用。", "#rates", "对比配置", "#options", "选型指南", "servers"}
+	case "storage":
+		return &pageMast{"超信云素材库", "统一管理图片、视频和音频。每个账号含 1 GB 临时空间，常用素材可按月或按年保存。", "/media-library", "进入素材库", "/guide/assets", "查看接入文档", "storage"}
 	case "cdn":
 		return &pageMast{"CDN 加速", "比较静态与全站加速，按流量、带宽和请求量估算费用。", "#rates", "查看参考价格", "#estimate", "估算流量费用", "delivery"}
 	case "market":

@@ -162,7 +162,7 @@ func (s publicSite) page(path string) (publicPage, bool) {
 	switch {
 	case path == "/" && s.Home:
 		p.Kind = "home"
-	case path == "/about" || path == "/servers" || path == "/cdn" || path == "/market":
+	case path == "/about" || path == "/servers" || path == "/cdn" || path == "/storage" || path == "/market":
 		p.Kind = path[1:]
 	case strings.HasPrefix(path, modelGuidePrefix) && s.Pricing:
 		p.Model = strings.TrimPrefix(path, modelGuidePrefix)
@@ -251,13 +251,14 @@ func (s publicSite) sitemap() []byte {
 		add("/about")
 		add("/servers")
 		add("/cdn")
+		add("/storage")
 		for _, article := range guideArticles {
 			add(article.URL())
 		}
 		if s.Pricing {
 			add("/pricing")
 			for i, name := range s.Models {
-				if 2*i+2 > 50000-6-len(guideArticles) || doc.Len() > 48<<20 {
+				if 2*i+2 > 50000-7-len(guideArticles) || doc.Len() > 48<<20 {
 					break
 				}
 				add("/pricing/" + url.PathEscape(name))
@@ -314,7 +315,7 @@ func servePublicDocument(c *gin.Context, index []byte) bool {
 	}
 	path := documentPath(c.Request.URL.Path)
 	switch path {
-	case "/", "/market", "/about", "/cdn", "/servers", "/guide", "/pricing", "/robots.txt", "/sitemap.xml":
+	case "/", "/market", "/about", "/cdn", "/storage", "/servers", "/guide", "/pricing", "/robots.txt", "/sitemap.xml":
 	default:
 		if !strings.HasPrefix(path, "/pricing/") && !strings.HasPrefix(path, "/guide/") {
 			return false

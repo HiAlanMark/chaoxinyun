@@ -40,7 +40,7 @@ export function Portal({
   const [requested, setRequested] = useState(false)
   const priced =
     (needsInventory || requested) &&
-    !['home', 'about', 'servers', 'cdn'].includes(page) &&
+    !['home', 'about', 'servers', 'cdn', 'storage'].includes(page) &&
     !loading &&
     !!status &&
     pricing.enabled &&

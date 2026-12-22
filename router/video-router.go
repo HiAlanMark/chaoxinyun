@@ -12,8 +12,21 @@ func SetVideoRouter(router *gin.Engine) {
 	videoSharedRouter.Use(middleware.RouteTag("relay"))
 	videoSharedRouter.Use(middleware.TokenAuth())
 	videoSharedRouter.Use(middleware.SystemPerformanceCheck())
-	videoSharedRouter.POST("/video-assets", middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateArkUpload)
-	videoSharedRouter.GET("/video-assets/:id", middleware.UserCriticalRateLimit("ark-info"), controller.GetArkVideoInfo)
+	assetRoutes := videoSharedRouter.Group("", middleware.DisableCache(), func(c *gin.Context) {
+		if c.GetInt("id") <= 0 || c.GetInt("token_id") <= 0 {
+			c.AbortWithStatusJSON(401, gin.H{"code": "asset_key_required"})
+			return
+		}
+		c.Next()
+	})
+	assets := assetRoutes.Group("/assets")
+	assets.GET("", controller.MediaList)
+	assets.POST("", middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateMedia)
+	assets.GET("/:id", middleware.UserCriticalRateLimit("ark-info"), controller.MediaDetail)
+	assets.PATCH("/:id", middleware.UserCriticalRateLimit("media-change"), controller.MediaAction)
+	assets.DELETE("/:id", middleware.UserCriticalRateLimit("media-change"), controller.MediaAction)
+	assetRoutes.POST("/video-assets", middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateArkUpload)
+	assetRoutes.GET("/video-assets/:id", middleware.UserCriticalRateLimit("ark-info"), controller.GetArkVideoInfo)
 	videoSharedRouter.POST(
 		"/video/generations",
 		middleware.PinTaskPluginEndpoint(),

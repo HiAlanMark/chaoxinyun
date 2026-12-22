@@ -3015,6 +3015,244 @@
           }
         ]
       }
+    },
+    "/v1/assets": {
+      "post": {
+        "operationId": "createMediaAsset",
+        "tags": [
+          "素材库"
+        ],
+        "summary": "申请素材上传地址",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "upload_url",
+                    "headers",
+                    "upload_expires_at",
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "完整素材编号，保留扩展名。"
+                    },
+                    "upload_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "10 分钟内使用 PUT 上传原始字节，不带平台密钥。"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "upload_expires_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    },
+                    "expires_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求被拒绝、参数无效或渠道调用出错。请同时检查 HTTP 状态码和返回体。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaUpload"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listMediaAssets",
+        "tags": [
+          "素材库"
+        ],
+        "summary": "查询素材列表",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "storage",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/assets/{id}": {
+      "get": {
+        "operationId": "getMediaAsset",
+        "tags": [
+          "素材库"
+        ],
+        "summary": "查询与管理素材",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateMediaAsset",
+        "tags": [
+          "素材库"
+        ],
+        "summary": "转存或重命名素材",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "save",
+                      "rename"
+                    ]
+                  },
+                  "grant_id": {
+                    "type": "integer"
+                  },
+                  "filename": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMediaAsset",
+        "tags": [
+          "素材库"
+        ],
+        "summary": "删除素材",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -7560,6 +7798,48 @@
             "minimum": 1,
             "maximum": 52428800,
             "description": "上传的原始文件字节数，必须与实际上传完全一致。"
+          }
+        }
+      },
+      "MediaUpload": {
+        "type": "object",
+        "required": [
+          "model",
+          "type",
+          "content_type",
+          "size"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "填写当前密钥可调用的目标视频生成模型。Seedance 走北京 TOS，其他已适配型号走北京 OSS。"
+          },
+          "type": {
+            "type": "string",
+            "description": "image 图片、video 视频、audio 音频，须与 content_type 对应。",
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ]
+          },
+          "content_type": {
+            "type": "string",
+            "description": "图片支持 image/jpeg、image/png、image/webp，上限 30 MB。音频支持 audio/mpeg、audio/wav（PCM），上限 15 MB。视频支持 video/mp4、video/quicktime，非 Seedance 还可上传 video/webm，上限 50 MiB。模型可能有更严格的限制。"
+          },
+          "size": {
+            "type": "integer",
+            "description": "文件的准确字节数，正整数。签名绑定长度，PUT 不允许覆盖。上传申请将预留相应容量。",
+            "minimum": 1,
+            "maximum": 52428800
+          },
+          "filename": {
+            "type": "string",
+            "description": "显示名称，不超过 180 个 UTF-8 字节，不含路径、控制字符。省略时以编号命名。"
+          },
+          "grant_id": {
+            "type": "integer",
+            "description": "0 或省略使用账号共享的临时额度。长期保存先在控制台购买，填写有效长期空间的编号，不能填订单号。"
           }
         }
       }

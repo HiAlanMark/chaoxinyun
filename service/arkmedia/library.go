@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/volcengine/ve-tos-golang-sdk/v2/tos"
 )
 
@@ -232,24 +233,18 @@ func parseInfo(reader io.Reader) (Video, error) {
 // resolve is called just before the upstream request is built. Never include
 // the presigned read URL in the customer's request, stored task or logs.
 func (l *Library) resolve(ctx context.Context, o Owner, id string) (string, float64, error) {
-	video, err := l.Inspect(ctx, o, id)
-	if err != nil {
+	if o.TokenID <= 0 || o.UserID <= 0 {
+		return "", 0, ErrInvalid
+	}
+	a, err := model.FindMedia(o.UserID, o.TokenID, id)
+	if err != nil || (a.Provider == "oss") != (l.ali != nil) {
+		return "", 0, ErrInvalid
+	}
+	if err := InspectAsset(ctx, &a); err != nil {
 		return "", 0, err
 	}
-	now := time.Now()
-	key, expires, err := o.object(id, now)
-	if err != nil {
-		return "", 0, err
-	}
-	if l.ali != nil {
-		link, err := l.ali.readURL(ctx, key, time.Unix(expires, 0))
-		return link, video.Seconds, err
-	}
-	res, err := l.client.PreSignedURL(&tos.PreSignedURLInput{Bucket: bucket, Key: key, HTTPMethod: "GET", Expires: min(int64(readTTL/time.Second), expires-now.Unix())})
-	if err != nil {
-		return "", 0, ErrUnavailable
-	}
-	return res.SignedUrl, video.Seconds, nil
+	link, err := DeliveryURL(a, "model")
+	return link, a.Seconds, err
 }
 
 // ResolveReferences verifies a single task's references within a shared
@@ -258,7 +253,7 @@ func (l *Library) ResolveReferences(ctx context.Context, owner Owner, ids []any)
 	if l == nil {
 		return nil, ErrUnavailable
 	}
-	if len(ids) > 10 || (l.ali == nil && len(ids) > 3) {
+	if len(ids) > 50 {
 		return nil, ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -266,7 +261,7 @@ func (l *Library) ResolveReferences(ctx context.Context, owner Owner, ids []any)
 	resolved := make(map[string]any, len(ids))
 	for _, item := range ids {
 		id, ok := item.(string)
-		if !ok || (l.ali != nil) != strings.HasPrefix(id, "vid_oss_") {
+		if !ok || len(id) > 100 {
 			return nil, ErrInvalid
 		}
 		if _, exists := resolved[id]; exists {

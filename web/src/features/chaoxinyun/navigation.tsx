@@ -29,6 +29,7 @@ export type Page =
   | 'about'
   | 'servers'
   | 'cdn'
+  | 'storage'
 type SiteLinkProps = {
   href: string
   children: ReactNode
@@ -82,6 +83,7 @@ export function MainLinks({
     ...(pricing ? [['pricing', t('Model pricing')]] : []),
     ['servers', t('Servers')],
     ['cdn', 'CDN'],
+    ['storage', t('Media library')],
     ['guide', t('API documentation')],
     ['about', t('About')],
   ]
@@ -287,6 +289,7 @@ export function SiteFooter() {
         [t('Model library'), '/market'],
         [t('Server rental and colocation'), '/servers'],
         [t('CDN acceleration'), '/cdn'],
+        [t('Media library'), '/storage'],
         ...(getModuleAccessFromStatus(status, 'pricing').enabled
           ? [[t('Model pricing'), '/pricing']]
           : []),

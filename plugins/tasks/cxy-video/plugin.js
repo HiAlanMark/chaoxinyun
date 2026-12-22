@@ -50,7 +50,7 @@ function seedProfile(names, levels) {
 export const meta = {
   apiVersion: 1,
   key: "cxy-video",
-  version: "1.3.1",
+  version: "1.4.0",
   name: { en: "Chaoxinyun Video", zh: "超信云视频生成" },
   icon: "text:视频",
   description: {
@@ -200,12 +200,11 @@ function references(model, req) {
   function add(type, value) {
     const url = typeof value === "object" && value ? value.url : value;
     choose(type, ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"], "media type");
-    const local =
-      type === "reference_video" &&
-      typeof url === "string" &&
-      /^vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\.(mp4|mov|webm)$/.test(url) &&
-      url.startsWith("vid_oss_") !== seed.includes(model);
-    check(local || safeLink(url), "use an HTTPS media URL or a video asset ID issued for this model family");
+    const prefix = type === "reference_video" ? "vid_" : type === "reference_audio" ? "aud_" : "img_";
+    const local = typeof url === "string" && url.startsWith(prefix) &&
+      /^(vid|aud|img)_(?:oss_)?[0-9]{10}_[a-f0-9]{32}[.](mp4|mov|webm|jpg|png|webp|mp3|wav)$/.test(url) &&
+      url.startsWith(prefix + "oss_") !== seed.includes(model);
+    check(local || safeLink(url), "use an HTTPS media URL or a matching asset ID issued for this model family");
     media.push({ type, url });
   }
   if (req.input_reference != null) {
@@ -272,9 +271,21 @@ function prepare(ctx, decoding = false) {
   const video = videos.length > 0;
   const assets = videos.filter((entry) => entry.url.startsWith("vid_"));
   check(!assets.length || assets.length === videos.length, "use either video asset IDs or external video URLs");
+  const libraryVideos = media.filter((item) => !safeLink(item.url)).map((item) => item.url);
   let inputSeconds = 0;
   if (!decoding) {
     const maxInput = happy.includes(model) ? 45 : seed25.includes(model) ? 30 : 15;
+    let audioSeconds = 0;
+    for (const entry of media) {
+      if (entry.url.startsWith("vid_") || safeLink(entry.url)) continue;
+      const item = ctx.verifiedVideos?.[entry.url];
+      check(item && safeLink(item.url), "missing verified media asset");
+      if (entry.type === "reference_audio" && seed.includes(model)) {
+        audioSeconds += item.seconds;
+        check(item.seconds >= 2 && audioSeconds <= maxInput, "unsupported audio duration");
+      }
+      entry.url = item.url;
+    }
     for (const entry of assets) {
       const verified = ctx.verifiedVideos && ctx.verifiedVideos[entry.url];
       check(verified && safeLink(verified.url), "missing verified video asset");
@@ -362,7 +373,7 @@ function prepare(ctx, decoding = false) {
       resolution: req.dynamic_range === "hdr" && resolution === "4K" ? "4K HDR" : resolution,
     };
   }
-  return { body, usage, libraryVideos: assets.map((item) => item.url) };
+  return { body, usage, libraryVideos };
 }
 
 export function extractUsage(ctx) {
@@ -398,7 +409,7 @@ export function parseSubmitResponse(ctx, resp) {
   check(accepted(resp.body) && accepted(body), "video task rejected");
   const taskId = jobId(idOf(body));
   const state = {};
-  if (ctx.verifiedVideos) state.verifiedInput = true;
+  if (ctx.verifiedVideos && Object.keys(ctx.verifiedVideos).some((id) => id.startsWith("vid_"))) state.verifiedInput = true;
   // The artifact context has no model fields. Remember the download
   // contract in private task state, never in client-controlled fields.
   const model = modelName(ctx);

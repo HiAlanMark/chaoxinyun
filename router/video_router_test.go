@@ -230,7 +230,7 @@ func TestGetOpenAIVideoRouteHandsNativeXAITaskToPluginQuery(t *testing.T) {
 func TestArkAssetRoutesRequireAPIKey(t *testing.T) {
 	engine := gin.New()
 	SetVideoRouter(engine)
-	for _, tc := range []struct{ method, path string }{{"POST", "/v1/video-assets"}, {"GET", "/v1/video-assets/vid_invalid"}} {
+	for _, tc := range []struct{ method, path string }{{"POST", "/v1/assets"}, {"GET", "/v1/assets"}, {"GET", "/v1/assets/example"}, {"DELETE", "/v1/assets/example"}, {"PATCH", "/v1/assets/example"}, {"POST", "/v1/video-assets"}, {"GET", "/v1/video-assets/vid_invalid"}} {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(tc.method, tc.path, nil)
 		engine.ServeHTTP(w, r)

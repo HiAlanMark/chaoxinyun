@@ -136,6 +136,15 @@ func TestYikePlugin(t *testing.T) {
 		return ctx
 	}
 
+	t.Run("Yike resolves image assets without adding reference video seconds", func(t *testing.T) {
+		const id = "img_oss_1800000000_0123456789abcdef0123456789abcdef.jpg"
+		ctx := decode(t, "/v1/videos", "wan3.0-video", map[string]any{"model": "wan3.0-video", "prompt": "move", "image_url": id})
+		require.Equal(t, []any{id}, ctx["requestBody"].(map[string]any)["libraryVideos"])
+		ctx["verifiedVideos"] = map[string]any{id: map[string]any{"url": "https://cdn.example/ref.jpg", "seconds": 0}}
+		facts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+		require.NoError(t, err)
+		require.EqualValues(t, 0, facts["input_seconds"])
+	})
 	t.Run("OSS references are private and only Wan 3 meters input seconds", func(t *testing.T) {
 		const id = "vid_oss_1800000000_0123456789abcdef0123456789abcdef.mp4"
 		for _, name := range []string{"wan3.0-video", "wan3.0-video-prime", "happyhorse-1.0", "happyhorse-1.1", "wan2.7", "Wonder-Pro"} {

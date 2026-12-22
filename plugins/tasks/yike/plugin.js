@@ -23,7 +23,7 @@ export const meta = {
   name: { en: "Alibaba Cloud Yike", zh: "阿里云万镜一刻" },
   icon: "AlibabaCloud.Color",
   description: { en: "Alibaba Cloud Yike image generation, video generation and video enhancement", zh: "阿里云万镜一刻图片生成、视频生成与视频增强" },
-  version: "1.2.0",
+  version: "1.3.0",
   author: { name: "超信云", url: "https://chaoxinyun.com" },
   website: "https://api.aliyun.com/product/Yike",
   baseUrl: "https://yike.cn-shanghai.aliyuncs.com",
@@ -151,7 +151,7 @@ function jobName(model) {
   return model === enhance ? "VideoEnhanceJob" : "VideoGenerationJob";
 }
 
-// Only accept HTTPS or private video IDs. The relay never grants clients access to
+// Only accept HTTPS or private media IDs. The relay never grants clients access to
 // arbitrary Yike MediaIds, output buckets, callback destinations or RPC actions.
 function mediaURL(value) {
   return typeof value === "string" && /^https:\/\/[a-z0-9.-]+(:[0-9]+)?[/?][^\s\\#]+$/i.test(value);
@@ -161,8 +161,9 @@ function references(req) {
   const result = [];
   function add(type, url) {
     select(type, ["image", "video", "audio"], "media type");
-    const asset = type === "video" && typeof url === "string" && /^vid_oss_[0-9]{10}_[a-f0-9]{32}\.(mp4|mov|webm)$/.test(url);
-    requireValue(asset || mediaURL(url), "use an HTTPS media URL or a video asset ID issued for this model family");
+    const prefix = { video: "vid_oss_", image: "img_oss_", audio: "aud_oss_" }[type];
+    const asset = typeof url === "string" && url.startsWith(prefix) && /^(vid|aud|img)_oss_[0-9]{10}_[a-f0-9]{32}[.](mp4|mov|webm|jpg|png|webp|mp3|wav)$/.test(url);
+    requireValue(asset || mediaURL(url), "use an HTTPS media URL or a matching asset ID issued for this model family");
     result.push({ Type: type, URL: url });
   }
   for (const key of ["image", "images", "image_url", "input_reference"]) {
@@ -517,7 +518,13 @@ function prepare(ctx) {
   const media = references(req);
   let inputSeconds = 0;
   for (const item of media) {
-    if (!item.URL.startsWith("vid_")) continue;
+    if (mediaURL(item.URL)) continue;
+    if (item.Type !== "video") {
+      const asset = ctx.verifiedVideos?.[item.URL];
+      requireValue(asset && mediaURL(asset.url), "missing verified media asset");
+      item.URL = asset.url;
+      continue;
+    }
     const clip = ctx.verifiedVideos?.[item.URL];
     requireValue(clip && mediaURL(clip.url) && Number.isFinite(clip.seconds) && clip.seconds > 0, "missing verified video asset");
     inputSeconds += clip.seconds;
@@ -546,7 +553,7 @@ export function parseSubmitResponse(ctx, resp) {
   const body = resp.body || {};
   requireValue(!body.Code && text(body.JobId), "Yike did not accept the job");
   const result = { taskId: body.JobId, taskData: { JobId: body.JobId } };
-  if (ctx.verifiedVideos) result.state = { verifiedInput: true };
+  if (ctx.verifiedVideos && Object.keys(ctx.verifiedVideos).some((id) => id.startsWith("vid_"))) result.state = { verifiedInput: true };
   return result;
 }
 
@@ -748,7 +755,7 @@ function decode(ctx, protocol) {
   }
   if (protocol === "video") requireValue(!images.includes(resolved), "video model required");
   const media = resolved === enhance ? [] : references(req);
-  const assets = media.filter((item) => item.URL.startsWith("vid_")).map((item) => item.URL);
+  const assets = media.filter((item) => !mediaURL(item.URL)).map((item) => item.URL);
   if (assets.length) req.libraryVideos = assets;
   if (ctx.operation === "edit") requireValue(media.length, "image is required");
   // Validate again with the final channel-mapped model in prepare().
