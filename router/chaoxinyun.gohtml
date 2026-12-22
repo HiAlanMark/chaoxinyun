@@ -1,6 +1,6 @@
 {{define "head" -}}
 {{if or (eq .Kind "model") (eq .Kind "pricing") -}}
-<script>try{if(/(?:^|;\s*)new_api_has_session=/.test(document.cookie))document.documentElement.classList.add('cx-await-viewer')}catch{}</script>
+<script>try{if(/(?:^|;\s*)[\w-]+_has_session=/.test(document.cookie))document.documentElement.classList.add('cx-await-viewer')}catch{}</script>
 <style>.cx-await-viewer [data-cxy-public] .cx-cost-main{visibility:hidden}</style>
 {{end -}}
 <title>{{.Title}}</title>
@@ -35,7 +35,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} | {{.Name}}</title><meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/cxy/site-icon.svg">
-<script>try{var m=localStorage.getItem('newapi:theme:v1:mode');if(m==='dark'||m==='light')document.documentElement.classList.add(m)}catch(e){}</script>
+<script>try{var m=localStorage.getItem('cxy:theme:v1:mode');if(m==='dark'||m==='light')document.documentElement.classList.add(m)}catch(e){}</script>
 <link rel="stylesheet" href="/cxy/failure.css"></head>
 <body style="margin:0">
 <div class="cx-failure"><div class="cx-failure-bar">{{template "brand" .}}<a href="/guide">API 文档</a></div>

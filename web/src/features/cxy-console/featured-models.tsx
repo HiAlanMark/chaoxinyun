@@ -5,7 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -29,9 +29,28 @@ function displayName(id: string) {
   }
   return id
 }
-export function FeaturedModels({ models }: { models: readonly string[] }) {
+export function FeaturedModels({
+  models: listings,
+}: {
+  models: readonly string[]
+}) {
   const { t } = useTranslation()
+  const models = useMemo(() => [...new Set(listings)].slice(0, 5), [listings])
   const [selection, setSelection] = useState<string>()
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const paused = hovered || focused
+  useEffect(() => {
+    if (models.length < 2 || paused) return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      setSelection((current) => {
+        const position = Math.max(0, models.indexOf(current ?? ''))
+        return models[(position + 1) % models.length]
+      })
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [models, paused])
   const index = Math.max(0, models.indexOf(selection ?? ''))
   const id = models[index]
   const title = id ? displayName(id) : t('Connect your first model')
@@ -40,7 +59,15 @@ export function FeaturedModels({ models }: { models: readonly string[] }) {
     setSelection(models[(index + offset + models.length) % models.length])
   }
   return (
-    <section className='cxc-panel cxc-recommended'>
+    <section
+      className='cxc-panel cxc-recommended'
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false)
+      }}
+    >
       <div className='cxc-line'>
         <h2 className='cxc-title'>
           {id ? t('Recommended for you') : t('Integration guide')}
@@ -71,7 +98,7 @@ export function FeaturedModels({ models }: { models: readonly string[] }) {
       </div>
       <div className='cxc-home-banner'>
         <div className='cxc-model-copy'>
-          <div aria-live='polite' aria-atomic='true'>
+          <div aria-live={paused ? 'polite' : 'off'} aria-atomic='true'>
             {id && (
               <p className='cxc-model-ready'>
                 {t('Available in your billing group')}

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
@@ -1880,4 +1881,86 @@ func TestSecurityEnrollmentRejectsChangedFirstFactorPolicy(t *testing.T) {
 			})
 		}
 	}
+}
+
+// Exercise the authenticated endpoint and session rotation without making an
+// external SMS call. The OTP is issued by the same database-backed mechanism.
+func TestCXYPhonePasswordPostgres(t *testing.T) {
+	if os.Getenv("TEST_CHANNEL_SQL_DSN") == "" && os.Getenv("TEST_POSTGRES_DSN") == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	setupChannelCreateTest(t)
+	setup, encrypted, secret, crypto := constant.Setup, common.PasswordLoginEncryptionEnabled, common.SessionSecret, common.CryptoSecret
+	t.Cleanup(func() {
+		constant.Setup, common.PasswordLoginEncryptionEnabled, common.SessionSecret, common.CryptoSecret = setup, encrypted, secret, crypto
+	})
+	constant.Setup, common.PasswordLoginEncryptionEnabled = true, false
+	common.SessionSecret, common.CryptoSecret = "test-session-change-password", "test-crypto-change-password"
+	t.Setenv("CXY_SMS_DAILY_LIMIT", "20")
+	require.NoError(t, model.DB.AutoMigrate(&model.UserSession{}, &model.TwoFA{}, &model.AuthFlow{}, &model.PasskeyCredential{}, &model.ExternalIdentityClaim{}, &model.UserAccessToken{}))
+	const phone = "13900000355"
+	hash, err := common.HashAccountPassword("original-test-password")
+	require.NoError(t, err)
+	user := model.User{Username: "phone-update-test", AffCode: "otp-change", Role: common.RoleCommonUser, Password: hash, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1}
+	require.NoError(t, model.DB.Create(&user).Error)
+	require.NoError(t, model.ClaimExternalIdentityWithTx(model.DB, model.PhoneProvider, common.GenerateHMAC("cxy-phone-v1:+86"+phone), user.Id))
+	require.NoError(t, model.PublishUserAuthCache(user.Id))
+	access, err := service.CreateLoginSession(user.Id, "sms", "127.0.0.1", "mobile-change")
+	require.NoError(t, err)
+	id, err := service.ParseAccessToken(access.AccessToken)
+	require.NoError(t, err)
+	other, err := service.CreateLoginSession(user.Id, "password", "127.0.0.2", "other-browser")
+	require.NoError(t, err)
+	otherID, err := service.ParseAccessToken(other.AccessToken)
+	require.NoError(t, err)
+	ticket, otp, err := model.NewPhoneChallenge(phone, model.PhonePasswordChangeIntent, "127.0.0.1", id)
+	require.NoError(t, err)
+	encoded, err := common.Marshal(gin.H{"phone": phone, "code": otp, "flow_token": ticket, "password": "updated-test-password"})
+	require.NoError(t, err)
+	engine := gin.New()
+	const url = "/api/user/phone/password/change"
+	engine.POST(url, middleware.PhoneRequestGuard(), middleware.UserAuth(), PhonePasswordChange)
+	change := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1"+url, bytes.NewReader(encoded))
+		req.Header.Set("Origin", "http://127.0.0.1")
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+	anonymous := change("")
+	assert.Equal(t, http.StatusUnauthorized, anonymous.Code)
+	require.Contains(t, change(other.AccessToken).Body.String(), "PHONE_CODE")
+	rec := change(access.AccessToken)
+	var result struct {
+		Success bool
+		Code    string
+		Data    struct {
+			AccessToken string `json:"access_token"`
+			HasPassword bool   `json:"has_password"`
+		}
+	}
+	require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &result))
+	require.True(t, result.Success, "HTTP %d, code %s", rec.Code, result.Code)
+	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	assert.True(t, result.Data.HasPassword)
+	for _, private := range []string{"updated-test-password", ticket, "\"code\":\"" + otp + "\"", phone} {
+		assert.False(t, strings.Contains(rec.Body.String(), private))
+	}
+	next, err := service.ParseAccessToken(result.Data.AccessToken)
+	require.NoError(t, err)
+	assert.Equal(t, id.SessionID, next.SessionID)
+	assert.Equal(t, id.UserAuthVersion+1, next.UserAuthVersion)
+	_, _, err = service.ValidateLoginSession(next)
+	require.NoError(t, err)
+	_, _, err = service.ValidateLoginSession(otherID)
+	require.Error(t, err)
+	_, _, err = service.ValidateLoginSession(id)
+	require.Error(t, err)
+	assert.Contains(t, change(result.Data.AccessToken).Body.String(), "PHONE_CODE")
+	_, err = model.VerifyPhonePassword(phone, "updated-test-password", "127.0.0.1")
+	require.NoError(t, err)
 }

@@ -456,7 +456,9 @@ it('allows a common new password after verifying the current password once', asy
   const user = userEvent.setup()
   const onOpenChange = vi.fn()
   render(
-    <ChangePasswordDialog open username='user' onOpenChange={onOpenChange} />
+    <QueryClientProvider client={client}>
+      <ChangePasswordDialog open username='user' onOpenChange={onOpenChange} />
+    </QueryClientProvider>
   )
   expect(screen.getByLabelText('New Password')).toHaveAccessibleDescription(
     expect.stringContaining('8–128 characters')
@@ -497,7 +499,11 @@ it('allows a common new password after verifying the current password once', asy
 it('shows a password confirmation mismatch once after a failed submit', async () => {
   const put = vi.spyOn(api, 'put')
   const user = userEvent.setup()
-  render(<ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />)
+  render(
+    <QueryClientProvider client={client}>
+      <ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />
+    </QueryClientProvider>
+  )
   await user.type(screen.getByLabelText('Current Password'), 'current-password')
   await user.type(screen.getByLabelText('New Password'), 'account-password!42')
   await user.type(
@@ -537,7 +543,11 @@ it.each(['button', 'escape'])(
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
     const user = userEvent.setup()
-    render(<ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />)
+    render(
+      <QueryClientProvider client={client}>
+        <ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />
+      </QueryClientProvider>
+    )
     await user.type(
       screen.getByLabelText('Current Password'),
       'current-password'
@@ -609,7 +619,9 @@ it.each(['unmount', 'account change'])(
       .mockResolvedValue({ data: { success: true, data: {} } })
     const user = userEvent.setup()
     const view = render(
-      <ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />
+      <QueryClientProvider client={client}>
+        <ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />
+      </QueryClientProvider>
     )
     await user.type(
       screen.getByLabelText('Current Password'),
@@ -676,12 +688,14 @@ it('sets a first password after verifying an existing factor without asking for 
   })
   const user = userEvent.setup()
   render(
-    <ChangePasswordDialog
-      open
-      username='user'
-      hasPassword={false}
-      onOpenChange={vi.fn()}
-    />
+    <QueryClientProvider client={client}>
+      <ChangePasswordDialog
+        open
+        username='user'
+        hasPassword={false}
+        onOpenChange={vi.fn()}
+      />
+    </QueryClientProvider>
   )
   expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument()
   await user.type(
@@ -851,4 +865,85 @@ it('shows complete translated 2FA step descriptions and updates every step on la
     const next = screen.queryByRole('button', { name: 'Next' })
     if (next) await user.click(next)
   }
+})
+
+it('uses the linked mobile as an alternative to the current password and keeps the code bound to its phone', async () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'user', role: 1 })
+  const put = vi.spyOn(api, 'put')
+  const get = vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { bound: true, sms_enabled: true } },
+  })
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url) => {
+    if (url === '/api/user/phone/password/send') {
+      return {
+        data: {
+          success: true,
+          data: {
+            flow_token: 'sms-proof',
+            expires_in: 300,
+            retry_after: 60,
+            requires_security_proof: false,
+            password_encryption_enabled: false,
+          },
+        },
+      }
+    }
+    if (url === '/api/user/phone/password/change') {
+      return { data: { success: true, data: { has_password: true } } }
+    }
+    throw new Error('Unexpected endpoint')
+  })
+  const user = userEvent.setup()
+  const onOpenChange = vi.fn()
+  render(
+    <QueryClientProvider client={client}>
+      <ChangePasswordDialog open username='user' onOpenChange={onOpenChange} />
+    </QueryClientProvider>
+  )
+  await user.type(screen.getByLabelText('Current Password'), 'forgotten')
+  await user.click(await screen.findByRole('tab', { name: 'SMS verification' }))
+  expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument()
+  const phone = screen.getByLabelText('Linked mobile number')
+  await user.type(phone, '13900000001')
+  await user.click(screen.getByRole('button', { name: 'Send code' }))
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/phone/password/send',
+      expect.objectContaining({ phone: '13900000001' }),
+      expect.anything()
+    )
+  )
+  await user.type(screen.getByLabelText('SMS verification code'), '123456')
+  await user.type(screen.getByLabelText('New Password'), 'New-Password-999')
+  await user.type(
+    screen.getByLabelText('Confirm New Password'),
+    'New-Password-999'
+  )
+  await user.clear(phone)
+  await user.type(phone, '13900000002')
+  await user.click(screen.getByRole('button', { name: 'Change Password' }))
+  expect(post).toHaveBeenCalledTimes(1)
+  await user.clear(phone)
+  await user.type(phone, '13900000001')
+  await user.clear(screen.getByLabelText('SMS verification code'))
+  await user.type(screen.getByLabelText('SMS verification code'), '123456')
+  await user.click(screen.getByRole('button', { name: 'Change Password' }))
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  expect(post).toHaveBeenLastCalledWith(
+    '/api/user/phone/password/change',
+    {
+      phone: '13900000001',
+      flow_token: 'sms-proof',
+      code: '123456',
+      password: 'New-Password-999',
+    },
+    expect.objectContaining({
+      acceptAuthRotation: true,
+      singleUseAuthorization: true,
+    })
+  )
+  expect(put).not.toHaveBeenCalled()
+  expect(get.mock.calls.some(([url]) => url === '/api/verify/methods')).toBe(
+    false
+  )
 })

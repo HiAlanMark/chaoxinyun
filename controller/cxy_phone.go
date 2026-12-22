@@ -103,8 +103,22 @@ func dispatchPhone(c *gin.Context, phone, intent string, id model.AuthSessionIde
 		phoneFailure(c, service.ErrPhoneSMSUnavailable)
 		return
 	}
+	response := gin.H{"expires_in": 300, "retry_after": 60}
+	if intent == model.PhonePasswordChangeIntent {
+		requires, err := passwordSMSRequiresStepUp(id)
+		if err != nil {
+			writeSecurityOperationError(c, err)
+			return
+		}
+		response["requires_security_proof"] = requires
+		response["password_encryption_enabled"] = common.PasswordLoginEncryptionEnabled
+	}
 	token, code, err := model.NewPhoneChallenge(phone, intent, c.ClientIP(), id)
 	if err != nil {
+		if intent == model.PhonePasswordChangeIntent && errors.Is(err, model.ErrPhoneIdentity) {
+			phoneError(c, "PHONE_MISMATCH", "请输入当前账号已绑定的手机号。")
+			return
+		}
 		phoneFailure(c, err)
 		return
 	}
@@ -113,11 +127,12 @@ func dispatchPhone(c *gin.Context, phone, intent string, id model.AuthSessionIde
 		phoneFailure(c, err)
 		return
 	}
-	if intent != "bind" {
+	if intent == "register" || intent == "login" {
 		token = sealPhoneFlow(token, phone, intent)
 	}
+	response["flow_token"] = token
 	setAuthNoStore(c)
-	common.ApiSuccess(c, gin.H{"flow_token": token, "expires_in": 300, "retry_after": 60})
+	common.ApiSuccess(c, response)
 }
 
 func (req phoneRequest) password() (string, error) {
@@ -291,4 +306,87 @@ func PhoneBinding(c *gin.Context) {
 	data := authRotationData(bundle)
 	data["bound"] = !removing
 	common.ApiSuccess(c, data)
+}
+
+func passwordSMSRequiresStepUp(id service.AuthIdentity) (bool, error) {
+	policy, err := service.GetVerificationRequirements(id, service.VerificationScopePasswordChange)
+	if err != nil {
+		return false, err
+	}
+	// Only a password-only policy can be satisfied by a bound SMS challenge.
+	return len(policy.Methods) != 1 || policy.Methods[0].Method != service.VerificationMethodPassword, nil
+}
+
+func PhonePasswordSend(c *gin.Context) {
+	id, ok := middleware.GetSessionAuthIdentity(c)
+	if !ok {
+		writeSecurityOperationError(c, service.ErrAuthTokenInvalid)
+		return
+	}
+	req, ok := phoneForm(c, false)
+	if !ok {
+		return
+	}
+	dispatchPhone(c, req.Phone, model.PhonePasswordChangeIntent, id)
+}
+
+func PhonePasswordChange(c *gin.Context) {
+	id, ok := middleware.GetSessionAuthIdentity(c)
+	if !ok {
+		writeSecurityOperationError(c, service.ErrAuthTokenInvalid)
+		return
+	}
+	succeeded, notificationFailed := false, false
+	defer func() {
+		recordUserSecurityAudit(c, id.UserID, "user.password_change", map[string]any{"success": succeeded, "notification_failed": notificationFailed, "verification_method": "sms"})
+	}()
+	req, ok := phoneForm(c, false)
+	if !ok {
+		return
+	}
+	if len(req.FlowToken) != phoneFlowLength || len(req.Code) != 6 {
+		phoneFailure(c, model.ErrPhoneCode)
+		return
+	}
+	password, err := req.password()
+	if err != nil {
+		phoneError(c, "PHONE_PASSWORD_INPUT", "请重新输入新密码。")
+		return
+	}
+	if err := common.ValidateNewAccountPassword(password); err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	requires, err := passwordSMSRequiresStepUp(id)
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	verified := false
+	if requires {
+		auth := middleware.RequireSecurityProof(c, service.VerificationOperation{Scope: service.VerificationScopePasswordChange})
+		if auth == nil {
+			return
+		}
+		verified = auth.Method == service.VerificationMethodTwoFA || auth.Method == service.VerificationMethodPasskey
+		if !verified {
+			writeSecurityOperationError(c, service.ErrProofMethod)
+			return
+		}
+	}
+	current, err := model.GetUserById(id.UserID, false)
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	if err := model.ChangePasswordByPhone(id, req.Phone, req.FlowToken, req.Code, password, verified); err != nil {
+		if errors.Is(err, model.ErrPhoneCode) || errors.Is(err, model.ErrPhoneIdentity) {
+			phoneFailure(c, err)
+			return
+		}
+		writeSecurityOperationError(c, err)
+		return
+	}
+	succeeded = true
+	notificationFailed = finishPasswordChange(c, id, current)
 }

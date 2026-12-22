@@ -157,6 +157,8 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 func TestPhoneManagementRequiresBrowserSession(t *testing.T) {
 	for _, key := range []string{
 		"GET /api/user/phone/status",
+		"POST /api/user/phone/password/send",
+		"POST /api/user/phone/password/change",
 		"POST /api/user/phone/bind/send",
 		"POST /api/user/phone/bind",
 		"POST /api/user/phone/unbind",

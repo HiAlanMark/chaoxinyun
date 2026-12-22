@@ -23,8 +23,10 @@ const (
 	RefreshReplayWindow   = 30 * time.Second
 	accessTokenUse        = "access"
 	securityProofTokenUse = "security_proof"
-	authTokenIssuer       = "new-api"
-	authTokenAudience     = "new-api-dashboard"
+	authTokenIssuer       = "chaoxinyun"
+	authTokenAudience     = "chaoxinyun-dashboard"
+	previousTokenIssuer   = "new-api"
+	previousTokenAudience = "new-api-dashboard"
 )
 
 var (
@@ -51,6 +53,24 @@ type authClaims struct {
 	jwt.RegisteredClaims
 }
 
+// During a rolling upgrade let every replica start accepting both exact pairs
+// before any replica starts issuing the new generation. No key material changes.
+func previousSessionWriter() bool {
+	return time.Now().Unix() < int64(common.GetEnvOrDefault("CXY_SESSION_CUTOVER_UNIX", 0))
+}
+
+func dashboardTokenNames() (string, string) {
+	if previousSessionWriter() {
+		return previousTokenIssuer, previousTokenAudience
+	}
+	return authTokenIssuer, authTokenAudience
+}
+
+func (c *authClaims) dashboardAudience() bool {
+	return (c.Issuer == authTokenIssuer && slices.Contains(c.Audience, authTokenAudience)) ||
+		(c.Issuer == previousTokenIssuer && slices.Contains(c.Audience, previousTokenAudience))
+}
+
 func authSigningKey(purpose string) []byte {
 	mac := hmac.New(sha256.New, []byte(common.SessionSecret))
 	_, _ = mac.Write([]byte("new-api/auth/" + purpose + "/v1"))
@@ -63,15 +83,16 @@ func IssueAccessToken(identity AuthIdentity) (string, int64, error) {
 	}
 	now := time.Now()
 	expiresAt := now.Add(AccessTokenTTL)
+	issuer, audience := dashboardTokenNames()
 	claims := authClaims{
 		TokenUse:        accessTokenUse,
 		SessionID:       identity.SessionID,
 		UserAuthVersion: identity.UserAuthVersion,
 		SessionVersion:  identity.SessionVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    authTokenIssuer,
+			Issuer:    issuer,
 			Subject:   strconv.Itoa(identity.UserID),
-			Audience:  jwt.ClaimStrings{authTokenAudience},
+			Audience:  jwt.ClaimStrings{audience},
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			NotBefore: jwt.NewNumericDate(now.Add(-5 * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -99,7 +120,7 @@ func ParseAccessToken(raw string) (AuthIdentity, error) {
 	}, nil
 }
 
-// ParseDashboardAccessToken distinguishes new-api dashboard JWTs from opaque
+// ParseDashboardAccessToken distinguishes dashboard JWTs from opaque
 // credentials. A token carrying the dashboard issuer, audience and a known
 // token use is always treated as internal, even when its signature, lifetime
 // or requested purpose is invalid, so it can never fall through to PAT or
@@ -114,9 +135,8 @@ func ParseDashboardAccessToken(raw string) (identity AuthIdentity, internal bool
 	if parseErr != nil || parsed == nil {
 		return AuthIdentity{}, false, nil
 	}
-	audienceMatches := slices.Contains(claims.Audience, authTokenAudience)
 	knownTokenUse := claims.TokenUse == accessTokenUse || claims.TokenUse == securityProofTokenUse
-	if claims.Issuer != authTokenIssuer || !audienceMatches || !knownTokenUse {
+	if !claims.dashboardAudience() || !knownTokenUse {
 		return AuthIdentity{}, false, nil
 	}
 	identity, err = ParseAccessToken(raw)
@@ -137,6 +157,7 @@ func IssueSecurityProof(identity AuthIdentity, method string, binding Verificati
 	if err != nil {
 		return "", 0, err
 	}
+	issuer, audience := dashboardTokenNames()
 	claims := authClaims{
 		TokenUse:        securityProofTokenUse,
 		SessionID:       identity.SessionID,
@@ -146,9 +167,9 @@ func IssueSecurityProof(identity AuthIdentity, method string, binding Verificati
 		Scopes:          []string{binding.Scope},
 		ContextHash:     binding.ContextHash,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    authTokenIssuer,
+			Issuer:    issuer,
 			Subject:   strconv.Itoa(identity.UserID),
-			Audience:  jwt.ClaimStrings{authTokenAudience},
+			Audience:  jwt.ClaimStrings{audience},
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			NotBefore: jwt.NewNumericDate(now.Add(-5 * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -191,14 +212,14 @@ func parseAuthClaims(raw, expectedUse string, key []byte) (*authClaims, error) {
 			return nil, fmt.Errorf("%w: unexpected signing method", ErrAuthTokenInvalid)
 		}
 		return key, nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(authTokenIssuer), jwt.WithAudience(authTokenAudience), jwt.WithExpirationRequired(), jwt.WithIssuedAt(), jwt.WithLeeway(5*time.Second))
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired(), jwt.WithIssuedAt(), jwt.WithLeeway(5*time.Second))
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
 			return nil, ErrAuthTokenExpired
 		}
 		return nil, fmt.Errorf("%w: %v", ErrAuthTokenInvalid, err)
 	}
-	if !parsed.Valid || claims.TokenUse != expectedUse || claims.ID == "" || claims.IssuedAt == nil || claims.NotBefore == nil {
+	if !parsed.Valid || !claims.dashboardAudience() || claims.TokenUse != expectedUse || claims.ID == "" || claims.IssuedAt == nil || claims.NotBefore == nil {
 		return nil, ErrAuthTokenInvalid
 	}
 	return claims, nil

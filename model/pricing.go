@@ -27,6 +27,9 @@ type PricingPluginVariant struct {
 }
 
 type Pricing struct {
+	// Internal listing order for the dashboard. Never expose database IDs.
+	ListedAt  int64 `json:"-"`
+	ListingID int   `json:"-"`
 	// Populated from enabled channel bindings, never from the list of installed
 	// plugins. This is for viewer selection, not part of the public contract.
 	TaskProviders          map[string][]string                  `json:"-"`
@@ -286,6 +289,7 @@ func updatePricing() {
 	}
 
 	modelGroupsMap := make(map[string]*types.Set[string])
+	firstChannel := make(map[string]AbilityWithChannel)
 	pluginGeneration := jsplugin.DefaultRegistry.Generation()
 	// Models an ordinary channel serves: neither a task plugin channel nor a
 	// legacy channel type that one of the model's plugins claims.
@@ -299,6 +303,13 @@ func updatePricing() {
 			modelGroupsMap[ability.Model] = groups
 		}
 		groups.Add(ability.Group)
+		// Models configured only on a channel have no catalog record. Adding a
+		// redundant route must not promote the model as a new arrival.
+		first, seen := firstChannel[ability.Model]
+		if !seen || ability.ChannelCreatedTime < first.ChannelCreatedTime ||
+			(ability.ChannelCreatedTime == first.ChannelCreatedTime && ability.ChannelId < first.ChannelId) {
+			firstChannel[ability.Model] = ability
+		}
 		if ordinaryGroups[ability.Model][ability.Group] {
 			continue
 		}
@@ -417,6 +428,7 @@ func updatePricing() {
 	pricingMap = make([]Pricing, 0)
 	for model, groups := range modelGroupsMap {
 		pricing := Pricing{
+			ListedAt: firstChannel[model].ChannelCreatedTime, ListingID: firstChannel[model].ChannelId,
 			TaskProviders:          activeProviders[model],
 			OrdinaryGroups:         ordinaryGroups[model],
 			ModelName:              model,
@@ -429,6 +441,9 @@ func updatePricing() {
 			// 若模型被禁用(status!=1)，则直接跳过，不返回给前端
 			if meta.Status != 1 {
 				continue
+			}
+			if meta.ModelName == model && meta.CreatedTime > 0 {
+				pricing.ListedAt, pricing.ListingID = meta.CreatedTime, meta.Id
 			}
 			pricing.Description = meta.Description
 			pricing.Icon = meta.Icon

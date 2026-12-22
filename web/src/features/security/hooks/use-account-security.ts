@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -25,17 +26,20 @@ import {
   type RequestVerificationOptions,
 } from '@/features/auth/secure-verification'
 import type { AccountSecurityResult } from '@/features/profile/types'
+import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
-import { AuthOperationError } from '@/lib/secure-verification'
+import {
+  AuthOperationError,
+  authRequestOptions,
+  authResult,
+} from '@/lib/secure-verification'
 import { useAuthStore } from '@/stores/auth-store'
 
 // Account operations compose the shared verification ceremony with the
 // subsequent mutation. Both must be cancelled when the account/session changes.
 export function useAccountSecurity() {
   const { t } = useTranslation()
-  const userId = useAuthStore((state) => state.auth.user?.id)
-  const sessionId = useAuthStore((state) => state.auth.session?.sid)
-  const sessionKey = `${userId ?? ''}:${sessionId ?? ''}`
+  const sessionKey = useSecuritySessionKey()
   const verification = useSecureVerification()
   const cancelVerification = verification.cancel
   const requestVerification = verification.requestVerification
@@ -122,4 +126,23 @@ export function useAccountSecurity() {
     showVerification,
     verificationDialogProps: verification.dialogProps,
   }
+}
+
+export function usePhoneBindingStatus(sessionKey: string, enabled = true) {
+  return useQuery({
+    queryKey: ['phone-binding', sessionKey],
+    queryFn: () =>
+      authResult<{ bound: boolean; sms_enabled: boolean }>(
+        api.get('/api/user/phone/status', authRequestOptions)
+      ),
+    enabled,
+    retry: false,
+    staleTime: 15000,
+  })
+}
+
+export function useSecuritySessionKey() {
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const sessionId = useAuthStore((state) => state.auth.session?.sid)
+  return `${userId ?? ''}:${sessionId ?? ''}`
 }

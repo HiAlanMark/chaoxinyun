@@ -48,8 +48,7 @@ const MoreIcon = () => (
 export function Hero(props: HeroProps) {
   const { t } = useTranslation()
   const { status } = useStatus()
-  const docsUrl =
-    (status?.docs_link as string | undefined) || 'https://docs.newapi.pro'
+  const docsUrl = (status?.docs_link as string | undefined) || '/guide'
 
   const renderDocsButton = () => {
     const isExternal = docsUrl.startsWith('http')
@@ -179,9 +178,7 @@ export function Hero(props: HeroProps) {
                 {t('Supported Applications')}
               </span>
               <p className='text-muted-foreground/60 text-xs leading-relaxed'>
-                {t(
-                  'Supports one-click configuration and perfectly adapts to NewAPI multi-protocol configuration.'
-                )}
+                {t('Configure multiple protocols in one click.')}
               </p>
             </div>
             <div className='flex flex-wrap items-center gap-3'>

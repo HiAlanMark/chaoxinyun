@@ -1716,7 +1716,7 @@ export function spin() { while (true) {} }
 		assert.JSONEq(t, `{"body":{"kind":"none"},"status":400}`, recorder.Body.String())
 	})
 
-	t.Run("shared route read route non-auth status and legacy stay on new_api_error", func(t *testing.T) {
+	t.Run("shared route read route non-auth status and legacy stay on api_error", func(t *testing.T) {
 		sharedPinned := jsplugin.PinnedRoute{
 			Plugin: optIn,
 			Route:  optIn.Meta.Routes[0],
@@ -1755,12 +1755,12 @@ export function spin() { while (true) {} }
 				}
 				assert.True(t, c.IsAborted())
 				assert.Equal(t, tc.status, recorder.Code)
-				assert.JSONEq(t, `{"error":{"message":"Host error (request id: early-req)","type":"new_api_error","code":""}}`, recorder.Body.String())
+				assert.JSONEq(t, `{"error":{"message":"Host error (request id: early-req)","type":"api_error","code":""}}`, recorder.Body.String())
 			})
 		}
 	})
 
-	t.Run("reply wrappers invalid values and errors fall back to new_api_error keeping 401", func(t *testing.T) {
+	t.Run("reply wrappers invalid values and errors fall back to api_error keeping 401", func(t *testing.T) {
 		for _, tc := range []struct {
 			name string
 			body string
@@ -1790,7 +1790,7 @@ export function spin() { while (true) {} }
 				assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 				assert.Empty(t, recorder.Header().Get("Location"))
 				assert.Empty(t, recorder.Header().Get("Retry-After"))
-				assert.JSONEq(t, `{"error":{"message":"Invalid token (request id: early-req)","type":"new_api_error","code":""}}`, recorder.Body.String())
+				assert.JSONEq(t, `{"error":{"message":"Invalid token (request id: early-req)","type":"api_error","code":""}}`, recorder.Body.String())
 				assert.NotContains(t, recorder.Body.String(), "secret hook exception")
 			})
 		}
@@ -1823,7 +1823,7 @@ export function spin() { while (true) {} }
 		assert.True(t, c.IsAborted())
 		assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 		assert.Less(t, time.Since(started), 2*time.Second)
-		assert.JSONEq(t, `{"error":{"message":"Invalid token (request id: early-req)","type":"new_api_error","code":""}}`, recorder.Body.String())
+		assert.JSONEq(t, `{"error":{"message":"Invalid token (request id: early-req)","type":"api_error","code":""}}`, recorder.Body.String())
 	})
 }
 

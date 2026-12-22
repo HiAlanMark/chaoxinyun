@@ -22,7 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
  *
  * The Refresh Cookie is `HttpOnly` and scoped to `/api/user/auth`, so a page at
  * `/` cannot read it and cannot tell an anonymous visitor from a returning one.
- * The server therefore writes `new_api_has_session=1` alongside it — same
+ * The server therefore writes `cxy_has_session=1` alongside it — same
  * expiry, `Path=/`, not `HttpOnly` — purely so the frontend can skip a refresh
  * that is certain to fail.
  *
@@ -34,7 +34,7 @@ For commercial licensing, please contact support@quantumnous.com
  * "not worth a request right now", not as "signed out", and must still be able
  * to reach the server when authentication actually matters.
  */
-export const SESSION_HINT_COOKIE_NAME = 'new_api_has_session'
+export const SESSION_HINT_COOKIE_NAME = 'cxy_has_session'
 
 /** Read a cookie value out of a `document.cookie`-shaped string. */
 export function readCookie(cookieHeader: string, name: string): string | null {
@@ -57,6 +57,8 @@ export function readCookie(cookieHeader: string, name: string): string | null {
 export function hasSessionHint(): boolean {
   if (typeof document === 'undefined') return true
   return (
-    readCookie(document.cookie, SESSION_HINT_COOKIE_NAME) !== null
+    readCookie(document.cookie, SESSION_HINT_COOKIE_NAME) !== null ||
+    // A rolling deployment can still have a session from the previous build.
+    readCookie(document.cookie, 'new_api_has_session') !== null
   )
 }

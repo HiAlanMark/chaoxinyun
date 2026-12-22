@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { THEME_STORAGE_KEYS } from '@/lib/theme-storage'
 
 const FRONTEND_CACHE_VERSION = 'default-v1'
-const FRONTEND_CACHE_VERSION_KEY = 'newapi:default:cache-version'
+const FRONTEND_CACHE_VERSION_KEY = 'cxy:default:cache-version'
 const PRESERVED_LOCAL_STORAGE_KEYS = new Set([
   FRONTEND_CACHE_VERSION_KEY,
   ...Object.values(THEME_STORAGE_KEYS),
@@ -33,6 +33,22 @@ export function initializeFrontendCache(): void {
   if (typeof window === 'undefined') return
 
   try {
+    // Rename a previous installation's UI keys before invalidation. Retain
+    // the cache version so existing chats and console preferences survive.
+    const storage = window.localStorage
+    if (storage.getItem(FRONTEND_CACHE_VERSION_KEY) === null) {
+      for (const key of [
+        ...Object.values(THEME_STORAGE_KEYS),
+        FRONTEND_CACHE_VERSION_KEY,
+      ]) {
+        const legacy = key.replace(/^cxy:/, 'newapi:')
+        const value = storage.getItem(legacy)
+        if (value !== null) {
+          if (storage.getItem(key) === null) storage.setItem(key, value)
+          storage.removeItem(legacy)
+        }
+      }
+    }
     const currentVersion = window.localStorage.getItem(
       FRONTEND_CACHE_VERSION_KEY
     )

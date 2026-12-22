@@ -45,7 +45,7 @@ export function ConsoleModels({ initial }: { initial: string }) {
     )
     const vendors = new Map(pricing.data?.vendors?.map((row) => [row.id, row]))
     return (
-      models.data?.map((name) => {
+      models.data?.all.map((name) => {
         const meta = data.get(name)
         const company = meta?.vendor_id
           ? vendors.get(meta.vendor_id)

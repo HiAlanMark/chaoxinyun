@@ -2,6 +2,10 @@ package service
 
 import (
 	"errors"
+	"github.com/gin-gonic/gin"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -181,4 +185,72 @@ func TestSecurityProofBindsAccessTokenSession(t *testing.T) {
 		_, err = verifySecurityProof(proof, other, binding)
 		assert.ErrorIs(t, err, ErrAuthTokenInvalid, sessionID)
 	}
+}
+
+func TestCXYPublicIdentityAndLegacySession(t *testing.T) {
+	useTestSessionSecret(t)
+	id := AuthIdentity{UserID: 12, SessionID: "fixture", UserAuthVersion: 2, SessionVersion: 1}
+	raw, _, err := IssueAccessToken(id)
+	require.NoError(t, err)
+	claims := &authClaims{}
+	_, _, err = jwt.NewParser().ParseUnverified(raw, claims)
+	require.NoError(t, err)
+	assert.Equal(t, "chaoxinyun", claims.Issuer)
+	assert.Equal(t, jwt.ClaimStrings{"chaoxinyun-dashboard"}, claims.Audience)
+	assert.Equal(t, "cxy_refresh", RefreshCookieName)
+	assert.Equal(t, "cxy_has_session", SessionHintCookieName)
+	assert.Equal(t, "X-Request-Id", common.RequestIdKey)
+	assert.False(t, ShouldCopyUpstreamHeader(nil, "X-Oneapi-Request-Id", []string{"other"}))
+	assert.False(t, ShouldCopyUpstreamHeader(nil, "X-New-Api-Other-Ratios", []string{"other"}))
+	assert.True(t, ShouldCopyUpstreamHeader(nil, "Content-Type", []string{"application/json"}))
+	claims.Issuer = "new-api"
+	claims.Audience = jwt.ClaimStrings{"new-api-dashboard"}
+	legacy, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(authSigningKey(accessTokenUse))
+	require.NoError(t, err)
+	got, internal, err := ParseDashboardAccessToken(legacy)
+	require.NoError(t, err)
+	assert.True(t, internal)
+	assert.Equal(t, id, got)
+	claims.Audience = jwt.ClaimStrings{"different-service"}
+	wrong, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(authSigningKey(accessTokenUse))
+	require.NoError(t, err)
+	_, err = ParseAccessToken(wrong)
+	require.ErrorIs(t, err, ErrAuthTokenInvalid)
+}
+
+func TestCXYSessionCookieUpgrade(t *testing.T) {
+	t.Setenv("CXY_SESSION_CUTOVER_UNIX", "0")
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/user/auth/refresh", nil)
+	c.Request.AddCookie(&http.Cookie{Name: "new_api_refresh", Value: "old"})
+	got, err := ReadRefreshCookie(c)
+	require.NoError(t, err)
+	assert.Equal(t, "old", got)
+	WriteRefreshCookie(c, "fresh")
+	cookies := map[string]*http.Cookie{}
+	for _, cookie := range rec.Result().Cookies() {
+		cookies[cookie.Name] = cookie
+	}
+	require.Len(t, cookies, 4)
+	assert.True(t, cookies["cxy_refresh"].HttpOnly)
+	assert.Equal(t, "/api/user/auth", cookies["cxy_refresh"].Path)
+	assert.Equal(t, "fresh", cookies["cxy_refresh"].Value)
+	assert.Equal(t, http.SameSiteStrictMode, cookies["cxy_refresh"].SameSite)
+	assert.Equal(t, "1", cookies["cxy_has_session"].Value)
+	assert.Negative(t, cookies["new_api_refresh"].MaxAge)
+	assert.Negative(t, cookies["new_api_has_session"].MaxAge)
+	c.Request.AddCookie(&http.Cookie{Name: "cxy_refresh", Value: "current"})
+	got, err = ReadRefreshCookie(c)
+	require.NoError(t, err)
+	assert.Equal(t, "current", got)
+	t.Setenv("CXY_SESSION_CUTOVER_UNIX", strconv.FormatInt(time.Now().Unix()+60, 10))
+	assert.True(t, previousSessionWriter())
+	id := AuthIdentity{UserID: 12, SessionID: "previous", UserAuthVersion: 2, SessionVersion: 1}
+	token, _, err := IssueAccessToken(id)
+	require.NoError(t, err)
+	t.Setenv("CXY_SESSION_CUTOVER_UNIX", "0")
+	parsed, err := ParseAccessToken(token)
+	require.NoError(t, err)
+	assert.Equal(t, id, parsed)
 }

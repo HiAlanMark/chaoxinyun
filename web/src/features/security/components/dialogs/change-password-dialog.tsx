@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -39,11 +39,19 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { changePasswordByPhone } from '@/features/auth/phone/phone-api'
+import { useCode } from '@/features/auth/phone/use-code'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { changeAccountPassword } from '@/features/profile/api'
 import { accountPasswordSchema } from '@/lib/password-policy'
 
-import { useAccountSecurity } from '../../hooks/use-account-security'
+import {
+  useAccountSecurity,
+  useSecuritySessionKey,
+  usePhoneBindingStatus,
+} from '../../hooks/use-account-security'
+import { PhoneCodeFields } from '../phone-binding'
 
 const passwordChangeSchema = z
   .object({
@@ -71,9 +79,32 @@ interface ChangePasswordDialogProps {
 }
 
 export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
+  const sessionKey = useSecuritySessionKey()
+  if (!props.open) return null
+  // Discard entered secrets and any pending SMS challenge across accounts.
+  return (
+    <ChangePasswordForm
+      key={[sessionKey, props.hasPassword].join(':')}
+      {...props}
+    />
+  )
+}
+
+function ChangePasswordForm(props: ChangePasswordDialogProps) {
   const { t } = useTranslation()
   const security = useAccountSecurity()
   const hasPassword = props.hasPassword !== false
+  const binding = usePhoneBindingStatus(
+    security.sessionKey,
+    props.open && hasPassword
+  )
+  const [byPhone, setByPhone] = useState(false)
+  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const sms = useCode(phone, 'password_change', security.sessionKey)
+  const canUsePhone =
+    hasPassword && binding.data?.bound && binding.data.sms_enabled
+  const useSMS = byPhone && !!canUsePhone
   const form = useForm<PasswordChangeValues>({
     resolver: zodResolver(passwordChangeSchema),
     defaultValues: emptyPasswordForm,
@@ -86,19 +117,6 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
     control: form.control,
     name: 'confirmPassword',
   })
-  const reset = form.reset
-  const cancel = security.cancel
-
-  useEffect(() => {
-    reset(emptyPasswordForm)
-  }, [reset, security.sessionKey, hasPassword])
-  useEffect(() => {
-    if (!props.open) {
-      cancel()
-      reset(emptyPasswordForm)
-    }
-  }, [props.open, cancel, reset])
-
   const handleOpenChange = (open: boolean) => {
     if (!open) {
       security.cancel()
@@ -107,7 +125,15 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
     props.onOpenChange(open)
   }
   const submit = async (values: PasswordChangeValues) => {
-    if (hasPassword && !values.originalPassword) {
+    if (useSMS && (!sms.token || !/^\d{6}$/.test(code))) {
+      sms.setError(
+        sms.token
+          ? t('Enter the 6-digit SMS code.')
+          : t('Request a verification code for this number first.')
+      )
+      return
+    }
+    if (hasPassword && !useSMS && !values.originalPassword) {
       form.setError(
         'originalPassword',
         { message: 'Please enter your current password' },
@@ -115,7 +141,11 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
       )
       return
     }
-    if (hasPassword && values.originalPassword === values.newPassword) {
+    if (
+      hasPassword &&
+      !useSMS &&
+      values.originalPassword === values.newPassword
+    ) {
       form.setError(
         'newPassword',
         { message: 'New password must be different from current password' },
@@ -124,6 +154,18 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
       return
     }
     const result = await security.run(async (signal) => {
+      if (useSMS) {
+        const proof = sms.requiresProof
+          ? await security.verify({ scope: 'account.password.change' }, signal)
+          : undefined
+        return changePasswordByPhone(
+          { phone, code, password: values.newPassword },
+          sms.token,
+          sms.encrypted,
+          proof,
+          signal
+        )
+      }
       const proof = await security.verify(
         {
           scope: hasPassword
@@ -184,7 +226,7 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
             <Button
               type='submit'
               form='change-password-form'
-              disabled={security.pending}
+              disabled={security.pending || sms.sending}
             >
               {security.pending && <Loader2 className='size-4 animate-spin' />}
               {title}
@@ -198,7 +240,54 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
             onSubmit={form.handleSubmit(submit)}
             className='space-y-4'
           >
-            {hasPassword && (
+            {canUsePhone && (
+              <Tabs
+                value={useSMS ? 'sms' : 'password'}
+                onValueChange={(value) => {
+                  if (security.pending || sms.sending) return
+                  setByPhone(value === 'sms')
+                  setCode('')
+                  sms.setError('')
+                  form.resetField('originalPassword')
+                }}
+              >
+                <TabsList
+                  aria-label={t('Verification method')}
+                  className='w-full'
+                >
+                  <TabsTrigger
+                    disabled={security.pending || sms.sending}
+                    value='password'
+                  >
+                    {t('Password verification')}
+                  </TabsTrigger>
+                  <TabsTrigger
+                    disabled={security.pending || sms.sending}
+                    value='sms'
+                  >
+                    {t('SMS verification')}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+            {useSMS && (
+              <div className='grid gap-2.5'>
+                <PhoneCodeFields
+                  id='password-mobile'
+                  label={t('Linked mobile number')}
+                  phone={phone}
+                  code={code}
+                  setPhone={setPhone}
+                  setCode={setCode}
+                  sms={sms}
+                  busy={security.pending}
+                />
+                <p className='text-muted-foreground text-xs'>
+                  {t('Other devices will need to sign in again.')}
+                </p>
+              </div>
+            )}
+            {hasPassword && !useSMS && (
               <FormField
                 control={form.control}
                 name='originalPassword'

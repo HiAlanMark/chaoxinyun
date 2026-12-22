@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,7 +15,10 @@ import type { AccountSecurityResult } from '@/features/profile/types'
 import { api } from '@/lib/api'
 import { authResult, authRequestOptions } from '@/lib/secure-verification'
 
-import { useAccountSecurity } from '../hooks/use-account-security'
+import {
+  useAccountSecurity,
+  usePhoneBindingStatus,
+} from '../hooks/use-account-security'
 
 export function PhoneBinding({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation()
@@ -25,14 +27,7 @@ export function PhoneBinding({ disabled }: { disabled: boolean }) {
   const [code, setCode] = useState('')
   const security = useAccountSecurity()
   const sms = useCode(phone, 'bind')
-  const state = useQuery({
-    queryKey: ['phone-binding', security.sessionKey],
-    queryFn: () =>
-      authResult<{ bound: boolean }>(
-        api.get('/api/user/phone/status', authRequestOptions)
-      ),
-    retry: false,
-  })
+  const state = usePhoneBindingStatus(security.sessionKey)
   const bound = !!state.data?.bound
   let bindingStatus = bound ? t('Bound') : t('Not bound')
   if (state.isLoading) bindingStatus = t('Loading...')
@@ -42,7 +37,7 @@ export function PhoneBinding({ disabled }: { disabled: boolean }) {
     setOpen(false)
     setCode('')
     setPhone('')
-    sms.setError('')
+    sms.clearChallenge()
   }
   async function submit() {
     if (!sms.token || !/^\d{6}$/.test(code)) {
@@ -147,63 +142,16 @@ export function PhoneBinding({ disabled }: { disabled: boolean }) {
           {t('Other devices will need to sign in again.')}
         </p>
         <div className='grid gap-3'>
-          <Label htmlFor='phone-bind'>{t('Mobile number')}　+86</Label>
-          <Input
-            type='tel'
+          <PhoneCodeFields
             id='phone-bind'
-            inputMode='tel'
-            autoComplete='tel-national'
-            maxLength={20}
-            placeholder={t('Enter mobile number')}
-            value={phone}
-            disabled={sms.sending || security.pending}
-            onChange={(e) => {
-              setPhone(normalizeCNMobile(e.target.value) || e.target.value)
-              setCode('')
-            }}
+            label={`${t('Mobile number')} +86`}
+            phone={phone}
+            code={code}
+            setPhone={setPhone}
+            setCode={setCode}
+            sms={sms}
+            busy={security.pending}
           />
-          <Label htmlFor='phone-bind-code'>{t('SMS verification code')}</Label>
-          <div className='flex items-center gap-2'>
-            <Input
-              id='phone-bind-code'
-              inputMode='numeric'
-              autoComplete='one-time-code'
-              maxLength={6}
-              placeholder={t('Enter SMS code')}
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value)
-                sms.setError('')
-              }}
-            />
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => void sms.send()}
-              disabled={security.pending || sms.sending || !!sms.remaining}
-            >
-              {sms.remaining
-                ? t('Resend in {{count}}s', { count: sms.remaining })
-                : t('Get code')}
-            </Button>
-          </div>
-          {sms.turnstile.isTurnstileEnabled && !sms.remaining && (
-            <Turnstile
-              key={sms.turnstile.turnstileWidgetKey}
-              {...sms.turnstile.turnstileProps}
-            />
-          )}
-          {sms.error ? (
-            <p className='text-destructive text-sm' role='alert'>
-              {sms.error}
-            </p>
-          ) : (
-            sms.notice && (
-              <p className='text-muted-foreground text-xs' role='status'>
-                {sms.notice}
-              </p>
-            )
-          )}
           <p className='text-muted-foreground text-xs leading-relaxed'>
             {t(
               'SMS may be intercepted if a SIM is replaced. Enable two-factor authentication for additional protection.'
@@ -215,5 +163,94 @@ export function PhoneBinding({ disabled }: { disabled: boolean }) {
         <SecureVerificationDialog {...security.verificationDialogProps} />
       )}
     </li>
+  )
+}
+
+export function PhoneCodeFields({
+  id,
+  label,
+  phone,
+  code,
+  setPhone,
+  setCode,
+  sms,
+  busy,
+}: {
+  id: string
+  label: string
+  phone: string
+  code: string
+  setPhone: (value: string) => void
+  setCode: (value: string) => void
+  sms: ReturnType<typeof useCode>
+  busy: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        type='tel'
+        id={id}
+        inputMode='tel'
+        autoComplete='tel-national'
+        maxLength={20}
+        placeholder={t('Enter mobile number')}
+        value={phone}
+        disabled={sms.sending || busy}
+        onChange={(e) => {
+          setPhone(normalizeCNMobile(e.target.value) || e.target.value)
+          setCode('')
+          sms.setError('')
+        }}
+      />
+      <Label htmlFor={`${id}-code`}>{t('SMS verification code')}</Label>
+      <div className='flex items-center gap-2'>
+        <Input
+          id={`${id}-code`}
+          disabled={busy || sms.sending}
+          inputMode='numeric'
+          autoComplete='one-time-code'
+          maxLength={6}
+          placeholder={t('Enter SMS code')}
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value.replaceAll(/\D/g, ''))
+            sms.setError('')
+          }}
+        />
+        <Button
+          type='button'
+          variant='outline'
+          onClick={async () => {
+            if (await sms.send()) setCode('')
+          }}
+          disabled={
+            busy || sms.sending || !!sms.remaining || !normalizeCNMobile(phone)
+          }
+        >
+          {sms.remaining
+            ? t('Resend in {{count}}s', { count: sms.remaining })
+            : t('Send code')}
+        </Button>
+      </div>
+      {sms.turnstile.isTurnstileEnabled && !sms.remaining && (
+        <Turnstile
+          key={sms.turnstile.turnstileWidgetKey}
+          {...sms.turnstile.turnstileProps}
+        />
+      )}
+      {sms.error ? (
+        <p className='text-destructive text-sm' role='alert'>
+          {sms.error}
+        </p>
+      ) : (
+        sms.notice && (
+          <p className='text-muted-foreground text-xs' role='status'>
+            {sms.notice}
+          </p>
+        )
+      )}
+    </>
   )
 }

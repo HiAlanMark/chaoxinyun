@@ -1,5 +1,6 @@
+import type { AccountSecurityResult } from '@/features/profile/types'
 import { api } from '@/lib/api'
-import { authRequestOptions } from '@/lib/secure-verification'
+import { authRequestOptions, authResult } from '@/lib/secure-verification'
 
 import {
   clearPasswordEncryptionCache,
@@ -10,7 +11,10 @@ import type { ApiResponse, LoginResponse } from '../types'
 
 export type AuthMode = 'password' | 'login' | 'register'
 export type PhoneFields = { phone: string; password: string; code: string }
+export type PhoneCodeIntent = 'login' | 'register' | 'bind' | 'password_change'
 export type CodeChallenge = {
+  requires_security_proof?: boolean
+  password_encryption_enabled?: boolean
   flow_token: string
   expires_in: number
   retry_after: number
@@ -25,25 +29,29 @@ export function normalizeCNMobile(value: string) {
 
 export async function sendPhoneCode(
   phone: string,
-  intent: 'login' | 'register' | 'bind',
+  intent: PhoneCodeIntent,
   verification: string,
   agreed = false
 ) {
-  const path = intent === 'bind' ? 'bind/send' : 'send'
+  const authenticated = intent === 'bind' || intent === 'password_change'
+  const path = {
+    bind: 'bind/send',
+    password_change: 'password/send',
+    login: 'send',
+    register: 'send',
+  }[intent]
   const { data } = await api.post<ApiResponse<CodeChallenge>>(
     `/api/user/phone/${path}`,
     {
       phone,
       intent,
-      ...(intent === 'bind' ? {} : { agreed, cap_token: verification }),
+      ...(authenticated ? {} : { agreed, cap_token: verification }),
     },
     {
       ...authRequestOptions,
-      skipAuthRefresh: intent !== 'bind',
+      skipAuthRefresh: !authenticated,
       params:
-        intent === 'bind' && verification
-          ? { turnstile: verification }
-          : undefined,
+        authenticated && verification ? { turnstile: verification } : undefined,
     }
   )
   return data
@@ -87,6 +95,42 @@ export async function phoneAccess(
     return data
   } catch (error) {
     if (requiresPassword && encrypted) clearPasswordEncryptionCache()
+    throw error
+  }
+}
+
+export async function changePasswordByPhone(
+  fields: PhoneFields,
+  flowToken: string,
+  encrypted: boolean,
+  proof: string | undefined,
+  signal: AbortSignal
+) {
+  try {
+    const credential = encrypted
+      ? await encryptPassword(fields.password)
+      : { password: fields.password }
+    signal.throwIfAborted()
+    return await authResult<AccountSecurityResult & { has_password: boolean }>(
+      api.post(
+        '/api/user/phone/password/change',
+        {
+          phone: normalizeCNMobile(fields.phone),
+          code: fields.code,
+          flow_token: flowToken,
+          ...credential,
+        },
+        {
+          ...authRequestOptions,
+          ...(proof ? { headers: { 'X-Security-Proof': proof } } : {}),
+          singleUseAuthorization: true,
+          acceptAuthRotation: true,
+          signal,
+        }
+      )
+    )
+  } catch (error) {
+    if (encrypted) clearPasswordEncryptionCache()
     throw error
   }
 }

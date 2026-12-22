@@ -13,11 +13,13 @@ import (
 	"github.com/google/uuid"
 )
 
-const RefreshCookieName = "new_api_refresh"
+const RefreshCookieName = "cxy_refresh"
+const previousRefreshCookie = "new_api_refresh"
+const previousHintCookie = "new_api_has_session"
 
 // SessionHintCookieName is the script-readable companion to RefreshCookieName.
 // See writeSessionHintCookie for why it exists and what it is not.
-const SessionHintCookieName = "new_api_has_session"
+const SessionHintCookieName = "cxy_has_session"
 
 // SessionHintCookieValue is the only value the hint ever carries.
 const SessionHintCookieValue = "1"
@@ -322,6 +324,23 @@ func ListLoginSessions(userID int, currentSID string) ([]LoginSessionView, error
 	return views, nil
 }
 
+// Read the scoped HttpOnly credential, never the script-readable hint. A
+// present but invalid current cookie must not fall through to another account.
+func ReadRefreshCookie(c *gin.Context) (string, error) {
+	raw, err := c.Cookie(RefreshCookieName)
+	if errors.Is(err, http.ErrNoCookie) {
+		return c.Cookie(previousRefreshCookie)
+	}
+	return raw, err
+}
+
+func sessionCookieNames() (string, string) {
+	if previousSessionWriter() {
+		return previousRefreshCookie, previousHintCookie
+	}
+	return RefreshCookieName, SessionHintCookieName
+}
+
 func WriteRefreshCookie(c *gin.Context, rawToken string) {
 	expiresAt := time.Now().Add(LoginSessionTTL)
 	if sid, _, ok := splitRefreshToken(rawToken); ok {
@@ -330,8 +349,9 @@ func WriteRefreshCookie(c *gin.Context, rawToken string) {
 		}
 	}
 	maxAge := max(int(time.Until(expiresAt)/time.Second), 1)
+	refresh, hint := sessionCookieNames()
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     RefreshCookieName,
+		Name:     refresh,
 		Value:    rawToken,
 		Path:     "/api/user/auth",
 		MaxAge:   maxAge,
@@ -340,12 +360,31 @@ func WriteRefreshCookie(c *gin.Context, rawToken string) {
 		Secure:   common.SessionCookieSecure,
 		SameSite: http.SameSiteStrictMode,
 	})
-	writeSessionHintCookie(c, maxAge, expiresAt)
+	writeSessionHintCookie(c, hint, maxAge, expiresAt)
+	clearPriorCookies(c, refresh)
 }
 
 func ClearRefreshCookie(c *gin.Context) {
+	refresh, hint := sessionCookieNames()
+	expireSessionCookies(c, refresh, hint)
+	clearPriorCookies(c, refresh)
+}
+
+func clearPriorCookies(c *gin.Context, refresh string) {
+	other, otherHint := previousRefreshCookie, previousHintCookie
+	if refresh == previousRefreshCookie {
+		other, otherHint = RefreshCookieName, SessionHintCookieName
+	}
+	_, tokenErr := c.Cookie(other)
+	_, hintErr := c.Cookie(otherHint)
+	if tokenErr == nil || hintErr == nil {
+		expireSessionCookies(c, other, otherHint)
+	}
+}
+
+func expireSessionCookies(c *gin.Context, refresh, hint string) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     RefreshCookieName,
+		Name:     refresh,
 		Value:    "",
 		Path:     "/api/user/auth",
 		MaxAge:   -1,
@@ -354,7 +393,7 @@ func ClearRefreshCookie(c *gin.Context) {
 		Secure:   common.SessionCookieSecure,
 		SameSite: http.SameSiteStrictMode,
 	})
-	clearSessionHintCookie(c)
+	clearSessionHintCookie(c, hint)
 }
 
 // writeSessionHintCookie mirrors the Refresh Cookie's lifetime with a
@@ -374,9 +413,9 @@ func ClearRefreshCookie(c *gin.Context) {
 // why it lives inside these two helpers rather than at their call sites: both
 // cookies then ride the same response with the same expiry, and no login path
 // can set one without the other.
-func writeSessionHintCookie(c *gin.Context, maxAge int, expiresAt time.Time) {
+func writeSessionHintCookie(c *gin.Context, name string, maxAge int, expiresAt time.Time) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     SessionHintCookieName,
+		Name:     name,
 		Value:    SessionHintCookieValue,
 		Path:     "/",
 		MaxAge:   maxAge,
@@ -387,9 +426,9 @@ func writeSessionHintCookie(c *gin.Context, maxAge int, expiresAt time.Time) {
 	})
 }
 
-func clearSessionHintCookie(c *gin.Context) {
+func clearSessionHintCookie(c *gin.Context, name string) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     SessionHintCookieName,
+		Name:     name,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,

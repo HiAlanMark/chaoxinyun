@@ -19,11 +19,12 @@ import (
 )
 
 const (
-	PhoneProvider   = "cxy_phone"
-	smsPurpose      = "cxy_sms_otp"
-	passwordPurpose = "cxy_phone_password"
-	smsLifetime     = 5 * time.Minute
-	phoneAttempts   = 5
+	PhoneProvider             = "cxy_phone"
+	PhonePasswordChangeIntent = "password_change"
+	smsPurpose                = "cxy_sms_otp"
+	passwordPurpose           = "cxy_phone_password"
+	smsLifetime               = 5 * time.Minute
+	phoneAttempts             = 5
 )
 
 var (
@@ -133,10 +134,10 @@ func checkPhoneBudget(tx *gorm.DB, purpose, subject, source string, now time.Tim
 }
 
 // A challenge is bound to a purpose, a phone digest, the account version,
-// and (for a binding) the authenticated session. The unpredictable browser
+// and (for account changes) the authenticated session. The unpredictable browser
 // token is stored only as an HMAC by the existing AuthFlow machinery.
 func NewPhoneChallenge(phone, intent, ip string, identity AuthSessionIdentity) (string, string, error) {
-	if !phonePattern.MatchString(phone) || (intent != "login" && intent != "register" && intent != "bind") {
+	if !phonePattern.MatchString(phone) || (intent != "login" && intent != "register" && intent != "bind" && intent != PhonePasswordChangeIntent) {
 		return "", "", ErrPhoneCode
 	}
 	number, err := rand.Int(rand.Reader, big.NewInt(1000000))
@@ -166,12 +167,20 @@ func NewPhoneChallenge(phone, intent, ip string, identity AuthSessionIdentity) (
 		}
 		state := phoneProof{}
 		uid := 0
-		if intent == "bind" {
+		if intent == "bind" || intent == PhonePasswordChangeIntent {
+			if _, pat := ParseAccessTokenSessionID(identity.SessionID); pat {
+				return ErrUserSessionInactive
+			}
 			if err := ValidateAuthSessionWithTx(tx, identity); err != nil {
 				return err
 			}
 			uid = identity.UserID
-			state.Session = common.GenerateHMAC("cxy-bind:" + identity.SessionID)
+			if intent == PhonePasswordChangeIntent {
+				if err := requireLinkedPhone(tx, subject, identity.UserID); err != nil {
+					return err
+				}
+			}
+			state.Session = common.GenerateHMAC("cxy-" + intent + ":" + identity.SessionID)
 			state.Version = identity.UserAuthVersion
 		} else if intent == "login" {
 			owner, err := phoneOwner(tx, subject)
@@ -229,7 +238,7 @@ func consumePhoneCode(phone, intent, token, code string, identity AuthSessionIde
 	if common.UnmarshalJsonStr(flow.Payload, &state) != nil || state.Attempts >= phoneAttempts {
 		return nil, nil, ErrPhoneCode
 	}
-	if intent == "bind" && (identity.UserID != flow.UserId || identity.UserAuthVersion != state.Version || state.Session != common.GenerateHMAC("cxy-bind:"+identity.SessionID)) {
+	if (intent == "bind" || intent == PhonePasswordChangeIntent) && (identity.UserID != flow.UserId || identity.UserAuthVersion != state.Version || state.Session != common.GenerateHMAC("cxy-"+intent+":"+identity.SessionID)) {
 		return nil, nil, ErrPhoneCode
 	}
 	// Reserve an attempt atomically before comparing; simultaneous guesses
@@ -377,4 +386,46 @@ func UnbindPhone(identity AuthSessionIdentity) error {
 		return err
 	}
 	return ErrLastLoginMethod
+}
+
+// requireLinkedPhone is called under the session's user lock at both dispatch
+// and commit. Never look up another account or infer a binding from a username.
+func requireLinkedPhone(tx *gorm.DB, subject string, userID int) error {
+	var claim ExternalIdentityClaim
+	result := lockForUpdate(tx).Where("provider = ? AND subject = ? AND user_id = ?", PhoneProvider, subject, userID).Limit(1).Find(&claim)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return ErrPhoneIdentity
+	}
+	return nil
+}
+
+// ChangePasswordByPhone only replaces the current-password challenge. A login
+// code or a number-change code cannot authorize this operation.
+func ChangePasswordByPhone(identity AuthSessionIdentity, phone, token, code, password string, secondFactorVerified bool) error {
+	if _, pat := ParseAccessTokenSessionID(identity.SessionID); pat {
+		return ErrUserSessionInactive
+	}
+	if err := common.ValidateNewAccountPassword(password); err != nil {
+		return err
+	}
+	if _, _, err := consumePhoneCode(phone, PhonePasswordChangeIntent, token, code, identity); err != nil {
+		return err
+	}
+	update := &User{Id: identity.UserID, Password: password}
+	return changeUserPassword(identity, update, false, func(tx *gorm.DB, current *User) error {
+		if err := requireLinkedPhone(tx, phoneSubject(phone), current.Id); err != nil {
+			return err
+		}
+		state, err := getUserVerificationState(tx, current.Id, false)
+		if err != nil {
+			return err
+		}
+		if (state.HasTwoFA || state.HasPasskey) && !secondFactorVerified {
+			return ErrAccountPasswordState
+		}
+		return nil
+	})
 }

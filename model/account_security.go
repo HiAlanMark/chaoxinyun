@@ -19,6 +19,15 @@ var (
 // password under the same user lock as the credential update. Only self-profile
 // fields are accepted; a stale snapshot cannot restore roles or account status.
 func ChangeUserPassword(identity AuthSessionIdentity, update *User, firstPassword bool) error {
+	return changeUserPassword(identity, update, firstPassword, func(_ *gorm.DB, current *User) error {
+		if !firstPassword && !common.ValidatePasswordAndHash(update.OriginalPassword, current.Password) {
+			return ErrCurrentPasswordInvalid
+		}
+		return nil
+	})
+}
+
+func changeUserPassword(identity AuthSessionIdentity, update *User, firstPassword bool, verify func(*gorm.DB, *User) error) error {
 	hash, err := common.HashAccountPassword(update.Password)
 	if err != nil {
 		return err
@@ -34,8 +43,8 @@ func ChangeUserPassword(identity AuthSessionIdentity, update *User, firstPasswor
 		if firstPassword != (current.Password == "") {
 			return ErrAccountPasswordState
 		}
-		if !firstPassword && !common.ValidatePasswordAndHash(update.OriginalPassword, current.Password) {
-			return ErrCurrentPasswordInvalid
+		if err := verify(tx, &current); err != nil {
+			return err
 		}
 		if current.Password != "" && common.ValidatePasswordAndHash(update.Password, current.Password) {
 			return common.ErrAccountPasswordSame

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 	"strconv"
@@ -193,4 +194,29 @@ func ResetModelRatio(c *gin.Context) {
 		return
 	}
 	common.ApiSuccessT(c, "Model ratios reset", nil)
+}
+
+// Intersect enabled routes with the current billing group's published catalog.
+// Never sort the shared pricing cache or trim the full list used by counters.
+func latestListedModels(enabled []string, prices []model.Pricing, group string) []string {
+	allowed := make(map[string]bool, len(enabled))
+	for _, name := range enabled {
+		allowed[name] = true
+	}
+	var ranked []*model.Pricing
+	for i := range prices {
+		p := &prices[i]
+		if allowed[p.ModelName] && (slices.Contains(p.EnableGroup, group) || slices.Contains(p.EnableGroup, "all")) {
+			ranked = append(ranked, p)
+			delete(allowed, p.ModelName)
+		}
+	}
+	slices.SortFunc(ranked, func(a, b *model.Pricing) int {
+		return cmp.Or(cmp.Compare(b.ListedAt, a.ListedAt), cmp.Compare(b.ListingID, a.ListingID), cmp.Compare(a.ModelName, b.ModelName))
+	})
+	names := make([]string, min(5, len(ranked)))
+	for i := range names {
+		names[i] = ranked[i].ModelName
+	}
+	return names
 }

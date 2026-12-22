@@ -353,3 +353,14 @@ func TestHandbookPublicOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicPageBrandMetadata(t *testing.T) {
+	for _, file := range []string{"../web/index.html", "chaoxinyun.gohtml", "../main.go"} {
+		raw, err := os.ReadFile(file)
+		require.NoError(t, err)
+		text := strings.ToLower(string(raw))
+		for _, vendor := range []string{"name=\"generator\"", "newapi:theme", "new_api_has_session", "umami quantumnous", "google analytics quantumnous"} {
+			assert.False(t, strings.Contains(text, vendor), "%s includes %q", file, vendor)
+		}
+	}
+}

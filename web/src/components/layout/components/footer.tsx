@@ -162,7 +162,7 @@ export function Footer(props: FooterProps) {
   } = useSystemConfig()
 
   const displayLogo = systemLogo || props.logo || '/logo.png'
-  const displayName = systemName || props.name || 'New API'
+  const displayName = systemName || props.name || '超信云'
   const isDemoSiteMode = Boolean(demoSiteEnabled)
   const [currentYear] = useState(() => new Date().getFullYear())
 

@@ -34,7 +34,7 @@ func TestCXYPhone(t *testing.T) {
 	var version string
 	require.NoError(t, conn.QueryRow(versionQuery).Scan(&version))
 	t.Logf("Database version: %s", version)
-	tables := []any{&User{}, &UserSession{}, &AuthFlow{}, &ExternalIdentityClaim{}, &Log{}, &Setup{}, &Token{}}
+	tables := []any{&User{}, &UserSession{}, &AuthFlow{}, &ExternalIdentityClaim{}, &Log{}, &Setup{}, &Token{}, &PasskeyCredential{}, &TwoFA{}}
 	for _, table := range tables {
 		require.False(t, db.Migrator().HasTable(table), "This test needs an empty, disposable database")
 	}
@@ -193,6 +193,80 @@ func TestCXYPhone(t *testing.T) {
 		require.NoError(t, db.Model(user).Update("status", common.UserStatusDisabled).Error)
 		_, err = VerifyPhonePassword(stale, pass, ip)
 		assert.ErrorIs(t, err, ErrInvalidCredentials)
+	})
+
+	t.Run("password_sms_requires_linked_number_and_session", func(t *testing.T) {
+		const phone = "13900000301"
+		const otherPhone = "13900000302"
+		const source = "192.0.2.101"
+		user := seed(t, phone)
+		seed(t, otherPhone)
+		session := UserSession{SID: "password-sms", UserID: user.Id, Version: 1, Status: UserSessionStatusActive, UserAuthVersion: user.AuthVersion, ExpiresAt: time.Now().Add(time.Hour).Unix(), LoginMethod: "sms"}
+		require.NoError(t, db.Create(&session).Error)
+		id := AuthSessionIdentity{UserID: user.Id, UserAuthVersion: user.AuthVersion, SessionID: session.SID, SessionVersion: session.Version}
+		_, _, err := NewPhoneChallenge(otherPhone, "password_change", source, id)
+		require.ErrorIs(t, err, ErrPhoneIdentity)
+		_, _, err = NewPhoneChallenge(phone, "password_change", source, anonymous)
+		require.Error(t, err)
+		token, code, err := NewPhoneChallenge(phone, "password_change", source, id)
+		require.NoError(t, err)
+		_, err = VerifyPhoneLogin(phone, token, code)
+		require.ErrorIs(t, err, ErrPhoneCode)
+		require.ErrorIs(t, BindPhone(id, phone, token, code), ErrPhoneCode)
+		other := id
+		other.SessionID = "another"
+		_, _, err = consumePhoneCode(phone, "password_change", token, code, other)
+		require.ErrorIs(t, err, ErrPhoneCode)
+		const changed = "sms-change-test-password"
+		require.ErrorIs(t, ChangePasswordByPhone(id, phone, token, code, "short", false), common.ErrAccountPasswordLength)
+		require.ErrorIs(t, ChangePasswordByPhone(id, otherPhone, token, code, changed, false), ErrPhoneCode)
+		bad := "000000"
+		if code == bad {
+			bad = "111111"
+		}
+		require.ErrorIs(t, ChangePasswordByPhone(id, phone, token, bad, changed, false), ErrPhoneCode)
+		require.NoError(t, ChangePasswordByPhone(id, phone, token, code, changed, false))
+		require.ErrorIs(t, ChangePasswordByPhone(id, phone, token, code, pass, false), ErrPhoneCode)
+		_, err = VerifyPhonePassword(phone, pass, source)
+		assert.ErrorIs(t, err, ErrInvalidCredentials)
+		fresh, err := VerifyPhonePassword(phone, changed, source)
+		require.NoError(t, err)
+		assert.Equal(t, id.UserAuthVersion+1, fresh.AuthVersion)
+		assert.Equal(t, user.Id, fresh.Id)
+		require.ErrorIs(t, ValidateAuthSessionWithTx(db, id), ErrUserSessionInactive)
+	})
+	t.Run("password_sms_rechecks_binding_and_enrolled_factors", func(t *testing.T) {
+		for i, phone := range []string{"13900000311", "13900000312", "13900000313", "13900000314"} {
+			user := seed(t, phone)
+			session := UserSession{SID: "change-" + phone, UserID: user.Id, Version: 1, Status: UserSessionStatusActive, UserAuthVersion: user.AuthVersion, ExpiresAt: time.Now().Add(time.Hour).Unix(), LoginMethod: "sms"}
+			require.NoError(t, db.Create(&session).Error)
+			id := AuthSessionIdentity{UserID: user.Id, UserAuthVersion: user.AuthVersion, SessionID: session.SID, SessionVersion: session.Version}
+			token, code, err := NewPhoneChallenge(phone, PhonePasswordChangeIntent, "192.0.2.102", id)
+			require.NoError(t, err)
+			var want error
+			switch i {
+			case 0:
+				require.NoError(t, ReleaseExternalIdentityWithTx(db, PhoneProvider, user.Id))
+				want = ErrPhoneIdentity
+			case 1, 2:
+				require.NoError(t, db.Create(&TwoFA{UserId: user.Id, Secret: "fixture", IsEnabled: true}).Error)
+				if i == 1 {
+					want = ErrAccountPasswordState
+				}
+			case 3:
+				require.NoError(t, db.Model(user).Update("auth_version", id.UserAuthVersion+1).Error)
+				want = ErrUserSessionInactive
+			}
+			err = ChangePasswordByPhone(id, phone, token, code, "another-verified-password", i == 2)
+			if want == nil {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, want)
+				var original User
+				require.NoError(t, db.First(&original, user.Id).Error)
+				assert.True(t, common.ValidatePasswordAndHash(pass, original.Password))
+			}
+		}
 	})
 	t.Run("binding_requires_same_session", func(t *testing.T) {
 		const phone = "13900000008"

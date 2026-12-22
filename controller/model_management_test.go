@@ -1768,3 +1768,21 @@ export function parseTaskResult(){return {};}
 		})
 	}
 }
+
+func TestCXYFeaturedModelOrder(t *testing.T) {
+	enabled := []string{"z", "a", "c", "b", "d", "extra", "other-group", "hidden"}
+	prices := []model.Pricing{
+		{ModelName: "z", EnableGroup: []string{"default"}, ListedAt: 10, ListingID: 20},
+		{ModelName: "a", EnableGroup: []string{"default"}, ListedAt: 35, ListingID: 6},
+		{ModelName: "c", EnableGroup: []string{"default"}, ListedAt: 35, ListingID: 7},
+		{ModelName: "b", EnableGroup: []string{"all"}, ListedAt: 44, ListingID: 8},
+		{ModelName: "extra", EnableGroup: []string{"default"}, ListedAt: 11, ListingID: 3},
+		{ModelName: "d", EnableGroup: []string{"default"}, ListedAt: 25, ListingID: 4},
+		{ModelName: "other-group", EnableGroup: []string{"other"}, ListedAt: 90},
+		{ModelName: "unavailable", EnableGroup: []string{"default"}, ListedAt: 99},
+	}
+	assert.Equal(t, []string{"b", "c", "a", "d", "extra"}, latestListedModels(enabled, prices, "default"))
+	assert.Equal(t, []string{"other-group", "b"}, latestListedModels(enabled, prices, "other"))
+	assert.Empty(t, latestListedModels(nil, prices, "default"))
+	assert.Equal(t, "z", prices[0].ModelName, "never sort the shared cache in place")
+}

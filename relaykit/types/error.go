@@ -26,7 +26,7 @@ type ClaudeError struct {
 type ErrorType string
 
 const (
-	ErrorTypeNewAPIError     ErrorType = "new_api_error"
+	ErrorTypeNewAPIError     ErrorType = "api_error"
 	ErrorTypeOpenAIError     ErrorType = "openai_error"
 	ErrorTypeClaudeError     ErrorType = "claude_error"
 	ErrorTypeMidjourneyError ErrorType = "midjourney_error"
@@ -254,7 +254,7 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 	if kitutil.PublicErrorText(result.Param) != result.Param {
 		result.Param = ""
 	}
-	if kitutil.PublicErrorText(result.Type) != result.Type {
+	if result.Type == "new_api_error" || result.Type == "new_api_panic" || kitutil.PublicErrorText(result.Type) != result.Type {
 		result.Type = string(ErrorTypeUpstreamError)
 	}
 	if code := fmt.Sprint(result.Code); kitutil.PublicErrorText(code) != code || containsNetworkErrorDetail(result.Code) {
@@ -291,7 +291,7 @@ func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 		}
 	}
 	result.Message = e.publicMessage(result.Message, upstreamURLs)
-	if kitutil.PublicErrorText(result.Type) != result.Type {
+	if result.Type == "new_api_error" || result.Type == "new_api_panic" || kitutil.PublicErrorText(result.Type) != result.Type {
 		result.Type = string(ErrorTypeUpstreamError)
 	}
 	if result.Message == "" {

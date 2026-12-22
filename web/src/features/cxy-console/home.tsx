@@ -104,7 +104,7 @@ export function ConsoleHome() {
     .map(([path, name, desc], kind) => ({ path, name, desc, kind }))
     .filter((i) => nav.can(i.path))
   const metrics = [
-    [catalog, t('Available models'), models.data?.length ?? '—'],
+    [catalog, t('Available models'), models.data?.all.length ?? '—'],
     ['/keys', t('API Keys'), keys.data ?? '—'],
     [
       '/dashboard/models',
@@ -240,7 +240,7 @@ export function ConsoleHome() {
                 </div>
               </section>
             )}
-            <FeaturedModels models={models.data ?? []} />
+            <FeaturedModels models={models.data?.featured ?? []} />
             <section className='cxc-panel cxc-help'>
               <h2 className='cxc-title'>{t('Help center')}</h2>
               <div>

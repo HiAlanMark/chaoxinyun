@@ -85,6 +85,8 @@ func SetApiRouter(router *gin.Engine) {
 			phone.POST("/password", controller.PhonePassword)
 			phone.POST("/login", controller.PhoneLogin)
 			phone.POST("/register", controller.PhoneRegister)
+			phone.POST("/password/send", middleware.UserAuth(), middleware.TurnstileCheck(), controller.PhonePasswordSend)
+			phone.POST("/password/change", middleware.UserAuth(), controller.PhonePasswordChange)
 			phone.POST("/bind/send", middleware.UserAuth(), middleware.TurnstileCheck(), controller.PhoneBindSend)
 			phone.POST("/bind", middleware.UserAuth(), controller.PhoneBinding)
 			phone.POST("/unbind", middleware.UserAuth(), controller.PhoneBinding)

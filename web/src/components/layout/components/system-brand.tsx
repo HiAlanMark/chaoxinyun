@@ -56,7 +56,7 @@ export function SystemBrand(props: SystemBrandProps) {
   const name =
     status?.system_name ||
     props.defaultName ||
-    siteName(systemName || 'New API', logo, loading)
+    siteName(systemName || '超信云', logo, loading)
   const wordmark = hasWordmark(name, logo)
   const version =
     status?.version || props.defaultVersion || t('Unknown version')

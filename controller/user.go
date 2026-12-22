@@ -696,11 +696,16 @@ func GetUserModels(c *gin.Context) {
 	if c.Query("capability") == "chat" {
 		listModels = service.GetPlaygroundChatModels
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    listModels(groupsToQuery),
-	})
+	enabled := listModels(groupsToQuery)
+	result := gin.H{"success": true, "message": "", "data": enabled}
+	if c.Query("featured") == "1" {
+		viewer := user.Group
+		if viewer == "" {
+			viewer = "default"
+		}
+		result["featured"] = latestListedModels(enabled, model.GetPricing(), viewer)
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 func allowUserGroupChange(c *gin.Context, before, after string) bool {
@@ -998,24 +1003,7 @@ func UpdateSelf(c *gin.Context) {
 			return
 		}
 		succeeded = true
-		notificationFailed = service.NotifyAccountSecurityChange(service.AccountMailLanguage(c, current.Id), current.Email, i18n.MsgSecurityEventPasswordUpdated) != nil
-		if err := model.PublishUserAuthCache(cleanUser.Id); err != nil {
-			writeSecurityOperationError(c, err)
-			return
-		}
-		bundle, err := service.AdvanceCurrentSessionToUserVersion(identity, "password_changed")
-		if err != nil {
-			writeSecurityOperationError(c, err)
-			return
-		}
-		data := authRotationData(bundle)
-		data["has_password"] = true
-		data["notification_warning"] = notificationFailed
-		c.JSON(http.StatusOK, gin.H{
-			"success": true,
-			"message": "",
-			"data":    data,
-		})
+		notificationFailed = finishPasswordChange(c, identity, current)
 		return
 	}
 	if err := cleanUser.Update(false); err != nil {
@@ -1025,6 +1013,31 @@ func UpdateSelf(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
 	return
+}
+
+// Both current-password and mobile verification rotate the same session,
+// invalidate earlier credentials, and use the same notification policy.
+func finishPasswordChange(c *gin.Context, identity service.AuthIdentity, current *model.User) bool {
+	setAuthNoStore(c)
+	notificationFailed := service.NotifyAccountSecurityChange(service.AccountMailLanguage(c, current.Id), current.Email, i18n.MsgSecurityEventPasswordUpdated) != nil
+	if err := model.PublishUserAuthCache(identity.UserID); err != nil {
+		writeSecurityOperationError(c, err)
+		return notificationFailed
+	}
+	bundle, err := service.AdvanceCurrentSessionToUserVersion(identity, "password_changed")
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return notificationFailed
+	}
+	data := authRotationData(bundle)
+	data["has_password"] = true
+	data["notification_warning"] = notificationFailed
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    data,
+	})
+	return notificationFailed
 }
 
 func DeleteUser(c *gin.Context) {
