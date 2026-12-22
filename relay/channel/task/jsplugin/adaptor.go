@@ -32,6 +32,7 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/service/arkmedia"
 	"github.com/gin-gonic/gin"
 )
 
@@ -48,9 +49,11 @@ func ClientRequestHeaders(header http.Header) map[string]string {
 const maxTaskPluginPersistedJSONBytes = 1 << 20
 
 type TaskAdaptor struct {
-	plugin         *pluginruntime.LoadedPlugin
-	info           *relaycommon.RelayInfo
-	submit         *requestDescriptor
+	plugin *pluginruntime.LoadedPlugin
+	info   *relaycommon.RelayInfo
+	submit *requestDescriptor
+	// Only the built-in CXY video driver's in-memory context gets these temporary URLs.
+	verifiedVideos map[string]any
 	routeRequest   *pluginruntime.RouteRequestContext
 	requestHeaders map[string]string
 	files          []map[string]any
@@ -163,6 +166,9 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		}
 	}
 	if _, err := a.buildSubmit(c, info); err != nil {
+		if errors.Is(err, arkmedia.ErrUnavailable) {
+			return service.TaskErrorWrapperLocal(err, "video_library_unavailable", http.StatusServiceUnavailable)
+		}
 		// utils.fetch failures in the build hook name the host fetched: the
 		// channel base URL or one of the plugin's allowed hosts, which an
 		// installed plugin may point at private hosts.
@@ -1446,6 +1452,19 @@ func (a *TaskAdaptor) buildSubmit(c *gin.Context, info *relaycommon.RelayInfo) (
 			return nil, err
 		}
 	}
+	if a.plugin.Meta.Key == "cxy-video" {
+		request, _ := c.Get("task_request")
+		body, _ := request.(map[string]any)
+		ids, _ := body["libraryVideos"].([]any)
+		if len(ids) > 0 {
+			owner := arkmedia.Owner{UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}
+			verified, err := arkmedia.Default().ResolveReferences(c.Request.Context(), owner, ids)
+			if err != nil {
+				return nil, err
+			}
+			a.verifiedVideos = verified
+		}
+	}
 	started := time.Now()
 	// buildSubmitRequest runs before quota is reserved, so a failed fetch
 	// costs nothing; requests that start vendor work stay the descriptor.
@@ -1613,6 +1632,9 @@ func (a *TaskAdaptor) submitContext(c *gin.Context, info *relaycommon.RelayInfo)
 		}
 	}
 	ctx["requestBody"] = requestBody
+	if len(a.verifiedVideos) > 0 {
+		ctx["verifiedVideos"] = a.verifiedVideos
+	}
 	ctx["requestHeaders"] = requestHeaders
 	ctx["files"] = files
 	ctx["action"] = info.Action

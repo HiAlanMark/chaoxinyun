@@ -122,6 +122,39 @@ func TestCXYVideo(t *testing.T) {
 			assert.Equal(t, 2.3, facts["input_seconds"])
 		}
 	})
+	t.Run("Seedance library references require verified metadata and never send the asset ID", func(t *testing.T) {
+		id := "vid_1800000000_0123456789abcdef0123456789abcdef.mp4"
+		for _, path := range []string{"/v1/videos", "/v1/responses"} {
+			input := map[string]any{"prompt": "move", "input_video": id, "seconds": 5, "size": "1280x720", "verifiedVideos": map[string]any{id: map[string]any{"seconds": 1, "url": video}}}
+			if path == "/v1/responses" {
+				delete(input, "input_video")
+				input["input"] = []any{map[string]any{"type": "input_video", "video_url": id}}
+			}
+			ctx := decode(t, path, "seedance-2-0", base+"/v3", input)
+			req := ctx["requestBody"].(map[string]any)
+			assert.NotContains(t, req, "verifiedVideos")
+			require.Equal(t, []any{id}, req["libraryVideos"])
+			_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+			require.Error(t, err)
+			ctx["verifiedVideos"] = map[string]any{id: map[string]any{"seconds": 5, "url": video}}
+			body := build(t, ctx, base+"/v3/contents/generations/tasks")
+			wire, err := common.Marshal(body)
+			require.NoError(t, err)
+			assert.NotContains(t, string(wire), id)
+			assert.Contains(t, string(wire), video)
+			facts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.NoError(t, err)
+			assert.EqualValues(t, 216000, facts["tokens"])
+			assert.Equal(t, true, facts["video_input"])
+			ctx["verifiedVideos"] = map[string]any{id: map[string]any{"seconds": 2.5, "url": video}}
+			facts, err = plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.NoError(t, err)
+			assert.EqualValues(t, 194400, facts["tokens"])
+			ctx["verifiedVideos"] = map[string]any{id: map[string]any{"seconds": 16, "url": video}}
+			_, err = plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.Error(t, err)
+		}
+	})
 	t.Run("TCS uses Ark shape and its published model IDs", func(t *testing.T) {
 		for alias, upstream := range map[string]string{"tcs-seedance-2.0": "Seedance2.0", "tcs-seedance-2.5": "seedance2.5-d1", "tcs-seedance-2-5-bety": "doubao-seedance-2-5-betydance"} {
 			ctx := decode(t, "/v1/videos", alias, base+"/v1/", map[string]any{"prompt": "light", "input_reference": reference, "seconds": 5, "size": "1280x720", "generate_audio": false})

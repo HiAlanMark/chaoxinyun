@@ -3729,7 +3729,7 @@
             "input_video",
             "string",
             "否",
-            "一条参考视频的 HTTPS 文件链接。只在模型支持视频参考时使用。带视频的计价条件可能变化。"
+            "单条参考视频的 HTTPS 地址。Seedance 还可传同一 API 密钥上传的 vid_ 素材编号。带视频时采用含视频计价档。"
           ],
           [
             "media",
@@ -3902,9 +3902,61 @@
         ]
       },
       {
+        "id": "video-assets",
+        "title": "Seedance 私有视频素材库",
+        "body": "适用于 Seedance 2.0 和 2.5 系列。使用同一枚有模型权限的项目密钥申请上传、查询时长、提交任务，账户须有可用余额。上传和检查不会启动生成。已有可访问的 HTTPS 地址可直接使用，无需重复上传。",
+        "table": [
+          [
+            "步骤",
+            "调用方式",
+            "参数与结果"
+          ],
+          [
+            "1. 申请上传",
+            "POST /v1/video-assets",
+            "Bearer 鉴权，使用 JSON。content_type 为 video/mp4、video/quicktime 或 video/webm。size 为文件实际字节数，整数 1–52428800。返回 id、upload_url、headers、upload_expires_at 和 expires_at，时间为 Unix 秒。"
+          ],
+          [
+            "2. 直传",
+            "PUT upload_url",
+            "10 分钟内按返回的 headers 原样发送文件字节，不能用 multipart。由 HTTP 客户端自动提供 Content-Length。不要发送平台密钥，不要记录签名链接。上传不允许覆盖。"
+          ],
+          [
+            "3. 验证",
+            "GET /v1/video-assets/{id}",
+            "Bearer 鉴权。返回 id、duration（秒，可含小数）、width、height（像素）和 expires_at。优先读取视频轨道时长，缺失时读取容器时长。编号自申请起 24 小时有效，建议尽早提交。"
+          ],
+          [
+            "4. 提交",
+            "POST /v1/videos 或 /v1/responses",
+            "单段将 id 填入 input_video，多段使用 media 数组，每项 type 为 reference_video，url 填 id。Responses 的 input_video 片段也可将 id 填入 video_url。一次请求的参考视频统一用编号或统一用 HTTPS 链接。"
+          ],
+          [
+            "时长和计费",
+            "最多 3 段，每段至少 2 秒",
+            "2.0 合计不超过 15 秒，2.5 合计不超过 30 秒。提交时再次验证。使用素材编号时按输入与输出时长、画面大小和帧率预估 Token，用量可能有下限。以模型返回的有效用量结算，缺少用量时可能保留预扣。"
+          ],
+          [
+            "异常处理",
+            "400、403、404、409、429、503",
+            "400 检查大小、素材格式或过期时间。403 检查余额、权限、签名时效与文件字节数。404 检查上传结果和项目密钥。PUT 返回 409 时先查原编号。429 或 503 时稍后重试查询。"
+          ]
+        ],
+        "links": [
+          [
+            "申请上传及 Python 示例",
+            "/guide/video-assets"
+          ],
+          [
+            "查询素材时长",
+            "/guide/video-asset-info"
+          ]
+        ]
+      },
+      {
         "id": "references",
         "title": "参考素材数量上限",
-        "body": "仅使用可直接读取的 HTTPS 文件地址。不要传本地路径、Base64、登录页或带 # 的链接。下表为请求校验上限，文件大小、编码和时长仍受模型限制。不同引用字段合并计数，不要重复提交同一个文件。",
+        "body": "使用可直接读取的 HTTPS 文件地址，Seedance 参考视频还支持私有素材编号。不要传本地路径、Base64、登录页或带 # 的链接。下表为请求校验上限，文件大小、编码和时长仍受模型限制。不同引用字段合并计数，不要重复提交同一个文件。",
         "table": [
           [
             "模型系列",
@@ -3956,7 +4008,7 @@
           [
             "media[].url",
             "string，必填",
-            "指向图片、视频或音频的 HTTPS 文件地址。须与 type 匹配。"
+            "文件的 HTTPS 地址。Seedance 的 reference_video 也可填 vid_ 素材编号。"
           ],
           [
             "content[].type",
@@ -3976,7 +4028,7 @@
           [
             "content[].video_url",
             "字符串或对象",
-            "类型为 video_url 时填写。提供 HTTPS 地址或含 url 的对象。"
+            "参考视频的 HTTPS 地址。Seedance 还支持同一 API 密钥上传的 vid_ 素材编号。"
           ],
           [
             "content[].audio_url",
@@ -4227,6 +4279,182 @@
           [
             "接口目录",
             "/guide/api"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "视频生成",
+    "slug": "video-assets",
+    "title": "申请视频上传地址",
+    "summary": "将 Seedance 参考视频直传私有素材库。先申请临时地址，再将文件直接 PUT 到上传地址。签名与生成任务各自独立。",
+    "method": "POST",
+    "path": "/v1/video-assets",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "请求头",
+        "body": "使用有 Seedance 权限的项目密钥和有余额的账户。密钥仅供服务端使用。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "填写方式"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer 后跟创建素材时使用的项目密钥。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "application/json"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "文件参数",
+        "table": [
+          [
+            "参数",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "content_type",
+            "string",
+            "是",
+            "取 video/mp4、video/quicktime 或 video/webm，分别对应 MP4、MOV、WebM。"
+          ],
+          [
+            "size",
+            "integer",
+            "是",
+            "文件实际字节数，1 至 52428800（50 MiB）。文件大小参与签名，不能使用估算值。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "申请地址并直传",
+        "body": "需要 curl、jq。示例使用 reference.mp4，返回的签名上传地址仅限该文件，10 分钟内有效。PUT 不携带项目密钥，请勿将签名地址写入日志。上传成功后保留素材编号。",
+        "language": "cURL · Bash",
+        "code": "set -eu\nfile=reference.mp4\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/video-assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"content_type\\\":\\\"video/mp4\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\ncurl -fsS -T \"$file\" -H 'Content-Type: video/mp4' \\\n  -H 'X-Tos-Forbid-Overwrite: true' \"$url\"\nprintf '%s\\n' \"$ASSET_ID\""
+      },
+      {
+        "id": "result",
+        "title": "返回字段",
+        "body": "时间戳均为 Unix 秒。上传地址仅用于上传，不能直接填入生成请求。",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "说明"
+          ],
+          [
+            "id",
+            "string",
+            "以 vid_ 开头的临时素材编号，作为 input_video 使用。"
+          ],
+          [
+            "upload_url",
+            "string",
+            "一次写入的签名 HTTPS 地址。"
+          ],
+          [
+            "headers",
+            "object",
+            "直传请求必须携带的请求头，另由 HTTP 客户端发出准确的 Content-Length。"
+          ],
+          [
+            "upload_expires_at",
+            "integer",
+            "上传截止时间，10 分钟内有效。"
+          ],
+          [
+            "expires_at",
+            "integer",
+            "素材编号截止时间，从申请起 24 小时。私有临时目录按一天过期清理。"
+          ]
+        ]
+      },
+      {
+        "id": "video-assets-python",
+        "title": "上传本地视频并读取时长",
+        "language": "Python",
+        "body": "在服务端安装 requests，配置 OPENAI_API_KEY，将 reference.mp4 换成你的文件。示例默认只上传并查询。设置 CREATE_VIDEO=1 才会付费生成。浏览器直传时请由你的服务端申请签名，前端只接收临时上传信息。",
+        "code": "import os\nfrom pathlib import Path\nimport requests\n\nbase = \"{{origin}}/v1\"\nauth = {\"Authorization\": \"Bearer \" + os.environ[\"OPENAI_API_KEY\"]}\nfile = Path(\"reference.mp4\")\n\ndef api(method, path, **kwargs):\n    r = requests.request(method, base + path, headers=auth, timeout=45,\n                         allow_redirects=False, **kwargs)\n    if r.status_code != 200:\n        raise RuntimeError(f\"请求失败 HTTP {r.status_code}\")\n    return r.json()\n\nticket = api(\"POST\", \"/video-assets\", json={\n    \"content_type\": \"video/mp4\", \"size\": file.stat().st_size\n})\nwith file.open(\"rb\") as stream:\n    try:\n        put = requests.put(ticket[\"upload_url\"], headers=ticket[\"headers\"],\n                           data=stream, timeout=120, allow_redirects=False)\n    except requests.RequestException:\n        raise RuntimeError(\"上传中断，请先查询原编号\") from None\nif not 200 <= put.status_code < 300 and put.status_code != 409:\n    raise RuntimeError(f\"上传失败 HTTP {put.status_code}\")\ninfo = api(\"GET\", \"/video-assets/\" + ticket[\"id\"])\nprint(info[\"id\"], info[\"duration\"], info[\"width\"], info[\"height\"])\n\n# 开启后会创建付费任务，请使用 GET /v1/models 返回的可用型号。\nif os.getenv(\"CREATE_VIDEO\") == \"1\":\n    job = api(\"POST\", \"/videos\", json={\n        \"model\": \"doubao-seedance-2-5-260628\", \"input_video\": info[\"id\"],\n        \"prompt\": \"保留参考视频的运镜，将场景换成清晨的湖面。\",\n        \"seconds\": 5, \"resolution\": \"720P\", \"ratio\": \"16:9\"\n    })\n    print(job[\"id\"])"
+      },
+      {
+        "id": "help",
+        "title": "后续操作",
+        "links": [
+          [
+            "核对时长、分辨率与错误处理",
+            "/guide/video-asset-info"
+          ],
+          [
+            "提交生成任务",
+            "/guide/videos#video-assets"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "视频生成",
+    "slug": "video-asset-info",
+    "title": "查询视频素材",
+    "summary": "确认直传成功，读取参考视频的时长与分辨率。查询不会启动模型。",
+    "method": "GET",
+    "path": "/v1/video-assets/{id}",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "请求头",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "填写方式"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer 后跟创建素材时使用的项目密钥。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "按素材编号查询",
+        "body": "将 ASSET_ID 设为申请上传地址返回的完整 id，保留扩展名。",
+        "language": "cURL · Bash",
+        "code": "curl -fsS \"{{origin}}/v1/video-assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
+        "id": "result",
+        "title": "返回示例",
+        "language": "JSON",
+        "code": "{\n  \"id\": \"vid_1800000000_0123456789abcdef0123456789abcdef.mp4\",\n  \"duration\": 5.25,\n  \"width\": 1280,\n  \"height\": 720,\n  \"expires_at\": 1800086400\n}",
+        "body": "duration 是视频轨道时长，单位秒。缺失时使用容器时长。width、height 为像素。expires_at 是编号的到期时间。视频须有可解码的视频轨道。2.0 单次合计 2–15 秒，2.5 单次合计 2–30 秒，最多 3 段。上游可另有格式限制。"
+      },
+      {
+        "id": "help",
+        "title": "查询失败时",
+        "body": "400 检查有效期、编码及长度。404 请核实文件已上传且密钥相同。上传返回 409 表示已有文件，先查询这个编号。若上传签名失效，请重新申请。429 或 503 可稍后重试查询。",
+        "links": [
+          [
+            "申请上传",
+            "/guide/video-assets"
+          ],
+          [
+            "用素材创建视频",
+            "/guide/videos#video-assets"
           ]
         ]
       }
@@ -4906,7 +5134,7 @@
             "input_video",
             "string",
             "否",
-            "视频。一条参考视频的 HTTPS 文件链接。只在模型支持视频参考时使用。带视频的计价条件可能变化。"
+            "单条参考视频的 HTTPS 地址。Seedance 还可传同一 API 密钥上传的 vid_ 素材编号。带视频时采用含视频计价档。"
           ],
           [
             "media",
@@ -5134,7 +5362,7 @@
           [
             "content[].video_url",
             "string",
-            "视频片段必填。仅用于接受视频参考的模型。图片任务不可使用。"
+            "参考视频的 HTTPS 地址。Seedance 还支持同一 API 密钥上传的 vid_ 素材编号。"
           ],
           [
             "tools[].type、tools[].name",
@@ -5163,6 +5391,10 @@
           [
             "万镜一刻素材",
             "/guide/videos#medias"
+          ],
+          [
+            "Seedance 素材上传与时长校验",
+            "/guide/videos#video-assets"
           ]
         ]
       },

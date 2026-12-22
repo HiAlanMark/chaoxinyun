@@ -12,6 +12,8 @@ func SetVideoRouter(router *gin.Engine) {
 	videoSharedRouter.Use(middleware.RouteTag("relay"))
 	videoSharedRouter.Use(middleware.TokenAuth())
 	videoSharedRouter.Use(middleware.SystemPerformanceCheck())
+	videoSharedRouter.POST("/video-assets", middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateArkUpload)
+	videoSharedRouter.GET("/video-assets/:id", middleware.UserCriticalRateLimit("ark-info"), controller.GetArkVideoInfo)
 	videoSharedRouter.POST(
 		"/video/generations",
 		middleware.PinTaskPluginEndpoint(),

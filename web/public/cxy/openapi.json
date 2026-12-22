@@ -3,7 +3,7 @@
   "info": {
     "title": "超信云模型 API",
     "description": "用项目密钥调用超信云。路径已含版本号，服务地址填站点根地址。先查 GET /v1/models，并核对所选模型支持的接口。标为兼容参考的操作需要对应模型与权限。创建请求可能计费，查询任务时请复用原 ID。",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "servers": [
     {
@@ -2827,6 +2827,166 @@
           "url": "https://chaoxinyun.com/guide/alpha-search"
         }
       }
+    },
+    "/v1/video-assets": {
+      "post": {
+        "operationId": "createVideoAsset",
+        "tags": [
+          "视频生成"
+        ],
+        "summary": "申请 Seedance 参考视频直传地址",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "upload_url",
+                    "headers",
+                    "upload_expires_at",
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
+                      "description": "仅限 Seedance 的参考视频，使用同一项目密钥上传。"
+                    },
+                    "upload_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "10 分钟内使用 PUT 上传原始字节，不带平台密钥。"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "upload_expires_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    },
+                    "expires_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求被拒绝、参数无效或渠道调用出错。请同时检查 HTTP 状态码和返回体。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoAssetUpload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/video-assets/{id}": {
+      "get": {
+        "operationId": "getVideoAsset",
+        "tags": [
+          "视频生成"
+        ],
+        "summary": "验证 Seedance 素材并读取时长",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "duration",
+                    "width",
+                    "height",
+                    "expires_at"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
+                      "description": "仅限 Seedance 的参考视频，使用同一项目密钥上传。"
+                    },
+                    "duration": {
+                      "type": "number",
+                      "minimum": 2,
+                      "maximum": 30,
+                      "description": "秒，2.0 合计至多 15 秒，2.5 合计至多 30 秒。"
+                    },
+                    "width": {
+                      "type": "integer"
+                    },
+                    "height": {
+                      "type": "integer"
+                    },
+                    "expires_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求被拒绝、参数无效或渠道调用出错。请同时检查 HTTP 状态码和返回体。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
+              "description": "仅限 Seedance 的参考视频，使用同一项目密钥上传。"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3765,10 +3925,9 @@
           },
           "input_video": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
-            "example": "https://example.com/source.png",
-            "description": "视频。一条参考视频的 HTTPS 文件链接。只在模型支持视频参考时使用。带视频的计价条件可能变化。"
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "example": "https://example.com/video.mp4",
+            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
           },
           "media": {
             "type": "array",
@@ -5521,10 +5680,9 @@
           },
           "input_video": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
-            "example": "https://example.com/source.png",
-            "description": "一条参考视频的 HTTPS 文件链接。只在模型支持视频参考时使用。带视频的计价条件可能变化。"
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "example": "https://example.com/video.mp4",
+            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
           },
           "media": {
             "type": "array",
@@ -6675,10 +6833,9 @@
           },
           "url": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
-            "example": "https://example.com/source.png",
-            "description": "单个 HTTPS 文件地址。不得传本地路径、data URI 或需要额外请求头的私有链接。"
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "example": "https://example.com/video.mp4",
+            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
           }
         },
         "required": [
@@ -6739,19 +6896,18 @@
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+                "example": "https://example.com/video.mp4",
+                "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
               },
               {
                 "type": "object",
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                    "example": "https://example.com/source.png",
-                    "description": "媒体文件的 HTTPS 地址。"
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+                    "example": "https://example.com/video.mp4",
+                    "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
                   }
                 },
                 "required": [
@@ -6759,7 +6915,7 @@
                 ]
               }
             ],
-            "description": "type 为 video_url 时必填，可传 URL 或含 url 的对象。"
+            "description": "参考视频地址或 Seedance 素材编号，也可放在 url 字段内。"
           },
           "audio_url": {
             "oneOf": [
@@ -6873,10 +7029,9 @@
           },
           "input_video": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
-            "example": "https://example.com/source.png",
-            "description": "单条 HTTPS 字符串。需要多个素材、对象或数组时请使用 JSON。"
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "example": "https://example.com/video.mp4",
+            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
           },
           "image": {
             "type": "string",
@@ -7138,10 +7293,9 @@
           },
           "video_url": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
-            "example": "https://example.com/source.png",
-            "description": "type 为 input_video 时提供 HTTPS 文件地址，仅适用于接受视频参考的型号。"
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "example": "https://example.com/video.mp4",
+            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
           }
         },
         "required": [
@@ -7350,6 +7504,30 @@
             "minimum": -1,
             "maximum": 4,
             "description": "来源分级，-1 未知，0–4 为不同等级。该分数不能替代事实核对。"
+          }
+        }
+      },
+      "VideoAssetUpload": {
+        "type": "object",
+        "required": [
+          "content_type",
+          "size"
+        ],
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "video/mp4",
+              "video/quicktime",
+              "video/webm"
+            ],
+            "description": "文件媒体类型，签名后不可更改。"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52428800,
+            "description": "上传的原始文件字节数，必须与实际上传完全一致。"
           }
         }
       }

@@ -29,8 +29,8 @@ const upstreamNames = {
   "tcs-seedance-2-5-bety": "doubao-seedance-2-5-betydance",
 };
 const standard = ["480P", "720P", "1080P"];
-const output = { type: "number", unit: "second", description: { en: "Generated video", zh: "视频生成单价" } };
-const inputRate = { type: "number", unit: "second", description: { en: "Input video", zh: "输入视频单价" } };
+const output = { type: "number", unit: "second", description: { en: "Video generation unit price", zh: "视频生成单价" } };
+const inputRate = { type: "number", unit: "second", description: { en: "Input video unit price", zh: "输入视频单价" } };
 function resolutions(values) {
   return { enum: values, description: { en: "Output resolution", zh: "输出分辨率" } };
 }
@@ -40,9 +40,9 @@ function seedProfile(names, levels) {
   return {
     models: names,
     schema: {
-      tokens: { type: "number", unit: "token", description: { en: "Video token price", zh: "视频 Token 单价" } },
+      tokens: { type: "number", unit: "token", description: { en: "Video token unit price", zh: "视频 Token 单价" } },
       resolution: resolutions(levels),
-      video_input: { type: "boolean", description: { en: "Video input", zh: "包含输入视频" } },
+      video_input: { type: "boolean", description: { en: "Reference video present", zh: "包含输入视频" } },
     },
     examples: [{ label: "720P · 5s · 16:9", facts: { tokens: 108000, resolution: "720P", video_input: false } }],
   };
@@ -50,10 +50,13 @@ function seedProfile(names, levels) {
 export const meta = {
   apiVersion: 1,
   key: "cxy-video",
-  version: "1.1.0",
+  version: "1.2.0",
   name: { en: "Chaoxinyun Video", zh: "超信云视频生成" },
   icon: "text:视频",
-  description: { en: "DashScope, CoVect, GoodPut, TCS, Weilan, Millu and Ark v3 video tasks", zh: "百炼、CoVect、GoodPut、tcsToken、科汇、Millu 和杭州电信视频任务" },
+  description: {
+    en: "DashScope, CoVect, GoodPut, TCS, Weilan, Millu and Ark v3 video tasks",
+    zh: "百炼、CoVect、GoodPut、tcsToken、科汇、Millu 和杭州电信视频任务",
+  },
   author: { name: "超信云", url: "https://chaoxinyun.com" },
   keyHint: {
     en: "Enter the key without Bearer. Use an HTTPS address ending in /v3 for Ark v3, or /v1 for OpenAI Videos.",
@@ -67,7 +70,10 @@ export const meta = {
   usageProfiles: [
     { models: ["happywan-prime"], schema: { seconds: output, input_seconds: inputRate, resolution: resolutions(standard.concat(["4K", "4K HDR"])) } },
     { models: h3, schema: { seconds: output } },
-    seedProfile(seed.filter((m) => !limited.includes(m)), full),
+    seedProfile(
+      seed.filter((m) => !limited.includes(m)),
+      full
+    ),
     seedProfile(limited, hd),
   ],
 };
@@ -194,7 +200,8 @@ function references(model, req) {
   function add(type, value) {
     const url = typeof value === "object" && value ? value.url : value;
     choose(type, ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"], "media type");
-    check(safeLink(url), "use an HTTPS media URL");
+    const local = type === "reference_video" && seed.includes(model) && typeof url === "string" && /^vid_[0-9]{10}_[a-f0-9]{32}\.(mp4|mov|webm)$/.test(url);
+    check(local || safeLink(url), "use an HTTPS media URL or a Seedance video asset ID");
     media.push({ type, url });
   }
   if (req.input_reference != null) {
@@ -249,7 +256,7 @@ function estimate(size, sec) {
   const [w, h] = size.split("x").map(Number);
   return Math.ceil((w * h * 24 * sec) / 1024);
 }
-function prepare(ctx) {
+function prepare(ctx, decoding = false) {
   const model = modelName(ctx),
     req = ctx.requestBody;
   check(req && typeof req === "object" && !Array.isArray(req), "missing request");
@@ -257,7 +264,22 @@ function prepare(ctx) {
   const protocol = mode(model, ctx);
   const prompt = text(req.prompt);
   const media = references(model, req);
-  const video = media.some((entry) => entry.type === "reference_video");
+  const videos = media.filter((entry) => entry.type === "reference_video");
+  const video = videos.length > 0;
+  const assets = videos.filter((entry) => entry.url.startsWith("vid_"));
+  check(!assets.length || assets.length === videos.length, "use either video asset IDs or external video URLs");
+  let inputSeconds = 0;
+  if (!decoding) {
+    const maxInput = seed20.includes(model) ? 15 : 30;
+    for (const entry of assets) {
+      const verified = ctx.verifiedVideos && ctx.verifiedVideos[entry.url];
+      check(verified && safeLink(verified.url), "missing verified video asset");
+      check(Number.isFinite(verified.seconds) && verified.seconds >= 2 && verified.seconds <= maxInput, "invalid video duration");
+      inputSeconds += verified.seconds;
+      check(inputSeconds <= maxInput, "total reference duration exceeds " + maxInput + " seconds");
+      entry.url = verified.url;
+    }
+  }
   check(prompt || (happy.includes(model) && media.length), "missing prompt");
   check(req.n === undefined || integer(req.n, 1, 1, "n") === 1, "only one output is supported");
   const duration = seconds(model, req, protocol);
@@ -319,7 +341,11 @@ function prepare(ctx) {
     // GoodPut bills H3 Fast's 15s request as 14s, not the encoded video length.
     usage = { seconds: model === "minimax-h3-fast" ? Math.min(duration, 14) : duration };
   } else if (seed.includes(model)) {
-    usage = { tokens: estimate(size, duration), resolution, video_input: video };
+    // Ark's published 16:9, 5s examples for both 2.0 and 2.5 have the same
+    // minimum for 2–4s inputs. Do not extrapolate that floor to other shapes.
+    // For other formats reserve measured seconds, then settle reported tokens.
+    if (inputSeconds && ratio === "16:9" && duration === 5) inputSeconds = Math.max(inputSeconds, 4);
+    usage = { tokens: estimate(size, duration + inputSeconds), resolution, video_input: video };
   } else {
     const cap = happy.includes(model) ? 45 : 30;
     const inputCap = happy.includes(model) ? 45 : 15;
@@ -329,7 +355,7 @@ function prepare(ctx) {
       resolution: req.dynamic_range === "hdr" && resolution === "4K" ? "4K HDR" : resolution,
     };
   }
-  return { body, usage };
+  return { body, usage, libraryVideos: assets.map((item) => item.url) };
 }
 
 export function extractUsage(ctx) {
@@ -547,7 +573,8 @@ function decode(ctx, isResponses) {
   ])
     if (source[field] !== undefined) req[field] = source[field];
   if (isResponses && source.input !== undefined) responses(req, source.input);
-  prepare({ model, upstreamModel: ctx.upstreamModel, requestBody: req });
+  const { libraryVideos } = prepare({ model, upstreamModel: ctx.upstreamModel, requestBody: req }, true);
+  if (libraryVideos.length) req.libraryVideos = libraryVideos;
   return { kind: "submit", model, action: "video_generation", requestBody: req };
 }
 function publicLink(ctx, task) {
