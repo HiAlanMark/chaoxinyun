@@ -44,6 +44,7 @@ import {
 } from '@/features/model-pricing/currency'
 import { PricingAmountInput } from '@/features/model-pricing/pricing-amount-input'
 import {
+  parseTaskTiersFromExpr,
   combineBillingExpr,
   splitBillingExprAndRequestRules,
 } from '@/features/pricing/lib/billing-expr'
@@ -60,7 +61,6 @@ import {
   getTaskNumberFields,
   taskMatrixToTiers,
   tryParseTaskMatrixConfig,
-  tryParseTaskVisualConfig,
   type TaskMatrixRow,
   type TaskVisualConfig,
 } from '@/features/pricing/lib/task-expr'
@@ -95,16 +95,32 @@ type TaskBillingPreviewProps = {
   currency?: PricingCurrency
   config: TaskVisualConfig | null
   requestRuleExpr: string
-  sample: Record<string, number | string>
+  sample: BillingUsageExample['facts']
   usageSchema: BillingUsageSchema
   usageExamples?: BillingUsageExample[]
-  onSampleChange: (field: string, value: number | string) => void
-  onSampleReplace: (sample: Record<string, number | string>) => void
+  onSampleChange: (field: string, value: number | string | boolean) => void
+  onSampleReplace: (sample: BillingUsageExample['facts']) => void
+}
+
+function withBooleanDefaults(
+  schema: BillingUsageSchema,
+  facts: BillingUsageExample['facts']
+) {
+  const sample = { ...facts }
+  for (const [field, definition] of Object.entries(schema)) {
+    if (definition.type === 'boolean') sample[field] ??= false
+  }
+  return sample
 }
 
 function TaskBillingPreview(props: TaskBillingPreviewProps) {
   const { t, i18n } = useTranslation()
-  const enumFields = getTaskEnumFields(props.usageSchema)
+  const enumFields = [
+    ...getTaskEnumFields(props.usageSchema),
+    ...Object.entries(props.usageSchema).filter(
+      ([, field]) => field.type === 'boolean'
+    ),
+  ]
   const numberFields = getTaskNumberFields(props.usageSchema)
   const result = props.config
     ? evaluateTaskVisualConfig(props.config, props.sample, props.usageSchema)
@@ -163,16 +179,20 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
             }))}
             value={
               props.usageExamples.find((example) =>
-                Object.entries(example.facts).every(
-                  ([field, value]) => props.sample[field] === value
-                )
+                Object.entries(
+                  withBooleanDefaults(props.usageSchema, example.facts)
+                ).every(([field, value]) => props.sample[field] === value)
               )?.label ?? null
             }
             onValueChange={(label) => {
               const example = props.usageExamples?.find(
                 (item) => item.label === label
               )
-              if (example) props.onSampleReplace({ ...example.facts })
+              if (example) {
+                props.onSampleReplace(
+                  withBooleanDefaults(props.usageSchema, example.facts)
+                )
+              }
             }}
             className='w-full'
             placeholder={t('Example spec')}
@@ -182,10 +202,16 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
       {enumFields.length + numberFields.length > 0 ? (
         <div className='grid gap-3 sm:grid-cols-2'>
           {enumFields.map(([field, definition]) => {
-            const items = (definition.enum ?? []).map((value) => ({
-              value,
-              label: taskEnumLabel(definition, value, i18n.language),
-            }))
+            const isFlag = definition.type === 'boolean'
+            const items = isFlag
+              ? [
+                  { value: 'false', label: t('No') },
+                  { value: 'true', label: t('Yes') },
+                ]
+              : (definition.enum ?? []).map((value) => ({
+                  value,
+                  label: taskEnumLabel(definition, value, i18n.language),
+                }))
             return (
               <Field key={field} className='gap-1.5'>
                 <FieldLabel>
@@ -200,7 +226,11 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
                   options={items}
                   value={String(props.sample[field] ?? '')}
                   onValueChange={(value) =>
-                    value !== null && props.onSampleChange(field, value)
+                    value !== null &&
+                    props.onSampleChange(
+                      field,
+                      isFlag ? value === 'true' : value
+                    )
                   }
                   className='w-full'
                 />
@@ -230,7 +260,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
                   })}
                   min={0}
                   step={1}
-                  value={props.sample[field] ?? 0}
+                  value={String(props.sample[field] ?? 0)}
                   onChange={(event) => {
                     const value = Number(event.target.value)
                     props.onSampleChange(
@@ -299,19 +329,18 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
     combineBillingExpr(props.billingExpr, props.requestRuleExpr)
   )
   const [previewSample, setPreviewSample] = useState<
-    Record<string, number | string>
+    BillingUsageExample['facts']
   >(() => {
-    if (props.usageExamples?.[0]) {
-      return { ...props.usageExamples[0].facts }
-    }
-    const sample: Record<string, number | string> = {}
+    const example = props.usageExamples?.[0]
+    if (example) return withBooleanDefaults(props.usageSchema, example.facts)
+    const sample: BillingUsageExample['facts'] = {}
     for (const [field, definition] of getTaskEnumFields(props.usageSchema)) {
       sample[field] = definition.enum?.[0] ?? ''
     }
     for (const [field, definition] of getTaskNumberFields(props.usageSchema)) {
       sample[field] = definition.unit === 'second' ? 5 : 1
     }
-    return sample
+    return withBooleanDefaults(props.usageSchema, sample)
   })
   const enumFields = getTaskEnumFields(props.usageSchema)
   const numberFields = getTaskNumberFields(props.usageSchema)
@@ -337,10 +366,14 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
     }
   } else {
     const split = splitBillingExprAndRequestRules(rawExpr)
-    previewConfig = tryParseTaskVisualConfig(
+    // Boolean references are valid for preview. Keep the source expression
+    // intact because the editable matrix only supports string enums.
+    const tiers = parseTaskTiersFromExpr(
       split.billingExpr,
-      props.usageSchema
+      props.usageSchema,
+      true
     )
+    if (tiers.length) previewConfig = { tiers }
     previewRequestRuleExpr = split.requestRuleExpr
   }
 
@@ -412,7 +445,10 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
     setEditorMode('visual')
   }
 
-  const handlePreviewSampleChange = (field: string, value: number | string) => {
+  const handlePreviewSampleChange = (
+    field: string,
+    value: number | string | boolean
+  ) => {
     setPreviewSample((current) => ({ ...current, [field]: value }))
   }
 

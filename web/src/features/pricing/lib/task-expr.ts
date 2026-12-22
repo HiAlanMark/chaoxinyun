@@ -228,7 +228,7 @@ export function tryParseTaskMatrixConfig(
 
 export function evaluateTaskVisualConfig(
   config: TaskVisualConfig,
-  sample: Record<string, number | string>,
+  sample: BillingUsageExample['facts'],
   schema?: BillingUsageSchema
 ): TaskPreviewResult | null {
   const fallback = config.tiers.at(-1)
@@ -236,9 +236,12 @@ export function evaluateTaskVisualConfig(
 
   let matchedTier = fallback
   for (const tier of config.tiers.slice(0, -1)) {
-    const matches = tier.conditions.every(
-      (condition) => sample[condition.field] === condition.value
-    )
+    const matches = tier.conditions.every((condition) => {
+      const value = sample[condition.field]
+      return typeof value === 'boolean'
+        ? String(value) === condition.value
+        : value === condition.value
+    })
     if (matches) {
       matchedTier = tier
       break

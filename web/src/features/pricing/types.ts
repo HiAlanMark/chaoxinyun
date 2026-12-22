@@ -42,7 +42,7 @@ export type BillingUsageSchema = Record<string, BillingUsageFieldSchema>
 
 export type BillingUsageExample = {
   label: string
-  facts: Record<string, string | number>
+  facts: Record<string, string | number | boolean>
 }
 
 export type BillingPluginVariant = {

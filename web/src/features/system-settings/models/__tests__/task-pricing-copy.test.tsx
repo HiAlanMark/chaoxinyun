@@ -351,3 +351,38 @@ it.each(['image', 'video'] as const)(
     }
   }
 )
+
+it('previews video reference rates in yuan without changing the saved expression', async () => {
+  const user = userEvent.setup()
+  const change = vi.fn()
+  const expr =
+    'u("resolution") == "480P" && u("video_input") == false ? tier("480P-text", u("tokens") * 46 / 1000000) : tier("480P-video", u("tokens") * 28 / 1000000)'
+  render(
+    <TaskUsagePricingEditor
+      currency={{ label: 'CNY', symbol: '¥', exchangeRate: 1 }}
+      billingExpr={expr}
+      requestRuleExpr=''
+      usageSchema={{
+        resolution: { enum: ['480P'] },
+        video_input: { type: 'boolean', description: 'Video input' },
+        tokens: { type: 'number', unit: 'token' },
+      }}
+      usageExamples={[
+        {
+          label: '480P',
+          facts: { resolution: '480P', tokens: 50638, video_input: false },
+        },
+      ]}
+      onBillingExprChange={change}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  expect(screen.getByText(/= ¥2[.]329348/)).toBeVisible()
+  await user.click(screen.getByRole('combobox', { name: 'Video input' }))
+  await user.click(screen.getByRole('option', { name: 'Yes' }))
+  expect(screen.getByText(/= ¥1[.]417864/)).toBeVisible()
+  expect(
+    screen.getByRole('textbox', { name: 'Billing expression' })
+  ).toHaveValue(expr)
+  expect(change).not.toHaveBeenCalled()
+})
