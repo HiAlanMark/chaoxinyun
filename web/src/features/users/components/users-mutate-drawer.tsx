@@ -70,6 +70,7 @@ import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
   EMPTY_PERMISSION_CATALOG,
+  canAdjustBalance,
   hasOperation,
   normalizeAdminPermissions,
   type AdminPermissionMatrix,
@@ -182,6 +183,7 @@ export function UsersMutateDrawer({
   const currentQuotaRaw =
     useWatch({ control: form.control, name: 'quota_dollars' }) || 0
   const selectedRole = useWatch({ control: form.control, name: 'role' })
+  const canAdjust = currentRow && canAdjustBalance(currentUser, currentRow)
   const canAssignGroup = hasOperation(currentUser, 'members')
   const canEditAdminPermissions = currentUser?.role === ROLE.SUPER_ADMIN
   const targetIsAdmin = (selectedRole ?? currentRow?.role ?? 0) >= ROLE.ADMIN
@@ -486,14 +488,16 @@ export function UsersMutateDrawer({
                               className='flex-1'
                             />
                           </FormControl>
-                          <Button
-                            type='button'
-                            variant='outline'
-                            onClick={() => setQuotaDialogOpen(true)}
-                          >
-                            <Pencil data-icon='inline-start' />
-                            {t('Adjust Quota')}
-                          </Button>
+                          {canAdjust && (
+                            <Button
+                              type='button'
+                              variant='outline'
+                              onClick={() => setQuotaDialogOpen(true)}
+                            >
+                              <Pencil data-icon='inline-start' />
+                              {t('Adjust balance')}
+                            </Button>
+                          )}
                         </div>
                         <FormDescription>
                           {formatQuota(parseQuotaFromDollars(field.value || 0))}
@@ -640,8 +644,10 @@ export function UsersMutateDrawer({
       </Sheet>
 
       {/* Adjust Quota Dialog */}
-      {currentRow && (
+      {canAdjust && quotaDialogOpen && (
         <UserQuotaDialog
+          key={currentRow.id}
+          username={currentRow.username}
           open={quotaDialogOpen}
           onOpenChange={setQuotaDialogOpen}
           userId={currentRow.id}

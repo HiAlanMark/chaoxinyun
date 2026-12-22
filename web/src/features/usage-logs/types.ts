@@ -352,6 +352,8 @@ export interface LogOtherData {
   fee_quota?: number
   // Task-related fields (for refund logs, type=6)
   is_task?: boolean
+  pre_consumed_quota?: number
+  actual_quota?: number
   // The submitting request returned the task result itself (an immediate
   // result, or an OpenAI Images request the gateway waited on).
   task_sync?: boolean

@@ -28,6 +28,7 @@ import {
   ShieldAlert,
   Link2,
   CreditCard,
+  Wallet,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,8 +49,10 @@ import {
 } from '@/components/ui/tooltip'
 import type { AdminUserManageAction } from '@/features/auth/secure-verification'
 import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
+import { canAdjustBalance } from '@/lib/admin-permissions'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { manageUser, resetUserPasskey, resetUserTwoFA } from '../api'
 import {
@@ -61,6 +64,7 @@ import {
 import { getUserActionMessage } from '../lib'
 import type { User } from '../types'
 import { UserBindingDialog } from './dialogs/user-binding-dialog'
+import { UserQuotaDialog } from './user-quota-dialog'
 import { useUsers } from './users-provider'
 
 const MANAGE_ACTION_TITLES: Record<AdminUserManageAction, string> = {
@@ -77,6 +81,8 @@ interface DataTableRowActionsProps {
 export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
   const user = row.original
+  const operator = useAuthStore((s) => s.auth.user)
+  const [balanceOpen, setBalanceOpen] = useState(false)
   const {
     setOpen,
     setCurrentRow,
@@ -210,6 +216,29 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         <TooltipContent>{t('Edit')}</TooltipContent>
       </Tooltip>
 
+      {canAdjustBalance(operator, user) && (
+        <>
+          <Button
+            variant='ghost'
+            size='sm'
+            onClick={() => setBalanceOpen(true)}
+          >
+            <Wallet data-icon='inline-start' />
+            {t('Adjust balance')}
+          </Button>
+          {balanceOpen && (
+            <UserQuotaDialog
+              key={user.id}
+              open
+              onOpenChange={setBalanceOpen}
+              userId={user.id}
+              username={user.username}
+              currentQuota={user.quota}
+              onSuccess={triggerRefresh}
+            />
+          )}
+        </>
+      )}
       <DataTableRowActionMenu
         ariaLabel={t('Open menu')}
         contentClassName='w-48'

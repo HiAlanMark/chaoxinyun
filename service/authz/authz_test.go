@@ -176,7 +176,7 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionBind: false,
 		},
 		ResourceAudit:      {ActionRead: false},
-		ResourceOperations: {"pricing": false, "members": false, "groups": false, "announcements": false, "usage": false},
+		ResourceOperations: {"pricing": false, "members": false, "groups": false, "announcements": false, "usage": false, "balance": false},
 	}, ExplicitUserPermissions(42))
 	assert.Equal(t, PermissionsMap{
 		ResourceChannel: {
@@ -211,7 +211,7 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionBind: false,
 		},
 		ResourceAudit:      {ActionRead: false},
-		ResourceOperations: {"pricing": false, "members": false, "groups": false, "announcements": false, "usage": false},
+		ResourceOperations: {"pricing": false, "members": false, "groups": false, "announcements": false, "usage": false, "balance": false},
 	}, ExplicitUserPermissions(42))
 	assert.Empty(t, ExplicitUserOverrides(42))
 }

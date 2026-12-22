@@ -10,6 +10,7 @@ import (
 
 var (
 	ErrInvalidUserQuotaAdjustment = errors.New("invalid user quota adjustment")
+	ErrUserBalanceChanged         = errors.New("user balance changed")
 	ErrUserQuotaPermission        = errors.New("cannot adjust quota for this user role")
 )
 
@@ -22,7 +23,7 @@ type UserQuotaAdjustment struct {
 	After    int
 }
 
-func AdjustUserQuota(userID, operatorRole int, mode string, value int) (*UserQuotaAdjustment, error) {
+func AdjustUserQuota(userID, operatorRole int, mode string, value int, expected *int) (*UserQuotaAdjustment, error) {
 	if userID <= 0 || (mode != "add" && mode != "subtract" && mode != "override") {
 		return nil, ErrInvalidUserQuotaAdjustment
 	}
@@ -39,8 +40,13 @@ func AdjustUserQuota(userID, operatorRole int, mode string, value int) (*UserQuo
 		if err := lockForUpdate(tx).First(&user, userID).Error; err != nil {
 			return err
 		}
-		if operatorRole != common.RoleRootUser && operatorRole <= user.Role {
+		if operatorRole != common.RoleRootUser && (operatorRole != common.RoleAdminUser || user.Role != common.RoleCommonUser) {
 			return ErrUserQuotaPermission
+		}
+		// Check the displayed balance under the row lock, so an intervening
+		// charge or top-up cannot be overwritten by a stale confirmation.
+		if expected != nil && *expected != user.Quota {
+			return ErrUserBalanceChanged
 		}
 		if user.Quota > common.MaxWalletQuota || user.Quota < -common.MaxWalletQuota {
 			return ErrWalletQuotaLimitExceeded

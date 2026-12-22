@@ -71,6 +71,8 @@ function QuotaTable(props: { remaining: number; used: number }) {
       column.id ?? ('accessorKey' in column ? String(column.accessorKey) : '')
     )
   )
+  // This test mounts TanStack Table directly to exercise the real balance cells.
+  // oxlint-disable-next-line react/incompatible-library
   const table = useReactTable({
     columns,
     data: [
@@ -315,6 +317,45 @@ async function renderUsersList(emptyInvitation = false) {
   await screen.findByText('long-user-name-for-table-layout')
   return get
 }
+
+it('allows a delegated admin to review an explicit zero balance and rejects blank resets', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  await renderUsersList()
+  const admin = (balance: boolean) =>
+    useAuthStore.getState().auth.setUser({
+      id: 1,
+      username: 'admin',
+      role: 10,
+      permissions: { admin_permissions: { operations: { balance } } },
+    })
+  act(() => admin(false))
+  expect(screen.queryByRole('button', { name: 'Adjust balance' })).toBeNull()
+  act(() => admin(true))
+  await userEvent.click(screen.getByRole('button', { name: 'Adjust balance' }))
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Adjust balance' })
+  )
+  expect(dialog.getByText(/long-user-name-for-table-layout/)).toBeVisible()
+  await userEvent.click(dialog.getByRole('button', { name: 'Set balance' }))
+  const submit = dialog.getByRole('button', { name: 'Confirm changes' })
+  expect(submit).toBeDisabled()
+  const field = dialog.getByRole('spinbutton')
+  await userEvent.type(field, '0')
+  expect(post).not.toHaveBeenCalled()
+  await userEvent.click(submit)
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/api/user/manage', {
+      id: 2,
+      action: 'add_quota',
+      mode: 'override',
+      value: 0,
+      expected_quota: 1900,
+    })
+  )
+  post.mockRestore()
+})
 
 it('sends balance sorting to the server and keeps invitation details on two lines', async () => {
   const get = await renderUsersList()

@@ -288,6 +288,9 @@ export const STATIC_I18N_KEYS = [
   'Enter API key for this channel',
 
   // Users
+  'Adjust user balances',
+  'Add, deduct or set the wallet balance of regular users. Every adjustment is audited.',
+  'The balance has changed. Refresh the user list and try again.',
   'Root',
   'Deleted',
   'User created successfully',

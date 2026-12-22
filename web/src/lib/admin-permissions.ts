@@ -119,7 +119,20 @@ export const operationPages = {
   announcements: 'Manage announcements',
 } as const
 export type OperationPage = keyof typeof operationPages
-export type Operation = OperationPage | 'members' | 'usage'
+export type Operation = OperationPage | 'members' | 'usage' | 'balance'
+
+export function canAdjustBalance(
+  user: AuthUser | null | undefined,
+  target: { id: number; role: number }
+) {
+  return (
+    user?.role === ROLE.SUPER_ADMIN ||
+    (user?.role === ROLE.ADMIN &&
+      target.id !== user.id &&
+      target.role === ROLE.USER &&
+      hasOperation(user, 'balance'))
+  )
+}
 
 export function hasOperation(
   user: AuthUser | null | undefined,

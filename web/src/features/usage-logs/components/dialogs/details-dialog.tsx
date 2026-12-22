@@ -175,6 +175,18 @@ function quotaSaturationKindLabel(
   return t('Invalid (NaN)')
 }
 
+function isTaskSettlement(other: LogOtherData | undefined | null) {
+  return (
+    other?.is_task === true &&
+    typeof other.actual_quota === 'number' &&
+    Number.isSafeInteger(other.actual_quota) &&
+    other.actual_quota >= 0 &&
+    typeof other.pre_consumed_quota === 'number' &&
+    Number.isSafeInteger(other.pre_consumed_quota) &&
+    other.pre_consumed_quota >= 0
+  )
+}
+
 function BillingBreakdown(props: {
   log: UsageLog
   other: LogOtherData
@@ -362,6 +374,23 @@ function BillingBreakdown(props: {
     })
   }
 
+  const settlement = isTaskSettlement(other)
+  const reserved = other.is_task && !other.task_sync && !settlement
+  const labels: Record<string, string> = {
+    input_seconds: reserved
+      ? t('Reserved input duration')
+      : t('Input video duration'),
+    seconds: reserved
+      ? t('Reserved output duration')
+      : t('Generated video duration'),
+    resolution: t('Output resolution'),
+    video_input: t('Includes input video'),
+    tokens: t('Video tokens'),
+  }
+  const video =
+    other.is_task &&
+    (other.usage_facts?.input_seconds != null ||
+      other.usage_facts?.video_input != null)
   const usageFacts =
     other.usage_facts != null &&
     typeof other.usage_facts === 'object' &&
@@ -379,21 +408,65 @@ function BillingBreakdown(props: {
           <Label className='text-xs font-semibold'>
             {t('Usage parameters')}
           </Label>
-          {usageFacts.map(([key, value]) => (
-            <DetailRow
-              key={`usage-fact-${key}`}
-              label={key}
-              value={String(value)}
-              mono
-            />
-          ))}
+          {usageFacts.map(([key, value]) => {
+            let display = String(value)
+            if (video && (key === 'input_seconds' || key === 'seconds')) {
+              display += ' s'
+            }
+            if (
+              video &&
+              key === 'video_input' &&
+              ['true', 'false'].includes(display)
+            ) {
+              display = display === 'true' ? t('Yes') : t('No')
+            }
+            return (
+              <DetailRow
+                key={key}
+                label={video && Object.hasOwn(labels, key) ? labels[key] : key}
+                value={display}
+                mono
+              />
+            )
+          })}
         </>
       )}
-      <DetailRow
-        label={t('Total Cost')}
-        value={formatLogQuota(log.quota)}
-        mono
-      />
+      {settlement &&
+      other.pre_consumed_quota != null &&
+      other.actual_quota != null ? (
+        <>
+          <DetailRow
+            label={t('Pre-consumed')}
+            value={formatLogQuota(other.pre_consumed_quota)}
+            mono
+          />
+          <DetailRow
+            label={
+              log.type === 6 ? t('Refunded amount') : t('Additional charge')
+            }
+            value={formatLogQuota(log.quota)}
+            mono
+          />
+          <DetailRow
+            label={t('Final task cost')}
+            value={formatLogQuota(other.actual_quota)}
+            mono
+          />
+        </>
+      ) : (
+        <DetailRow
+          label={reserved && video ? t('Pre-consumed') : t('Total Cost')}
+          value={formatLogQuota(log.quota)}
+          mono
+        />
+      )}
+      {video && reserved && (
+        <p className='text-muted-foreground text-xs'>
+          {t(
+            'This is the initial reservation. Any refund or additional charge is recorded separately for the same task.'
+          )}
+        </p>
+      )}
     </DetailSection>
   )
 }
@@ -545,8 +618,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
   const isTopup = props.log.type === 1
   const isManage = props.log.type === 3
   const isSubscription = other?.billing_source === 'subscription'
+  const showBilling = isConsume || (isRefund && isTaskSettlement(other))
   const isTieredBilling =
-    isConsume &&
+    showBilling &&
     !isViolation &&
     other?.billing_mode === 'tiered_expr' &&
     !!other?.expr_b64
@@ -1232,8 +1306,8 @@ export function DetailsDialog(props: DetailsDialogProps) {
           <TokenBreakdown log={props.log} other={other} />
         )}
 
-        {/* Billing breakdown (consume type) */}
-        {isConsume && other && !isViolation && (
+        {/* Successful tasks may settle with either an extra charge or a refund. */}
+        {showBilling && other && !isViolation && (
           <BillingBreakdown
             log={props.log}
             other={other}

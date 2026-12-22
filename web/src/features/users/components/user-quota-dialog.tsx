@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import { formatLogQuota, parseQuotaFromDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
@@ -36,6 +36,7 @@ interface UserQuotaDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   userId: number
+  username: string
   currentQuota: number
   onSuccess: () => void
 }
@@ -50,39 +51,33 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const currencyLabel = getCurrencyLabel()
   const tokensOnly = currencyMeta.kind === 'tokens'
 
-  const amountValue = Number.parseFloat(amount) || 0
-  const quotaValue = parseQuotaFromDollars(Math.abs(amountValue))
-
-  const getPreviewText = () => {
-    const current = props.currentQuota
-    const val = quotaValue
-    switch (mode) {
-      case 'add':
-        return `${t('Current quota')}: ${formatQuota(current)}  +${formatQuota(val)} = ${formatQuota(current + val)}`
-      case 'subtract':
-        return `${t('Current quota')}: ${formatQuota(current)}  -${formatQuota(val)} = ${formatQuota(current - val)}`
-      case 'override': {
-        const overrideQuota = parseQuotaFromDollars(amountValue)
-        return `${t('Current quota')}: ${formatQuota(current)} → ${formatQuota(overrideQuota)}`
-      }
-      default:
-        return ''
-    }
-  }
+  const inputId = useId()
+  const [initialQuota] = useState(props.currentQuota)
+  const amountValue = Number(amount)
+  const value = parseQuotaFromDollars(amountValue)
+  const balance =
+    mode === 'override'
+      ? value
+      : initialQuota + (mode === 'add' ? value : -value)
+  const valid =
+    amount.trim() !== '' &&
+    Number.isFinite(amountValue) &&
+    amountValue >= 0 &&
+    Number.isSafeInteger(value) &&
+    Number.isSafeInteger(balance) &&
+    (value > 0 || (mode === 'override' && amountValue === 0)) &&
+    (!tokensOnly || Number.isInteger(amountValue))
 
   const handleConfirm = async () => {
-    if (!amount && mode !== 'override') return
-    if (quotaValue <= 0 && mode !== 'override') return
-
+    if (loading || !valid) return
     setLoading(true)
     try {
-      const value =
-        mode === 'override' ? parseQuotaFromDollars(amountValue) : quotaValue
       const result = await adjustUserQuota({
         id: props.userId,
         action: 'add_quota',
         mode,
-        value: mode === 'override' ? value : Math.abs(value),
+        value,
+        expected_quota: initialQuota,
       })
       if (result.success) {
         toast.success(t('Quota adjusted successfully'))
@@ -113,32 +108,64 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
-      title={t('Adjust Quota')}
-      description={t('Select an operation mode and enter the amount')}
+      onOpenChange={(next) => {
+        if (!loading) props.onOpenChange(next)
+      }}
+      title={t('Adjust balance')}
+      description={
+        <span className='break-all'>
+          {props.username} · ID {props.userId}
+        </span>
+      }
+      contentClassName='sm:max-w-md'
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
         <>
-          <Button variant='outline' onClick={handleCancel}>
+          <Button variant='outline' onClick={handleCancel} disabled={loading}>
             {t('Cancel')}
           </Button>
-          <Button onClick={handleConfirm} disabled={loading}>
-            {loading ? t('Processing...') : t('Confirm')}
+          <Button onClick={handleConfirm} disabled={loading || !valid}>
+            {loading ? t('Processing...') : t('Confirm changes')}
           </Button>
         </>
       }
     >
       <div className='space-y-4'>
-        <div className='text-muted-foreground text-sm'>{getPreviewText()}</div>
+        <div
+          aria-live='polite'
+          className='bg-muted/50 flex flex-wrap justify-between gap-3 rounded-lg border p-4 tabular-nums'
+        >
+          <div>
+            <div className='text-muted-foreground mb-1 text-xs'>
+              {t('Current Balance')}
+            </div>
+            <strong>{formatLogQuota(initialQuota)}</strong>
+          </div>
+          <div>
+            <div className='text-muted-foreground mb-1 text-xs'>
+              {t('Balance after adjustment')}
+            </div>
+            <strong
+              className={balance < 0 ? 'text-destructive' : 'text-primary'}
+            >
+              {valid ? formatLogQuota(balance) : '—'}
+            </strong>
+          </div>
+        </div>
 
         <div className='space-y-2'>
-          <Label>{t('Mode')}</Label>
-          <div className='flex gap-1'>
+          <div
+            role='group'
+            aria-label={t('Mode')}
+            className='grid grid-cols-3 gap-1'
+          >
             {(['add', 'subtract', 'override'] as const).map((m) => (
               <Button
                 key={m}
                 type='button'
+                aria-pressed={m === mode}
+                disabled={loading}
                 variant='outline'
                 size='sm'
                 className={cn(
@@ -151,27 +178,27 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
                 }}
               >
                 {m === 'add' && t('Add')}
-                {!(m === 'add') && m === 'subtract' && t('Subtract')}
-                {!(m === 'add') && !(m === 'subtract') && t('Override')}
+                {m === 'subtract' && t('Subtract')}
+                {m === 'override' && t('Set balance')}
               </Button>
             ))}
           </div>
         </div>
 
         <div className='space-y-2'>
-          <Label>
+          <Label htmlFor={inputId}>
             {t('Amount')} ({currencyLabel})
           </Label>
           <Input
             type='number'
+            id={inputId}
+            disabled={loading}
             step={tokensOnly ? 1 : 0.000001}
-            min={mode === 'override' ? undefined : 0}
+            min={0}
             placeholder={placeholder}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleConfirm()
-            }}
+            aria-invalid={!!amount && !valid}
           />
         </div>
       </div>

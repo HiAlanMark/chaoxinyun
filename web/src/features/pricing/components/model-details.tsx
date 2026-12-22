@@ -98,6 +98,7 @@ import type {
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import type { ModelApiProps } from './model-details-api'
+import { VideoDurationQuote } from './video-duration-quote'
 
 // ----------------------------------------------------------------------------
 // Local UI helpers
@@ -1313,6 +1314,22 @@ function ProviderGroupPricingSection(
                     }),
                   ]}
                 />
+                {props.viewerPricing &&
+                  props.model.billing_usage_schema?.input_seconds?.unit ===
+                    'second' && (
+                    <VideoDurationQuote
+                      key={props.model.model_name}
+                      model={props.model}
+                      resolution={props.selectedResolution}
+                      options={{
+                        tokenUnit: props.tokenUnit,
+                        groupRatioMultiplier: ratio,
+                        showRechargePrice,
+                        priceRate: props.priceRate,
+                        usdExchangeRate: props.usdExchangeRate,
+                      }}
+                    />
+                  )}
                 {usageExampleRows.length > 0 ? (
                   <div className='border-t'>
                     <div className='text-muted-foreground px-3 pt-2 text-[10px] font-medium tracking-wider uppercase'>

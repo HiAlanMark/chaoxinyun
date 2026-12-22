@@ -22,7 +22,7 @@ func TestCxyOpsDelegation(t *testing.T) {
 	require.NoError(t, authz.Init(model.DB))
 	common.IsMasterNode = false
 	const target = 732
-	actions := []string{"pricing", "members", "groups", "announcements", "usage"}
+	actions := []string{"pricing", "members", "groups", "announcements", "usage", "balance"}
 	registered := authz.Capabilities(target, common.RoleAdminUser)["operations"]
 	require.Len(t, registered, len(actions))
 	for _, action := range actions {

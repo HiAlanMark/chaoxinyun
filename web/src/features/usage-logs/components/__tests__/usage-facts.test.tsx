@@ -64,7 +64,11 @@ function makeLog(other: LogOtherData): UsageLog {
   }
 }
 
-function renderDetails(other: LogOtherData, promptTokens = 0): QueryClient {
+function renderDetails(
+  other: LogOtherData,
+  promptTokens = 0,
+  type = 2
+): QueryClient {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -79,7 +83,7 @@ function renderDetails(other: LogOtherData, promptTokens = 0): QueryClient {
   render(
     <QueryClientProvider client={queryClient}>
       <DetailsDialog
-        log={{ ...makeLog(other), prompt_tokens: promptTokens }}
+        log={{ ...makeLog(other), type, prompt_tokens: promptTokens }}
         isAdmin={false}
         isRoot={false}
         open
@@ -286,6 +290,36 @@ describe('usage facts billing details', () => {
       queryClient.clear()
     }
     queryClients.length = 0
+  })
+
+  test('shows input and generated seconds and the full task cost on a refund', () => {
+    queryClients.push(
+      renderDetails(
+        {
+          is_task: true,
+          pre_consumed_quota: 500000,
+          actual_quota: 495000,
+          usage_facts: { input_seconds: 2.75, seconds: 5 },
+        },
+        0,
+        6
+      )
+    )
+    expect(rowValue('Input video duration')).toBe('2.75 s')
+    expect(rowValue('Generated video duration')).toBe('5 s')
+    expect(rowValue('Final task cost')).toContain('0.99')
+    expect(rowValue('Refunded amount')).toContain('0.01')
+  })
+
+  test('labels reserved video seconds as estimates at submission', () => {
+    queryClients.push(
+      renderDetails({
+        is_task: true,
+        usage_facts: { input_seconds: 45, seconds: 5 },
+      })
+    )
+    expect(rowValue('Reserved input duration')).toBe('45 s')
+    expect(screen.queryByText('Final task cost')).toBeNull()
   })
 
   test('renders one raw-key row per usage fact before total cost', () => {

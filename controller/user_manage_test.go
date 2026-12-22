@@ -238,6 +238,50 @@ func createQuotaTestOperator(t *testing.T, db *gorm.DB, role int) model.User {
 	return operator
 }
 
+func TestManageUserQuotaDelegatedBalance(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, authz.Init(db))
+	op := createQuotaTestOperator(t, db, common.RoleAdminUser)
+	user := model.User{Username: "balance-target", Role: common.RoleCommonUser, Quota: 500000}
+	require.NoError(t, db.Create(&user).Error)
+	apply := func(target int, mode string, fields string, status int, want int) {
+		t.Helper()
+		r := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(r)
+		c.Set("id", op.Id)
+		c.Set("username", op.Username)
+		c.Set("role", op.Role)
+		body := fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q%s}`, target, mode, fields)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(body))
+		ManageUser(c)
+		require.Equal(t, status, r.Code)
+		require.Contains(t, r.Body.String(), fmt.Sprintf(`"success":%t`, status == http.StatusOK))
+		require.NoError(t, db.First(&user, user.Id).Error)
+		require.Equal(t, want, user.Quota)
+	}
+	grant := func(on bool) {
+		require.NoError(t, authz.SetUserPermissions(op.Id, authz.PermissionsMap{"operations": {"members": true, "balance": on}}))
+	}
+	grant(false)
+	apply(user.Id, "add", `,"value":500000`, 403, 500000)
+	grant(true)
+	peer := model.User{Username: "balance-peer", Role: common.RoleAdminUser, AffCode: "peer"}
+	require.NoError(t, db.Create(&peer).Error)
+	_, err := model.AdjustUserQuota(peer.Id, op.Role, "add", 500000, nil)
+	require.ErrorIs(t, err, model.ErrUserQuotaPermission)
+	apply(user.Id, "add", `,"value":1250000`, 200, 1750000)
+	apply(user.Id, "subtract", `,"value":250000`, 200, 1500000)
+	apply(user.Id, "override", `,"value":0,"expected_quota":1750000`, 409, 1500000)
+	apply(user.Id, "override", `,"expected_quota":1500000`, 400, 1500000)
+	apply(user.Id, "override", `,"value":0,"expected_quota":1500000`, 200, 0)
+	apply(op.Id, "add", `,"value":500000`, 403, 0)
+	grant(false)
+	apply(user.Id, "override", `,"value":500000,"expected_quota":0`, 403, 0)
+	var events []model.AuditLog
+	require.NoError(t, db.Where("user_id = ? AND success = ?", op.Id, true).Find(&events).Error)
+	require.Len(t, events, 3)
+}
+
 func TestManageUserQuotaRecordsTopupAndAudit(t *testing.T) {
 	for _, tc := range []struct {
 		name, mode, action, content string
@@ -467,9 +511,9 @@ func TestManageUserQuotaTargetsAndWalletBounds(t *testing.T) {
 
 func TestManageUserQuotaMiddlewareKeepsOneOperationPerRequest(t *testing.T) {
 	db := setupManageUserTestDB(t)
-	pat := "quota-middleware-test-token"
-	operator := model.User{Id: 9999, Username: "root-operator", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AuthVersion: 1, AccessToken: &pat, Quota: 1000}
+	operator := model.User{Id: 9999, Username: "root-operator", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AuthVersion: 1, Quota: 1000}
 	require.NoError(t, db.Create(&operator).Error)
+	pat, _ := createScopedAccessToken(t, operator.Id, 0, "user:write")
 	router := gin.New()
 	router.Use(middleware.RequestId(), middleware.AccessTokenAudit())
 	router.POST("/api/user/manage", middleware.AdminAuth(), ManageUser)
@@ -542,7 +586,7 @@ func TestManageUserQuotaConcurrentSnapshots(t *testing.T) {
 	results := make(chan result, 2)
 	for _, value := range []int{10, 20} {
 		go func(value int) {
-			adjustment, err := model.AdjustUserQuota(user.Id, common.RoleRootUser, "add", value)
+			adjustment, err := model.AdjustUserQuota(user.Id, common.RoleRootUser, "add", value, nil)
 			results <- result{adjustment, err, value}
 		}(value)
 	}
