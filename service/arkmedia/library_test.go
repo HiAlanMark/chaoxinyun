@@ -1,6 +1,7 @@
 package arkmedia
 
 import (
+	"math"
 	"net/url"
 	"strings"
 	"testing"
@@ -61,5 +62,96 @@ func TestVideoInfoOnlyUsesValidTracks(t *testing.T) {
 	for _, bad := range []string{`{"streams":[{"codec_type":"audio","duration":"4"}]}`, `{"streams":[{"codec_type":"video","duration":"5","width":1,"height":2,"disposition":{"attached_pic":1}}]}`, `{}`, `{"streams":[{"codec_type":"video","width":640,"height":360,"duration":"1e100"}]}`, `{"streams":[{"codec_type":"video","width":640,"height":360,"duration":"30.1"}]}`} {
 		_, err = parseInfo(strings.NewReader(bad))
 		require.ErrorIs(t, err, ErrInvalid)
+	}
+}
+
+func TestOSSPrivateUpload(t *testing.T) {
+	l := &Library{ali: newOSSStore("example", "test-only-secret", "")}
+	o := Owner{7, 51}
+	ticket, err := l.NewUpload(o, "video/mp4", MaxBytes)
+	require.NoError(t, err)
+	u, err := url.Parse(ticket.URL)
+	require.NoError(t, err)
+	require.Equal(t, "aliaigc.oss-cn-beijing.aliyuncs.com", u.Host)
+	require.Equal(t, "https", u.Scheme)
+	require.NotContains(t, ticket.URL, "test-only-secret")
+	require.Contains(t, u.Query().Get("x-oss-additional-headers"), "content-length")
+	require.Equal(t, "/"+ossPrefix+"7/51/"+ticket.ID, u.Path)
+	require.True(t, strings.HasPrefix(ticket.ID, "vid_oss_"))
+	require.NotContains(t, ticket.Headers, "Content-Length")
+	var overwrite string
+	for k, v := range ticket.Headers {
+		if strings.EqualFold(k, "x-oss-forbid-overwrite") {
+			overwrite = v
+		}
+	}
+	require.Equal(t, "true", overwrite)
+	_, _, err = o.object(ticket.ID, time.Unix(ticket.Expires, 0))
+	require.ErrorIs(t, err, ErrInvalid)
+	for _, other := range []Owner{{8, 51}, {7, 52}} {
+		key, _, err := other.object(ticket.ID, time.Now())
+		require.NoError(t, err)
+		require.NotEqual(t, u.Path, "/"+key)
+	}
+	_, err = l.Inspect(t.Context(), o, strings.Replace(ticket.ID, "vid_oss_", "vid_", 1))
+	require.ErrorIs(t, err, ErrInvalid)
+	_, err = (&Library{}).Inspect(t.Context(), o, ticket.ID)
+	require.ErrorIs(t, err, ErrInvalid)
+	_, err = l.ResolveReferences(t.Context(), o, make([]any, 11))
+	require.ErrorIs(t, err, ErrInvalid)
+}
+
+func TestOSSContainer(t *testing.T) {
+	atom := func(kind string, parts ...[]byte) []byte {
+		b := append(make([]byte, 4), kind...)
+		for _, part := range parts {
+			b = append(b, part...)
+		}
+		be.PutUint32(b, uint32(len(b)))
+		return b
+	}
+	tk := make([]byte, 84)
+	be.PutUint16(tk[76:], 640)
+	be.PutUint16(tk[80:], 360)
+	md := make([]byte, 20)
+	be.PutUint32(md[12:], 1000)
+	be.PutUint32(md[16:], 5250)
+	timing := make([]byte, 16)
+	be.PutUint32(timing[4:], 1)
+	be.PutUint32(timing[8:], 105)
+	be.PutUint32(timing[12:], 50)
+	movie := func() []byte {
+		return atom("moov", atom("trak", atom("tkhd", tk), atom("mdia", atom("hdlr", make([]byte, 8), []byte("vide")), atom("mdhd", md), atom("minf", atom("stbl", atom("stts", timing))))))
+	}
+	media := atom("mdat", make([]byte, 2<<20))
+	check := func(b []byte, webm, ok bool) {
+		t.Helper()
+		var bytesRead, calls int64
+		v, err := inspectContainer(int64(len(b)), webm, func(i, n int64) ([]byte, error) { calls++; bytesRead += n; return b[i : i+n], nil })
+		require.LessOrEqual(t, bytesRead, int64(maxMetadata))
+		require.LessOrEqual(t, calls, int64(8))
+		if !ok {
+			require.ErrorIs(t, err, ErrInvalid)
+			return
+		}
+		require.NoError(t, err)
+		require.LessOrEqual(t, bytesRead, int64(65536))
+		require.Equal(t, Video{Width: 640, Height: 360, Seconds: 5.25}, v)
+	}
+	check(append(movie(), media...), false, true)
+	check(append(media, movie()...), false, true)
+	check(movie(), false, false)
+	be.PutUint32(md[16:], 500)
+	check(append(movie(), media...), false, false)
+	check(append(atom("moov", make([]byte, maxMetadata+1)), media...), false, false)
+	web := []byte{0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0xff, 0x15, 0x49, 0xa9, 0x66, 0x8b, 0x44, 0x89, 0x88}
+	web = be.AppendUint64(web, math.Float64bits(5250))
+	web = append(web, 0x16, 0x54, 0xae, 0x6b, 0x8f, 0xae, 0x8d, 0x83, 0x81, 1, 0xe0, 0x88, 0xb0, 0x82, 2, 128, 0xba, 0x82, 1, 104, 0x1f, 0x43, 0xb6, 0x75, 0x81, 1)
+	check(web, true, true)
+	be.PutUint64(web[18:], math.Float64bits(math.NaN()))
+	check(web, true, false)
+	for i := range len(web) {
+		check(web[:i], true, false)
+		check(web[:i], false, false)
 	}
 }

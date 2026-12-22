@@ -1,5 +1,5 @@
-// Package arkmedia manages private, short-lived Seedance input videos. The
-// gateway never receives video bytes or accepts client-chosen bucket keys.
+// Package arkmedia manages private, short-lived video inputs. Clients upload
+// directly to storage and cannot specify the bucket or object path.
 package arkmedia
 
 import (
@@ -14,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,14 +33,38 @@ const (
 )
 
 var (
-	ErrInvalid     = errors.New("invalid or expired Seedance video reference")
+	ErrInvalid     = errors.New("invalid or expired video reference")
 	ErrUnavailable = errors.New("video library is temporarily unavailable")
 	ErrMissing     = errors.New("video upload not found")
-	idPattern      = regexp.MustCompile(`^vid_([0-9]{10})_[0-9a-f]{32}\.(mp4|mov|webm)$`)
+	idPattern      = regexp.MustCompile(`^vid_(?:oss_)?([0-9]{10})_[0-9a-f]{32}\.(mp4|mov|webm)$`)
 	extensions     = map[string]string{"video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"}
 )
 
-type Library struct{ client *tos.ClientV2 }
+type Library struct {
+	client *tos.ClientV2
+	ali    *ossStore
+}
+
+// Existing vid_<epoch> IDs always belong to TOS. Storage is fixed by the
+// model for uploads and selected independently from the ID for inspection.
+func IsSeedance(name string) bool {
+	name = strings.ToLower(name)
+	return strings.HasPrefix(name, "doubao-seedance-") || strings.HasPrefix(name, "tcs-seedance-") || strings.HasPrefix(name, "seedance-")
+}
+
+func ForModel(name string) *Library {
+	if name == "" || IsSeedance(name) {
+		return Default()
+	}
+	return aliyun()
+}
+
+func ForID(id string) *Library {
+	if strings.HasPrefix(id, "vid_oss_") {
+		return aliyun()
+	}
+	return Default()
+}
 
 var Default = sync.OnceValue(func() *Library {
 	id, secret := os.Getenv("CXY_TOS_ACCESS_KEY_ID"), os.Getenv("CXY_TOS_SECRET_ACCESS_KEY")
@@ -83,7 +108,11 @@ func (o Owner) object(id string, now time.Time) (string, int64, error) {
 	if now.Unix() < created || now.Unix() >= expires {
 		return "", 0, ErrInvalid
 	}
-	return fmt.Sprintf("%s%d/%d/%s", prefix, o.UserID, o.TokenID, id), expires, nil
+	dir := prefix
+	if strings.HasPrefix(id, "vid_oss_") {
+		dir = ossPrefix
+	}
+	return fmt.Sprintf("%s%d/%d/%s", dir, o.UserID, o.TokenID, id), expires, nil
 }
 
 func (l *Library) NewUpload(o Owner, mime string, size int64) (Upload, error) {
@@ -97,10 +126,17 @@ func (l *Library) NewUpload(o Owner, mime string, size int64) (Upload, error) {
 	now := time.Now()
 	var nonce [16]byte
 	rand.Read(nonce[:])
-	id := fmt.Sprintf("vid_%d_%s.%s", now.Unix(), hex.EncodeToString(nonce[:]), ext)
+	tag := "vid_"
+	if l.ali != nil {
+		tag = "vid_oss_"
+	}
+	id := fmt.Sprintf("%s%d_%s.%s", tag, now.Unix(), hex.EncodeToString(nonce[:]), ext)
 	key, expires, err := o.object(id, now)
 	if err != nil {
 		return Upload{}, err
+	}
+	if l.ali != nil {
+		return l.ali.upload(key, id, mime, size, now, expires)
 	}
 	headers := map[string]string{"Content-Type": mime, "Content-Length": strconv.FormatInt(size, 10), "X-Tos-Forbid-Overwrite": "true"}
 	res, err := l.client.PreSignedURL(&tos.PreSignedURLInput{Bucket: bucket, Key: key, HTTPMethod: "PUT", Header: headers, IsSignedAllHeaders: true, Expires: int64(uploadTTL / time.Second)})
@@ -122,6 +158,17 @@ func (l *Library) Inspect(ctx context.Context, o Owner, id string) (Video, error
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	if (l.ali != nil) != strings.HasPrefix(id, "vid_oss_") {
+		return Video{}, ErrInvalid
+	}
+	if l.ali != nil {
+		video, err := l.ali.inspect(ctx, key)
+		if err != nil {
+			return Video{}, err
+		}
+		video.ID, video.Expires = id, expires
+		return video, nil
+	}
 	result, err := l.client.GetObjectV2(ctx, &tos.GetObjectV2Input{Bucket: bucket, Key: key, Process: "video/info"})
 	if err != nil {
 		var server *tos.TosServerError
@@ -194,6 +241,10 @@ func (l *Library) resolve(ctx context.Context, o Owner, id string) (string, floa
 	if err != nil {
 		return "", 0, err
 	}
+	if l.ali != nil {
+		link, err := l.ali.readURL(ctx, key, time.Unix(expires, 0))
+		return link, video.Seconds, err
+	}
 	res, err := l.client.PreSignedURL(&tos.PreSignedURLInput{Bucket: bucket, Key: key, HTTPMethod: "GET", Expires: min(int64(readTTL/time.Second), expires-now.Unix())})
 	if err != nil {
 		return "", 0, ErrUnavailable
@@ -204,7 +255,10 @@ func (l *Library) resolve(ctx context.Context, o Owner, id string) (string, floa
 // ResolveReferences verifies a single task's references within a shared
 // deadline. Repeated IDs count towards the limits but only need one read.
 func (l *Library) ResolveReferences(ctx context.Context, owner Owner, ids []any) (map[string]any, error) {
-	if len(ids) > 3 {
+	if l == nil {
+		return nil, ErrUnavailable
+	}
+	if len(ids) > 10 || (l.ali == nil && len(ids) > 3) {
 		return nil, ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -212,7 +266,7 @@ func (l *Library) ResolveReferences(ctx context.Context, owner Owner, ids []any)
 	resolved := make(map[string]any, len(ids))
 	for _, item := range ids {
 		id, ok := item.(string)
-		if !ok {
+		if !ok || (l.ali != nil) != strings.HasPrefix(id, "vid_oss_") {
 			return nil, ErrInvalid
 		}
 		if _, exists := resolved[id]; exists {

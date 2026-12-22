@@ -66,7 +66,7 @@ func TestHandbookParameterLinksAndAvailability(t *testing.T) {
 		path string
 		want []string
 	}{
-		{"/guide/video-assets", []string{"/v1/video-assets", "X-Tos-Forbid-Overwrite", "upload_url", "video-assets-python"}},
+		{"/guide/video-assets", []string{"/v1/video-assets", "X-Tos-Forbid-Overwrite", "X-Oss-Forbid-Overwrite", "vid_oss_", "happywan", "upload_url", "video-assets-python"}},
 		{"/guide/video-asset-info", []string{"/v1/video-assets/", "duration", "expires_at"}},
 		{"/guide/videos", []string{`id="fields-dynamic_range"`, `href="#fields-dynamic_range"`, "https://cloud.example/v1/videos"}},
 		{"/guide/chat", []string{`id="functions-tools-function-name"`, "max_completion_tokens"}},

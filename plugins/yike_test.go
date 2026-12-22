@@ -136,6 +136,44 @@ func TestYikePlugin(t *testing.T) {
 		return ctx
 	}
 
+	t.Run("OSS references are private and only Wan 3 meters input seconds", func(t *testing.T) {
+		const id = "vid_oss_1800000000_0123456789abcdef0123456789abcdef.mp4"
+		for _, name := range []string{"wan3.0-video", "wan3.0-video-prime", "happyhorse-1.0", "happyhorse-1.1", "wan2.7", "Wonder-Pro"} {
+			ctx := decode(t, "/v1/videos", name, map[string]any{"model": name, "prompt": "move", "medias": []any{map[string]any{"type": "video", "url": id}}, "verifiedVideos": "ignored"})
+			req := ctx["requestBody"].(map[string]any)
+			require.Equal(t, []any{id}, req["libraryVideos"])
+			require.NotContains(t, req, "verifiedVideos")
+			_, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.Error(t, err)
+			ctx["verifiedVideos"] = map[string]any{id: map[string]any{"seconds": 5.25, "url": "https://cdn.example/input.mp4?x=1&y=2"}}
+			query := yikeRPC(t, plugin, "buildSubmitRequest", ctx, "SubmitVideoGenerationJob")
+			require.Contains(t, query.Get("Input"), "input.mp4?x=1&y=2")
+			require.NotContains(t, query.Get("Input"), id)
+			facts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.NoError(t, err)
+			if !strings.HasPrefix(name, "wan3.") {
+				require.NotContains(t, facts, "input_seconds")
+				continue
+			}
+			require.EqualValues(t, 5.25, facts["input_seconds"])
+			submitted, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"JobId": "job"}})
+			require.NoError(t, err)
+			ctx["state"] = submitted.State
+			delete(ctx, "verifiedVideos")
+			job := map[string]any{"Duration": "5", "N": 1, "Output": `{"Medias":[{"OutputUrl":"https://cdn.example/a.mp4"}]}`}
+			for _, input := range []any{nil, -1, 0, 2.5} {
+				job["Usage"] = map[string]any{"InputVideoDuration": input}
+				final, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", ctx, map[string]any{"status": "SUCCESS"}, map[string]any{"VideoGenerationJob": job})
+				require.NoError(t, err)
+				require.EqualValues(t, 5, final["seconds"])
+				if input == nil || input == -1 {
+					require.NotContains(t, final, "input_seconds")
+				} else {
+					require.EqualValues(t, input, final["input_seconds"])
+				}
+			}
+		}
+	})
 	t.Run("API key uses raw Authorization for eligible RPC calls only", func(t *testing.T) {
 		const key = "ALSCYIKEexampleForTestOnly00000000"
 		for _, model := range []string{"Wonder-Pro", "Wonder-Image-2", "wan3.0-video", "qwen-image-3.0"} {

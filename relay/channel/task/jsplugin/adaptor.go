@@ -52,7 +52,7 @@ type TaskAdaptor struct {
 	plugin *pluginruntime.LoadedPlugin
 	info   *relaycommon.RelayInfo
 	submit *requestDescriptor
-	// Only the built-in CXY video driver's in-memory context gets these temporary URLs.
+	// Temporary read URLs are available only in memory to the video drivers.
 	verifiedVideos map[string]any
 	routeRequest   *pluginruntime.RouteRequestContext
 	requestHeaders map[string]string
@@ -462,6 +462,19 @@ func (a *TaskAdaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, bod
 		defer func() { c.Request.Method = originalMethod }()
 	}
 	resp, err := channel.DoTaskApiRequest(a, c, info, body)
+	// The provider can echo a signed input URL in the RPC target or error body.
+	// Keep the HTTP status for retry handling, but never surface those details.
+	if len(a.verifiedVideos) > 0 {
+		if err != nil {
+			err = errors.New("video submission failed")
+		}
+		if resp != nil && resp.StatusCode/100 != 2 {
+			if resp.Body != nil {
+				resp.Body.Close()
+			}
+			resp.Body = io.NopCloser(strings.NewReader("video submission rejected"))
+		}
+	}
 	if release != nil {
 		if err != nil || resp == nil {
 			release()
@@ -1452,13 +1465,17 @@ func (a *TaskAdaptor) buildSubmit(c *gin.Context, info *relaycommon.RelayInfo) (
 			return nil, err
 		}
 	}
-	if a.plugin.Meta.Key == "cxy-video" {
+	if a.plugin.Meta.Key == "cxy-video" || a.plugin.Meta.Key == "yike" {
 		request, _ := c.Get("task_request")
 		body, _ := request.(map[string]any)
 		ids, _ := body["libraryVideos"].([]any)
 		if len(ids) > 0 {
 			owner := arkmedia.Owner{UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}
-			verified, err := arkmedia.Default().ResolveReferences(c.Request.Context(), owner, ids)
+			name := info.UpstreamModelName
+			if name == "" {
+				name = info.OriginModelName
+			}
+			verified, err := arkmedia.ForModel(name).ResolveReferences(c.Request.Context(), owner, ids)
 			if err != nil {
 				return nil, err
 			}

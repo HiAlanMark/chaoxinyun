@@ -1213,8 +1213,10 @@
 644 service/access_token_scope.go
 644 service/account_security.go
 644 service/alipay_page.go
+644 service/arkmedia/container.go
 644 service/arkmedia/library.go
 644 service/arkmedia/library_test.go
+644 service/arkmedia/oss.go
 644 service/audio.go
 644 service/auth_cleanup.go
 644 service/auth_session.go

@@ -122,6 +122,53 @@ func TestCXYVideo(t *testing.T) {
 			assert.Equal(t, 2.3, facts["input_seconds"])
 		}
 	})
+	t.Run("OSS inputs are resolved by the host and measured only for billed models", func(t *testing.T) {
+		const id = "vid_oss_1800000000_0123456789abcdef0123456789abcdef.mp4"
+		for _, name := range []string{"happywan", "happywan-prime", "wan3.0", "wan3.0-video", "MiniMax-H3", "minimax-h3-fast"} {
+			ctx := decode(t, "/v1/videos", name, base, map[string]any{"prompt": "move", "input_video": id, "input_seconds": 1, "verifiedVideos": "do-not-forward"})
+			req := ctx["requestBody"].(map[string]any)
+			require.Equal(t, []any{id}, req["libraryVideos"])
+			require.NotContains(t, req, "verifiedVideos")
+			_, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.Error(t, err)
+			ctx["verifiedVideos"] = map[string]any{id: map[string]any{"seconds": 5.25, "url": video}}
+			desc, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+			require.NoError(t, err)
+			raw, err := common.Marshal(desc.Body)
+			require.NoError(t, err)
+			require.Contains(t, string(raw), video)
+			require.NotContains(t, string(raw), id)
+			facts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.NoError(t, err)
+			if name == "MiniMax-H3" || name == "minimax-h3-fast" {
+				require.NotContains(t, facts, "input_seconds")
+				continue
+			}
+			require.EqualValues(t, 5.25, facts["input_seconds"])
+			task, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": "job_private"}})
+			require.NoError(t, err)
+			ctx["state"] = task.State
+			delete(ctx, "verifiedVideos")
+			for _, input := range []any{nil, -1, 0, 2.5} {
+				final, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", ctx, map[string]any{"status": "SUCCESS"}, map[string]any{"usage": map[string]any{"output_video_duration": 5, "input_video_duration": input}})
+				require.NoError(t, err)
+				if input == nil || input == -1 {
+					require.NotContains(t, final, "input_seconds")
+				} else {
+					require.EqualValues(t, input, final["input_seconds"])
+				}
+			}
+		}
+		for _, name := range []string{"seedance-2-0", "wan3.0"} {
+			ctx := driver(name, base, map[string]any{"prompt": "x", "input_video": id})
+			ctx["verifiedVideos"] = map[string]any{id: map[string]any{"seconds": 5, "url": video}}
+			if name == "wan3.0" {
+				ctx["requestBody"].(map[string]any)["media"] = []any{map[string]any{"type": "reference_video", "url": video}}
+			}
+			_, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
+			require.Error(t, err)
+		}
+	})
 	t.Run("Seedance library references require verified metadata and never send the asset ID", func(t *testing.T) {
 		id := "vid_1800000000_0123456789abcdef0123456789abcdef.mp4"
 		for _, path := range []string{"/v1/videos", "/v1/responses"} {

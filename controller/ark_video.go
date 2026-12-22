@@ -7,13 +7,14 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/arkmedia"
 	"github.com/gin-gonic/gin"
 )
 
 func arkAssetError(c *gin.Context, err error) {
-	status, code, detail := http.StatusBadRequest, "invalid_video_asset", "Use an unexpired 2-30 second Seedance reference video."
+	status, code, detail := http.StatusBadRequest, "invalid_video_asset", "Check the video track, format, duration and expiration of this reference."
 	switch {
 	case errors.Is(err, arkmedia.ErrMissing):
 		status, code, detail = 404, "video_asset_not_found", "Upload not found for this API key."
@@ -28,6 +29,7 @@ func arkAssetError(c *gin.Context, err error) {
 func CreateArkUpload(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	var input struct {
+		Model       string `json:"model"`
 		ContentType string `json:"content_type"`
 		Size        int64  `json:"size"`
 	}
@@ -41,18 +43,37 @@ func CreateArkUpload(c *gin.Context) {
 		return
 	}
 	policy := requestModelListPolicy(c, groups.ownerGroups)
+	input.Model = strings.TrimSpace(input.Model)
+	generation := jsplugin.DefaultRegistry.Generation()
 	allowed := false
 	for _, name := range service.GetGroupsEnabledModels(groups.ownerGroups) {
-		if strings.Contains(strings.ToLower(name), "seedance") && policy.allows(name) {
-			allowed = true
+		// Omitting model preserves the original Seedance-only contract.
+		matches := strings.EqualFold(input.Model, name)
+		if input.Model == "" {
+			matches = arkmedia.IsSeedance(name)
+		}
+		if !matches || !policy.allows(name) {
+			continue
+		}
+		canonical, ok := generation.CanonicalModel(name)
+		if !ok || canonical == "WonderVSR-Pro" {
+			continue
+		}
+		for _, binding := range generation.LookupEndpointCandidates(http.MethodPost, "/v1/videos", canonical) {
+			if binding.Plugin.Meta.Key == "cxy-video" || binding.Plugin.Meta.Key == "yike" {
+				allowed = true
+				break
+			}
+		}
+		if allowed {
 			break
 		}
 	}
 	if !allowed || common.GetContextKeyInt(c, constant.ContextKeyUserQuota) <= 0 {
-		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"code": "video_upload_forbidden", "message": "Seedance access and a positive balance are required."}})
+		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"code": "video_upload_forbidden", "message": "Specify an available reference video model and use a project key with access and a positive balance."}})
 		return
 	}
-	upload, err := arkmedia.Default().NewUpload(arkmedia.Owner{UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}, input.ContentType, input.Size)
+	upload, err := arkmedia.ForModel(input.Model).NewUpload(arkmedia.Owner{UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}, input.ContentType, input.Size)
 	if errors.Is(err, arkmedia.ErrInvalid) {
 		c.JSON(400, gin.H{"error": gin.H{"code": "invalid_upload", "message": "Supported content_type values are video/mp4, video/quicktime and video/webm."}})
 		return
@@ -66,7 +87,7 @@ func CreateArkUpload(c *gin.Context) {
 
 func GetArkVideoInfo(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	video, err := arkmedia.Default().Inspect(c.Request.Context(), arkmedia.Owner{UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}, c.Param("id"))
+	video, err := arkmedia.ForID(c.Param("id")).Inspect(c.Request.Context(), arkmedia.Owner{UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}, c.Param("id"))
 	if err != nil {
 		arkAssetError(c, err)
 		return

@@ -2834,7 +2834,7 @@
         "tags": [
           "视频生成"
         ],
-        "summary": "申请 Seedance 参考视频直传地址",
+        "summary": "申请参考视频直传地址",
         "security": [
           {
             "BearerAuth": []
@@ -2857,8 +2857,8 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "pattern": "^vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
-                      "description": "仅限 Seedance 的参考视频，使用同一项目密钥上传。"
+                      "pattern": "^vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
+                      "description": "保留完整编号和扩展名。使用相同项目密钥，不同存储的编号不可混用。"
                     },
                     "upload_url": {
                       "type": "string",
@@ -2906,7 +2906,8 @@
               }
             }
           }
-        }
+        },
+        "description": "用项目密钥申请后，10 分钟内将原始字节 PUT 到 upload_url，原样发送 headers，不携带项目密钥。素材编号 24 小时内有效。"
       }
     },
     "/v1/video-assets/{id}": {
@@ -2915,7 +2916,7 @@
         "tags": [
           "视频生成"
         ],
-        "summary": "验证 Seedance 素材并读取时长",
+        "summary": "验证视频素材并读取时长",
         "security": [
           {
             "BearerAuth": []
@@ -2938,14 +2939,15 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "pattern": "^vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
-                      "description": "仅限 Seedance 的参考视频，使用同一项目密钥上传。"
+                      "pattern": "^vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
+                      "description": "保留完整编号和扩展名。使用相同项目密钥，不同存储的编号不可混用。"
                     },
                     "duration": {
                       "type": "number",
-                      "minimum": 2,
-                      "maximum": 30,
-                      "description": "秒，2.0 合计至多 15 秒，2.5 合计至多 30 秒。"
+                      "minimum": 0,
+                      "maximum": 45,
+                      "description": "秒。TOS 每段至少 2 秒，2.0 合计至多 15 秒，2.5 至多 30 秒。OSS 按目标模型限制合计时长。",
+                      "exclusiveMinimum": true
                     },
                     "width": {
                       "type": "integer"
@@ -2981,8 +2983,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
-              "description": "仅限 Seedance 的参考视频，使用同一项目密钥上传。"
+              "pattern": "^vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)$",
+              "description": "保留完整编号和扩展名。使用相同项目密钥，不同存储的编号不可混用。"
             }
           }
         ]
@@ -3925,9 +3927,9 @@
           },
           "input_video": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
           },
           "media": {
             "type": "array",
@@ -5680,9 +5682,9 @@
           },
           "input_video": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
           },
           "media": {
             "type": "array",
@@ -6641,10 +6643,9 @@
           },
           "url": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_oss_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/source.png",
-            "description": "可直接读取的 HTTPS 文件地址，包含路径，不能是网页或本机地址。"
+            "description": "可直接读取的 HTTPS 文件地址。万镜一刻视频生成仅在 type 为 video 时也可填 vid_oss_ 素材编号。"
           }
         },
         "required": [
@@ -6833,9 +6834,9 @@
           },
           "url": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
           }
         },
         "required": [
@@ -6896,18 +6897,18 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
                 "example": "https://example.com/video.mp4",
-                "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+                "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
               },
               {
                 "type": "object",
                 "properties": {
                   "url": {
                     "type": "string",
-                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
                     "example": "https://example.com/video.mp4",
-                    "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+                    "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
                   }
                 },
                 "required": [
@@ -6915,7 +6916,7 @@
                 ]
               }
             ],
-            "description": "参考视频地址或 Seedance 素材编号，也可放在 url 字段内。"
+            "description": "参考视频地址或对应模型的素材编号，也可放在 url 字段内。"
           },
           "audio_url": {
             "oneOf": [
@@ -7029,9 +7030,9 @@
           },
           "input_video": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
           },
           "image": {
             "type": "string",
@@ -7293,9 +7294,9 @@
           },
           "video_url": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。Seedance 参考视频也支持同一枚项目密钥申请的 vid_ 素材编号。"
+            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
           }
         },
         "required": [
@@ -7514,6 +7515,11 @@
           "size"
         ],
         "properties": {
+          "model": {
+            "type": "string",
+            "example": "happywan",
+            "description": "填 GET /v1/models 返回的目标视频模型 ID。Seedance 系列分配火山 TOS，其余已接入的视频生成型号分配阿里云 OSS。省略时沿用 Seedance 规则，无 Seedance 权限会返回 403。"
+          },
           "content_type": {
             "type": "string",
             "enum": [

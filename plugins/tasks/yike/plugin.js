@@ -23,7 +23,7 @@ export const meta = {
   name: { en: "Alibaba Cloud Yike", zh: "阿里云万镜一刻" },
   icon: "AlibabaCloud.Color",
   description: { en: "Alibaba Cloud Yike image generation, video generation and video enhancement", zh: "阿里云万镜一刻图片生成、视频生成与视频增强" },
-  version: "1.1.0",
+  version: "1.2.0",
   author: { name: "超信云", url: "https://chaoxinyun.com" },
   website: "https://api.aliyun.com/product/Yike",
   baseUrl: "https://yike.cn-shanghai.aliyuncs.com",
@@ -151,7 +151,7 @@ function jobName(model) {
   return model === enhance ? "VideoEnhanceJob" : "VideoGenerationJob";
 }
 
-// Only accept public HTTPS references. The relay never grants clients access to
+// Only accept HTTPS or private video IDs. The relay never grants clients access to
 // arbitrary Yike MediaIds, output buckets, callback destinations or RPC actions.
 function mediaURL(value) {
   return typeof value === "string" && /^https:\/\/[a-z0-9.-]+(:[0-9]+)?[/?][^\s\\#]+$/i.test(value);
@@ -161,7 +161,8 @@ function references(req) {
   const result = [];
   function add(type, url) {
     select(type, ["image", "video", "audio"], "media type");
-    requireValue(mediaURL(url), "media requires an HTTPS URL");
+    const asset = type === "video" && typeof url === "string" && /^vid_oss_[0-9]{10}_[a-f0-9]{32}\.(mp4|mov|webm)$/.test(url);
+    requireValue(asset || mediaURL(url), "use an HTTPS media URL or a video asset ID issued for this model family");
     result.push({ Type: type, URL: url });
   }
   for (const key of ["image", "images", "image_url", "input_reference"]) {
@@ -174,6 +175,10 @@ function references(req) {
       requireValue(item && typeof item === "object", "invalid media");
       add(item.type ?? item.Type, item.url ?? item.URL);
     }
+  }
+  const clips = result.filter((m) => m.Type === "video");
+  if (clips.some((m) => m.URL.startsWith("vid_"))) {
+    requireValue(clips.length <= 10 && clips.every((m) => m.URL.startsWith("vid_")), "use up to ten video asset IDs without external video URLs");
   }
   return result;
 }
@@ -509,7 +514,19 @@ function prepare(ctx) {
   const req = ctx.requestBody;
   requireValue(req && typeof req === "object" && !Array.isArray(req), "missing request");
   if (model === enhance) return enhancement(req, ctx.config);
-  return generate(req, model, references(req));
+  const media = references(req);
+  let inputSeconds = 0;
+  for (const item of media) {
+    if (!item.URL.startsWith("vid_")) continue;
+    const clip = ctx.verifiedVideos?.[item.URL];
+    requireValue(clip && mediaURL(clip.url) && Number.isFinite(clip.seconds) && clip.seconds > 0, "missing verified video asset");
+    inputSeconds += clip.seconds;
+    requireValue(inputSeconds <= (wan3.includes(model) ? 15 : maxSeconds(model)), "reference duration exceeds the model limit");
+    item.URL = clip.url;
+  }
+  const result = generate(req, model, media);
+  if (wan3.includes(model)) result.usage.input_seconds = inputSeconds;
+  return result;
 }
 
 export function extractUsage(ctx) {
@@ -528,7 +545,9 @@ export function buildSubmitRequest(ctx) {
 export function parseSubmitResponse(ctx, resp) {
   const body = resp.body || {};
   requireValue(!body.Code && text(body.JobId), "Yike did not accept the job");
-  return { taskId: body.JobId, taskData: { JobId: body.JobId } };
+  const result = { taskId: body.JobId, taskData: { JobId: body.JobId } };
+  if (ctx.verifiedVideos) result.state = { verifiedInput: true };
+  return result;
 }
 
 export function buildQueryRequest(ctx) {
@@ -620,7 +639,8 @@ export function extractUsageOnComplete(task, result, body) {
   if (wan3.includes(model)) {
     const value = job.Usage?.InputVideoDuration ?? body.usage?.input_video_duration;
     const input = typeof value === "string" && /^\d+(\.\d+)?$/.test(value) ? Number(value) : value;
-    facts.input_seconds = Number.isFinite(input) && input >= 0 && input <= 15 ? input : 0;
+    if (Number.isFinite(input) && input >= 0 && input <= 15) facts.input_seconds = input;
+    else if (!task.state?.verifiedInput) facts.input_seconds = 0;
   }
   return facts;
 }
@@ -728,6 +748,8 @@ function decode(ctx, protocol) {
   }
   if (protocol === "video") requireValue(!images.includes(resolved), "video model required");
   const media = resolved === enhance ? [] : references(req);
+  const assets = media.filter((item) => item.URL.startsWith("vid_")).map((item) => item.URL);
+  if (assets.length) req.libraryVideos = assets;
   if (ctx.operation === "edit") requireValue(media.length, "image is required");
   // Validate again with the final channel-mapped model in prepare().
   if (resolved !== enhance) generate(req, resolved, media);

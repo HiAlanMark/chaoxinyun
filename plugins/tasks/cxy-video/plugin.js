@@ -50,7 +50,7 @@ function seedProfile(names, levels) {
 export const meta = {
   apiVersion: 1,
   key: "cxy-video",
-  version: "1.2.0",
+  version: "1.3.0",
   name: { en: "Chaoxinyun Video", zh: "超信云视频生成" },
   icon: "text:视频",
   description: {
@@ -200,8 +200,12 @@ function references(model, req) {
   function add(type, value) {
     const url = typeof value === "object" && value ? value.url : value;
     choose(type, ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"], "media type");
-    const local = type === "reference_video" && seed.includes(model) && typeof url === "string" && /^vid_[0-9]{10}_[a-f0-9]{32}\.(mp4|mov|webm)$/.test(url);
-    check(local || safeLink(url), "use an HTTPS media URL or a Seedance video asset ID");
+    const local =
+      type === "reference_video" &&
+      typeof url === "string" &&
+      /^vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\.(mp4|mov|webm)$/.test(url) &&
+      url.startsWith("vid_oss_") !== seed.includes(model);
+    check(local || safeLink(url), "use an HTTPS media URL or a video asset ID issued for this model family");
     media.push({ type, url });
   }
   if (req.input_reference != null) {
@@ -270,11 +274,14 @@ function prepare(ctx, decoding = false) {
   check(!assets.length || assets.length === videos.length, "use either video asset IDs or external video URLs");
   let inputSeconds = 0;
   if (!decoding) {
-    const maxInput = seed20.includes(model) ? 15 : 30;
+    const maxInput = happy.includes(model) ? 45 : seed25.includes(model) ? 30 : 15;
     for (const entry of assets) {
       const verified = ctx.verifiedVideos && ctx.verifiedVideos[entry.url];
       check(verified && safeLink(verified.url), "missing verified video asset");
-      check(Number.isFinite(verified.seconds) && verified.seconds >= 2 && verified.seconds <= maxInput, "invalid video duration");
+      check(
+        Number.isFinite(verified.seconds) && verified.seconds > 0 && (!seed.includes(model) || verified.seconds >= 2) && verified.seconds <= maxInput,
+        "invalid video duration"
+      );
       inputSeconds += verified.seconds;
       check(inputSeconds <= maxInput, "total reference duration exceeds " + maxInput + " seconds");
       entry.url = verified.url;
@@ -351,7 +358,7 @@ function prepare(ctx, decoding = false) {
     const inputCap = happy.includes(model) ? 45 : 15;
     usage = {
       seconds: duration === -1 ? cap : duration,
-      input_seconds: video && protocol === "dashscope" ? inputCap : 0,
+      input_seconds: inputSeconds || (video && protocol === "dashscope" ? inputCap : 0),
       resolution: req.dynamic_range === "hdr" && resolution === "4K" ? "4K HDR" : resolution,
     };
   }
@@ -391,12 +398,13 @@ export function parseSubmitResponse(ctx, resp) {
   check(accepted(resp.body) && accepted(body), "video task rejected");
   const taskId = jobId(idOf(body));
   const state = {};
+  if (ctx.verifiedVideos) state.verifiedInput = true;
   // The artifact context has no model fields. Remember the download
   // contract in private task state, never in client-controlled fields.
   const model = modelName(ctx);
   if (h3.includes(model) || model.startsWith("tcs-")) state.contentModel = model;
   if (body.receipt_id && !body.id) state.receipt = taskId;
-  if (ctx.requestBody && ctx.requestBody.prompt !== undefined) {
+  if (ctx.requestBody && (ctx.requestBody.prompt !== undefined || ctx.verifiedVideos)) {
     const { usage } = prepare(ctx);
     state.output = usage.seconds;
     state.auto = Number(ctx.requestBody.seconds ?? ctx.requestBody.duration) === -1;
@@ -478,7 +486,8 @@ export function extractUsageOnComplete(ctx, result, raw) {
   let sec = actual(usage.output_video_duration, 0.01, cap + 1);
   if (sec === undefined && total !== undefined && inputSec !== undefined) sec = actual(total - inputSec, 0.01, cap + 1);
   // Omitted input metrics never convert a provisional maximum into a charge.
-  const facts = { input_seconds: inputSec ?? 0 };
+  const facts = {};
+  if (inputSec !== undefined || !ctx.state?.verifiedInput) facts.input_seconds = inputSec ?? 0;
   if (sec !== undefined) facts.seconds = sec;
   else if (ctx.state && ctx.state.auto) {
     const fallback = actual(body.seconds ?? body.duration ?? total, 0.01, cap);
@@ -536,7 +545,7 @@ function decode(ctx, isResponses) {
   let source;
   if (body.kind === "json") source = body.value;
   if (body.kind === "multipart" && !isResponses) {
-    check(!(body.files || []).length, "please use HTTPS media links");
+    check(!(body.files || []).length, "use HTTPS media links or video asset IDs");
     source = {};
     for (const [field, values] of Object.entries(body.fields || {})) {
       check(values.length === 1, "duplicate field");
