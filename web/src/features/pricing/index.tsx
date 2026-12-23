@@ -27,33 +27,38 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { catalog } from '@/features/chaoxinyun/catalog'
 import { MediaLevels } from '@/features/chaoxinyun/media-formats'
+import { modelCategories } from '@/features/chaoxinyun/model-categories'
 import { CatalogPanel } from '@/features/chaoxinyun/page-header'
 
 import { FILTER_ALL, getQuotaTypeLabels, getSortLabels } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
-import {
-  billingKind,
-  getRates,
-  viewerRatio,
-  type DisplayOptions,
-} from './lib/estimate'
+import { hasDynamicTokenPrices } from './lib/dynamic-price'
+import { billingKind, getRates, type DisplayOptions } from './lib/estimate'
 import { getModelQuotaType } from './lib/filters'
+import { ChannelQuotes, PriceSummary } from './price-summary'
 import {
   CalculatorPanel,
   PricingGroup,
   ModelLabel,
   PricingBanner,
   PricingFrame,
-  RateCell,
   SelectField,
   UnitSwitch,
 } from './pricing-elements'
-import { UsageQuote } from './usage-quote'
+import type { PricingModel } from './types'
+
+function usesTokens(model: PricingModel) {
+  const kind = billingKind(model)
+  return (
+    kind === 'token' || (kind === 'variable' && hasDynamicTokenPrices(model))
+  )
+}
 
 function unique(values: (string | undefined)[]) {
   return [
@@ -63,9 +68,24 @@ function unique(values: (string | undefined)[]) {
 export function Pricing() {
   const { t } = useTranslation()
   const data = usePricingData()
-  const { models, error, isLoading, modelOrder, refetch } = data
+  const { error, isLoading, modelOrder, refetch } = data
+  const entries = useMemo(
+    () => new Map(catalog(data.models).map((entry) => [entry.name, entry])),
+    [data.models]
+  )
+  const models = useMemo(
+    () =>
+      data.models.map((model) => ({
+        ...model,
+        vendor_name: entries.get(model.model_name)?.brand || model.vendor_name,
+      })),
+    [data.models, entries]
+  )
   const f = useFilters(models, modelOrder)
   const initial = useSearch({ from: '/pricing/' })
+  const [category, setCategory] = useState(initial.category ?? FILTER_ALL)
+  const categories = modelCategories(t)
+  const kinds = new Set(Array.from(entries.values(), (entry) => entry.kind))
   const [grid, setGrid] = useState(initial.view === 'card')
   const [advanced, setAdvanced] = useState(
     f.endpointTypeFilter !== FILTER_ALL ||
@@ -86,7 +106,15 @@ export function Pricing() {
     document.addEventListener('keydown', handleSearch)
     return () => document.removeEventListener('keydown', handleSearch)
   }, [])
-  const rows = f.filteredModels
+  const rows =
+    category === FILTER_ALL
+      ? f.filteredModels
+      : f.filteredModels.filter(
+          (m) => entries.get(m.model_name)?.kind === category
+        )
+  const showTokenUnits = rows.some(
+    (m) => usesTokens(m) || m.channels?.some((o) => usesTokens(o.price))
+  )
   const vendors = unique(models.map((m) => m.vendor_name))
   const endpoints = unique(
     models.flatMap((m) => m.supported_endpoint_types || [])
@@ -101,6 +129,7 @@ export function Pricing() {
   const costLabels = getQuotaTypeLabels(t)
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries({
+    category,
     vendor: f.vendorFilter,
     quotaType: f.quotaTypeFilter,
     endpointType: f.endpointTypeFilter,
@@ -122,21 +151,18 @@ export function Pricing() {
   if (grid) query.set('view', 'card')
   const suffix = query.size ? `?${query.toString()}` : ''
   const clear = () => {
+    setCategory(FILTER_ALL)
     f.clearFilters()
     f.clearSearch()
     f.setSortBy('recommended')
     setLimit(40)
   }
-  const columns = [
-    t('Model'),
-    t('Billing type'),
-    t('Input price'),
-    t('Output price'),
-    t('Per request'),
-    t('Actions'),
-  ]
+  const columns = [t('Model'), t('Billing type'), t('Price'), t('Actions')]
   const active =
-    f.hasActiveFilters || !!f.searchInput || f.sortBy !== 'recommended'
+    category !== FILTER_ALL ||
+    f.hasActiveFilters ||
+    !!f.searchInput ||
+    f.sortBy !== 'recommended'
   const estimateFor = (name: string) => {
     select(name)
     document.querySelector('#estimate')?.scrollIntoView({
@@ -158,10 +184,37 @@ export function Pricing() {
             <UnitSwitch
               options={options}
               onRecharge={f.setShowRechargePrice}
-              onUnit={f.setTokenUnit}
+              onUnit={showTokenUnits ? f.setTokenUnit : undefined}
             />
           }
         >
+          {(kinds.size > 1 || category !== FILTER_ALL) && (
+            <div
+              className='cx-filters cx-cost-categories'
+              role='group'
+              aria-label={t('Model category')}
+            >
+              {categories
+                .filter(
+                  ({ key }) =>
+                    key === 'all' || key === category || kinds.has(key)
+                )
+                .map(({ key, label, icon: Icon }) => (
+                  <button
+                    type='button'
+                    key={key}
+                    aria-pressed={category === key}
+                    onClick={() => {
+                      setCategory(key)
+                      setLimit(40)
+                    }}
+                  >
+                    <Icon size={16} aria-hidden='true' />
+                    {label}
+                  </button>
+                ))}
+            </div>
+          )}
           <div className='cx-cost-filters'>
             <div className='cx-cost-search'>
               <Search size={17} />
@@ -258,9 +311,10 @@ export function Pricing() {
           <div className='cx-cost-note'>
             <span>
               {!isLoading && !error && <PricingGroup group={options.group} />}{' '}
-              {t('Token rates are shown per {{amount}} tokens.', {
-                amount: `1${f.tokenUnit}`,
-              })}
+              {showTokenUnits &&
+                t('Token rates are shown per {{amount}} tokens.', {
+                  amount: `1${f.tokenUnit}`,
+                })}
             </span>
             {active && (
               <button type='button' onClick={clear}>
@@ -313,69 +367,36 @@ export function Pricing() {
               {rows.slice(0, limit).map((m) => {
                 const link = `/pricing/${encodeURIComponent(m.model_name)}${suffix}`
                 const type = getModelQuotaType(m)
-                const compare =
-                  (m.channels?.length ?? 0) > 1 &&
-                  m.channels?.some((o) => o.configured)
-                const variable = billingKind(m) === 'variable'
-                const unavailable = compare
-                  ? t('Select a channel to see your price.')
-                  : t('No price available for this group.')
-                const available = viewerRatio(m, options.group) !== null
-                const costLabel = type ? costLabels[type] : t('Details')
+                const required = m.channels?.some((o) => o.configured)
+                const multiple = (m.channels?.length ?? 0) > 1
+                const entry = entries.get(m.model_name)
+                const subtitle = [
+                  entry?.brand,
+                  categories.find((c) => c.key === entry?.kind)?.label,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+                const costLabel = type ? costLabels[type] : t('Usage rules')
                 return (
                   <div role='row' className='cx-cost-row' key={m.model_name}>
                     <div role='cell'>
-                      <ModelLabel model={m} href={link} />
+                      <ModelLabel model={m} href={link} subtitle={subtitle} />
                       <MediaLevels id={m.model_name} />
-                      {!!m.channels?.length && (
-                        <a
-                          href={`${link}#channel-prices`}
-                          className='cx-textlink text-xs'
-                        >
-                          {m.channels.some((o) => o.configured)
-                            ? t('Choose a channel')
-                            : t('Compare channels')}{' '}
-                          · {m.channels.length}
-                        </a>
-                      )}
                     </div>
                     <div data-label={columns[1]} role='cell'>
-                      <span className='cx-cost-badge'>
-                        {variable ? t('Usage rules') : costLabel}
-                      </span>
+                      <span className='cx-cost-badge'>{costLabel}</span>
                     </div>
-                    {variable || !available ? (
-                      <div
-                        className='cx-cost-variable'
-                        role='cell'
-                        aria-colspan={3}
-                      >
-                        <a href={link}>
-                          {available ? (
-                            <UsageQuote
-                              model={m}
-                              options={options}
-                              fallback={t('View billing rules')}
-                            />
-                          ) : (
-                            unavailable
-                          )}{' '}
-                          <ChevronRight size={14} />
-                        </a>
-                      </div>
-                    ) : (
-                      (['input', 'output', 'request'] as const).map(
-                        (side, i) => (
-                          <div
-                            data-label={columns[i + 2]}
-                            role='cell'
-                            key={side}
-                          >
-                            <RateCell model={m} options={options} side={side} />
-                          </div>
-                        )
-                      )
-                    )}
+                    <div className='cx-cost-quote' role='cell'>
+                      {multiple ? (
+                        <ChannelQuotes
+                          model={m}
+                          options={options}
+                          href={link}
+                        />
+                      ) : (
+                        <PriceSummary model={m} options={options} href={link} />
+                      )}
+                    </div>
                     <div className='cx-cost-row-actions' role='cell'>
                       {getRates(m, options) && (
                         <button
@@ -386,8 +407,8 @@ export function Pricing() {
                           {t('Estimate')}
                         </button>
                       )}
-                      <a href={link}>
-                        {t('Details')}
+                      <a href={required ? `${link}#channel-prices` : link}>
+                        {required ? t('Choose a channel') : t('Details')}
                         <ChevronRight size={15} />
                       </a>
                     </div>
@@ -411,6 +432,7 @@ export function Pricing() {
             models={rows}
             options={options}
             selected={selected}
+            searchSuffix={suffix}
             select={select}
           />
         )}

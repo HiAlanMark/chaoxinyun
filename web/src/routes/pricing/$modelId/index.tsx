@@ -25,6 +25,10 @@ import { useAuthStore } from '@/stores/auth-store'
 
 const modelDetailsSearchSchema = z.object({
   search: z.string().optional(),
+  category: z
+    .enum(['chat', 'image', 'video', 'embedding', 'audio'])
+    .optional()
+    .catch(undefined),
   sort: z.string().optional(),
   vendor: z.string().optional(),
   quotaType: z.string().optional(),

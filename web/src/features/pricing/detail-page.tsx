@@ -25,7 +25,7 @@ import {
   ModelBackendQuickStats,
   ModelBackendSignalsSection,
 } from './components/model-details'
-import { usePricingData } from './hooks/use-pricing-data'
+import { channelModel, usePricingData } from './hooks/use-pricing-data'
 import { hasDynamicTokenPrices } from './lib/dynamic-price'
 import {
   getRates,
@@ -33,6 +33,7 @@ import {
   billingKind,
   type DisplayOptions,
 } from './lib/estimate'
+import { ChannelQuotes } from './price-summary'
 import {
   CalculatorPanel,
   ModelLabel,
@@ -55,20 +56,14 @@ export function PublicModelDetails() {
     (x) => channel?.model === modelId && x.channel_id === channel.id
   )
   const required = original?.channels?.some((o) => o.configured)
-  const compare = required && !offer && (original?.channels?.length ?? 0) > 1
+  const multiple = (original?.channels?.length ?? 0) > 1
+  const compare = required && !offer && multiple
   const prompt = required
     ? t('Select a channel before sending a request.')
     : t('Automatic routing uses the existing group price.')
   const model =
     original && offer
-      ? {
-          ...offer.price,
-          key: original.key,
-          vendor_name: original.vendor_name,
-          vendor_icon: original.vendor_icon,
-          vendor_description: original.vendor_description,
-          group_ratio: { [data.pricingGroup]: offer.ratio },
-        }
+      ? channelModel(original, offer, data.pricingGroup)
       : original
   const item = model ? catalog([model])[0] : null
   const [unit, setUnit] = useState<'K' | 'M'>(search.tokenUnit ?? 'M')
@@ -155,6 +150,46 @@ export function PublicModelDetails() {
   const variable = kind === 'variable' && ratio !== null
   const showTokenUnits =
     kind === 'token' || (variable && hasDynamicTokenPrices(model))
+  const channelControl = original?.channels?.length ? (
+    <div className='cx-channel-control'>
+      <div className='grid gap-1'>
+        {(required || multiple) && (
+          <h2>{multiple ? t('Compare channels') : t('Upstream channel')}</h2>
+        )}
+        <p className='text-muted-foreground text-sm'>
+          {offer
+            ? t(
+                'The example uses this channel only. If unavailable, the request fails.'
+              )
+            : prompt}
+        </p>
+        {offer && (
+          <div className='flex items-center gap-2'>
+            <code>X-CXY-Channel-ID: {offer.channel_id}</code>
+            <CopyButton value={`X-CXY-Channel-ID: ${offer.channel_id}`} />
+          </div>
+        )}
+      </div>
+      <SelectField
+        label={t('Upstream channel')}
+        value={String(offer?.channel_id ?? 'auto')}
+        options={{
+          auto: required ? t('Choose a channel') : t('Automatic routing'),
+          ...Object.fromEntries(
+            original.channels.map((o) => [
+              String(o.channel_id),
+              `${o.label || t('Channel')} #${o.channel_id}`,
+            ])
+          ),
+        }}
+        onChange={(v) =>
+          setChannel(
+            v === 'auto' ? undefined : { model: modelId, id: Number(v) }
+          )
+        }
+      />
+    </div>
+  ) : null
   const scoped = { ...model, enable_groups: ratio === null ? [] : [group] }
   return (
     <PricingFrame>
@@ -184,45 +219,19 @@ export function PublicModelDetails() {
         </div>
       </header>
       <div className='cx-container cx-cost-main'>
-        {!!original?.channels?.length && (
+        {original && (required || multiple) && (
           <section
             id='channel-prices'
-            className='cx-price-table mb-5 flex flex-wrap items-center justify-between gap-3 p-5'
+            className='cx-price-table cx-channel-panel'
           >
-            <div className='grid gap-1'>
-              <h2 className='font-semibold'>{t('Upstream channel')}</h2>
-              <p className='text-muted-foreground text-sm'>
-                {offer
-                  ? t(
-                      'The example uses this channel only. If unavailable, the request fails.'
-                    )
-                  : prompt}
-              </p>
-              {offer && (
-                <div className='flex items-center gap-2'>
-                  <code>X-CXY-Channel-ID: {offer.channel_id}</code>
-                  <CopyButton value={`X-CXY-Channel-ID: ${offer.channel_id}`} />
-                </div>
-              )}
-            </div>
-            <SelectField
-              label={t('Upstream channel')}
-              value={String(offer?.channel_id ?? 'auto')}
-              options={{
-                auto: required ? t('Choose a channel') : t('Automatic routing'),
-                ...Object.fromEntries(
-                  original.channels.map((o) => [
-                    String(o.channel_id),
-                    `${o.label || t('Channel')} #${o.channel_id}`,
-                  ])
-                ),
-              }}
-              onChange={(v) =>
-                setChannel(
-                  v === 'auto' ? undefined : { model: modelId, id: Number(v) }
-                )
-              }
-            />
+            {channelControl}
+            {multiple && (
+              <ChannelQuotes
+                model={original}
+                options={options}
+                selected={offer?.channel_id}
+              />
+            )}
           </section>
         )}
         <div className='cx-detail-layout' data-media={!!spec}>
@@ -302,6 +311,20 @@ export function PublicModelDetails() {
               </div>
             )}
           </dl>
+        )}
+        {channelControl && !required && !multiple && (
+          <details
+            className='cx-price-table cx-channel-optional'
+            id='channel-prices'
+          >
+            <summary>
+              {t('Upstream channel')} ·{' '}
+              {offer
+                ? `${offer.label || t('Channel')} #${offer.channel_id}`
+                : t('Automatic routing')}
+            </summary>
+            {channelControl}
+          </details>
         )}
         <ModelBackendQuickStats model={model} />
         <ModelBackendSignalsSection model={model} />

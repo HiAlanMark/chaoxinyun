@@ -312,10 +312,10 @@
 .cx-cost-labels,
 .cx-cost-row {
   display: grid;
-  grid-template-columns: minmax(224px, 1.72fr) minmax(85px, 0.84fr) repeat(
-      2,
-      minmax(110px, 1fr)
-    ) minmax(70px, 0.8fr) minmax(135px, 0.85fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(100px, 0.4fr) minmax(
+      0,
+      1.25fr
+    ) minmax(148px, 0.5fr);
   align-items: center;
   padding: 0 17px;
   gap: 12px;
@@ -402,19 +402,128 @@
   font-weight: 500;
   color: var(--cx-night-sub, #3c577e);
 }
-.cx-cost-row-actions a,
-.cx-cost-variable a {
+.cx-cost-row-actions a {
   color: var(--blue);
 }
-.cx-cost-variable {
-  grid-column: span 3;
-  font-size: 14px;
+.cx-cost-categories {
+  flex-wrap: wrap;
+  margin-bottom: var(--cx-s4);
 }
-.cx-cost-variable a {
-  display: inline-flex;
+.cx-cost-quote,
+.cx-channel-quotes {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+  color: var(--cost-text);
+  overflow-wrap: anywhere;
+}
+.cx-rate-help,
+.cx-rate-pair dt,
+.cx-channel-quotes small,
+.cx-cost-quote small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--cost-muted);
+}
+.cx-rate-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 20px;
+}
+.cx-rate-pair > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.cx-rate-pair dd,
+.cx-rate-per-call {
+  color: var(--blue);
+  font-weight: 600;
+}
+.cx-channel-quotes li {
+  display: grid;
+  gap: 4px;
+  padding-block: 10px;
+}
+.cx-channel-quotes li + li {
+  border-top: 1px solid var(--cost-line);
+}
+.cx-cost-row .cx-channel-quotes li:first-child {
+  padding-top: 0;
+}
+.cx-cost-row .cx-channel-quotes li:last-child {
+  padding-bottom: 0;
+}
+.cx-cost-row .cx-channel-quotes li:not(:has(.cx-rate-pair)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: baseline;
+  gap: 10px;
+}
+.cx-channel-label {
+  font-weight: 600;
+}
+.cx-channel-label small {
+  margin-left: 3px;
+}
+#channel-prices {
+  scroll-margin-top: 88px;
+}
+.cx-channel-control {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--cx-s2);
-  max-width: 100%;
+  justify-content: space-between;
+  gap: var(--cx-s4);
+}
+.cx-channel-control h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.cx-channel-control > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cx-channel-control .cx-price-select {
+  width: min(100%, 260px);
+}
+.cx-channel-panel .cx-channel-quotes {
+  margin-top: var(--cx-s4);
+  border: 1px solid var(--cost-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cx-channel-panel .cx-channel-quotes li {
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.cx-channel-panel li[aria-current='true'] {
+  background: var(--cx-night-tint, #f0f6ff);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.cx-channel-optional summary {
+  font-size: 14px;
+  color: var(--cost-muted);
+  cursor: pointer;
+}
+.cx-channel-optional[open] summary {
+  margin-bottom: var(--cx-s4);
+}
+@media (max-width: 620px) {
+  .cx-channel-panel .cx-channel-quotes li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .cx-channel-control .cx-price-select {
+    width: 100%;
+  }
+  .cx-cost-categories button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
 }
 .cx-usage-quote {
   display: inline-flex;
@@ -1034,10 +1143,7 @@
   .cx-cost-labels,
   .cx-cost-row {
     padding-inline: 10px;
-    grid-template-columns: minmax(190px, 1.6fr) minmax(82px, 0.75fr) repeat(
-        2,
-        minmax(102px, 1fr)
-      ) minmax(56px, 0.69fr) minmax(116px, 0.84fr);
+    grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1.14fr) 135px;
     gap: 7px;
   }
   .cx-cost-row-actions {

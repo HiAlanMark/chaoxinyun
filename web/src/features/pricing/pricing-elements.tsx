@@ -182,12 +182,14 @@ export function CalculatorPanel({
   selected,
   select,
   details,
+  searchSuffix = '',
 }: {
   models: PricingModel[]
   options: DisplayOptions
   selected: string
   select?: (s: string) => void
   details?: boolean
+  searchSuffix?: string
 }) {
   const { t } = useTranslation()
   const [input, setInput] = useState('1000000')
@@ -196,6 +198,10 @@ export function CalculatorPanel({
   const model = models.find((m) => m.model_name === selected) ?? models[0]
   const mode = model ? billingKind(model) : 'variable'
   const rates = model && getRates(model, options)
+  const needsChannel =
+    model?.channels &&
+    model.channels.length > 1 &&
+    model.channels.some((o) => o.configured)
   const estimateHelp =
     mode === 'token'
       ? t(
@@ -212,7 +218,11 @@ export function CalculatorPanel({
   const variable =
     model && mode === 'variable' && viewerRatio(model, options.group) !== null
   return (
-    <section className='cx-cost-calc' id='estimate'>
+    <section
+      className='cx-cost-calc'
+      id='estimate'
+      aria-label={t('Cost calculator')}
+    >
       <div className='cx-cost-heading'>
         <h2>
           <Calculator size={22} />
@@ -268,12 +278,16 @@ export function CalculatorPanel({
               {rates && estimateHelp}
               {variable &&
                 t('See model details for variable pricing and billing rules.')}
-              {!rates && !variable && t('No price available for this group.')}
+              {needsChannel && t('Select a channel to see your price.')}
+              {!needsChannel &&
+                !rates &&
+                !variable &&
+                t('No price available for this group.')}
             </p>
           </div>
           <div className='cx-cost-result' aria-live='polite'>
             <span>{t('Estimated cost')}</span>
-            <output>{displayAmount(value)}</output>
+            {rates && <output>{displayAmount(value)}</output>}
             {rates && value === null && (
               <small role='alert'>
                 {t('Enter whole numbers from 0 to 1 trillion.')}
@@ -287,15 +301,15 @@ export function CalculatorPanel({
                   : t('Standard price')}
               </small>
             )}
-            {variable && (
+            {(variable || needsChannel) && (
               <a
                 href={
                   details
                     ? '#model-pricing'
-                    : `/pricing/${encodeURIComponent(model.model_name)}`
+                    : `/pricing/${encodeURIComponent(model.model_name)}${searchSuffix}${needsChannel ? '#channel-prices' : ''}`
                 }
               >
-                {t('View billing rules')}
+                {needsChannel ? t('Choose a channel') : t('View billing rules')}
                 <ArrowRight size={15} />
               </a>
             )}

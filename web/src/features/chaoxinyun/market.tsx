@@ -1,17 +1,11 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import {
   ArrowUpRight,
-  AudioLines,
   Boxes,
   ChevronDown,
   Layers3,
   RefreshCw,
-  Grid2x2,
-  ImageIcon,
-  MessageSquareText,
-  Network,
   Search,
-  Video,
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -31,6 +25,7 @@ import { modelGuideURL, modelPricingURL } from '@/lib/site-pages'
 import { filterCatalog, groupByProvider, type CatalogEntry } from './catalog'
 import { levels, mediaFormat } from './formats'
 import { MediaLevels } from './media-formats'
+import { modelCategories } from './model-categories'
 
 import './library.css'
 
@@ -41,6 +36,13 @@ function Price({ entry, group }: { entry: CatalogEntry; group: string }) {
   const m = entry.active
   if (!m) {
     return <span>{t('Pricing is available once a channel is connected.')}</span>
+  }
+  if (
+    m.channels &&
+    m.channels.length > 1 &&
+    m.channels.some((o) => o.configured)
+  ) {
+    return <span>{t('Select a channel to see your price.')}</span>
   }
   if (viewerRatio(m, group) === null) {
     return <span>{t('No price available for this group.')}</span>
@@ -177,16 +179,11 @@ export function Market({
   const { t } = useTranslation()
   const criteria = useSearch({ from: '/market' })
   const navigate = useNavigate({ from: '/market' })
-  const tabs = [
-    { key: 'all', label: t('All models'), icon: Grid2x2 },
-    { key: 'chat', label: t('Language models'), icon: MessageSquareText },
-    { key: 'image', label: t('Image generation'), icon: ImageIcon },
-    { key: 'video', label: t('Video generation'), icon: Video },
-    { key: 'embedding', label: t('Embeddings'), icon: Network },
-    { key: 'audio', label: t('Speech and audio'), icon: AudioLines },
-  ]
+  const tabs = modelCategories(t)
   const category =
-    tabs.find((tab) => tab.key === criteria.category)?.key || 'all'
+    criteria.category && tabs.some((tab) => tab.key === criteria.category)
+      ? criteria.category
+      : 'all'
   const [query, setQuery] = useState(criteria.q ?? '')
   const [prices, setPrices] = useState(false)
   const [limit, setLimit] = useState(24)

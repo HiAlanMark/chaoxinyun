@@ -511,6 +511,11 @@ it('shows the single configured channel price for the account, without a second 
   expect(table.getByText('¥3.36')).toBeVisible()
   expect(table.getByText('¥6.72')).toBeVisible()
   expect(screen.getByText('¥5.04')).toBeVisible()
+  expect(table.queryByText(/Compare channels/)).not.toBeInTheDocument()
+  expect(table.getByRole('link', { name: 'Choose a channel' })).toHaveAttribute(
+    'href',
+    '/pricing/example#channel-prices'
+  )
 })
 it('does not present one price as guaranteed for multiple channel tariffs', async () => {
   const data = response('premium')
@@ -529,6 +534,12 @@ it('does not present one price as guaranteed for multiple channel tariffs', asyn
   await user.click(screen.getByRole('combobox', { name: 'Upstream channel' }))
   await user.click(await screen.findByRole('option', { name: 'Channel #2' }))
   expect(screen.getByText('¥12.96')).toBeVisible()
+  const quotes = within(
+    screen.getByRole('list', { name: 'Compare channels' })
+  ).getAllByRole('listitem')
+  expect(quotes[0]).not.toHaveAttribute('aria-current')
+  expect(quotes[1]).toHaveAttribute('aria-current', 'true')
+  expect(quotes[1]).toHaveTextContent('¥8.64')
 })
 
 it('requires explicit selection even with a single configured channel', async () => {
@@ -552,4 +563,150 @@ it('requires explicit selection even with a single configured channel', async ()
   ).not.toBeInTheDocument()
   await user.click(only)
   expect(screen.getByText('X-CXY-Channel-ID: 9')).toBeVisible()
+})
+
+it('shows the group price directly with no comparison for a single automatic route', async () => {
+  const data = response('premium')
+  data.data[0].channels = [
+    {
+      channel_id: 7,
+      source: 'legacy',
+      ratio: 0.5,
+      label: 'Only route',
+      price: { ...data.data[0] },
+    },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(
+    table.getAllByRole('columnheader').map((node) => node.textContent)
+  ).toEqual(['Model', 'Billing type', 'Price', 'Actions'])
+  expect(
+    table.queryByText(/Compare channels|Choose a channel|Only route/)
+  ).not.toBeInTheDocument()
+  expect(table.getByText('¥4')).toBeVisible()
+  expect(table.getByText('¥8')).toBeVisible()
+  expect(table.queryByText('—')).not.toBeInTheDocument()
+})
+
+it('keeps optional routing accessible without leading with a comparison', async () => {
+  const data = response()
+  data.data[0].channels = [
+    { channel_id: 7, source: 'legacy', ratio: 1, price: { ...data.data[0] } },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  const summary = await screen.findByText(
+    'Upstream channel · Automatic routing'
+  )
+  expect(summary.closest('details')).not.toHaveAttribute('open')
+  expect(screen.queryByText(/Compare channels/)).not.toBeInTheDocument()
+  await userEvent.click(summary)
+  expect(
+    screen.getByRole('combobox', { name: 'Upstream channel' })
+  ).toBeVisible()
+})
+
+it('lists named channel quotes with the effective discount exactly once, including a free offer', async () => {
+  const data = response('premium')
+  const price = { ...data.data[0] }
+  data.data[0].channels = [
+    {
+      channel_id: 2,
+      configured: true,
+      label: 'East',
+      source: 'channel',
+      ratio: 0.42,
+      price,
+    },
+    {
+      channel_id: 3,
+      configured: true,
+      label: 'West',
+      source: 'model',
+      ratio: 1.08,
+      price,
+    },
+    {
+      channel_id: 4,
+      configured: true,
+      label: 'North',
+      source: 'model',
+      ratio: 0,
+      price,
+    },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  const quotes = within(
+    table.getByRole('list', { name: 'Compare channels' })
+  ).getAllByRole('listitem')
+  expect(quotes).toHaveLength(3)
+  expect(quotes[0]).toHaveTextContent(/East.*¥3.36.*¥6.72/)
+  expect(quotes[1]).toHaveTextContent(/West.*¥8.64.*¥17.28/)
+  expect(quotes[2]).toHaveTextContent(/North.*¥0.*¥0/)
+  expect(table.getByRole('link', { name: 'Choose a channel' })).toHaveAttribute(
+    'href',
+    '/pricing/example#channel-prices'
+  )
+  expect(
+    screen.queryByText('No price available for this group.')
+  ).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '1K' }))
+  expect(quotes[0]).toHaveTextContent('¥0.00336')
+  const calculator = within(
+    screen.getByRole('region', { name: 'Cost calculator' })
+  )
+  expect(
+    calculator.getByRole('link', { name: 'Choose a channel' })
+  ).toHaveAttribute('href', '/pricing/example?tokenUnit=K#channel-prices')
+})
+
+it('filters by the model library categories, preserves category in details and resets the list', async () => {
+  const user = userEvent.setup()
+  const data = response()
+  data.data.push({
+    ...data.data[0],
+    id: 2,
+    model_name: 'happywan',
+    quota_type: 1,
+    model_price: 0.25,
+    supported_endpoint_types: ['openai-video'],
+  })
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  const categories = within(
+    screen.getByRole('group', { name: 'Model category' })
+  )
+  expect(
+    categories.queryByRole('button', { name: 'Image generation' })
+  ).not.toBeInTheDocument()
+  await user.click(categories.getByRole('button', { name: 'Video generation' }))
+  expect(table.getByRole('link', { name: 'happywan' })).toHaveAttribute(
+    'href',
+    '/pricing/happywan?category=video'
+  )
+  expect(table.queryByText('example')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('group', { name: 'Token unit' })
+  ).not.toBeInTheDocument()
+  expect(table.getByText('¥2')).toBeVisible()
+  expect(table.queryByText(/openai-video|—/)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Card view' }))
+  expect(table.getByRole('link', { name: 'happywan' })).toHaveAttribute(
+    'href',
+    '/pricing/happywan?category=video&view=card'
+  )
+  await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+  expect(table.getByRole('link', { name: 'example' })).toBeVisible()
+  expect(screen.getByRole('group', { name: 'Token unit' })).toBeVisible()
 })

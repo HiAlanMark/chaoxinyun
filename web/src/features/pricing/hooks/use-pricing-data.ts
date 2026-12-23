@@ -24,7 +24,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getPricing } from '../api'
-import type { PricingData, PricingModel } from '../types'
+import type { ChannelOffer, PricingData, PricingModel } from '../types'
 
 // Validate before publishing data to React Query. A failed or paginated
 // response must never take down the market or an open pricing editor.
@@ -53,6 +53,23 @@ export function readPricing(response: PricingData): PricingData {
   return { ...result, data: models, vendors }
 }
 
+// The offer already carries the viewer's effective multiplier. Applying the
+// general user group multiplier here again would discount the quote twice.
+export function channelModel(
+  model: PricingModel,
+  offer: ChannelOffer,
+  group: string
+): PricingModel {
+  return {
+    ...offer.price,
+    key: model.key,
+    vendor_name: model.vendor_name,
+    vendor_icon: model.vendor_icon,
+    vendor_description: model.vendor_description,
+    group_ratio: { [group]: offer.ratio },
+  }
+}
+
 // A single configured route has a deterministic price. Multiple routes
 // require a choice, so never present the old group price as a final quote.
 export function viewerChannelPrice(
@@ -62,16 +79,10 @@ export function viewerChannelPrice(
   const offers = model.channels
   if (!offers?.some((o) => o.configured)) return model
   if (offers.length > 1) return { ...model, group_ratio: {} }
-  const offer = offers[0]
   return {
     ...model,
-    ...offer.price,
+    ...channelModel(model, offers[0], group),
     channels: offers,
-    key: model.key,
-    vendor_name: model.vendor_name,
-    vendor_description: model.vendor_description,
-    vendor_icon: model.vendor_icon,
-    group_ratio: { [group]: offer.ratio },
   }
 }
 
