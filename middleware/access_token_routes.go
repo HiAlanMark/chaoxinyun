@@ -160,6 +160,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	// router/api-router.go: /api/option
 	"GET /api/user/media-traffic":                                accessTokenSessionRule,
 	"GET /api/operations/media-traffic":                          accessTokenSessionRule,
+	"GET /api/operations/media-reconciliation":                   accessTokenSessionRule,
 	"GET /api/operations/media-prices":                           accessTokenSessionRule,
 	"PUT /api/operations/media-prices":                           accessTokenSessionRule,
 	"GET /api/operations/media":                                  accessTokenSessionRule,

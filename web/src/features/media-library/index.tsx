@@ -37,6 +37,7 @@ import {
 } from './api'
 import { Billing } from './billing'
 import { type Editor, MediaDialog } from './dialogs'
+import { Reconciliation } from './reconciliation'
 
 import './library.css'
 
@@ -244,9 +245,13 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
   const { t } = useTranslation()
   const uid = useAuthStore((s) => s.auth.user?.id)
   const cache = useQueryClient()
-  const [tab, setTab] = useState(() =>
-    !admin && window.location.hash === '#billing' ? 'billing' : 'assets'
-  )
+  const [tab, setTab] = useState(() => {
+    if (admin && window.location.hash === '#reconciliation') {
+      return 'reconciliation'
+    }
+    if (!admin && window.location.hash === '#billing') return 'billing'
+    return 'assets'
+  })
   const [editor, edit] = useState<Editor>()
   const [filters, set] = useState<Filters>({
     page: 1,
@@ -302,7 +307,9 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
               className='cxc-panel cxc-media-tools'
               onSubmit={(e) => {
                 e.preventDefault()
-                setTab('assets')
+                setTab((previous) =>
+                  previous === 'reconciliation' ? previous : 'assets'
+                )
                 update({ user_id: user })
               }}
             >
@@ -320,7 +327,9 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
                 type='button'
                 onClick={() => {
                   setUser('')
-                  setTab('assets')
+                  setTab((previous) =>
+                    previous === 'reconciliation' ? previous : 'assets'
+                  )
                   update({ user_id: '' })
                 }}
               >
@@ -347,17 +356,27 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
                   <a href='/guide/assets'>{t('API documentation')}</a>
                 </p>
               )}
-              {billing && (
+              {(billing || admin) && (
                 <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
                   <TabsList>
                     <TabsTrigger value='assets'>{t('Assets')}</TabsTrigger>
-                    <TabsTrigger value='billing'>
-                      {t('Usage and billing')}
-                    </TabsTrigger>
+                    {billing && (
+                      <TabsTrigger value='billing'>
+                        {t('Usage and billing')}
+                      </TabsTrigger>
+                    )}
+                    {admin && (
+                      <TabsTrigger value='reconciliation'>
+                        {t('Traffic reconciliation')}
+                      </TabsTrigger>
+                    )}
                   </TabsList>
                 </Tabs>
               )}
-              {tab === 'billing' && billing ? (
+              {admin && tab === 'reconciliation' && (
+                <Reconciliation account={filters.user_id} today={data.today} />
+              )}
+              {tab === 'billing' && billing && (
                 <Billing
                   key={filters.user_id}
                   data={data}
@@ -365,7 +384,8 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
                   edit={edit}
                   adminId={admin ? Number(filters.user_id) : undefined}
                 />
-              ) : (
+              )}
+              {(tab === 'assets' || (tab === 'billing' && !billing)) && (
                 <section className='cxc-panel'>
                   <form
                     className='cxc-media-tools'

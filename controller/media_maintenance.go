@@ -110,6 +110,7 @@ func maintainMedia(now time.Time) {
 	})
 }
 func RunMediaMaintenance() {
+	go arkmedia.RunLogSync()
 	go func() {
 		for {
 			settleMediaDays(time.Now())

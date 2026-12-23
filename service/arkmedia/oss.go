@@ -19,7 +19,7 @@ const (
 	ossPrefix = "chaoxinyun/oss-ref-v1/"
 )
 
-type ossStore struct{ client *oss.Client }
+type ossStore struct{ client, check *oss.Client }
 
 var aliyun = sync.OnceValue(func() *Library {
 	id, secret, token := os.Getenv("CXY_OSS_ACCESS_KEY_ID"), os.Getenv("CXY_OSS_ACCESS_KEY_SECRET"), os.Getenv("CXY_OSS_SECURITY_TOKEN")
@@ -37,7 +37,9 @@ func newOSSStore(id, secret, token string) *ossStore {
 	cfg := oss.LoadDefaultConfig().WithRegion("cn-beijing").WithEndpoint("https://oss-cn-beijing.aliyuncs.com").
 		WithCredentialsProvider(credentials.NewStaticCredentialsProvider(id, secret, token)).
 		WithAdditionalHeaders([]string{"content-length"}).WithRetryMaxAttempts(2)
-	return &ossStore{client: oss.NewClient(cfg)}
+	verify := *cfg
+	verify.WithUserAgent(verificationAgent)
+	return &ossStore{client: oss.NewClient(cfg), check: oss.NewClient(&verify)}
 }
 
 func (s *ossStore) upload(key, id, mime string, size int64, now time.Time, expires int64) (Upload, error) {
@@ -97,7 +99,7 @@ func (s *ossStore) inspect(ctx context.Context, key string) (Video, error) {
 			return nil, ErrInvalid
 		}
 		span := fmt.Sprintf("bytes=%d-%d", start, start+n-1)
-		r, err := s.client.GetObject(ctx, &oss.GetObjectRequest{Bucket: oss.Ptr(ossBucket), Key: &key, Range: &span, IfMatch: head.ETag})
+		r, err := s.check.GetObject(ctx, &oss.GetObjectRequest{Bucket: oss.Ptr(ossBucket), Key: &key, Range: &span, IfMatch: head.ETag})
 		if err != nil {
 			return nil, ossError(err)
 		}

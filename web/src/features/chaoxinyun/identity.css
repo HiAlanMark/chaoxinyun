@@ -124,6 +124,28 @@
 .cx-foot-grid p {
   margin: 0 0 3px;
 }
+.cx-foot-brand p {
+  max-width: 30em;
+  text-wrap: pretty;
+}
+.cx-foot-partners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px clamp(20px, 3vw, 40px);
+  align-items: baseline;
+  padding: 20px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--cx-night-line, #e8edf5);
+}
+.cx-foot-partners h3 {
+  margin: 0;
+  color: var(--cx-night-ink, #12203b);
+  font-weight: 600;
+  font-size: inherit;
+}
+.cx-foot-partners a {
+  white-space: nowrap;
+}
 .cx-footer a:hover {
   color: var(--blue);
 }
@@ -174,8 +196,8 @@
   .cx-foot-brand {
     grid-column: 1/-1;
   }
-  .cx-foot-brand p + p {
-    display: none;
+  .cx-foot-partners h3 {
+    flex-basis: 100%;
   }
   .cx-foot-grid .cx-foot-brand > a {
     margin-bottom: 7px;

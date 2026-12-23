@@ -43,6 +43,7 @@ var (
 
 type Library struct {
 	client *tos.ClientV2
+	check  *tos.ClientV2
 	ali    *ossStore
 }
 
@@ -76,7 +77,11 @@ var Default = sync.OnceValue(func() *Library {
 	if err != nil {
 		return nil
 	}
-	return &Library{client: client}
+	check, err := tos.NewClientV2(endpoint, tos.WithRegion("cn-beijing"), tos.WithCredentials(tos.NewStaticCredentials(id, secret)), tos.WithUserAgentSuffix(verificationAgent))
+	if err != nil {
+		return nil
+	}
+	return &Library{client: client, check: check}
 })
 
 type Upload struct {

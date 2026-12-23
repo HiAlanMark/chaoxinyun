@@ -84,11 +84,11 @@ func (p MediaRates) TrafficRate(now time.Time) int64 {
 type MediaTransfer struct {
 	ID             string `gorm:"size:48;primaryKey" json:"id"`
 	UserID         int    `gorm:"index:media_file_day,priority:1" json:"-"`
-	Day            string `gorm:"size:10;index:media_file_day,priority:2" json:"day"`
+	Day            string `gorm:"size:10;index:media_file_day,priority:2;index:media_origin_day,priority:2" json:"day"`
 	AssetID        string `gorm:"size:100;index:media_file_day,priority:3" json:"asset_id"`
 	Filename       string `gorm:"size:180" json:"filename"`
-	Provider       string `gorm:"size:8" json:"provider"`
-	CloudRequestID string `gorm:"size:160" json:"-"`
+	Provider       string `gorm:"size:8;index:media_origin_day,priority:1;index:media_request,priority:1" json:"provider"`
+	CloudRequestID string `gorm:"size:160;index:media_request,priority:2" json:"-"`
 	Purpose        string `gorm:"size:12" json:"purpose"`
 	Started        int64  `json:"started_at"`
 	RateFen        int64  `json:"rate_fen"`

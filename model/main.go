@@ -328,6 +328,7 @@ func migrateDB() error {
 		&User{},
 		&UserSession{},
 		&MediaAsset{}, &MediaGrant{}, &MediaDay{}, &MediaOrder{}, &MediaRead{}, &MediaTariff{}, &MediaTransfer{},
+		&MediaCloudRead{}, &MediaLogFile{}, &MediaLogSync{},
 		&CustomerTeam{},
 		&CustomerMember{},
 		&CustomerInvitation{},

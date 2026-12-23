@@ -249,6 +249,7 @@ func SetApiRouter(router *gin.Engine) {
 		operations := apiRouter.Group("/operations", middleware.DisableCache(), middleware.AdminAuth())
 		operations.GET("/media", middleware.RequirePermission(authz.OperationsUsage), controller.AdminMediaList)
 		operations.GET("/media-traffic", middleware.RequirePermission(authz.OperationsUsage), controller.AdminMediaTraffic)
+		operations.GET("/media-reconciliation", middleware.RequirePermission(authz.OperationsUsage), controller.AdminMediaReconciliation)
 		operations.GET("/media-prices", middleware.RequirePermission(authz.OperationsPricing), controller.MediaTariffHistory)
 		operations.PUT("/media-prices", middleware.RequirePermission(authz.OperationsPricing), middleware.BrowserJSONGuard(), middleware.UserCriticalRateLimit("media-prices"), controller.UpdateMediaPrices)
 		operations.GET("/groups", middleware.RequirePermission(authz.OperationsGroups), controller.GetOperationOptions("groups"))

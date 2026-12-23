@@ -117,7 +117,9 @@ type ObjectRead struct {
 }
 
 func ReadObject(ctx context.Context, a model.MediaAsset, offset, length int64) (io.ReadCloser, error) {
-	l := storeFor(a)
+	return readMediaObject(ctx, storeFor(a), a, offset, length)
+}
+func readMediaObject(ctx context.Context, l *Library, a model.MediaAsset, offset, length int64) (io.ReadCloser, error) {
 	if l == nil {
 		return nil, ErrUnavailable
 	}
@@ -300,7 +302,7 @@ func InspectAsset(ctx context.Context, a *model.MediaAsset) error {
 		if l.ali != nil {
 			v, err = l.ali.inspect(ctx, key)
 		} else {
-			r, e := l.client.GetObjectV2(ctx, &tos.GetObjectV2Input{Bucket: bucket, Key: key, Process: "video/info"})
+			r, e := l.check.GetObjectV2(ctx, &tos.GetObjectV2Input{Bucket: bucket, Key: key, Process: "video/info"})
 			if e != nil {
 				var se *tos.TosServerError
 				if errors.As(e, &se) && se.StatusCode == 404 {
@@ -320,7 +322,11 @@ func InspectAsset(ctx context.Context, a *model.MediaAsset) error {
 		if a.Kind == "image" {
 			n = min(n, 1<<20)
 		}
-		r, err := ReadObject(ctx, *a, 0, n)
+		checker := &Library{client: l.check}
+		if l.ali != nil {
+			checker.ali = &ossStore{client: l.ali.check}
+		}
+		r, err := readMediaObject(ctx, checker, *a, 0, n)
 		if err != nil {
 			return err
 		}

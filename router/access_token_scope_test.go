@@ -165,6 +165,7 @@ func TestMediaManagementRequiresBrowserSession(t *testing.T) {
 		"POST /api/user/media", "POST /api/user/media/:id",
 		"POST /api/user/media-orders", "GET /api/operations/media",
 		"GET /api/user/media-traffic", "GET /api/operations/media-traffic", "GET /api/operations/media-prices", "PUT /api/operations/media-prices",
+		"GET /api/operations/media-reconciliation",
 	} {
 		rule, ok := middleware.AccessTokenRouteRule(key)
 		require.True(t, ok, key)

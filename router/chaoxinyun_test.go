@@ -118,6 +118,9 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 		}
 		titles[page.Title] = true
 		body, ok := page.render(index)
+		for _, want := range []string{"浙江超信云计算有限公司专注于边缘计算", "友情链接", "https://www.ip138.com/idc/", "https://gfw.net", "https://yyss.cn", "https://www.duanjulab.com"} {
+			require.Contains(t, string(body), want, path)
+		}
 		if !ok {
 			t.Fatalf("render failed: %s", path)
 		}

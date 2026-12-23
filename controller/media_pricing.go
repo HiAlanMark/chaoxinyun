@@ -99,3 +99,26 @@ func mediaTraffic(c *gin.Context, uid int, admin bool) {
 	}
 	c.JSON(200, gin.H{"items": items, "more": len(rows) > size, "bytes": totals.Bytes, "amount_cny": totals.Units.Shift(-11).String()})
 }
+
+func AdminMediaReconciliation(c *gin.Context) {
+	provider, day, status := c.Query("provider"), c.Query("day"), c.Query("status")
+	_, err := time.Parse(time.DateOnly, day)
+	uid, ue := strconv.Atoi(c.DefaultQuery("user_id", "0"))
+	page, pe := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if err != nil || (provider != "oss" && provider != "tos") || ue != nil || uid < 0 || pe != nil || page < 1 || page > 1_000_000 {
+		mediaFail(c, model.ErrMediaConflict)
+		return
+	}
+	switch status {
+	case "", "different", "matched", "cloud_only", "gateway_only", "pending", "no_id", "verification":
+	default:
+		mediaFail(c, model.ErrMediaConflict)
+		return
+	}
+	report, err := model.MediaReconciliation(model.DB.WithContext(c.Request.Context()), provider, day, uid, page, status, time.Now())
+	if err != nil {
+		mediaFail(c, err)
+		return
+	}
+	c.JSON(200, report)
+}

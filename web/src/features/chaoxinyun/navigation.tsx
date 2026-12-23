@@ -329,8 +329,11 @@ export function SiteFooter() {
         <div className='cx-foot-grid'>
           <div className='cx-foot-brand'>
             <Brand />
-            <p>{t('One API, many models')}</p>
-            <p>{t('AI API platform for developers')}</p>
+            <p>
+              {t(
+                'Zhejiang Chaoxinyun Computing Co., Ltd. provides edge computing, cloud security, data center and AI services.'
+              )}
+            </p>
           </div>
           {columns.map((col) => (
             <nav key={col.label} aria-label={col.label}>
@@ -343,6 +346,19 @@ export function SiteFooter() {
             </nav>
           ))}
         </div>
+        <nav className='cx-foot-partners' aria-label={t('Partner links')}>
+          <h3>{t('Partner links')}</h3>
+          {[
+            ['IDC公司', 'https://www.ip138.com/idc/'],
+            ['GFW MaaS', 'https://gfw.net'],
+            ['一言声色', 'https://yyss.cn'],
+            ['短剧Lab', 'https://www.duanjulab.com'],
+          ].map(([name, href]) => (
+            <a key={href} href={href} target='_blank' rel='noopener noreferrer'>
+              {name}
+            </a>
+          ))}
+        </nav>
         <div className='cx-company'>
           <CompanyFiling status={status} />
         </div>

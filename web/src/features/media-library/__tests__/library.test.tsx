@@ -64,6 +64,9 @@ test('empty library still allows reviewing usage and leaves purchase unconfirmed
   await user.click(screen.getByRole('tab', { name: 'Usage and billing' }))
   expect(await screen.findByText(date)).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Buy storage' }))
+  expect(
+    screen.queryByRole('tab', { name: 'Traffic reconciliation' })
+  ).toBeNull()
   expect(screen.getByRole('alertdialog')).toBeVisible()
   expect(api.post).not.toHaveBeenCalled()
 })
@@ -192,4 +195,72 @@ test('pricing editor rejects fractional fen and requires confirmation before pub
     ...rates,
     peak_fen: 72,
   })
+})
+
+test('cloud reconciliation is read-only, warns about missing logs and separates providers', async () => {
+  const user = userEvent.setup()
+  const empty = { state: 'active', checked: 1000, last_ok: 1000 }
+  vi.mocked(api.get)
+    .mockResolvedValueOnce({
+      data: { rates, total: 0, today: date, now: 1, totals: [], items: [] },
+    })
+    .mockResolvedValueOnce({
+      data: {
+        sync: empty,
+        files: 1,
+        latest: 1000,
+        rejected: 0,
+        totals: [
+          {
+            status: 'matched',
+            gateway: 500,
+            cloud: 500,
+            amount_cny: '0.00000025',
+            requests: 1,
+          },
+        ],
+        items: [
+          {
+            status: 'matched',
+            gateway_id: 'gw-one',
+            request_id: 'cloud-one',
+            started: 1000,
+            user_id: 61,
+            asset_id: 'img_one',
+            gateway: 500,
+            cloud: 500,
+          },
+        ],
+        more: false,
+      },
+    })
+    .mockResolvedValueOnce({
+      data: {
+        sync: { ...empty, state: 'disabled', last_ok: 0 },
+        files: 0,
+        latest: 0,
+        rejected: 0,
+        totals: [],
+        items: [],
+        more: false,
+      },
+    })
+  mount(true)
+  await user.click(
+    await screen.findByRole('tab', { name: 'Traffic reconciliation' })
+  )
+  expect(await screen.findByText('cloud-one')).toBeVisible()
+  expect(screen.getByText('Log sync active')).toBeVisible()
+  await user.click(screen.getByRole('tab', { name: 'TOS' }))
+  expect(await screen.findByText('Log delivery is disabled')).toBeVisible()
+  expect(
+    screen.getByText('No log files imported yet. Reconciliation is incomplete.')
+  ).toBeVisible()
+  expect(api.get).toHaveBeenLastCalledWith(
+    '/api/operations/media-reconciliation',
+    expect.objectContaining({
+      params: expect.objectContaining({ provider: 'tos', day: date }),
+    })
+  )
+  expect(screen.queryByText('cloud-one')).toBeNull()
 })
