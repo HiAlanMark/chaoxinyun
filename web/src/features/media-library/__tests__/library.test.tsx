@@ -97,3 +97,13 @@ test('a business error or an empty payment response cannot confirm an order', as
     yuan: 30,
   })
 })
+
+test('an empty platform overview never shows a personal storage allowance or a personal traffic bill', async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({
+    data: { total: 0, items: [], totals: null, now: 1, today: date },
+  })
+  mount(true)
+  expect(await screen.findByText('No matching assets')).toBeVisible()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByText('Today’s outbound traffic')).toBeNull()
+})

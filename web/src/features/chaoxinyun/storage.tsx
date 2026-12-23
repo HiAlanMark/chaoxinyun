@@ -116,6 +116,7 @@ function Storage() {
               <Input
                 min={0}
                 type='number'
+                step='any'
                 value={traffic}
                 onChange={(e) => setTraffic(e.target.value)}
               />
@@ -126,7 +127,8 @@ function Storage() {
             <strong>
               {valid
                 ? formatLocalCurrencyAmount(
-                    price(Number(blocks), Number(months), Number(traffic))
+                    price(Number(blocks), Number(months), Number(traffic)),
+                    { digitsSmall: 6, digitsLarge: 6 }
                   )
                 : '—'}
             </strong>
@@ -137,7 +139,10 @@ function Storage() {
                   price(Number(blocks), Number(months))
                 )}{' '}
                 + {t('Traffic')}{' '}
-                {formatLocalCurrencyAmount(price(0, 0, Number(traffic)))}
+                {formatLocalCurrencyAmount(price(0, 0, Number(traffic)), {
+                  digitsSmall: 6,
+                  digitsLarge: 6,
+                })}
               </small>
             )}
           </div>

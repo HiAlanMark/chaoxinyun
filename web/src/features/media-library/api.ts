@@ -71,6 +71,9 @@ export async function readLibrary(
     })
   ).data
   if (!Array.isArray(result.items)) throw new Error('library')
+  // Empty aggregate queries may serialize as null. Keep the admin overview
+  // distinct from a single account's capacity and daily charges.
+  if (admin && !Number(filter.user_id)) result.totals ??= []
   return result
 }
 export function price(blocks: number, months: number, traffic = 0) {
