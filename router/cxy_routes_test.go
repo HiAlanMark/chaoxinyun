@@ -96,3 +96,17 @@ func TestPublicModelRatesAndDetails(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicModelChannelRate(t *testing.T) {
+	base := model.Pricing{EnableGroup: []string{"default"}, QuotaType: 1, ModelPrice: 1}
+	offer := model.ChannelOffer{ChannelQuote: model.ChannelQuote{ChannelID: 1, Configured: true, Ratio: .42}, Price: base}
+	base.Channels = []model.ChannelOffer{offer}
+	if got := publicPrice(base, map[string]float64{"default": .8}, 10); got != "¥4.2 / 次" {
+		t.Fatal(got)
+	}
+	offer.ChannelID = 2
+	base.Channels = append(base.Channels, offer)
+	if got := publicPrice(base, map[string]float64{"default": .8}, 10); got != "选择渠道查看实付价" {
+		t.Fatal(got)
+	}
+}

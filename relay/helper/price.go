@@ -65,7 +65,12 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		groupRatioInfo.ChannelSource = price.Source
 		if price.Configured {
 			if price.Source == "legacy" {
-				price.Ratio *= groupRatioInfo.GroupRatio
+				// Billing follows membership even when a key selects a different route.
+				account := relayInfo.UserGroup
+				if account == "" {
+					account = "default"
+				}
+				price.Ratio *= ratio_setting.GetGroupRatio(account)
 			}
 			groupRatioInfo.HasChannelRatio = true
 			groupRatioInfo.ChannelRatio = price.Ratio

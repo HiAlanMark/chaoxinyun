@@ -13,8 +13,28 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
+
+// Account membership is independent of the credential's routing group. A
+// narrower key must not silently turn a quoted model back into automatic mode.
+func RequiresCustomerChannel(account, name string) (bool, error) {
+	book, err := model.ChannelPrices()
+	if err != nil || len(book.Rules) == 0 || name == "" {
+		return false, err
+	}
+	if account == "" {
+		account = "default"
+	}
+	routes := []string{account}
+	for g := range GetUserUsableGroups(account) {
+		if g != "auto" && g != account && ratio_setting.ContainsGroupRatio(g) {
+			routes = append(routes, g)
+		}
+	}
+	return book.RequiresSelection(account, name, routes)
+}
 
 func GetChannelConstraints(c *gin.Context) *dto.ChannelConstraints {
 	if c == nil {
@@ -317,7 +337,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		if channel.Status != common.ChannelStatusEnabled {
 			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorChannelDisabled)
 		}
-		if pin.Source == dto.PinSourceCustomer {
+		if pin.Source == dto.PinSourceCustomer || c.GetBool("customer_channel_confirmed") {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			groupAllowed := model.IsChannelEnabledForGroupModel(usingGroup, modelName, channel.Id)
 			if usingGroup == "auto" {
@@ -339,6 +359,14 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			price, err := model.SelectedChannelPrice(channel.Id, common.GetContextKeyString(c, constant.ContextKeyUserGroup), modelName)
 			if err != nil {
 				return nil, "", &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorChannelDisabled}
+			}
+			if !price.Configured {
+				// This channel can inherit list price while another route on the same
+				// model has an explicit rate. Both must use the same account discount.
+				price.Configured, err = RequiresCustomerChannel(common.GetContextKeyString(c, constant.ContextKeyUserGroup), modelName)
+				if err != nil {
+					return nil, "", &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelPriceError, MessageID: i18n.MsgDistributorChannelDisabled}
+				}
 			}
 			c.Set(model.SelectedPriceKey, price)
 		}

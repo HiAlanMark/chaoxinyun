@@ -23,6 +23,7 @@ const (
 	MsgRateLimitTotalReached = "rate_limit.total_reached"
 
 	MsgDistributorInvalidRequest               = "distributor.invalid_request"
+	MsgDistributorChannelRequired              = "distributor.channel_required"
 	MsgDistributorInvalidChannelId             = "distributor.invalid_channel_id"
 	MsgDistributorChannelDisabled              = "distributor.channel_disabled"
 	MsgDistributorTokenNoModelAccess           = "distributor.token_no_model_access"

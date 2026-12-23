@@ -37,6 +37,7 @@ interface PlaygroundInputProps {
   config: PlaygroundConfig
   onSubmit: (text: string) => void
   onStop?: () => void
+  submissionBlocked?: boolean
   disabled?: boolean
   isGenerating?: boolean
   models: ModelOption[]
@@ -64,6 +65,7 @@ export function PlaygroundInput({
   config,
   onSubmit,
   onStop,
+  submissionBlocked,
   disabled,
   isGenerating,
   models,
@@ -86,6 +88,7 @@ export function PlaygroundInput({
   const [importing, setImporting] = useState(false)
   const locked = Boolean(disabled || isGenerating || importing)
   const state = getInputControlState({
+    submissionBlocked,
     disabled: locked,
     groups,
     groupValue,

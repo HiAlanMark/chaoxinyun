@@ -55,6 +55,17 @@ func publicModelFormat(id string) string { return formatByModel[strings.ToLower(
 
 // The shared HTML cache must never include a signed-in viewer’s price.
 func publicPrice(m model.Pricing, ratios map[string]float64, rate float64) string {
+	for _, offer := range m.Channels {
+		if !offer.Configured {
+			continue
+		}
+		if len(m.Channels) != 1 {
+			return "选择渠道查看实付价"
+		}
+		m = offer.Price
+		ratios = map[string]float64{"default": offer.Ratio}
+		break
+	}
 	if !slices.Contains(m.EnableGroup, "default") && !slices.Contains(m.EnableGroup, "all") {
 		return ""
 	}
@@ -98,6 +109,7 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 	common.OptionMapRWMutex.RLock()
 	rate := operation_setting.USDExchangeRate
 	common.OptionMapRWMutex.RUnlock()
+	book, priceErr := model.ChannelPrices()
 	data := make(map[string]modelListing)
 	modelID, detail := strings.CutPrefix(path, "/pricing/")
 	for _, m := range entries {
@@ -121,10 +133,17 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 		if detail {
 			guides = modelGuideAPIs(m, model.GetSupportedEndpointMap())
 		}
+		var price string
+		if priceErr == nil {
+			if _, ok := ratios["default"]; ok && len(book.Rules) > 0 {
+				m.Channels = m.Offers(book, "default", ratios, ratios["default"])
+			}
+			price = publicPrice(m, ratios, rate)
+		}
 		data[m.ModelName] = modelListing{
 			GuideAPIs: guides,
 			Vendor:    vendor, Summary: summary, Endpoints: strings.Join(endpoints, "、"),
-			Price: publicPrice(m, ratios, rate),
+			Price: price,
 		}
 	}
 	return data

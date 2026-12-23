@@ -496,3 +496,60 @@ it('uses the selected channel quote exactly once and restores automatic pricing'
   }
   expect(screen.queryByText(/X-CXY-Channel-ID/)).not.toBeInTheDocument()
 })
+
+it('shows the single configured channel price for the account, without a second discount', async () => {
+  const data = response('premium')
+  const price = { ...data.data[0] }
+  data.data[0].channels = [
+    { channel_id: 1, configured: true, source: 'model', ratio: 0.42, price },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(Pricing)
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(table.getByText('¥3.36')).toBeVisible()
+  expect(table.getByText('¥6.72')).toBeVisible()
+  expect(screen.getByText('¥5.04')).toBeVisible()
+})
+it('does not present one price as guaranteed for multiple channel tariffs', async () => {
+  const data = response('premium')
+  const price = { ...data.data[0] }
+  data.data[0].channels = [
+    { channel_id: 1, configured: true, source: 'model', ratio: 0.42, price },
+    { channel_id: 2, configured: true, source: 'model', ratio: 1.08, price },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  expect(
+    await screen.findByText('Select a channel to see your price.')
+  ).toBeVisible()
+  expect(screen.queryByText('Estimated cost')).not.toBeInTheDocument()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('combobox', { name: 'Upstream channel' }))
+  await user.click(await screen.findByRole('option', { name: 'Channel #2' }))
+  expect(screen.getByText('¥12.96')).toBeVisible()
+})
+
+it('requires explicit selection even with a single configured channel', async () => {
+  const user = userEvent.setup()
+  const data = response('premium')
+  const price = { ...data.data[0] }
+  data.data[0].channels = [
+    { channel_id: 9, configured: true, source: 'legacy', ratio: 0.54, price },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  const select = await screen.findByRole('combobox', {
+    name: 'Upstream channel',
+  })
+  expect(screen.queryByText('Code examples')).not.toBeInTheDocument()
+  expect(screen.queryByText(/X-CXY-Channel-ID/)).not.toBeInTheDocument()
+  await user.click(select)
+  const only = await screen.findByRole('option', { name: 'Channel #9' })
+  expect(
+    screen.queryByRole('option', { name: 'Automatic routing' })
+  ).not.toBeInTheDocument()
+  await user.click(only)
+  expect(screen.getByText('X-CXY-Channel-ID: 9')).toBeVisible()
+})

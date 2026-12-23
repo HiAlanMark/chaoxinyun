@@ -53,7 +53,8 @@ func Distribute() func(c *gin.Context) {
 			return
 		}
 		_, pinned, _ := constraints.ResolvedPin()
-		if !pinned {
+		hasChoice := len(c.Request.Header.Values(customerChannelHeader)) != 0
+		if !pinned || hasChoice {
 			// Select a channel for the user
 			// check token model mapping
 			modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
@@ -100,15 +101,27 @@ func Distribute() func(c *gin.Context) {
 			}
 		}
 		// Keep token model limits and playground group checks ahead of customer pins.
-		if len(c.Request.Header.Values(customerChannelHeader)) != 0 {
+		if hasChoice {
 			pin, ok := customerChannelPin(c)
 			c.Request.Header.Del(customerChannelHeader)
-			if !ok || pinned || !shouldSelectChannel {
+			if !ok || !customerPinCompatible(constraints, pin) || !shouldSelectChannel {
 				abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidChannelId))
 				return
 			}
+			c.Set("customer_channel_confirmed", true)
 			constraints.AddPin(pin)
 			pinned = true
+		}
+		if !hasChoice && shouldSelectChannel && (c.Request.Method == http.MethodPost || !pinned) {
+			required, priceErr := service.RequiresCustomerChannel(common.GetContextKeyString(c, constant.ContextKeyUserGroup), modelRequest.Model)
+			if priceErr != nil {
+				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
+				return
+			}
+			if required {
+				abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorChannelRequired), types.ErrorCode("channel_required"))
+				return
+			}
 		}
 		if pinned || shouldSelectChannel {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
@@ -152,7 +165,7 @@ func Distribute() func(c *gin.Context) {
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
 		setupErr := SetupContextForSelectedChannel(c, channel, modelRequest.Model)
-		if pin, ok, _ := constraints.ResolvedPin(); ok && pin.Source == taskdto.PinSourceCustomer {
+		if pin, ok, _ := constraints.ResolvedPin(); ok && hasChoice {
 			if setupErr != nil || channel == nil || channel.Id != pin.ChannelId || common.GetContextKeyInt(c, constant.ContextKeyChannelId) != pin.ChannelId {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
 				return
@@ -810,6 +823,16 @@ func extractModelNameFromGeminiPath(path string) string {
 }
 
 const customerChannelHeader = "X-CXY-Channel-ID"
+
+// A request header may confirm a fixed route but must never override it.
+func customerPinCompatible(constraints *taskdto.ChannelConstraints, pin taskdto.ChannelPin) bool {
+	for _, existing := range constraints.Pins {
+		if existing.ChannelId != pin.ChannelId {
+			return false
+		}
+	}
+	return true
+}
 
 func customerChannelPin(c *gin.Context) (taskdto.ChannelPin, bool) {
 	values := c.Request.Header.Values(customerChannelHeader)

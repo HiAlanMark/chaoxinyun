@@ -173,6 +173,7 @@ export type ChannelBase = {
   scale?: number
 }
 export type ChannelPricingRule = {
+  default_scale?: number
   channel_id: number
   label?: string
   bases?: Record<string, ChannelBase>
@@ -187,6 +188,7 @@ export type ChannelPricingChannel = {
   models: PricingModel[] | null
 }
 export type ChannelPricingData = {
+  vendors?: { id: number; name: string }[]
   rules: ChannelPricingRule[]
   channels: ChannelPricingChannel[]
   revision: string

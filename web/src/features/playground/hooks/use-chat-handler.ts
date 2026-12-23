@@ -39,6 +39,7 @@ import type { Message, PlaygroundConfig, ParameterEnabled } from '../types'
 import { useStreamRequest } from './use-stream-request'
 
 interface UseChatHandlerOptions {
+  channelID?: number
   config: PlaygroundConfig
   parameterEnabled: ParameterEnabled
   onMessageUpdate: (updater: (prev: Message[]) => Message[]) => void
@@ -68,6 +69,7 @@ function mergePendingStreamChunk(
  * Hook for handling chat message sending and receiving
  */
 export function useChatHandler({
+  channelID,
   config,
   parameterEnabled,
   onMessageUpdate,
@@ -259,10 +261,12 @@ export function useChatHandler({
         payload,
         (type, chunk) => handleStreamUpdate(generation, type, chunk),
         () => handleStreamComplete(generation),
-        (error, errorCode) => handleStreamError(generation, error, errorCode)
+        (error, errorCode) => handleStreamError(generation, error, errorCode),
+        channelID
       )
     },
     [
+      channelID,
       config,
       parameterEnabled,
       sendStreamRequest,
@@ -294,7 +298,8 @@ export function useChatHandler({
         setIsRequesting(true)
         const response = await sendChatCompletion(
           payload,
-          abortController.signal
+          abortController.signal,
+          channelID
         )
         if (
           abortController.signal.aborted ||
@@ -337,6 +342,7 @@ export function useChatHandler({
       }
     },
     [
+      channelID,
       config,
       parameterEnabled,
       stopStream,

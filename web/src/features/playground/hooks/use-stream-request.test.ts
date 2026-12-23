@@ -197,3 +197,21 @@ describe('latest-wins stream request coordination', () => {
     expect(updates).toEqual(['current'])
   })
 })
+
+test('the selected channel belongs to one request and never mutates shared credentials', async () => {
+  const credentials = { Authorization: 'Bearer fixture' }
+  const calls: Record<string, string>[] = []
+  const controller = createStreamRequestController({
+    getHeaders: async () => credentials,
+    createSource: (body, headers) => {
+      expect(body).not.toHaveProperty('channelID')
+      calls.push(headers)
+      return new FakeStreamSource()
+    },
+    setStreaming: () => undefined,
+  })
+  await controller.send(payload, { ...noopCallbacks, channelID: 42 })
+  await controller.send(payload, noopCallbacks)
+  expect(calls[0]).toEqual({ ...credentials, 'X-CXY-Channel-ID': '42' })
+  expect(calls[1]).not.toHaveProperty('X-CXY-Channel-ID')
+})

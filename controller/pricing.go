@@ -120,7 +120,7 @@ func GetPricing(c *gin.Context) {
 	pricingGroup, groupRatio := service.PricingGroupRatios(userGroup, usableGroup)
 	source := model.GetPricing()
 	pricing := customerPricing(source, usableGroup, pricingGroup)
-	if legacy, ok := groupRatio[pricingGroup]; ok {
+	if _, ok := groupRatio[pricingGroup]; ok {
 		book, err := model.ChannelPrices()
 		if err != nil {
 			common.ApiError(c, err)
@@ -130,8 +130,9 @@ func GetPricing(c *gin.Context) {
 		for i := range source {
 			index[source[i].ModelName] = &source[i]
 		}
+		accountRate := ratio_setting.GetGroupRatio(pricingGroup)
 		for i := range pricing {
-			pricing[i].Channels = index[pricing[i].ModelName].Offers(book, pricingGroup, legacy)
+			pricing[i].Channels = index[pricing[i].ModelName].Offers(book, pricingGroup, groupRatio, accountRate)
 		}
 	}
 	c.Header("Cache-Control", "private, no-store")

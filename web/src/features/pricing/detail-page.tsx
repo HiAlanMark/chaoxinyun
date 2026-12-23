@@ -54,6 +54,11 @@ export function PublicModelDetails() {
   const offer = original?.channels?.find(
     (x) => channel?.model === modelId && x.channel_id === channel.id
   )
+  const required = original?.channels?.some((o) => o.configured)
+  const compare = required && !offer && (original?.channels?.length ?? 0) > 1
+  const prompt = required
+    ? t('Select a channel before sending a request.')
+    : t('Automatic routing uses the existing group price.')
   const model =
     original && offer
       ? {
@@ -191,7 +196,7 @@ export function PublicModelDetails() {
                   ? t(
                       'The example uses this channel only. If unavailable, the request fails.'
                     )
-                  : t('Automatic routing uses the existing group price.')}
+                  : prompt}
               </p>
               {offer && (
                 <div className='flex items-center gap-2'>
@@ -204,7 +209,7 @@ export function PublicModelDetails() {
               label={t('Upstream channel')}
               value={String(offer?.channel_id ?? 'auto')}
               options={{
-                auto: t('Automatic routing'),
+                auto: required ? t('Choose a channel') : t('Automatic routing'),
                 ...Object.fromEntries(
                   original.channels.map((o) => [
                     String(o.channel_id),
@@ -264,7 +269,11 @@ export function PublicModelDetails() {
                 />
               )}
               {!rates && !variable && (
-                <p role='status'>{t('No price available for this group.')}</p>
+                <p role='status'>
+                  {compare
+                    ? t('Select a channel to see your price.')
+                    : t('No price available for this group.')}
+                </p>
               )}
             </section>
             {rates && (
@@ -296,7 +305,7 @@ export function PublicModelDetails() {
         )}
         <ModelBackendQuickStats model={model} />
         <ModelBackendSignalsSection model={model} />
-        {!!endpoints.length && (
+        {!!endpoints.length && (!required || !!offer) && (
           <details
             className='cx-price-table cx-cost-breakdown'
             key={modelId}

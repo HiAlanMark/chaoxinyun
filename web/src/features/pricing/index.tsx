@@ -313,7 +313,13 @@ export function Pricing() {
               {rows.slice(0, limit).map((m) => {
                 const link = `/pricing/${encodeURIComponent(m.model_name)}${suffix}`
                 const type = getModelQuotaType(m)
+                const compare =
+                  (m.channels?.length ?? 0) > 1 &&
+                  m.channels?.some((o) => o.configured)
                 const variable = billingKind(m) === 'variable'
+                const unavailable = compare
+                  ? t('Select a channel to see your price.')
+                  : t('No price available for this group.')
                 const available = viewerRatio(m, options.group) !== null
                 const costLabel = type ? costLabels[type] : t('Details')
                 return (
@@ -326,7 +332,10 @@ export function Pricing() {
                           href={`${link}#channel-prices`}
                           className='cx-textlink text-xs'
                         >
-                          {t('Compare channels')} · {m.channels.length}
+                          {m.channels.some((o) => o.configured)
+                            ? t('Choose a channel')
+                            : t('Compare channels')}{' '}
+                          · {m.channels.length}
                         </a>
                       )}
                     </div>
@@ -349,7 +358,7 @@ export function Pricing() {
                               fallback={t('View billing rules')}
                             />
                           ) : (
-                            t('No price available for this group.')
+                            unavailable
                           )}{' '}
                           <ChevronRight size={14} />
                         </a>

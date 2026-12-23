@@ -168,6 +168,7 @@ export function articleContext(
     url,
     href: referenceURL(id, api, level, page.slug),
     request,
+    requiresChannel: direct && entry.active.channels?.some((o) => o.configured),
     endpoint: direct ? modelPath(api, id) : page.path,
   }
 }
@@ -378,6 +379,14 @@ export function modelExample(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (channelID && Number.isSafeInteger(channelID) && channelID > 0) {
     headers['X-CXY-Channel-ID'] = String(channelID)
+  }
+  if (
+    language === 'cURL' &&
+    !channelID &&
+    model.active.channels?.some((o) => o.configured)
+  ) {
+    headers['X-CXY-Channel-ID'] =
+      '${CHANNEL_ID:?Choose a channel in model pricing}'
   }
   let key = 'Authorization'
   let prefix = 'Bearer '

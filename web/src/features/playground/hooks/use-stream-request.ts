@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { SSE } from 'sse.js'
 
 import { getFreshAuthHeaders } from '@/lib/api'
@@ -42,6 +42,7 @@ interface StreamEventSource {
 }
 
 interface StreamRequestCallbacks {
+  channelID?: number
   onUpdate: (type: 'reasoning' | 'content', chunk: string) => void
   onComplete: () => void
   onError: (error: string, errorCode?: string) => void
@@ -95,6 +96,9 @@ export function createStreamRequestController(
     }
     if (generation !== requestGeneration) return
 
+    if (callbacks.channelID) {
+      headers = { ...headers, 'X-CXY-Channel-ID': String(callbacks.channelID) }
+    }
     const nextSource = runtime.createSource(payload, headers)
     source = nextSource
     runtime.setStreaming(true)
@@ -185,11 +189,8 @@ export function createStreamRequestController(
  */
 export function useStreamRequest() {
   const [isStreaming, setIsStreaming] = useState(false)
-  const controllerRef = useRef<ReturnType<
-    typeof createStreamRequestController
-  > | null>(null)
-  if (!controllerRef.current) {
-    controllerRef.current = createStreamRequestController({
+  const [controller] = useState(() =>
+    createStreamRequestController({
       getHeaders: getFreshAuthHeaders,
       createSource: (payload, headers) =>
         new SSE(API_ENDPOINTS.CHAT_COMPLETIONS, {
@@ -199,32 +200,34 @@ export function useStreamRequest() {
         }) as StreamEventSource,
       setStreaming: setIsStreaming,
     })
-  }
+  )
 
   const sendStreamRequest = useCallback(
     (
       payload: ChatCompletionRequest,
       onUpdate: (type: 'reasoning' | 'content', chunk: string) => void,
       onComplete: () => void,
-      onError: (error: string, errorCode?: string) => void
+      onError: (error: string, errorCode?: string) => void,
+      channelID?: number
     ) =>
-      controllerRef.current?.send(payload, {
+      controller.send(payload, {
+        channelID,
         onUpdate,
         onComplete,
         onError,
       }),
-    []
+    [controller]
   )
 
   const stopStream = useCallback(() => {
-    controllerRef.current?.stop()
-  }, [])
+    controller.stop()
+  }, [controller])
 
   useEffect(
     () => () => {
-      controllerRef.current?.dispose()
+      controller.dispose()
     },
-    []
+    [controller]
   )
 
   return {

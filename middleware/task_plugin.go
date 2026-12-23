@@ -610,8 +610,7 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 		// the provisional pin before model limits and origin-task conflicts run.
 		if len(c.Request.Header.Values(customerChannelHeader)) > 0 {
 			pin, valid := customerChannelPin(c)
-			_, pinned, _ := constraints.ResolvedPin()
-			if !valid || pinned {
+			if !valid || !customerPinCompatible(constraints, pin) {
 				abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidChannelId))
 				return
 			}

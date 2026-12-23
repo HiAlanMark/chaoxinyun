@@ -857,7 +857,9 @@ function Reader(inventory: Inventory) {
                   context?.request && item.id === 'request'
                     ? {
                         ...item,
-                        body: '以下请求将使用当前型号。执行前请确认密钥权限和模型定价。',
+                        body: context.requiresChannel
+                          ? '请先在模型定价中选择渠道，确认实付价，将编号设为环境变量 CHANNEL_ID。即使只有一个渠道也需指定。'
+                          : '以下请求将使用当前型号。执行前请确认密钥权限和模型定价。',
                         language: 'cURL',
                         code: context.request,
                       }

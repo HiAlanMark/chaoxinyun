@@ -24,7 +24,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getPricing } from '../api'
-import type { PricingData } from '../types'
+import type { PricingData, PricingModel } from '../types'
 
 // Validate before publishing data to React Query. A failed or paginated
 // response must never take down the market or an open pricing editor.
@@ -51,6 +51,28 @@ export function readPricing(response: PricingData): PricingData {
     throw new Error('Invalid pricing response')
   }
   return { ...result, data: models, vendors }
+}
+
+// A single configured route has a deterministic price. Multiple routes
+// require a choice, so never present the old group price as a final quote.
+export function viewerChannelPrice(
+  model: PricingModel,
+  group: string
+): PricingModel {
+  const offers = model.channels
+  if (!offers?.some((o) => o.configured)) return model
+  if (offers.length > 1) return { ...model, group_ratio: {} }
+  const offer = offers[0]
+  return {
+    ...model,
+    ...offer.price,
+    channels: offers,
+    key: model.key,
+    vendor_name: model.vendor_name,
+    vendor_description: model.vendor_description,
+    vendor_icon: model.vendor_icon,
+    group_ratio: { [group]: offer.ratio },
+  }
 }
 
 export function usePricingData(enabled = true) {
@@ -84,16 +106,19 @@ export function usePricingData(enabled = true) {
       const vendor = model.vendor_id
         ? vendorMap.get(model.vendor_id)
         : undefined
-      return {
-        ...model,
-        key: model.model_name,
-        vendor_name: vendor?.name ?? model.vendor_name,
-        vendor_icon: vendor?.icon,
-        vendor_description: vendor?.description,
-        group_ratio: data.group_ratio,
-      }
+      return viewerChannelPrice(
+        {
+          ...model,
+          key: model.model_name,
+          vendor_name: vendor?.name ?? model.vendor_name,
+          vendor_icon: vendor?.icon,
+          vendor_description: vendor?.description,
+          group_ratio: data.group_ratio,
+        },
+        data.pricing_group ?? (account ? group : 'default')
+      )
     })
-  }, [data])
+  }, [data, account, group])
 
   return {
     models,

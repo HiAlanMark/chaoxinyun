@@ -595,7 +595,8 @@ func GetSupportedEndpointMap() map[string]common.EndpointInfo {
 // metadata, other group's discounts or internal endpoints leave this layer.
 type ChannelOffer struct {
 	ChannelQuote
-	Price Pricing `json:"price"`
+	RoutingGroups []string `json:"routing_groups,omitempty"`
+	Price         Pricing  `json:"price"`
 }
 
 func (p Pricing) ForBinding(binding PricingBinding) (Pricing, bool) {
@@ -635,25 +636,64 @@ func (p Pricing) ForBinding(binding PricingBinding) (Pricing, bool) {
 	return p, true
 }
 func (p Pricing) AcceptsBase(b ChannelBase) bool {
+	if b.Scale != nil {
+		return b.Request == nil && b.Input == nil && b.Output == nil
+	}
 	if p.BillingExpr != "" || len(p.BillingPluginVariants) > 0 || p.BillingUsageSchema != nil || p.QuotaType > 1 {
-		return b.Scale != nil
+		return false
 	}
 	if p.QuotaType == 1 {
 		return b.Request != nil
 	}
 	return b.Input != nil && b.Output != nil
 }
-func (p Pricing) Offers(book *ChannelPriceBook, group string, legacy float64) []ChannelOffer {
+func (p Pricing) Offers(book *ChannelPriceBook, group string, routes map[string]float64, accountRate float64) []ChannelOffer {
+	// A key's routing group limits reachability. Only the account group selects
+	// a discount. Prefer the account's own route when a channel has multiple bindings.
+	seen := map[int]bool{}
+	bindings := slices.Clone(p.Bindings)
+	slices.SortStableFunc(bindings, func(a, b PricingBinding) int {
+		if (a.Group == group) != (b.Group == group) {
+			if a.Group == group {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Group, b.Group)
+	})
+	groups := map[int][]string{}
+	required := false
+	for _, binding := range bindings {
+		if _, ok := routes[binding.Group]; !ok || binding.Group == "auto" {
+			continue
+		}
+		if !slices.Contains(groups[binding.ID], binding.Group) {
+			groups[binding.ID] = append(groups[binding.ID], binding.Group)
+		}
+		if !required && book.quoteForRequest(binding.ID, group, p.ModelName).Configured {
+			required = true
+		}
+	}
 	var offers []ChannelOffer
-	for _, binding := range p.Bindings {
-		if binding.Group != group {
+	for _, binding := range bindings {
+		legacy, allowed := routes[binding.Group]
+		if !allowed || binding.Group == "auto" || seen[binding.ID] {
 			continue
 		}
 		price, ok := p.ForBinding(binding)
 		if !ok {
 			continue
 		}
-		q := book.Rule(binding.ID).Quote(group, p.ModelName, legacy)
+		q := book.quoteForRequest(binding.ID, group, p.ModelName)
+		q.Configured = required
+		if required {
+			legacy = accountRate
+		}
+		if q.Source == "legacy" {
+			q.Ratio *= legacy
+		}
+		seen[binding.ID] = true
+		price.EnableGroup = []string{group}
 		if q.Base != (ChannelBase{}) && !price.AcceptsBase(q.Base) {
 			continue
 		}
@@ -663,7 +703,7 @@ func (p Pricing) Offers(book *ChannelPriceBook, group string, legacy float64) []
 		if q.Base.Input != nil {
 			price.ModelRatio, price.CompletionRatio = q.Base.TokenRates()
 		}
-		offers = append(offers, ChannelOffer{ChannelQuote: q, Price: price})
+		offers = append(offers, ChannelOffer{ChannelQuote: q, Price: price, RoutingGroups: groups[binding.ID]})
 	}
 	slices.SortFunc(offers, func(a, b ChannelOffer) int { return a.ChannelID - b.ChannelID })
 	return offers

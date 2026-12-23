@@ -471,16 +471,21 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 	require.NoError(t, model.DB.Create(ch).Error)
 	require.NoError(t, model.DB.Create(&model.Ability{ChannelId: ch.Id, Group: "default", Model: "m", Enabled: true}).Error)
 	id := strconv.Itoa(ch.Id)
+	prev := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = prev })
+	common.OptionMap = map[string]string{"ChannelPricingRules": `[{"channel_id":` + id + `,"default_scale":0.6,"group_ratios":{"vip":0.8}}]`}
 	for _, tc := range []struct {
 		header, group string
 		repeat, limit bool
 		status        int
-	}{{id, "default", false, false, 200}, {id, "other", false, false, 403}, {id, "default", false, true, 403}, {id, "default", true, false, 400}, {"-1", "default", false, false, 400}, {"1,2", "default", false, false, 400}} {
+	}{{"", "default", false, false, 400}, {id, "default", false, false, 200}, {id, "other", false, false, 403}, {id, "default", false, true, 403}, {id, "default", true, false, 400}, {"-1", "default", false, false, 400}, {"1,2", "default", false, false, 400}} {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"m"}`))
 		c.Request.Header.Set("Content-Type", "application/json")
-		c.Request.Header.Set(customerChannelHeader, tc.header)
+		if tc.header != "" {
+			c.Request.Header.Set(customerChannelHeader, tc.header)
+		}
 		if tc.repeat {
 			c.Request.Header.Add(customerChannelHeader, tc.header)
 		}
@@ -489,6 +494,11 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 		common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, tc.limit)
 		Distribute()(c)
 		require.Equal(t, tc.status, rec.Code, rec.Body.String())
+		if tc.header == "" {
+			assert.Contains(t, rec.Body.String(), "channel_required")
+			assert.Contains(t, rec.Body.String(), customerChannelHeader)
+			assert.Zero(t, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+		}
 		if tc.status == 200 {
 			require.False(t, c.IsAborted())
 			require.Empty(t, c.Request.Header.Get(customerChannelHeader))
@@ -498,4 +508,29 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 			require.True(t, c.IsAborted())
 		}
 	}
+	for _, source := range []dto.ChannelPinSource{dto.PinSourceToken, dto.PinSourceOriginTask} {
+		for _, header := range []string{"", id, strconv.Itoa(ch.Id + 1)} {
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"m"}`))
+			c.Request.Header.Set("Content-Type", "application/json")
+			if header != "" {
+				c.Request.Header.Set(customerChannelHeader, header)
+			}
+			common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+			common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
+			service.GetChannelConstraints(c).AddPin(dto.ChannelPin{ChannelId: ch.Id, Source: source})
+			Distribute()(c)
+			if header != id {
+				require.Equal(t, 400, rec.Code)
+				require.True(t, c.IsAborted())
+				continue
+			}
+			require.Equal(t, 200, rec.Code, rec.Body.String())
+			q, ok := c.Get(model.SelectedPriceKey)
+			require.True(t, ok)
+			require.Equal(t, .6, q.(model.ChannelQuote).Ratio)
+		}
+	}
+
 }

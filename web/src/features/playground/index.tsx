@@ -17,11 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { BookOpen, CircleAlert, RefreshCw, ReceiptText } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
+import { ChannelChoice } from '@/features/pricing/components/channel-choice'
+import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { modelGuideURL, modelPricingURL } from '@/lib/site-pages'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -59,7 +61,37 @@ function ChatWorkspace({ requestedModel }: { requestedModel?: string }) {
     clearMessages,
   } = usePlaygroundState()
 
+  const catalog = usePricingData()
+  const [selected, setSelected] = useState<{
+    model: string
+    group: string
+    accountGroup: string
+    id: number
+  }>()
+  const offers =
+    catalog.models.find((m) => m.model_name === config.model)?.channels ?? []
+  const required = offers.some((o) => o.configured)
+  const choices = offers.filter(
+    (o) =>
+      (!o.routing_groups ||
+        config.group === 'auto' ||
+        o.routing_groups.includes(config.group)) &&
+      (!o.price.supported_endpoint_types?.length ||
+        o.price.supported_endpoint_types.some(
+          (k) => catalog.endpointMap[k]?.path === '/v1/chat/completions'
+        ))
+  )
+  const channelID =
+    required &&
+    selected?.model === config.model &&
+    selected.group === config.group &&
+    selected.accountGroup === catalog.pricingGroup
+      ? choices.find((o) => o.channel_id === selected.id)?.channel_id
+      : undefined
+  const blocked =
+    catalog.isLoading || !!catalog.error || (required && !channelID)
   const { sendChat, stopGeneration, isGenerating } = useChatHandler({
+    channelID,
     config,
     parameterEnabled,
     onMessageUpdate: updateMessages,
@@ -178,7 +210,9 @@ function ChatWorkspace({ requestedModel }: { requestedModel?: string }) {
               activeModel={activeId}
               messages={messages}
               isLoadingMessages={isLoadingMessages}
-              onRegenerateMessage={ready ? handleRegenerateMessage : undefined}
+              onRegenerateMessage={
+                ready && !blocked ? handleRegenerateMessage : undefined
+              }
               onEditMessage={handleEditMessage}
               onDeleteMessage={handleDeleteMessage}
               onSelectPrompt={(prompt) => draftRef.current?.insert(prompt)}
@@ -187,13 +221,52 @@ function ChatWorkspace({ requestedModel }: { requestedModel?: string }) {
               onCancelEdit={handleEditOpenChange}
               onSaveEdit={(newContent) => applyEdit(newContent, false)}
               onSaveEditAndSubmit={
-                ready ? (newContent) => applyEdit(newContent, true) : undefined
+                ready && !blocked
+                  ? (newContent) => applyEdit(newContent, true)
+                  : undefined
               }
             />
           </div>
 
           <div className='cx-play-dock mx-auto w-full max-w-4xl shrink-0'>
+            {catalog.error ? (
+              <div className='cx-play-notice' role='alert'>
+                {t('Could not load model prices.')}
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  onClick={() => void catalog.refetch()}
+                >
+                  {t('Retry')}
+                </Button>
+              </div>
+            ) : (
+              ready &&
+              required && (
+                <div className='mb-2 flex flex-wrap items-center gap-2'>
+                  <ChannelChoice
+                    offers={choices}
+                    value={channelID}
+                    disabled={isGenerating}
+                    onChange={(id) =>
+                      setSelected({
+                        model: config.model,
+                        group: config.group,
+                        accountGroup: catalog.pricingGroup,
+                        id,
+                      })
+                    }
+                  />
+                  {!channelID && (
+                    <small className='text-muted-foreground' role='status'>
+                      {t('Select a channel before sending a request.')}
+                    </small>
+                  )}
+                </div>
+              )
+            )}
             <PlaygroundInput
+              submissionBlocked={blocked}
               draftRef={draftRef}
               config={config}
               disabled={isGenerating}

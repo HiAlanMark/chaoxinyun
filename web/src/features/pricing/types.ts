@@ -56,6 +56,8 @@ export type BillingPluginVariant = {
 }
 
 export type ChannelOffer = {
+  routing_groups?: string[]
+  configured?: boolean
   channel_id: number
   label?: string
   ratio: number

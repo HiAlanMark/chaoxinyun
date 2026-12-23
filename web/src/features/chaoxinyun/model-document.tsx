@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { ComboboxInput } from '@/components/ui/combobox-input'
+import { ChannelChoice } from '@/features/pricing/components/channel-choice'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { modelGuideURL, modelPricingURL } from '@/lib/site-pages'
@@ -89,6 +90,7 @@ export function ModelDocument({
       key={id}
       current={current}
       models={models}
+      endpointMap={inventory.endpointMap}
       apis={modelAPIs(current, inventory.endpointMap)}
       fragment={fragment}
     />
@@ -100,7 +102,9 @@ function ModelReference({
   models,
   apis,
   fragment,
+  endpointMap,
 }: {
+  endpointMap: Inventory['endpointMap']
   current: GuideModel
   models: GuideModel[]
   apis: ModelAPI[]
@@ -200,6 +204,8 @@ function ModelReference({
       </div>
       {api ? (
         <Instructions
+          key={api.slug}
+          endpointMap={endpointMap}
           current={current}
           apis={apis}
           api={api}
@@ -220,6 +226,7 @@ function ModelReference({
 }
 
 type RequestOptions = {
+  endpointMap: Inventory['endpointMap']
   current: GuideModel
   apis: ModelAPI[]
   api: ModelAPI
@@ -231,6 +238,7 @@ type RequestOptions = {
 }
 
 function Instructions({
+  endpointMap,
   current,
   apis,
   api,
@@ -243,7 +251,21 @@ function Instructions({
   const { id } = current
   const spec = level ? mediaFormat(id) : undefined
   const { summary, params, links } = modelFlow(current, api, level)
-  const code = modelExample(sdk, origin, current, api, level)
+  const [channel, setChannel] = useState<number>()
+  const offers = current.active.channels ?? []
+  const required = offers.some((o) => o.configured)
+  const choices = offers.filter((o) =>
+    modelAPIs({ ...current, active: o.price }, endpointMap).includes(api)
+  )
+  const selected = choices.find((o) => o.channel_id === channel)
+  const code = modelExample(
+    sdk,
+    origin,
+    current,
+    api,
+    level,
+    selected?.channel_id
+  )
   const path = modelPath(api, id)
   const formats =
     id.toLowerCase() === 'happywan-prime' && level === '4K'
@@ -312,44 +334,59 @@ function Instructions({
       </section>
       <section id='request'>
         <h2>调用示例</h2>
-        {code ? (
-          <>
-            <p>
-              先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
-              <a href={modelPricingURL(id, level)}>当前模型价格</a>
-              计费。
-            </p>
-            <div className='cx-doc-code cx-mg-code'>
-              <ExampleHeader
-                sdk={sdk}
-                setSdk={setSdk}
-                code={code}
-                origin={origin}
-                copyLabel='复制代码'
-              />
-              <Syntax code={code} />
-            </div>
-            {sdk === 'Python' && (
-              <p>
-                使用前安装依赖 <code>python -m pip install requests</code>。
-              </p>
-            )}
-            {sdk === 'Node.js' && (
-              <p>
-                将代码保存为 <code>request.mjs</code>，在支持 fetch 的 Node.js
-                环境中运行。
-              </p>
-            )}
-            {api.slug === 'image-edits' && (
-              <p>请将 image 替换为自己的 HTTPS 图片地址。</p>
-            )}
-          </>
-        ) : (
+        {required && (
+          <ChannelChoice
+            offers={choices}
+            value={selected?.channel_id}
+            onChange={setChannel}
+          />
+        )}
+        {required && !selected && (
           <p>
-            <a href={requestLink}>查看{api.title}请求示例</a>
-            ，将型号替换为本页完整模型 ID。
+            请先在<a href={modelPricingURL(id, level)}>模型定价</a>
+            核对实付价，再选择渠道。即使只有一个渠道也要选择。示例会自动加入{' '}
+            <code>X-CXY-Channel-ID</code> 请求头。
           </p>
         )}
+        {(!required || !!selected) &&
+          (code ? (
+            <>
+              <p>
+                先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
+                <a href={modelPricingURL(id, level)}>当前模型价格</a>
+                计费。
+              </p>
+              <div className='cx-doc-code cx-mg-code'>
+                <ExampleHeader
+                  sdk={sdk}
+                  setSdk={setSdk}
+                  code={code}
+                  origin={origin}
+                  copyLabel='复制代码'
+                />
+                <Syntax code={code} />
+              </div>
+              {sdk === 'Python' && (
+                <p>
+                  使用前安装依赖 <code>python -m pip install requests</code>。
+                </p>
+              )}
+              {sdk === 'Node.js' && (
+                <p>
+                  将代码保存为 <code>request.mjs</code>，在支持 fetch 的 Node.js
+                  环境中运行。
+                </p>
+              )}
+              {api.slug === 'image-edits' && (
+                <p>请将 image 替换为自己的 HTTPS 图片地址。</p>
+              )}
+            </>
+          ) : (
+            <p>
+              <a href={requestLink}>查看{api.title}请求示例</a>
+              ，将型号替换为本页完整模型 ID。
+            </p>
+          ))}
       </section>
       <section id='parameters'>
         <h2>常用参数</h2>

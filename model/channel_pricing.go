@@ -28,6 +28,9 @@ type ChannelBase struct {
 	Scale   *float64 `json:"scale,omitempty"`
 }
 type ChannelPricingRule struct {
+	// DefaultScale multiplies the model's configured tariff. A model-specific
+	// rate or an existing absolute base replaces it, never multiplies it again.
+	DefaultScale     *float64                       `json:"default_scale,omitempty"`
 	ChannelID        int                            `json:"channel_id"`
 	Label            string                         `json:"label,omitempty"`
 	Bases            map[string]ChannelBase         `json:"bases,omitempty"`
@@ -41,7 +44,7 @@ type ChannelQuote struct {
 	Ratio      float64     `json:"ratio"`
 	Source     string      `json:"source"`
 	Base       ChannelBase `json:"base"`
-	Configured bool        `json:"-"`
+	Configured bool        `json:"configured,omitempty"`
 }
 
 func validChannelNumber(x *float64, max float64) bool {
@@ -56,6 +59,9 @@ func normalizeChannelPricingRules(rules []ChannelPricingRule) ([]ChannelPricingR
 	for i, r := range rules {
 		if r.ChannelID <= 0 || (i > 0 && rules[i-1].ChannelID == r.ChannelID) || len([]rune(r.Label)) > 40 || strings.ContainsAny(r.Label, "\r\n<>") {
 			return nil, errors.New("invalid channel or public label")
+		}
+		if r.DefaultScale != nil && !validChannelNumber(r.DefaultScale, 100) {
+			return nil, errors.New("invalid channel tariff multiplier")
 		}
 		for name, b := range r.Bases {
 			choices := 0
@@ -101,6 +107,10 @@ func (r ChannelPricingRule) Quote(group, name string, legacy float64) ChannelQuo
 		group = "default"
 	}
 	q := ChannelQuote{ChannelID: r.ChannelID, Label: r.Label, Ratio: legacy, Source: "legacy"}
+	if r.DefaultScale != nil {
+		q.Base.Scale = r.DefaultScale
+		q.Configured = true
+	}
 	if b, ok := r.Bases[name]; ok {
 		q.Base = b
 		q.Configured = true
@@ -177,13 +187,65 @@ func SelectedChannelPrice(id int, group, name string) (ChannelQuote, error) {
 	if err != nil {
 		return ChannelQuote{}, err
 	}
+	return book.quoteForRequest(id, group, name), nil
+}
+
+func (book *ChannelPriceBook) quoteForRequest(id int, group, name string) ChannelQuote {
+	if group == "" {
+		group = "default"
+	}
 	rule := book.Rule(id)
 	if normalized := ratio_setting.RoutingMatchModelName(name); normalized != "" && normalized != name {
-		if _, ok := rule.Bases[name]; !ok && rule.GroupModelRatios[group][name] == nil {
-			name = normalized
+		// Resolve a model alias independently at each pricing layer.
+		if _, exact := rule.Bases[name]; !exact {
+			if b, found := rule.Bases[normalized]; found {
+				rule.Bases = map[string]ChannelBase{name: b}
+			}
+		}
+		if rules := rule.GroupModelRatios[group]; rules[name] == nil && rules[normalized] != nil {
+			rule.GroupModelRatios = map[string]map[string]*float64{group: {name: rules[normalized]}}
 		}
 	}
-	return rule.Quote(group, name, 1), nil
+	quote := rule.Quote(group, name, 1)
+	// A model on a priced channel requires an explicit choice for all viewers.
+	// Never expose another account's rate or use it to calculate this quote.
+	if !quote.Configured {
+		quote.Configured = len(rule.GroupRatios) > 0
+		for _, models := range book.Rule(id).GroupModelRatios {
+			if models[name] != nil || models[ratio_setting.RoutingMatchModelName(name)] != nil {
+				quote.Configured = true
+				break
+			}
+		}
+	}
+	return quote
+}
+
+// Selection is required for the entire model when any available route has
+// a tariff or discount. Check before random routing, including aliases.
+func (book *ChannelPriceBook) RequiresSelection(account, name string, routes []string) (bool, error) {
+	var candidates []int
+	for _, rule := range book.Rules {
+		if !book.quoteForRequest(rule.ChannelID, account, name).Configured {
+			continue
+		}
+		if !common.MemoryCacheEnabled {
+			candidates = append(candidates, rule.ChannelID)
+		} else if IsChannelEnabledForAnyGroupModel(routes, name, rule.ChannelID) {
+			return true, nil
+		}
+	}
+	if len(candidates) == 0 || len(routes) == 0 {
+		return false, nil
+	}
+	// Check all routes at once. A lookup error must never enable automatic billing.
+	names := []string{name}
+	if normalized := ratio_setting.RoutingMatchModelName(name); normalized != "" && normalized != name {
+		names = append(names, normalized)
+	}
+	var count int64
+	err := DB.Model(&Ability{}).Where(map[string]any{"group": routes, "model": names, "channel_id": candidates, "enabled": true}).Count(&count).Error
+	return count > 0, err
 }
 
 var ErrChannelPricesChanged = errors.New("channel prices changed")
@@ -205,7 +267,7 @@ func UpdateChannelPricingRule(rule ChannelPricingRule, revision string) error {
 	if rule.ChannelID <= 0 {
 		return errors.New("invalid channel")
 	}
-	if rule.Label != "" || len(rule.Bases)+len(rule.GroupRatios)+len(rule.GroupModelRatios) > 0 {
+	if rule.DefaultScale != nil || rule.Label != "" || len(rule.Bases)+len(rule.GroupRatios)+len(rule.GroupModelRatios) > 0 {
 		rules = append(rules, rule)
 	}
 	if _, err = normalizeChannelPricingRules(rules); err != nil {

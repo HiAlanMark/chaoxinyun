@@ -297,6 +297,13 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 	if apiErr = checkResponsesWSModelAccess(c, modelName); apiErr != nil {
 		return apiErr
 	}
+	required, priceErr := service.RequiresCustomerChannel(common.GetContextKeyString(c, appconstant.ContextKeyUserGroup), modelName)
+	if priceErr != nil {
+		return types.NewError(priceErr, types.ErrorCodeModelPriceError, types.ErrOptionWithSkipRetry())
+	}
+	if required {
+		return types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgDistributorChannelRequired)), types.ErrorCode("channel_required"), http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+	}
 	service.GetChannelConstraints(c).AddFilter(appdto.ChannelFilter{Kind: appdto.FilterRequestPath, RequestPath: c.Request.URL.Path})
 
 	if s.lockedChannelID != 0 {

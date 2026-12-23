@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { GroupOption, ModelOption } from '../../types'
 
 type InputControlStateOptions = {
+  submissionBlocked?: boolean
   disabled?: boolean
   groups: GroupOption[]
   hasStopHandler: boolean
@@ -37,6 +38,7 @@ type InputControlState = {
 }
 
 export function getInputControlState({
+  submissionBlocked,
   disabled,
   groups,
   groupValue,
@@ -51,7 +53,12 @@ export function getInputControlState({
   const validModel = !!modelValue && models.some((m) => m.value === modelValue)
   const validGroup = !!groupValue && groups.some((g) => g.value === groupValue)
   return {
-    canSubmit: !busy && validModel && validGroup && text.trim().length > 0,
+    canSubmit:
+      !submissionBlocked &&
+      !busy &&
+      validModel &&
+      validGroup &&
+      text.trim().length > 0,
     isSelectorDisabled: busy || groups.length === 0,
     shouldShowStop: Boolean(isGenerating && hasStopHandler),
   }

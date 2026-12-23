@@ -835,3 +835,28 @@ func TestChannelPricingReservation(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, p.QuotaToPreConsume)
 }
+
+func TestChannelPricingMembershipBeforeRouting(t *testing.T) {
+	prev := ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(prev)) })
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"pricing_member":0.9,"pricing_route":0.25}`))
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{UserGroup: "pricing_member", UsingGroup: "pricing_route"}
+	rate, channel, special, free := .6, .8, .7, 0.
+	rule := model.ChannelPricingRule{ChannelID: 42, DefaultScale: &rate}
+	check := func(expected float64) {
+		t.Helper()
+		c.Set(model.SelectedPriceKey, rule.Quote(info.UserGroup, "m", 1))
+		got := HandleGroupRatio(c, info)
+		require.InDelta(t, expected, got.GroupRatio, 1e-10)
+	}
+	check(.54)
+	rule.GroupRatios = map[string]*float64{info.UserGroup: &channel}
+	check(.48)
+	rule.GroupModelRatios = map[string]map[string]*float64{info.UserGroup: {"m": &special}}
+	check(.42)
+	rule.GroupModelRatios[info.UserGroup]["m"] = &free
+	check(0)
+	c.Set(model.SelectedPriceKey, model.ChannelQuote{ChannelID: 43, Configured: true, Source: "legacy", Ratio: 1})
+	require.Equal(t, .9, HandleGroupRatio(c, info).GroupRatio)
+}

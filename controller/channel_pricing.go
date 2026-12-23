@@ -58,9 +58,6 @@ func pricingChannels() ([]pricingChannel, error) {
 					continue
 				}
 			}
-			if r, ok := ratio_setting.GetGroupGroupRatio(g, g); ok {
-				legacy = r
-			}
 			channel.Groups[g] = legacy
 		}
 		slices.SortFunc(channel.Models, func(a, b model.Pricing) int { return strings.Compare(a.ModelName, b.ModelName) })
@@ -79,7 +76,7 @@ func GetChannelPricing(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, gin.H{"rules": book.Rules, "revision": book.Revision, "channels": channels, "exchange": operation_setting.USDExchangeRate})
+	common.ApiSuccess(c, gin.H{"rules": book.Rules, "revision": book.Revision, "channels": channels, "vendors": model.GetVendors(), "exchange": operation_setting.USDExchangeRate})
 }
 func UpdateChannelPricing(c *gin.Context) {
 	var req struct {

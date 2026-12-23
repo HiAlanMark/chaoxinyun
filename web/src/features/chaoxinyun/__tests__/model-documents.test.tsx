@@ -354,3 +354,33 @@ it('adds the selected channel only to explicit customer examples', () => {
     ).not.toContain('X-CXY-Channel-ID')
   }
 })
+
+it('requires a matching channel before copying model examples', () => {
+  const price = inventory.entries.find((e) => e.id === 'happywan-prime')?.active
+  if (!price) throw new Error('Missing test model')
+  price.channels = [
+    {
+      configured: true,
+      channel_id: 7,
+      ratio: 0.54,
+      source: 'legacy',
+      price: { ...price, supported_endpoint_types: ['video'] },
+    },
+    {
+      configured: true,
+      channel_id: 12,
+      ratio: 0.7,
+      source: 'channel',
+      price: { ...price, supported_endpoint_types: ['resp'] },
+    },
+  ]
+  const page = show('/guide/models/happywan-prime?api=videos')
+  expect(page.queryByRole('button', { name: '复制代码' })).toBeNull()
+  expect(page.queryByRole('option', { name: /#12/ })).toBeNull()
+  fireEvent.change(page.getByRole('combobox', { name: /Upstream channel/ }), {
+    target: { value: '7' },
+  })
+  expect(
+    page.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
+  ).toContain('X-CXY-Channel-ID: 7')
+})

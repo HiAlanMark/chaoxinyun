@@ -167,7 +167,9 @@ function buildGroupPricingRows(
   return [...names].map((name) => ({
     _id: createGroupPricingId(),
     name,
-    ratio: String(normalizeRatio(ratioMap[name])),
+    ratio: String(
+      Number((normalizeRatio(ratioMap[name]) * 100).toPrecision(15))
+    ),
     topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : '',
     selectable: Object.hasOwn(usableMap, name),
     description: String(usableMap[name] ?? ''),
@@ -182,7 +184,10 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
   for (const row of rows) {
     const name = row.name.trim()
     if (!name) continue
-    groupRatio[name] = normalizeRatio(row.ratio)
+    groupRatio[name] =
+      row.ratio.trim() === ''
+        ? 1
+        : Number((normalizeRatio(row.ratio) / 100).toPrecision(15))
     if (row.selectable) {
       userUsableGroups[name] = row.description
     }
@@ -548,7 +553,7 @@ function GroupPricingTable({
       {
         _id: createGroupPricingId(),
         name,
-        ratio: '1',
+        ratio: '100',
         topupRatio: '',
         selectable: true,
         description: '',
@@ -591,13 +596,9 @@ function GroupPricingTable({
           <div>
             <CardTitle>{t('Pricing groups')}</CardTitle>
             <CardDescription>
-              {scoped
-                ? t(
-                    'The ratio applies to calls billed to this group. Enable user selection to make it available for API keys.'
-                  )
-                : t(
-                    'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
-                  )}
+              {t(
+                'Assign members in Users. Set the default percentage here (80 means 20% off), then override it per channel or model in Channel pricing. Key routing controls access.'
+              )}
             </CardDescription>
           </div>
           <Button onClick={addRow} size='sm' className='sm:self-start'>
@@ -675,7 +676,7 @@ function GroupPricingTable({
               },
               {
                 id: 'ratio',
-                header: t('Ratio'),
+                header: `${t('Default group rate')} (%)`,
                 className: 'w-28',
                 cell: (row) => (
                   <Input
@@ -683,7 +684,8 @@ function GroupPricingTable({
                     min={0}
                     step={0.0001}
                     value={row.ratio}
-                    aria-label={t('Ratio')}
+                    placeholder='100'
+                    aria-label={`${t('Default group rate')} (%)`}
                     onChange={(event) =>
                       updateRow(row._id, 'ratio', event.target.value)
                     }

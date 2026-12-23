@@ -74,7 +74,9 @@ test.each([
     const saved = JSON.parse(
       screen.getByRole('status', { name: 'Saved ratios' }).textContent ?? '{}'
     )
-    expect(JSON.parse(saved[key])).toEqual({ default: 0.04 })
+    expect(JSON.parse(saved[key])).toEqual({
+      default: key === 'GroupRatio' ? 0.0004 : 0.04,
+    })
     await user.clear(input)
     await user.type(input, '0.0001')
     expect(input).toHaveValue(0.0001)
