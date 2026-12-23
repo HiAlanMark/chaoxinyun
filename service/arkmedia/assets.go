@@ -110,6 +110,12 @@ func signAsset(l *Library, a model.MediaAsset, now time.Time) (Upload, error) {
 	return Upload{ID: a.ID, URL: res.SignedUrl, Headers: headers, UploadExpires: a.Created + 600, Expires: a.Expires}, nil
 }
 
+// ObjectRead exposes only the provider request ID for reconciliation. Never persist signed URLs.
+type ObjectRead struct {
+	io.ReadCloser
+	RequestID string
+}
+
 func ReadObject(ctx context.Context, a model.MediaAsset, offset, length int64) (io.ReadCloser, error) {
 	l := storeFor(a)
 	if l == nil {
@@ -129,7 +135,7 @@ func ReadObject(ctx context.Context, a model.MediaAsset, offset, length int64) (
 			r.Body.Close()
 			return nil, ErrInvalid
 		}
-		return r.Body, nil
+		return &ObjectRead{ReadCloser: r.Body, RequestID: r.Headers.Get(oss.HeaderOssRequestID)}, nil
 	}
 	r, err := l.client.GetObjectV2(ctx, &tos.GetObjectV2Input{Bucket: bucket, Key: key, Range: span})
 	if err != nil {
@@ -143,7 +149,7 @@ func ReadObject(ctx context.Context, a model.MediaAsset, offset, length int64) (
 		r.Content.Close()
 		return nil, ErrInvalid
 	}
-	return r.Content, nil
+	return &ObjectRead{ReadCloser: r.Content, RequestID: r.RequestID}, nil
 }
 func DeleteObject(ctx context.Context, a model.MediaAsset) error {
 	l := storeFor(a)

@@ -336,7 +336,7 @@ JSON</code></pre></div>
    {{if eq .Kind "home"}}{{template "intro" .}}{{end}}
    {{if eq .Kind "about"}}{{template "company" .}}{{end}}
    {{if or (eq .Kind "servers") (eq .Kind "cdn")}}{{template "services" .}}{{end}}
-   {{if eq .Kind "storage"}}<section class="cx-container cx-storage"><h2>空间与流量价格</h2><div class="cx-storage-grid"><article><h3>临时空间</h3><strong>1 GB 免费</strong><p>每个账号共享。申请后 24 小时失效，过期文件异步清理。</p></article><article><h3>长期空间</h3><strong>¥15 / 100 GB / 月</strong><p>年付 ¥180，每份 100 GB，支持叠加。手动续费，到期停用并保留 7 天，之后自动清理。</p></article><article><h3>下行流量</h3><strong>¥0.15 / GB</strong><p>按北京时间汇总模型拉取、预览和下载的实际下行字节，次日从余额扣款。上传和平台校验免费，模型费用另计。</p></article></div><h2>费用示例</h2><p>购买 200 GB 一个月，期间下行 20 GB，共 30 + 3 = 33 元。1 GB 为 10 亿字节。</p></section>{{end}}
+   {{if eq .Kind "storage"}}{{with .StoragePrices}}<section class="cx-container cx-storage"><h2>空间与流量价格</h2><div class="cx-storage-grid"><article><h3>临时空间</h3><strong>1 GB 免费</strong><p>每个账号共享。申请后 24 小时失效，过期文件异步清理。</p></article><article><h3>长期空间</h3><strong>{{.Storage}} / GB / 月</strong><p>100 GB 起购，每 100 GB 月付 {{.Month}}，年付 {{.Year}}。手动续费，到期停用并保留 7 天，之后自动清理。</p></article><article><h3>外网下行流量</h3><p>闲时 00:00–08:00 · {{.OffPeak}} / GB</p><p>忙时 08:00–24:00 · {{.Peak}} / GB</p></article></div><h2>流量如何计费</h2><p>每次请求按开始时的北京时间和当时单价计算。模型拉取、预览与下载按网关实际写出的字节累计，1 GB 为 10 亿字节。每天汇总，次日结算。上传与平台校验免费，模型费用另计。</p></section>{{end}}{{end}}
    {{if eq .Kind "market"}}{{template "catalog" .}}{{end}}
    {{if eq .Kind "guide"}}{{template "guide" .}}{{end}}
    {{if eq .Kind "pricing"}}{{template "pricing" .}}{{end}}

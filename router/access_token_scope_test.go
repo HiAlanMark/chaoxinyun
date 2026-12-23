@@ -33,6 +33,7 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/user-agreement",
 	"GET /api/privacy-policy",
 	"GET /api/about",
+	"GET /api/media/prices",
 	"GET /api/home_page_content",
 	"GET /api/ratio_config",
 	"GET /api/user/groups",
@@ -163,6 +164,7 @@ func TestMediaManagementRequiresBrowserSession(t *testing.T) {
 		"GET /api/user/media", "GET /api/user/media/:id",
 		"POST /api/user/media", "POST /api/user/media/:id",
 		"POST /api/user/media-orders", "GET /api/operations/media",
+		"GET /api/user/media-traffic", "GET /api/operations/media-traffic", "GET /api/operations/media-prices", "PUT /api/operations/media-prices",
 	} {
 		rule, ok := middleware.AccessTokenRouteRule(key)
 		require.True(t, ok, key)

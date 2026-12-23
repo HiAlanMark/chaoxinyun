@@ -7,14 +7,22 @@ import { api } from '@/lib/api'
 
 import { outbound, price, GB, orderSpace } from '../api'
 import { MediaLibrary } from '../index'
+import { MediaPricing } from '../pricing'
 
-vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('@/lib/api', () => ({
+  api: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
+}))
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: (select: (s: { auth: { user: { id: number } } }) => unknown) =>
     select({ auth: { user: { id: 61 } } }),
 }))
 const date = '2026-01-01'
+const rates = { revision: 0, storage_fen: 15, off_peak_fen: 25, peak_fen: 50 }
 const daily = {
+  amount_cny: '0.175',
+  off_peak: 300000000,
+  peak: 200000000,
+  legacy_bytes: 0,
   day: date,
   upload: 900000000,
   model: 300000000,
@@ -32,14 +40,15 @@ function mount(admin: boolean) {
 }
 test('fractional outbound traffic excludes uploaded bytes and adds to the chosen term', () => {
   expect(outbound(daily)).toBe(GB / 2)
-  expect(price(0, 1, 0.5)).toBe(0.075)
-  expect(price(2, 1, 20)).toBe(33)
-  expect(price(2, 12)).toBe(360)
+  expect(price(rates, 0, 1, 0.5)).toBe(0.125)
+  expect(price(rates, 2, 1, 5, 15)).toBe(38.75)
+  expect(price(rates, 2, 12)).toBe(360)
 })
 test('empty library still allows reviewing usage and leaves purchase unconfirmed', async () => {
   const user = userEvent.setup()
   vi.mocked(api.get).mockResolvedValue({
     data: {
+      rates,
       total: 0,
       now: 1,
       today: date,
@@ -61,6 +70,7 @@ test('empty library still allows reviewing usage and leaves purchase unconfirmed
 test('admin asset list has no preview, destructive or purchase controls', async () => {
   vi.mocked(api.get).mockResolvedValue({
     data: {
+      rates,
       total: 1,
       now: 1,
       today: date,
@@ -90,9 +100,13 @@ test('admin asset list has no preview, destructive or purchase controls', async 
 
 test('a business error or an empty payment response cannot confirm an order', async () => {
   vi.mocked(api.post).mockResolvedValueOnce({ data: { success: false } })
-  await expect(orderSpace(1, 1, 'request-id-0000001')).rejects.toThrow('order')
+  await expect(orderSpace(rates, 1, 1, 'request-id-0000001')).rejects.toThrow(
+    'order'
+  )
   vi.mocked(api.post).mockResolvedValueOnce({ data: { id: 2, yuan: 30 } })
-  await expect(orderSpace(2, 1, 'request-id-0000002')).resolves.toMatchObject({
+  await expect(
+    orderSpace(rates, 2, 1, 'request-id-0000002')
+  ).resolves.toMatchObject({
     id: 2,
     yuan: 30,
   })
@@ -100,11 +114,82 @@ test('a business error or an empty payment response cannot confirm an order', as
 
 test('an empty platform overview never shows a personal storage allowance or a personal traffic bill', async () => {
   vi.mocked(api.get).mockResolvedValueOnce({
-    data: { total: 0, items: [], totals: null, now: 1, today: date },
+    data: { rates, total: 0, items: [], totals: null, now: 1, today: date },
   })
   mount(true)
   expect(await screen.findByText('No matching assets')).toBeVisible()
   expect(screen.getAllByText('Count 0')).toHaveLength(2)
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.queryByText('Today’s outbound traffic')).toBeNull()
+})
+
+test('a bill date shows the actual file transfers and can filter by asset ID', async () => {
+  const user = userEvent.setup()
+  vi.mocked(api.get)
+    .mockResolvedValueOnce({
+      data: { rates, total: 0, items: [], now: 1, today: date, days: [daily] },
+    })
+    .mockResolvedValue({
+      data: {
+        items: [
+          {
+            asset_id: 'vid_clip',
+            filename: 'example.mp4',
+            id: 'read-1',
+            purpose: 'model',
+            rate_fen: 25,
+            started_at: 1,
+            bytes: 300000000,
+            amount_cny: '0.075',
+          },
+        ],
+        more: false,
+        bytes: 300000000,
+        amount_cny: '0.075',
+      },
+    })
+  mount(false)
+  await user.click(
+    await screen.findByRole('tab', { name: 'Usage and billing' })
+  )
+  await user.click(screen.getByRole('button', { name: date }))
+  await user.click(await screen.findByRole('button', { name: 'example.mp4' }))
+  expect(api.get).toHaveBeenLastCalledWith(
+    '/api/user/media-traffic',
+    expect.objectContaining({
+      params: expect.objectContaining({ day: date, asset_id: 'vid_clip' }),
+    })
+  )
+  expect(screen.getByRole('textbox', { name: 'Asset ID' })).toHaveValue(
+    'vid_clip'
+  )
+})
+test('pricing editor rejects fractional fen and requires confirmation before publishing a version', async () => {
+  const user = userEvent.setup()
+  vi.mocked(api.get).mockResolvedValue({ data: { rates, history: [] } })
+  vi.mocked(api.put).mockResolvedValue({
+    data: { ...rates, revision: 1, peak_fen: 72 },
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MediaPricing />
+    </QueryClientProvider>
+  )
+  const input = await screen.findByRole('textbox', { name: /^Peak hours/ })
+  const save = screen.getByRole('button', { name: 'Save changes' })
+  expect(save).toBeDisabled()
+  await user.clear(input)
+  await user.type(input, '0.723')
+  await user.click(save)
+  expect(await screen.findByRole('alert')).toBeVisible()
+  await user.clear(input)
+  await user.type(input, '0.72')
+  await user.click(save)
+  expect(await screen.findByRole('alertdialog')).toBeVisible()
+  expect(api.put).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(api.put).toHaveBeenCalledWith('/api/operations/media-prices', {
+    ...rates,
+    peak_fen: 72,
+  })
 })

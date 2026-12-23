@@ -139,7 +139,7 @@ func TestPublicPagesServeDistinctAnonymousHTML(t *testing.T) {
 			assert.NotContains(t, html, "cx-quick-grid")
 		}
 		if path == "/storage" {
-			for _, want := range []string{"/media-library", "/guide/assets", "¥0.15 / GB", "100 GB", "¥180", "7 天"} {
+			for _, want := range []string{"/media-library", "/guide/assets", "¥0.15 / GB / 月", "100 GB", "¥180", "¥0.25 / GB", "¥0.50 / GB", "7 天"} {
 				require.Contains(t, html, want)
 			}
 		}

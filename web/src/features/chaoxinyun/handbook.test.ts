@@ -47,13 +47,13 @@ describe('customer-facing API contracts', () => {
     ).toHaveProperty('Retry-After')
     const assets = handbook.find((p) => p.slug === 'assets')
     const limits = assets?.sections.find((section) => section.id === 'limits')
-    expect(JSON.stringify(limits)).toContain('每 GB 0.15 元')
+    expect(JSON.stringify(limits)).toContain('0.25 元/GB')
     expect(JSON.stringify(limits)).toContain('申请上传、直传和平台校验免费')
     expect(JSON.stringify(limits)).toContain('每个文件从申请起保留 24 小时')
     expect(JSON.stringify(limits)).toContain('1 GB 限制当前占用量')
     expect(
       JSON.stringify(handbook.find((p) => p.slug === 'video-assets'))
-    ).toContain('0.15 元/GB')
+    ).toContain('0.50 元/GB')
   })
   it('accepts typed library IDs on video reference fields', () => {
     const schemas = spec.components.schemas

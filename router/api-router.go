@@ -35,6 +35,7 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/user-agreement", controller.GetUserAgreement)
 		apiRouter.GET("/privacy-policy", controller.GetPrivacyPolicy)
 		apiRouter.GET("/about", controller.GetAbout)
+		apiRouter.GET("/media/prices", middleware.DisableCache(), controller.MediaPrices)
 		//apiRouter.GET("/midjourney", controller.GetMidjourney)
 		apiRouter.GET("/home_page_content", controller.GetHomePageContent)
 		apiRouter.GET("/pricing", middleware.DisableCache(), middleware.HeaderNavModuleAuth("pricing"), controller.GetPricing)
@@ -111,7 +112,8 @@ func SetApiRouter(router *gin.Engine) {
 			selfRoute := userRoute.Group("/")
 			selfRoute.Use(middleware.DisableCache(), middleware.UserAuth())
 			{
-				selfRoute.GET("/media", controller.MediaList)
+				selfRoute.GET("/media", middleware.DisableCache(), controller.MediaList)
+				selfRoute.GET("/media-traffic", middleware.DisableCache(), controller.UserMediaTraffic)
 				selfRoute.GET("/media/:id", middleware.UserCriticalRateLimit("media-inspect"), controller.MediaDetail)
 				selfRoute.POST("/media", middleware.BrowserJSONGuard(), controller.CreateMedia)
 				selfRoute.POST("/media-orders", middleware.BrowserJSONGuard(), middleware.UserCriticalRateLimit("media-buy"), controller.PurchaseMedia)
@@ -246,6 +248,9 @@ func SetApiRouter(router *gin.Engine) {
 
 		operations := apiRouter.Group("/operations", middleware.DisableCache(), middleware.AdminAuth())
 		operations.GET("/media", middleware.RequirePermission(authz.OperationsUsage), controller.AdminMediaList)
+		operations.GET("/media-traffic", middleware.RequirePermission(authz.OperationsUsage), controller.AdminMediaTraffic)
+		operations.GET("/media-prices", middleware.RequirePermission(authz.OperationsPricing), controller.MediaTariffHistory)
+		operations.PUT("/media-prices", middleware.RequirePermission(authz.OperationsPricing), middleware.BrowserJSONGuard(), middleware.UserCriticalRateLimit("media-prices"), controller.UpdateMediaPrices)
 		operations.GET("/groups", middleware.RequirePermission(authz.OperationsGroups), controller.GetOperationOptions("groups"))
 		operations.PUT("/groups", middleware.RequirePermission(authz.OperationsGroups), controller.UpdateOperationOption("groups"))
 		operations.GET("/announcements", middleware.RequirePermission(authz.OperationsAnnouncements), controller.GetOperationOptions("announcements"))

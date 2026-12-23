@@ -21,6 +21,8 @@ import (
 func mediaFail(c *gin.Context, err error) {
 	status, code := 503, "media_unavailable"
 	switch {
+	case errors.Is(err, model.ErrMediaPriceChanged):
+		status, code = 409, "media_price_changed"
 	case errors.Is(err, model.ErrMediaCapacity):
 		status, code = 409, "media_capacity"
 	case errors.Is(err, model.ErrMediaFunds):
@@ -138,16 +140,17 @@ func MediaAction(c *gin.Context) {
 }
 func PurchaseMedia(c *gin.Context) {
 	var in struct {
-		Blocks  int    `json:"blocks"`
-		Months  int    `json:"months"`
-		GrantID int64  `json:"grant_id"`
-		Key     string `json:"request_id"`
+		Blocks   int    `json:"blocks"`
+		Months   int    `json:"months"`
+		GrantID  int64  `json:"grant_id"`
+		Revision int64  `json:"revision"`
+		Key      string `json:"request_id"`
 	}
 	if !mediaJSON(c, &in) {
 		mediaFail(c, arkmedia.ErrInvalid)
 		return
 	}
-	o, err := model.BuyMedia(c.GetInt("id"), in.Blocks, in.Months, in.GrantID, in.Key, time.Now())
+	o, err := model.BuyMedia(c.GetInt("id"), in.Blocks, in.Months, in.GrantID, in.Key, time.Now(), in.Revision)
 	if err != nil {
 		mediaFail(c, err)
 		return
@@ -168,6 +171,14 @@ func listMedia(c *gin.Context, uid, token int, admin bool) {
 	page, _ := strconv.Atoi(c.Query("page"))
 	page = max(1, min(page, 1000000))
 	result := gin.H{"page": page, "temporary_limit": model.MediaGB, "block_bytes": model.MediaBlock, "today": model.MediaDate(now), "now": now.Unix()}
+	if token == 0 {
+		rates, err := model.MediaPrices(model.DB)
+		if err != nil {
+			mediaFail(c, err)
+			return
+		}
+		result["rates"] = rates
+	}
 	base := model.DB.Model(&model.MediaAsset{}).Where("state <> ?", "deleting")
 	if !admin || uid > 0 {
 		base = model.MediaScope(base, uid, token)
@@ -193,7 +204,11 @@ func listMedia(c *gin.Context, uid, token int, admin bool) {
 				return
 			}
 			result["grants"] = grants
-			result["days"] = days
+			bills := make([]mediaDaySummary, 0, len(days))
+			for _, d := range days {
+				bills = append(bills, mediaDaySummary{MediaDay: d, Amount: d.Amount().String(), Legacy: d.LegacyBytes()})
+			}
+			result["days"] = bills
 			result["orders"] = orders
 		}
 	} else {
@@ -318,9 +333,10 @@ func deliverMedia(c *gin.Context, open func(context.Context, model.MediaAsset, i
 		return
 	}
 	var sent int64
+	var cloudID string
 	defer func() {
 		for range 3 {
-			if model.CompleteMediaRead(key, kind, sent, now) == nil {
+			if model.CompleteMediaRead(key, kind, sent, a, cloudID) == nil {
 				return
 			}
 		}
@@ -334,6 +350,9 @@ func deliverMedia(c *gin.Context, open func(context.Context, model.MediaAsset, i
 		return
 	}
 	defer file.Close()
+	if obj, ok := file.(*arkmedia.ObjectRead); ok {
+		cloudID = obj.RequestID
+	}
 	c.Header("Content-Length", num(n))
 	c.Header("Content-Type", a.MIME)
 	c.Status(status)

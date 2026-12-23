@@ -60,7 +60,15 @@ export function MediaDialog(props: {
   const [space, setSpace] = useState(
     d.action === 'save' ? String(active[0]?.id || '') : '0'
   )
-  const amount = price(Number(blocks), Number(months))
+  const [rates] = useState(props.data.rates)
+  const amount = price(rates, Number(blocks), Number(months))
+  const notice = t(
+    'Beijing time · 00:00–08:00 {{idle}}/GB · 08:00–24:00 {{peak}}/GB. Billed by bytes sent at the rate when each request starts.',
+    {
+      idle: formatLocalCurrencyAmount(props.data.rates.off_peak_fen / 100),
+      peak: formatLocalCurrencyAmount(props.data.rates.peak_fen / 100),
+    }
+  )
   const valid =
     Number.isInteger(Number(blocks)) &&
     Number(blocks) > 0 &&
@@ -90,19 +98,15 @@ export function MediaDialog(props: {
       'This revokes access immediately and queues the file for deletion. This cannot be undone.'
     ),
     check: t('Check the uploaded file and read its media details.'),
-    preview: t(
-      'Preview traffic costs ¥0.15 per GB. Only delivered bytes count.'
-    ),
-    download: t(
-      'Download traffic costs ¥0.15 per GB. Only delivered bytes count.'
-    ),
+    preview: notice,
+    download: notice,
   }
   async function submit() {
     if (busy) return
     setBusy(true)
     try {
       if (d.action === 'buy') {
-        await orderSpace(Number(blocks), Number(months), key, renew?.id)
+        await orderSpace(rates, Number(blocks), Number(months), key, renew?.id)
         void getSelf()
           .then((result) => {
             const { auth } = useAuthStore.getState()
@@ -155,7 +159,12 @@ export function MediaDialog(props: {
     } catch (error) {
       let code = error instanceof Error ? error.message : ''
       if (isAxiosError(error)) code = error.response?.data?.code
-      if (code === 'media_capacity') {
+      if (code === 'media_price_changed') {
+        toast.error(
+          t('Prices changed. Review the new prices before confirming.')
+        )
+        props.close()
+      } else if (code === 'media_capacity') {
         toast.error(
           t('Not enough space. Delete unused assets or select another plan.')
         )
@@ -255,8 +264,14 @@ export function MediaDialog(props: {
               value={months}
               onChange={setMonths}
               options={[
-                { value: '1', label: `${t('Monthly')} · ¥15 / 100 GB` },
-                { value: '12', label: `${t('Yearly')} · ¥180 / 100 GB` },
+                {
+                  value: '1',
+                  label: `${t('Monthly')} · ${formatLocalCurrencyAmount(price(rates, 1, 1))} / 100 GB`,
+                },
+                {
+                  value: '12',
+                  label: `${t('Yearly')} · ${formatLocalCurrencyAmount(price(rates, 1, 12))} / 100 GB`,
+                },
               ]}
             />
             {valid && (

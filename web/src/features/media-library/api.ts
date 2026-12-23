@@ -18,7 +18,30 @@ export type Asset = {
   expires_at: number
   created_at: number
 }
+export type Rates = {
+  revision: number
+  storage_fen: number
+  off_peak_fen: number
+  peak_fen: number
+}
+export type Transfer = {
+  id: string
+  asset_id: string
+  filename: string
+  provider: string
+  started_at: number
+  purpose: 'model' | 'preview' | 'download'
+  bytes: number
+  rate_fen: number
+  revision: number
+  amount_cny: string
+  cloud_request_id?: string
+}
 export type Daily = {
+  amount_cny: string
+  off_peak: number
+  peak: number
+  legacy_bytes: number
   day: string
   upload: number
   model: number
@@ -38,6 +61,7 @@ export type Order = {
   expires_at: number
 }
 export type Library = {
+  rates: Rates
   total: number
   items: Asset[]
   now: number
@@ -70,14 +94,64 @@ export async function readLibrary(
       disableDuplicate: true,
     })
   ).data
-  if (!Array.isArray(result.items)) throw new Error('library')
+  if (!Array.isArray(result.items) || !validRates(result.rates)) {
+    throw new Error('library')
+  }
   // Empty aggregate queries may serialize as null. Keep the admin overview
   // distinct from a single account's capacity and daily charges.
   if (admin && !Number(filter.user_id)) result.totals ??= []
   return result
 }
-export function price(blocks: number, months: number, traffic = 0) {
-  return blocks * 15 * months + traffic * 0.15
+export function price(
+  rates: Rates,
+  blocks: number,
+  months: number,
+  idle = 0,
+  peak = 0
+) {
+  return (
+    blocks * months * rates.storage_fen +
+    (idle * rates.off_peak_fen + peak * rates.peak_fen) / 100
+  )
+}
+export function validRates(r: Rates | undefined): r is Rates {
+  return (
+    !!r &&
+    Number.isSafeInteger(r.revision) &&
+    r.revision >= 0 &&
+    [r.storage_fen, r.off_peak_fen, r.peak_fen].every(
+      (n) => Number.isInteger(n) && n > 0 && n <= 100000
+    )
+  )
+}
+export async function getMediaPrices() {
+  const { data } = await api.get<Rates>('/api/media/prices')
+  if (!validRates(data)) throw new Error('media_prices')
+  return data
+}
+export async function getTransfers(
+  adminId: number | undefined,
+  day: string,
+  asset: string,
+  page: number,
+  signal: AbortSignal
+) {
+  const url =
+    adminId === undefined
+      ? '/api/user/media-traffic'
+      : '/api/operations/media-traffic'
+  const { data } = await api.get<{
+    items: Transfer[]
+    more: boolean
+    bytes: number
+    amount_cny: string
+  }>(url, {
+    params: { day, asset_id: asset, page, user_id: adminId },
+    signal,
+    disableDuplicate: true,
+  })
+  if (!Array.isArray(data.items)) throw new Error('media_traffic')
+  return data
 }
 export function outbound(d: Daily) {
   return d.model + d.download + d.preview
@@ -147,6 +221,7 @@ export async function assetAction(
   return response
 }
 export async function orderSpace(
+  rates: Rates,
   blocks: number,
   months: number,
   key: string,
@@ -156,9 +231,10 @@ export async function orderSpace(
     blocks,
     months,
     request_id: key,
+    revision: rates.revision,
     grant_id: grant,
   })
-  if (!result.data.id || result.data.yuan !== price(blocks, months)) {
+  if (!result.data.id || result.data.yuan !== price(rates, blocks, months)) {
     throw new Error('order')
   }
   return result.data

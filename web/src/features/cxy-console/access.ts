@@ -58,7 +58,7 @@ export function visibleRoutes(
       if (group.id === 'admin') admin.push({ path, label: item.title })
     }
   }
-  if (role >= ROLE.ADMIN && admin.length) {
+  if (role >= ROLE.ADMIN) {
     for (const [section, label] of Object.entries(operationPages)) {
       if (!canOpenOperation(user, section)) continue
       const path = `/operations/${section}`

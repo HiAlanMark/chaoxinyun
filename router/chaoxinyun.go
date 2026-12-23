@@ -6,6 +6,8 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/xml"
+	"fmt"
+	"github.com/QuantumNous/new-api/model"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -32,10 +34,20 @@ var publicTemplates = template.Must(template.New("public").Funcs(template.FuncMa
 }).Parse(publicHTML))
 
 type publicSite struct {
+	MediaRates                     model.MediaRates
 	Name, Origin, Logo             string
 	Enabled, Home, Pricing, Signup bool
 	Models                         []string
 	Catalog                        map[string]modelListing
+}
+
+func (s publicSite) StoragePrices() map[string]string {
+	p := s.MediaRates
+	if p.Storage == 0 {
+		p = model.DefaultMediaRates()
+	}
+	unit := func(fen int64) string { return fmt.Sprintf("¥%d.%02d", fen/100, fen%100) }
+	return map[string]string{"Storage": unit(p.Storage), "Month": unit(100 * p.Storage), "Year": unit(1200 * p.Storage), "OffPeak": unit(p.OffPeak), "Peak": unit(p.Peak)}
 }
 
 type publicPage struct {
@@ -322,6 +334,15 @@ func servePublicDocument(c *gin.Context, index []byte) bool {
 		}
 	}
 	site := publicSiteFor(path)
+	if path == "/storage" && site.Enabled {
+		prices, err := model.MediaPrices(model.DB)
+		if err != nil {
+			c.Header("Cache-Control", "no-store")
+			c.String(http.StatusServiceUnavailable, "%s", pages.App["/503"])
+			return true
+		}
+		site.MediaRates = prices
+	}
 	switch path {
 	case "/robots.txt":
 		body := "User-agent: *\nAllow: /\n"

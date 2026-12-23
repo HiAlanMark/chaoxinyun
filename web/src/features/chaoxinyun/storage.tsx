@@ -1,12 +1,15 @@
+import { useQuery } from '@tanstack/react-query'
 import { CloudUpload, FolderClock, ArrowDownToLine } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CloudSelect } from '@/components/cloud-select'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { Input } from '@/components/ui/input'
 import { formatLocalCurrencyAmount } from '@/lib/currency'
 
-import { price } from '../media-library/api'
+import { getMediaPrices, price } from '../media-library/api'
 import { Portal } from './index'
 import { PageHeader } from './page-header'
 
@@ -19,15 +22,28 @@ function Storage() {
   const { t } = useTranslation()
   const [blocks, setBlocks] = useState('1')
   const [months, setMonths] = useState('1')
-  const [traffic, setTraffic] = useState('20')
+  const [idle, setIdle] = useState('5')
+  const [peak, setPeak] = useState('15')
+  const prices = useQuery({
+    queryKey: ['media-rates'],
+    queryFn: getMediaPrices,
+    refetchInterval: 60000,
+  })
+  if (prices.isPending) return <LoadingState />
+  if (!prices.data || prices.isError) {
+    return <ErrorState onRetry={() => void prices.refetch()} />
+  }
+  const rates = prices.data
+  const storage = price(rates, Number(blocks), Number(months))
+  const trafficFee = price(rates, 0, 0, Number(idle), Number(peak))
   const valid =
     Number.isInteger(Number(blocks)) &&
     Number(blocks) >= 0 &&
     Number(blocks) <= 1000 &&
     blocks !== '' &&
-    traffic !== '' &&
-    Number(traffic) >= 0 &&
-    Number(traffic) <= 100000000
+    [idle, peak].every(
+      (v) => v !== '' && Number(v) >= 0 && Number(v) <= 100000000
+    )
   const fees = [
     {
       icon: FolderClock,
@@ -40,15 +56,35 @@ function Storage() {
     {
       icon: CloudUpload,
       title: t('Long-term storage'),
-      rate: t('¥15 / 100 GB / month'),
+      rate: `${formatLocalCurrencyAmount(rates.storage_fen / 100)} / GB / ${t(
+        'month'
+      )}`,
       body: t(
-        'Annual payment is ¥180 per 100 GB. Buy multiple blocks or renew manually. Access stops at expiry. Renew within 7 days to restore access before deletion.'
+        '100 GB minimum · {{monthly}} monthly or {{yearly}} yearly per block. Manual renewal with a 7-day grace period.',
+        {
+          monthly: formatLocalCurrencyAmount(price(rates, 1, 1)),
+          yearly: formatLocalCurrencyAmount(price(rates, 1, 12)),
+        }
       ),
     },
     {
       icon: ArrowDownToLine,
       title: t('Outbound traffic'),
-      rate: t('¥0.15 / GB'),
+      rate: (
+        <span className='cx-storage-periods'>
+          {[
+            [t('Off-peak hours'), '00:00–08:00', rates.off_peak_fen],
+            [t('Peak hours'), '08:00–24:00', rates.peak_fen],
+          ].map(([label, time, fen]) => (
+            <span key={time}>
+              <span>
+                {label} · {time}
+              </span>
+              <b>{formatLocalCurrencyAmount(Number(fen) / 100)} / GB</b>
+            </span>
+          ))}
+        </span>
+      ),
       body: t(
         'Model reads, previews and downloads count actual bytes, including repeat reads. Uploads and platform checks are free. Model fees are separate.'
       ),
@@ -112,13 +148,23 @@ function Storage() {
               />
             </div>
             <label>
-              {t('Total outbound traffic (GB)')}
+              {t('Off-peak hours')} (GB)
               <Input
                 min={0}
                 type='number'
                 step='any'
-                value={traffic}
-                onChange={(e) => setTraffic(e.target.value)}
+                value={idle}
+                onChange={(e) => setIdle(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('Peak hours')} (GB)
+              <Input
+                min={0}
+                type='number'
+                step='any'
+                value={peak}
+                onChange={(e) => setPeak(e.target.value)}
               />
             </label>
           </div>
@@ -126,20 +172,17 @@ function Storage() {
             <span>{t('Estimated total')}</span>
             <strong>
               {valid
-                ? formatLocalCurrencyAmount(
-                    price(Number(blocks), Number(months), Number(traffic)),
-                    { digitsSmall: 6, digitsLarge: 6 }
-                  )
+                ? formatLocalCurrencyAmount(storage + trafficFee, {
+                    digitsSmall: 6,
+                    digitsLarge: 6,
+                  })
                 : '—'}
             </strong>
             {valid && (
               <small>
                 {Number(blocks) * 100} GB · {t('Storage')}{' '}
-                {formatLocalCurrencyAmount(
-                  price(Number(blocks), Number(months))
-                )}{' '}
-                + {t('Traffic')}{' '}
-                {formatLocalCurrencyAmount(price(0, 0, Number(traffic)), {
+                {formatLocalCurrencyAmount(storage)} + {t('Traffic')}{' '}
+                {formatLocalCurrencyAmount(trafficFee, {
                   digitsSmall: 6,
                   digitsLarge: 6,
                 })}

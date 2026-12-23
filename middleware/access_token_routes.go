@@ -158,6 +158,10 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"DELETE /api/subscription/admin/user_subscriptions/:id":          accessTokenScopeRule("billing:write"),
 
 	// router/api-router.go: /api/option
+	"GET /api/user/media-traffic":                                accessTokenSessionRule,
+	"GET /api/operations/media-traffic":                          accessTokenSessionRule,
+	"GET /api/operations/media-prices":                           accessTokenSessionRule,
+	"PUT /api/operations/media-prices":                           accessTokenSessionRule,
 	"GET /api/operations/media":                                  accessTokenSessionRule,
 	"GET /api/operations/groups":                                 accessTokenSessionRule,
 	"PUT /api/operations/groups":                                 accessTokenSessionRule,

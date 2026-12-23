@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { MediaPricing } from '@/features/media-library/pricing'
 import {
   buildPricingChanges,
   useModelPricing,
@@ -155,6 +156,7 @@ type RatioTabId =
   | 'models'
   | 'unset-models'
   | 'groups'
+  | 'media-prices'
   | 'tool-prices'
   | 'upstream-sync'
 
@@ -476,6 +478,7 @@ export function RatioSettingsCard({
     models: 'Model prices',
     'unset-models': 'Unset price models',
     groups: 'Group ratios',
+    'media-prices': 'Media storage and traffic',
     'tool-prices': 'Tool prices',
     'upstream-sync': 'Upstream price sync',
   }
@@ -536,6 +539,7 @@ export function RatioSettingsCard({
         />
       )
     }
+    if (tab === 'media-prices') return <MediaPricing />
     if (tab === 'tool-prices') {
       return <ToolPriceSettings defaultValue={toolPricesDefault} />
     }

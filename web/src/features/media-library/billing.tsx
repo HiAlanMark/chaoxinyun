@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
@@ -8,14 +9,17 @@ import { formatNumber } from '@/lib/format'
 
 import { type Library, type Daily, type Order, GB, outbound } from './api'
 import type { Editor } from './dialogs'
+import { TrafficDetails } from './traffic-details'
 
 export function Billing({
   data,
   admin,
+  adminId,
   edit,
 }: {
   data: Library
   admin: boolean
+  adminId?: number
   edit: (d: Editor) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -27,13 +31,16 @@ export function Billing({
   })
   const bytes = (n: number) => `${formatNumber(n, locale)} B`
   const now = data.now
+  const [day, setDay] = useState('')
+  const rates = data.rates
   return (
     <div className='cxc-media-stack'>
       <section className='cxc-panel'>
         <h3>{t('Long-term storage')}</h3>
         <p>
           {t(
-            'Annual payment is ¥180 per 100 GB. Buy multiple blocks or renew manually. Access stops at expiry. Renew within 7 days to restore access before deletion.'
+            '{{price}}/GB/month, sold in 100 GB blocks. Manual renewal only. Access stops at expiry. Renew within 7 days to keep your files.',
+            { price: formatLocalCurrencyAmount(rates.storage_fen / 100) }
           )}
         </p>
         {(data.grants || []).map((g) => (
@@ -68,17 +75,50 @@ export function Billing({
       </section>
       <section className='cxc-panel'>
         <h3>{t('Daily traffic')}</h3>
+        <p>
+          {t(
+            'Beijing time · 00:00–08:00 {{idle}}/GB · 08:00–24:00 {{peak}}/GB. Billed by bytes sent at the rate when each request starts.',
+            {
+              idle: formatLocalCurrencyAmount(rates.off_peak_fen / 100),
+              peak: formatLocalCurrencyAmount(rates.peak_fen / 100),
+            }
+          )}
+        </p>
         <p>{t('Showing the latest 90 entries.')}</p>
         <p>
           {t(
             'Traffic is totaled daily in Beijing time and deducted from your wallet the next day. Partial GB are prorated. 1 GB = 1,000,000,000 bytes.'
           )}
         </p>
+        {data.days?.some((d) => d.legacy_bytes > 0) && (
+          <p>
+            {t(
+              'Older traffic was billed at the original rate. File details are available for new reads only.'
+            )}
+          </p>
+        )}
+        <p>{t('Select a date to see traffic by file.')}</p>
+        {day && (
+          <TrafficDetails
+            key={day}
+            adminId={adminId}
+            day={day}
+            onClose={() => setDay('')}
+          />
+        )}
         <StaticDataTable<Daily>
           data={data.days || []}
           getRowKey={(d) => d.day}
           columns={[
-            { id: 'day', header: t('Date'), cell: (d) => d.day },
+            {
+              id: 'day',
+              header: t('Date'),
+              cell: (d) => (
+                <Button variant='link' size='sm' onClick={() => setDay(d.day)}>
+                  {d.day}
+                </Button>
+              ),
+            },
             {
               id: 'upload',
               header: t('Free upload'),
@@ -100,6 +140,12 @@ export function Billing({
               cell: (d) => bytes(d.download),
             },
             {
+              id: 'off_peak',
+              header: t('Off-peak hours'),
+              cell: (d) => bytes(d.off_peak),
+            },
+            { id: 'peak', header: t('Peak hours'), cell: (d) => bytes(d.peak) },
+            {
               id: 'sum',
               header: t('Outbound traffic'),
               cell: (d) => bytes(outbound(d)),
@@ -108,9 +154,9 @@ export function Billing({
               id: 'amount',
               header: t('Traffic fee'),
               cell: (d) =>
-                formatLocalCurrencyAmount((outbound(d) / GB) * 0.15, {
-                  digitsSmall: 6,
-                  digitsLarge: 6,
+                formatLocalCurrencyAmount(Number(d.amount_cny), {
+                  digitsSmall: 11,
+                  digitsLarge: 11,
                 }),
             },
             {

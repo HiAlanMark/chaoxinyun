@@ -171,3 +171,20 @@ test('platform menus and direct links follow individual operation grants', () =>
   )
   expect(canOpenOperation(null, 'pricing')).toBe(false)
 })
+
+test('a pricing-only administrator can open pricing without another admin menu', () => {
+  const user = {
+    id: 82,
+    username: 'pricing-only',
+    role: ROLE.ADMIN,
+    permissions: { admin_permissions: { operations: { pricing: true } } },
+  }
+  const routes = visibleRoutes(
+    configured.filter((g) => g.id !== 'admin'),
+    user.role,
+    user
+  )
+  expect(routes.admin.map((item) => item.path)).toEqual(['/operations/pricing'])
+  expect(routes.visible.has('/operations/pricing')).toBe(true)
+  expect(routes.visible.has('/media-admin')).toBe(false)
+})

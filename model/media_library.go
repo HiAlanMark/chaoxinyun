@@ -2,7 +2,6 @@ package model
 
 import (
 	"errors"
-	"math"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,10 +12,9 @@ import (
 )
 
 const (
-	MediaGB         int64 = 1_000_000_000
-	MediaBlock            = 100 * MediaGB
-	MediaGrace            = 7 * 86400
-	MediaMonthPrice       = 15
+	MediaGB    int64 = 1_000_000_000
+	MediaBlock       = 100 * MediaGB
+	MediaGrace       = 7 * 86400
 )
 
 var (
@@ -69,20 +67,20 @@ type MediaOrder struct {
 
 // Byte counters are the source of truth. Never round each range to a GB.
 type MediaDay struct {
-	UserID        int    `gorm:"primaryKey;autoIncrement:false" json:"user_id"`
-	Day           string `gorm:"primaryKey;size:10;index" json:"day"`
-	UploadBytes   int64  `json:"upload"`
-	ModelBytes    int64  `json:"model"`
-	PreviewBytes  int64  `json:"preview"`
-	DownloadBytes int64  `json:"download"`
-	Charged       int    `json:"charged_quota"`
-	Settled       bool   `gorm:"index" json:"settled"`
+	UserID        int             `gorm:"primaryKey;autoIncrement:false" json:"user_id"`
+	Day           string          `gorm:"primaryKey;size:10;index" json:"day"`
+	UploadBytes   int64           `json:"upload"`
+	ModelBytes    int64           `json:"model"`
+	PreviewBytes  int64           `json:"preview"`
+	DownloadBytes int64           `json:"download"`
+	OffPeakBytes  int64           `gorm:"default:0" json:"off_peak"`
+	PeakBytes     int64           `gorm:"default:0" json:"peak"`
+	TrafficUnits  decimal.Decimal `gorm:"type:decimal(36,0);default:0" json:"-"`
+	Charged       int             `json:"charged_quota"`
+	Settled       bool            `gorm:"index" json:"settled"`
 }
 
-func (d MediaDay) Bytes() int64 { return d.ModelBytes + d.PreviewBytes + d.DownloadBytes }
-func (d MediaDay) Amount() decimal.Decimal {
-	return decimal.NewFromInt(d.ModelBytes).Add(decimal.NewFromInt(d.DownloadBytes)).Add(decimal.NewFromInt(d.PreviewBytes)).Mul(decimal.New(15, -11))
-}
+func (d MediaDay) Bytes() int64      { return d.ModelBytes + d.PreviewBytes + d.DownloadBytes }
 func MediaDate(now time.Time) string { return now.In(MediaZone).Format(time.DateOnly) }
 func mediaUser(tx *gorm.DB, uid int) (User, error) {
 	var u User
@@ -144,7 +142,7 @@ func mediaPeriodEnd(start time.Time, months int) int64 {
 	last := first.AddDate(0, 1, -1).Day()
 	return first.AddDate(0, 0, min(t.Day(), last)-1).Unix()
 }
-func BuyMedia(uid, blocks, months int, renew int64, key string, now time.Time) (MediaOrder, error) {
+func BuyMedia(uid, blocks, months int, renew int64, key string, now time.Time, revision int64) (MediaOrder, error) {
 	var order MediaOrder
 	if uid <= 0 || blocks < 1 || blocks > 1000 || (months != 1 && months != 12) || renew < 0 || len(key) < 16 || len(key) > 64 {
 		return order, ErrMediaConflict
@@ -165,7 +163,15 @@ func BuyMedia(uid, blocks, months int, renew int64, key string, now time.Time) (
 			}
 			return nil
 		}
-		total := blocks * months * MediaMonthPrice
+		rates, err := MediaPrices(tx)
+		if err != nil {
+			return err
+		}
+		if revision != rates.Revision {
+			return ErrMediaPriceChanged
+		}
+		// Each block is 100 GB so a rate in fen/GB is whole yuan per block.
+		total := blocks * months * int(rates.Storage)
 		charge, err := operation_setting.CNYQuota(decimal.NewFromInt(int64(total)), true)
 		if err != nil || charge <= 0 {
 			return ErrMediaConflict
@@ -188,7 +194,7 @@ func BuyMedia(uid, blocks, months int, renew int64, key string, now time.Time) (
 		} else if err := tx.Create(&g).Error; err != nil {
 			return err
 		}
-		if err := checkMediaBalance(tx, u, 0, charge, now); err != nil {
+		if err := checkMediaBalance(tx, u, decimal.Zero, charge, now); err != nil {
 			return err
 		}
 		if err := debit.apply(tx, u, charge); err != nil {
@@ -257,7 +263,7 @@ func FindMedia(uid, token int, id string) (MediaAsset, error) {
 	err := MediaScope(DB, uid, token).Where("id = ? AND state <> ?", id, "deleting").First(&a).Error
 	return a, err
 }
-func RecordMediaBytes(tx *gorm.DB, uid int, kind string, n int64, now time.Time) error {
+func recordMediaBytes(tx *gorm.DB, uid int, kind string, n int64, now time.Time, rate int64) error {
 	if n <= 0 || n > MediaGB || uid < 1 {
 		return ErrMediaConflict
 	}
@@ -269,7 +275,19 @@ func RecordMediaBytes(tx *gorm.DB, uid int, kind string, n int64, now time.Time)
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&day).Error; err != nil {
 		return err
 	}
-	return tx.Model(&day).Updates(map[string]any{col: gorm.Expr(col+" + ?", n), "settled": false}).Error
+	changes := map[string]any{col: gorm.Expr(col+" + ?", n), "settled": false}
+	if kind != "upload" {
+		if rate < 1 || rate > 100000 {
+			return ErrMediaConflict
+		}
+		period := "peak_bytes"
+		if now.In(MediaZone).Hour() < 8 {
+			period = "off_peak_bytes"
+		}
+		changes[period] = gorm.Expr("COALESCE("+period+",0) + ?", n)
+		changes["traffic_units"] = gorm.Expr("COALESCE(traffic_units,0) + ?", n*rate)
+	}
+	return tx.Model(&day).Updates(changes).Error
 }
 func FinishMedia(a *MediaAsset, now time.Time) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
@@ -281,7 +299,7 @@ func FinishMedia(a *MediaAsset, now time.Time) error {
 			return ErrMediaConflict
 		}
 		a.State = "ready"
-		return RecordMediaBytes(tx, a.UserID, "upload", a.Size, now)
+		return recordMediaBytes(tx, a.UserID, "upload", a.Size, now, 0)
 	})
 }
 func SettleMedia(uid int, day string, now time.Time) error {
@@ -297,6 +315,9 @@ func SettleMedia(uid int, day string, now time.Time) error {
 		var d MediaDay
 		if err = lockForUpdate(tx).Where("user_id = ? AND day = ?", uid, day).First(&d).Error; err != nil {
 			return err
+		}
+		if d.LegacyBytes() < 0 || d.TrafficUnits.IsNegative() {
+			return ErrMediaConflict
 		}
 		if d.Settled {
 			return nil
@@ -373,26 +394,29 @@ func RetireMedia(a MediaAsset, now int64, manual bool) error {
 // Outstanding metered delivery is limited by available wallet balance. A short
 // reservation survives a client disconnect, but never becomes a charge itself.
 type MediaRead struct {
-	ID      string `gorm:"size:48;primaryKey"`
-	UserID  int    `gorm:"index"`
-	Bytes   int64
-	Expires int64 `gorm:"index"`
+	ID       string `gorm:"size:48;primaryKey"`
+	UserID   int    `gorm:"index"`
+	Bytes    int64
+	Started  int64
+	RateFen  int64
+	Revision int64
+	Expires  int64 `gorm:"index"`
 }
 
-func checkMediaBalance(tx *gorm.DB, u User, n int64, purchase int, now time.Time) error {
+func checkMediaBalance(tx *gorm.DB, u User, proposed decimal.Decimal, purchase int, now time.Time) error {
 	uid := u.Id
-	var pending int64
-	if err := tx.Model(&MediaRead{}).Where("user_id = ? AND expires > ?", uid, now.Unix()).Select("coalesce(sum(bytes),0)").Scan(&pending).Error; err != nil {
+	var pending decimal.Decimal
+	if err := tx.Model(&MediaRead{}).Where("user_id = ? AND expires > ?", uid, now.Unix()).Select("COALESCE(SUM(bytes * COALESCE(NULLIF(rate_fen,0),15)),0)").Scan(&pending).Error; err != nil {
 		return err
 	}
 	var days []MediaDay
 	if err := tx.Where("user_id = ? AND settled = ?", uid, false).Find(&days).Error; err != nil {
 		return err
 	}
-	if pending < 0 || pending > math.MaxInt64-n {
+	if pending.IsNegative() || proposed.IsNegative() || purchase < 0 {
 		return ErrMediaConflict
 	}
-	outstanding, err := operation_setting.CNYQuota((MediaDay{DownloadBytes: n + pending}).Amount(), true)
+	outstanding, err := operation_setting.CNYQuota(proposed.Add(pending.Shift(-11)), true)
 	if err != nil {
 		return err
 	}
@@ -401,6 +425,9 @@ func checkMediaBalance(tx *gorm.DB, u User, n int64, purchase int, now time.Time
 	}
 	outstanding += purchase
 	for _, d := range days {
+		if d.LegacyBytes() < 0 || d.TrafficUnits.IsNegative() {
+			return ErrMediaConflict
+		}
 		q, err := operation_setting.CNYQuota(d.Amount(), false)
 		if err != nil {
 			return err
@@ -427,7 +454,7 @@ func checkMediaBalance(tx *gorm.DB, u User, n int64, purchase int, now time.Time
 	return nil
 }
 func BeginMediaRead(uid int, key string, n int64, now time.Time) error {
-	if n < 1 || n > MediaGB {
+	if n < 1 || n > MediaGB || key == "" || len(key) > 48 {
 		return ErrMediaConflict
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
@@ -435,13 +462,18 @@ func BeginMediaRead(uid int, key string, n int64, now time.Time) error {
 		if err != nil {
 			return err
 		}
-		if err := checkMediaBalance(tx, u, n, 0, now); err != nil {
+		rates, err := MediaPrices(tx)
+		if err != nil {
 			return err
 		}
-		return tx.Create(&MediaRead{ID: key, UserID: uid, Bytes: n, Expires: now.Unix() + 600}).Error
+		rate := rates.TrafficRate(now)
+		if err := checkMediaBalance(tx, u, decimal.New(n*rate, -11), 0, now); err != nil {
+			return err
+		}
+		return tx.Create(&MediaRead{ID: key, UserID: uid, Bytes: n, Started: now.Unix(), RateFen: rate, Revision: rates.Revision, Expires: now.Unix() + 600}).Error
 	})
 }
-func CompleteMediaRead(key, kind string, n int64, now time.Time) error {
+func CompleteMediaRead(key, kind string, n int64, asset MediaAsset, cloudID string) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var hold MediaRead
 		r := lockForUpdate(tx).Where("id = ?", key).Limit(1).Find(&hold)
@@ -453,11 +485,19 @@ func CompleteMediaRead(key, kind string, n int64, now time.Time) error {
 		if err := lockForUpdate(tx).Unscoped().Select("id").Where("id = ?", hold.UserID).First(&u).Error; err != nil {
 			return err
 		}
-		if n < 0 || n > hold.Bytes || (kind != "model" && kind != "download" && kind != "preview") {
+		if asset.UserID != hold.UserID || asset.ID == "" || n < 0 || n > hold.Bytes || (kind != "model" && kind != "download" && kind != "preview") {
 			return ErrMediaConflict
 		}
 		if n > 0 {
-			if err := RecordMediaBytes(tx, hold.UserID, kind, n, now); err != nil {
+			start := time.Unix(hold.Started, 0)
+			if len(cloudID) > 160 {
+				cloudID = ""
+			}
+			row := MediaTransfer{ID: key, UserID: hold.UserID, Day: MediaDate(start), AssetID: asset.ID, Filename: asset.Name, Provider: asset.Provider, CloudRequestID: cloudID, Purpose: kind, Started: hold.Started, RateFen: hold.RateFen, Revision: hold.Revision, Bytes: n}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+			if err := recordMediaBytes(tx, hold.UserID, kind, n, start, hold.RateFen); err != nil {
 				return err
 			}
 		}

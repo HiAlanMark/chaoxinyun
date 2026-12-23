@@ -102,9 +102,9 @@ function Overview({ data }: { data: Library }) {
           <strong>{volume(traffic)}</strong>
           <p>
             {t('Estimated fee')}{' '}
-            {formatLocalCurrencyAmount((traffic / GB) * 0.15, {
-              digitsSmall: 6,
-              digitsLarge: 6,
+            {formatLocalCurrencyAmount(Number(today?.amount_cny ?? 0), {
+              digitsSmall: 11,
+              digitsLarge: 11,
             })}
           </p>
         </section>
@@ -341,7 +341,7 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
               {!admin && (
                 <p>
                   {t(
-                    'Temporary files expire after 24 hours. Outbound traffic costs ¥0.15 per GB, including model reads, downloads and previews.'
+                    'Temporary files expire after 24 hours. Model reads, downloads and previews are billed by bytes sent.'
                   )}{' '}
                   <a href='/storage'>{t('View pricing')}</a> ·{' '}
                   <a href='/guide/assets'>{t('API documentation')}</a>
@@ -358,7 +358,13 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
                 </Tabs>
               )}
               {tab === 'billing' && billing ? (
-                <Billing data={data} admin={admin} edit={edit} />
+                <Billing
+                  key={filters.user_id}
+                  data={data}
+                  admin={admin}
+                  edit={edit}
+                  adminId={admin ? Number(filters.user_id) : undefined}
+                />
               ) : (
                 <section className='cxc-panel'>
                   <form

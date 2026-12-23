@@ -219,6 +219,7 @@
 644 controller/media_library.go
 644 controller/media_library_test.go
 644 controller/media_maintenance.go
+644 controller/media_pricing.go
 644 controller/midjourney.go
 644 controller/misc.go
 644 controller/misc_oidc_test.go
@@ -479,6 +480,7 @@
 644 model/main.go
 644 model/media_library.go
 644 model/media_library_test.go
+644 model/media_pricing.go
 644 model/midjourney.go
 644 model/migration_dialector.go
 644 model/migration_dialector_test.go
@@ -2203,6 +2205,8 @@
 644 web/src/features/media-library/dialogs.tsx
 644 web/src/features/media-library/index.tsx
 644 web/src/features/media-library/library.css
+644 web/src/features/media-library/pricing.tsx
+644 web/src/features/media-library/traffic-details.tsx
 644 web/src/features/model-pricing/__tests__/editor-currency.test.tsx
 644 web/src/features/model-pricing/__tests__/editor-layout.test.tsx
 644 web/src/features/model-pricing/__tests__/pricing.test.ts
