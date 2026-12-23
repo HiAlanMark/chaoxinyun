@@ -51,23 +51,29 @@ func validMediaName(s string) bool {
 }
 func CreateMedia(c *gin.Context) {
 	var in struct {
-		Model   string `json:"model"`
-		Name    string `json:"filename"`
-		Kind    string `json:"type"`
-		MIME    string `json:"content_type"`
-		Size    int64  `json:"size"`
-		GrantID int64  `json:"grant_id"`
+		Provider string `json:"provider"`
+		Model    string `json:"model"`
+		Name     string `json:"filename"`
+		Kind     string `json:"type"`
+		MIME     string `json:"content_type"`
+		Size     int64  `json:"size"`
+		GrantID  int64  `json:"grant_id"`
 	}
-	if !mediaJSON(c, &in) || !validMediaName(in.Name) || in.Kind == "" || len(in.Model) > 180 || strings.TrimSpace(in.Model) == "" {
+	if !mediaJSON(c, &in) || !validMediaName(in.Name) || in.Kind == "" {
 		mediaFail(c, arkmedia.ErrInvalid)
 		return
 	}
-	if !allowedMediaModel(c, in.Model) {
+	provider, ok := uploadProvider(in.Model, in.Provider, false)
+	if !ok {
+		mediaFail(c, arkmedia.ErrInvalid)
+		return
+	}
+	if !permitsMediaUpload(mediaModelNames(c), in.Model, provider) {
 		c.JSON(403, gin.H{"code": "asset_model_forbidden"})
 		return
 	}
 	a := model.MediaAsset{UserID: c.GetInt("id"), TokenID: mediaToken(c), Name: in.Name, Kind: in.Kind, MIME: in.MIME, Size: in.Size, GrantID: in.GrantID}
-	ticket, err := arkmedia.NewAsset(&a, in.Model)
+	ticket, err := arkmedia.NewAsset(&a, provider)
 	if err != nil {
 		mediaFail(c, err)
 		return
@@ -224,7 +230,15 @@ func listMedia(c *gin.Context, uid, token int, admin bool) {
 		result["totals"] = totals
 	}
 	if !admin && token == 0 {
-		result["models"] = mediaModelNames(c)
+		names := mediaModelNames(c)
+		result["models"] = names // older console bundles
+		providers := make([]string, 0, 2)
+		for _, p := range []string{"oss", "tos"} {
+			if permitsMediaUpload(names, "", p) {
+				providers = append(providers, p)
+			}
+		}
+		result["providers"] = providers
 	}
 	switch c.Query("storage") {
 	case "temporary":

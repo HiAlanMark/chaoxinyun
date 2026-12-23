@@ -57,20 +57,18 @@ func objectKey(a model.MediaAsset) string {
 	}
 	return fmt.Sprintf("%s%d/%d/%s", dir, a.UserID, a.TokenID, a.ID)
 }
-func NewAsset(a *model.MediaAsset, modelName string) (Upload, error) {
+func NewAsset(a *model.MediaAsset, provider string) (Upload, error) {
 	f, ok := mediaFormats[a.MIME]
 	if !ok || a.Size <= 0 || a.Size > f.limit || a.UserID <= 0 || a.TokenID < 0 || (a.Kind != "" && a.Kind != f.kind) {
 		return Upload{}, ErrInvalid
 	}
-	if (modelName == "" || IsSeedance(modelName)) && a.MIME == "video/webm" {
+	if (provider != "tos" && provider != "oss") || (provider == "tos" && a.MIME == "video/webm") {
 		return Upload{}, ErrInvalid
 	}
 	a.Kind = f.kind
-	a.Provider = "oss"
+	a.Provider = provider
 	tag := map[string]string{"video": "vid_", "audio": "aud_", "image": "img_"}[f.kind]
-	if modelName == "" || IsSeedance(modelName) {
-		a.Provider = "tos"
-	} else {
+	if provider == "oss" {
 		tag += "oss_"
 	}
 	l := storeFor(*a)

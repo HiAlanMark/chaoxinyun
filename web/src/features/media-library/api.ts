@@ -2,6 +2,7 @@ import { api } from '@/lib/api'
 
 export const GB = 1_000_000_000
 export type Grant = { id: number; blocks: number; expires_at: number }
+export type StorageProvider = 'oss' | 'tos'
 export type Asset = {
   id: string
   filename: string
@@ -70,7 +71,7 @@ export type Library = {
   totals?: { paid: boolean; used: number; count: number }[]
   grants?: Grant[]
   days?: Daily[]
-  models?: string[]
+  providers?: StorageProvider[]
   orders?: Order[]
 }
 export type Filters = {
@@ -166,7 +167,11 @@ export const mediaTypes: Record<string, string> = {
   'video/quicktime': 'video',
   'video/webm': 'video',
 }
-export async function uploadAsset(file: File, model: string, grant: number) {
+export async function uploadAsset(
+  file: File,
+  provider: StorageProvider,
+  grant: number
+) {
   const mime = file.type === 'audio/x-wav' ? 'audio/wav' : file.type
   const ticket = (
     await api.post<{
@@ -175,7 +180,7 @@ export async function uploadAsset(file: File, model: string, grant: number) {
       id: string
     }>(endpoint, {
       filename: file.name,
-      model,
+      provider,
       type: mediaTypes[mime],
       content_type: mime,
       size: file.size,

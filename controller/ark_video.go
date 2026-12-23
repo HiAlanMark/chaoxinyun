@@ -31,6 +31,7 @@ func CreateArkUpload(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	var input struct {
 		Model       string `json:"model"`
+		Provider    string `json:"provider"`
 		ContentType string `json:"content_type"`
 		Size        int64  `json:"size"`
 	}
@@ -39,12 +40,17 @@ func CreateArkUpload(c *gin.Context) {
 		return
 	}
 	input.Model = strings.TrimSpace(input.Model)
-	allowed := allowedMediaModel(c, input.Model)
+	provider, ok := uploadProvider(input.Model, input.Provider, true)
+	if !ok {
+		c.JSON(400, gin.H{"error": gin.H{"code": "invalid_upload", "message": "Use oss or tos and a compatible model if specified."}})
+		return
+	}
+	allowed := permitsMediaUpload(mediaModelNames(c), input.Model, provider)
 	if !allowed || common.GetContextKeyInt(c, constant.ContextKeyUserQuota) <= 0 {
 		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"code": "video_upload_forbidden", "message": "Specify an available reference video model and use a project key with access and a positive balance."}})
 		return
 	}
-	upload, err := arkmedia.NewAsset(&model.MediaAsset{Kind: "video", MIME: input.ContentType, Size: input.Size, UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}, input.Model)
+	upload, err := arkmedia.NewAsset(&model.MediaAsset{Kind: "video", MIME: input.ContentType, Size: input.Size, UserID: c.GetInt("id"), TokenID: c.GetInt("token_id")}, provider)
 	if errors.Is(err, model.ErrMediaCapacity) {
 		mediaFail(c, err)
 		return
@@ -98,9 +104,29 @@ func mediaModelNames(c *gin.Context) []string {
 	}
 	return names
 }
-func allowedMediaModel(c *gin.Context, name string) bool {
-	for _, m := range mediaModelNames(c) {
-		if strings.EqualFold(m, name) || (name == "" && arkmedia.IsSeedance(m)) {
+
+// The legacy video-only endpoint defaults to TOS when both fields are omitted.
+func uploadProvider(name, provider string, legacyVideo bool) (string, bool) {
+	if len(name) > 180 || strings.TrimSpace(name) != name || (provider != "" && provider != "oss" && provider != "tos") {
+		return "", false
+	}
+	if name == "" {
+		if provider == "" && legacyVideo {
+			return "tos", true
+		}
+		return provider, provider != ""
+	}
+	expected := arkmedia.ProviderForModel(name)
+	if provider != "" && provider != expected {
+		return "", false
+	}
+	return expected, true
+}
+
+// Restrict storage to the same group and API-key policy as model uploads.
+func permitsMediaUpload(models []string, name, provider string) bool {
+	for _, m := range models {
+		if arkmedia.ProviderForModel(m) == provider && (name == "" || strings.EqualFold(m, name)) {
 			return true
 		}
 	}

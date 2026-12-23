@@ -150,3 +150,25 @@ func TestMediaPriceUpdateConflict(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/prices", nil))
 	require.JSONEq(t, `{"revision":1,"storage_fen":16,"off_peak_fen":25,"peak_fen":50}`, w.Body.String())
 }
+
+func TestMediaUploadProvider(t *testing.T) {
+	for _, tc := range []struct {
+		name, store string
+		legacy      bool
+		want        string
+	}{
+		{"", "oss", false, "oss"}, {"", "tos", false, "tos"}, {"", "", false, ""}, {"", "", true, "tos"}, {"", "oss", true, "oss"},
+		{"happywan", "", false, "oss"}, {"Wonder", "oss", false, "oss"}, {"doubao-seedance-2-0-260128", "", true, "tos"},
+		{"tcs-seedance-2.0", "oss", false, ""}, {"happywan", "tos", true, ""}, {"", "other", false, ""}, {" ", "tos", false, ""},
+	} {
+		p, ok := uploadProvider(tc.name, tc.store, tc.legacy)
+		require.Equal(t, tc.want, p)
+		require.Equal(t, tc.want != "", ok)
+	}
+	permitted := []string{"happywan", "wan3.0"}
+	require.True(t, permitsMediaUpload(permitted, "", "oss"))
+	require.False(t, permitsMediaUpload(permitted, "", "tos"))
+	require.False(t, permitsMediaUpload(permitted, "happywan-prime", "oss"))
+	require.True(t, permitsMediaUpload([]string{"seedance-2-5"}, "", "tos"))
+	require.False(t, permitsMediaUpload(nil, "", "oss"))
+}

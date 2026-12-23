@@ -185,7 +185,7 @@ func TestMediaRejectsIncorrectFormats(t *testing.T) {
 		{UserID: 3, Size: 15, Kind: "video", MIME: "video/webm"},
 		{UserID: 3, Size: 15000001, Kind: "audio", MIME: "audio/wav"},
 	} {
-		_, err := NewAsset(&a, "doubao-seedance-2-0-260128")
+		_, err := NewAsset(&a, "tos")
 		require.ErrorIs(t, err, ErrInvalid)
 	}
 }

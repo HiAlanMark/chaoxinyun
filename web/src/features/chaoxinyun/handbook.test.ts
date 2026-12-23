@@ -17,6 +17,18 @@ type Schema = {
 }
 
 describe('customer-facing API contracts', () => {
+  it('documents direct provider selection alongside model-based uploads', () => {
+    const { MediaUpload, VideoAssetUpload } = spec.components.schemas
+    expect(MediaUpload.required).not.toContain('model')
+    expect(MediaUpload.anyOf).toEqual([
+      { required: ['provider'] },
+      { required: ['model'] },
+    ])
+    for (const schema of [MediaUpload, VideoAssetUpload]) {
+      expect(schema.properties.provider.enum).toEqual(['oss', 'tos'])
+      expect(schema.properties.model.description).toContain('按型号分配存储')
+    }
+  })
   it('documents unlimited upload-ticket issuance and capacity-based limits', () => {
     for (const path of ['/v1/assets', '/v1/video-assets'] as const) {
       const { responses, description } = spec.paths[path].post

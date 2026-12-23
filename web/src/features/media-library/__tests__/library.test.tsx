@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
@@ -56,7 +56,7 @@ test('empty library still allows reviewing usage and leaves purchase unconfirmed
       usage: [],
       days: [daily],
       grants: [],
-      models: ['happywan'],
+      providers: ['oss'],
     },
   })
   mount(false)
@@ -253,9 +253,7 @@ test('cloud reconciliation is read-only, warns about missing logs and separates 
   expect(screen.getByText('Log sync active')).toBeVisible()
   await user.click(screen.getByRole('tab', { name: 'TOS' }))
   expect(await screen.findByText('Log delivery is disabled')).toBeVisible()
-  expect(
-    screen.getByText('No log files imported yet. Reconciliation is incomplete.')
-  ).toBeVisible()
+  expect(screen.getByText(/Automatic check every 15 minutes/)).toBeVisible()
   expect(api.get).toHaveBeenLastCalledWith(
     '/api/operations/media-reconciliation',
     expect.objectContaining({
@@ -263,4 +261,66 @@ test('cloud reconciliation is read-only, warns about missing logs and separates 
     })
   )
   expect(screen.queryByText('cloud-one')).toBeNull()
+})
+
+test('choose the upload destination directly, check WebM on switches, and submit only the provider', async () => {
+  const user = userEvent.setup()
+  const data = {
+    rates,
+    total: 0,
+    now: 1,
+    today: date,
+    items: [],
+    providers: ['oss', 'tos'],
+  }
+  vi.mocked(api.get).mockResolvedValue({ data })
+  mount(false)
+  await screen.findByText('No matching assets')
+  await user.click(screen.getByRole('button', { name: 'Upload media' }))
+  const dialog = within(screen.getByRole('alertdialog'))
+  const submit = dialog.getByRole('button', { name: 'Upload media' })
+  const file = dialog.getByLabelText('Choose file')
+  expect(dialog.queryByText('Target model')).toBeNull()
+  expect(dialog.getByRole('radio', { name: 'Alibaba Cloud OSS' })).toBeChecked()
+  expect(file.getAttribute('accept')).toContain('video/webm')
+  await user.upload(
+    file,
+    new File(['123'], 'test.webm', { type: 'video/webm' })
+  )
+  expect(submit).toBeEnabled()
+  await user.click(dialog.getByRole('radio', { name: 'Volcengine TOS' }))
+  expect(file.getAttribute('accept')).not.toContain('video/webm')
+  expect(dialog.getByRole('alert')).toBeVisible()
+  expect(submit).toBeDisabled()
+  await user.upload(file, new File(['123'], 'video.mp4', { type: 'video/mp4' }))
+  expect(submit).toBeEnabled()
+  vi.mocked(api.post).mockResolvedValueOnce({ data: {} })
+  await user.click(submit)
+  expect(api.post).toHaveBeenLastCalledWith('/api/user/media', {
+    filename: 'video.mp4',
+    type: 'video',
+    provider: 'tos',
+    size: 3,
+    content_type: 'video/mp4',
+    grant_id: 0,
+  })
+})
+test('only the authorized storage provider is selectable', async () => {
+  const user = userEvent.setup()
+  vi.mocked(api.get).mockResolvedValue({
+    data: {
+      rates,
+      total: 0,
+      now: 1,
+      today: date,
+      items: [],
+      providers: ['tos'],
+    },
+  })
+  mount(false)
+  await screen.findByText('No matching assets')
+  await user.click(screen.getByRole('button', { name: 'Upload media' }))
+  expect(screen.getByRole('radio', { name: 'Volcengine TOS' })).toBeChecked()
+  await user.click(screen.getByRole('radio', { name: 'Alibaba Cloud OSS' }))
+  expect(screen.getByRole('radio', { name: 'Volcengine TOS' })).toBeChecked()
 })

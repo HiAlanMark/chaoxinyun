@@ -54,8 +54,15 @@ func IsSeedance(name string) bool {
 	return strings.HasPrefix(name, "doubao-seedance-") || strings.HasPrefix(name, "tcs-seedance-") || strings.HasPrefix(name, "seedance-")
 }
 
-func ForModel(name string) *Library {
+func ProviderForModel(name string) string {
 	if name == "" || IsSeedance(name) {
+		return "tos"
+	}
+	return "oss"
+}
+
+func ForModel(name string) *Library {
+	if ProviderForModel(name) == "tos" {
 		return Default()
 	}
 	return aliyun()

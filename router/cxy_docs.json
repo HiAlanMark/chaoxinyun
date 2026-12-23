@@ -4372,7 +4372,7 @@
     "title": "申请素材上传地址",
     "method": "POST",
     "path": "/v1/assets",
-    "summary": "将图片、视频或音频直传到私有存储。用素材 ID 在同一项目和存储类型内复用，客户端不需要云厂商密钥。",
+    "summary": "将图片、视频或音频直传到私有存储。可直接选择阿里云 OSS 或火山引擎 TOS，也可按模型自动选择。",
     "sections": [
       {
         "id": "auth",
@@ -4394,7 +4394,7 @@
             "application/json"
           ]
         ],
-        "body": "使用有目标模型权限的项目密钥向超信云申请。一个文件申请一次，服务端保存返回的 id。直传时只向 upload_url 发送文件和返回的 headers。请勿将项目密钥放进网页、移动端或存储请求。申请的 JSON 请求体最多 4096 字节，文件内容通过 PUT 单独直传。申请通用素材上传地址不要求账户有正余额。"
+        "body": "在控制台的素材库点击「上传素材」，选择存储厂商、文件和存储空间即可。本账号的项目密钥可引用控制台上传的素材。通过 API 上传时，使用有目标模型权限的项目密钥向超信云申请。一个文件申请一次，服务端保存返回的 id。直传时只向 upload_url 发送文件和返回的 headers。请勿将项目密钥放进网页、移动端或存储请求。申请的 JSON 请求体最多 4096 字节，文件内容通过 PUT 单独直传。申请通用素材上传地址不要求账户有正余额。"
       },
       {
         "id": "fields",
@@ -4407,10 +4407,16 @@
             "说明"
           ],
           [
+            "provider",
+            "string",
+            "二选一",
+            "选择存储厂商即可上传，无需指定具体型号。oss 对应阿里云 OSS，适用于万相、万镜一刻和其他非 Seedance 模型。tos 对应火山引擎 TOS，适用于豆包 Seedance、tcs-seedance 等 Seedance 系列。"
+          ],
+          [
             "model",
             "string",
-            "是",
-            "填写当前密钥可调用的目标视频生成模型。Seedance 走北京 TOS，其他已适配型号走北京 OSS。最长 180 字节。"
+            "二选一",
+            "兼容原有调用。填写 GET /v1/models 中可用的视频模型 ID，最长 180 字节。省略 provider 时按型号分配存储。"
           ],
           [
             "type",
@@ -4422,7 +4428,7 @@
             "content_type",
             "string",
             "是",
-            "图片支持 image/jpeg、image/png、image/webp，上限 30 MB。音频支持 audio/mpeg、audio/wav（PCM），上限 15 MB。视频支持 video/mp4、video/quicktime，非 Seedance 还可上传 video/webm，上限 50 MiB。模型可能有更严格的限制。"
+            "图片支持 image/jpeg、image/png、image/webp，上限 30 MB。音频支持 audio/mpeg、audio/wav（PCM），上限 15 MB。视频支持 video/mp4、video/quicktime，阿里云 OSS 还可上传 video/webm，上限 50 MiB。模型可能有更严格的限制。"
           ],
           [
             "size",
@@ -4442,7 +4448,8 @@
             "否",
             "0 或省略使用账号共享的临时额度。长期保存先在控制台购买，填写有效长期空间的编号，不能填订单号。在控制台素材库中查看空间编号。"
           ]
-        ]
+        ],
+        "body": "provider 和 model 至少填一项。同时填写时须指向同一存储，否则返回 400。当前项目密钥须有该存储下至少一个已适配视频模型的调用权限，指定 model 时须有该型号权限，否则返回 403。生成时仍须指定实际模型。素材可在同一项目、同一存储的兼容模型间复用，换用另一存储需重新上传。"
       },
       {
         "id": "limits",
@@ -4497,8 +4504,8 @@
         "id": "request",
         "title": "直传并校验商品图",
         "language": "cURL · Bash",
-        "body": "需要 Bash、curl 和 jq。将 product.jpg 替换为真实 JPEG 文件。10 分钟内用 PUT 上传原始二进制文件，不使用 multipart，不添加项目密钥。示例不会创建生成任务。第三方应用建议从自己的服务端直传。浏览器直传需要存储端允许网页来源跨域访问。",
-        "code": "set -eu\nfile=product.jpg\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"model\\\":\\\"happywan\\\",\\\"type\\\":\\\"image\\\",\\\"content_type\\\":\\\"image/jpeg\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\"\ncurl -fsS \"{{origin}}/v1/assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
+        "body": "示例使用阿里云。上传给 Seedance 系列使用时，将 provider 的值改为 tos。需要 Bash、curl 和 jq。将 product.jpg 替换为真实 JPEG 文件。10 分钟内用 PUT 上传原始二进制文件，不使用 multipart，不添加项目密钥。示例不会创建生成任务。第三方应用建议从自己的服务端直传。浏览器直传需要存储端允许网页来源跨域访问。",
+        "code": "set -eu\nfile=product.jpg\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"provider\\\":\\\"oss\\\",\\\"type\\\":\\\"image\\\",\\\"content_type\\\":\\\"image/jpeg\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\"\ncurl -fsS \"{{origin}}/v1/assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
       },
       {
         "id": "result",
@@ -4577,7 +4584,7 @@
       {
         "id": "billing",
         "title": "临时空间、长期空间和流量如何计费",
-        "body": "同一用户所有项目共享 1 GB 临时空间，申请后 24 小时到期。上传与平台校验免费。模型拉取、主动预览及下载均按实际下行字节计算，重复读取和分段读取按实际发生量累计。每日按北京时间汇总，次日从余额独立扣款。余额不足时暂停新的付费读取，充值后重试结算。",
+        "body": "同一用户所有项目共享 1 GB 临时空间，申请后 24 小时到期。上传与平台校验免费。模型拉取、主动预览及下载均按实际下行字节计算，重复读取和分段读取按实际发生量累计。每日按北京时间汇总，次日从余额独立扣款。余额不足时暂停新的付费读取，充值后重试结算。平台用存储访问日志核对网关记录。存储方的日志可能延迟，下载中断时响应头标示的长度可能大于网关实际写出的字节数。对账差异不会触发再次扣款。",
         "table": [
           [
             "项目",
@@ -4853,7 +4860,7 @@
     "group": "视频生成",
     "slug": "video-assets",
     "title": "申请视频上传地址",
-    "summary": "兼容视频上传。与通用素材接口共用每账号 1 GB 临时空间和下行流量账单。上传和时长查询不创建生成任务。",
+    "summary": "仅上传临时视频。可直接选择阿里云 OSS 或火山引擎 TOS，也可按模型自动选择。",
     "method": "POST",
     "path": "/v1/video-assets",
     "sections": [
@@ -4890,16 +4897,22 @@
             "说明"
           ],
           [
+            "provider",
+            "string",
+            "否",
+            "选择存储厂商即可上传，无需指定具体型号。oss 对应阿里云 OSS，适用于万相、万镜一刻和其他非 Seedance 模型。tos 对应火山引擎 TOS，适用于豆包 Seedance、tcs-seedance 等 Seedance 系列。"
+          ],
+          [
             "model",
             "string",
-            "建议填写",
-            "填 GET /v1/models 返回的目标视频模型 ID。Seedance 系列分配火山 TOS，其余已接入的视频生成型号分配阿里云 OSS。省略时沿用 Seedance 规则，无 Seedance 权限会返回 403。"
+            "否",
+            "兼容原有调用。填写 GET /v1/models 中可用的视频模型 ID，最长 180 字节。省略 provider 时按型号分配存储。"
           ],
           [
             "content_type",
             "string",
             "是",
-            "MP4 为 video/mp4，MOV 为 video/quicktime。仅非 Seedance 型号还支持 WebM（video/webm）。"
+            "MP4 为 video/mp4，MOV 为 video/quicktime。仅阿里云 OSS 型号还支持 WebM（video/webm）。"
           ],
           [
             "size",
@@ -4908,14 +4921,14 @@
             "文件实际字节数，1 至 52428800（50 MiB）。文件大小参与签名，不能使用估算值。"
           ]
         ],
-        "body": "兼容接口仅申请临时视频上传。新项目推荐使用 POST /v1/assets，同时支持图片、音频和长期空间。上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数，每次申请对应一个文件（本接口为一个视频文件）。该兼容接口仍要求项目密钥拥有目标模型权限且账户有可用余额，申请还受剩余空间、文件大小与格式和模型输入要求限制。"
+        "body": "两项均省略时沿用旧接口规则，使用 tos。同时填写时须指向同一存储，否则返回 400。当前项目密钥须有该存储下至少一个已适配视频模型的调用权限，指定 model 时须有该型号权限，否则返回 403。生成时仍须指定实际模型。素材可在同一项目、同一存储的兼容模型间复用，换用另一存储需重新上传。兼容接口仅申请临时视频上传。新项目推荐使用 POST /v1/assets，同时支持图片、音频和长期空间。上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数，每次申请对应一个文件（本接口为一个视频文件）。该兼容接口仍要求项目密钥拥有目标模型权限且账户有可用余额，申请还受剩余空间、文件大小与格式和模型输入要求限制。"
       },
       {
         "id": "request",
         "title": "申请地址并直传",
-        "body": "需要 curl、jq。示例使用 reference.mp4，返回的签名上传地址仅限该文件，10 分钟内有效。PUT 不携带项目密钥，请勿将签名地址写入日志。上传成功后保留素材编号。每个账号共享 1 GB 临时空间。签发前按 size 预占容量，待上传、待校验和可用文件都占空间。1 GB 限制当前占用量，不是每日累计上传字节数上限。删除或到期释放空间后可以继续上传，每日累计上传字节数可超过 1 GB。临时素材从申请起 24 小时到期。上传和平台校验免费，模型拉取、预览和下载按实际下行字节每日汇总。外网下行按请求开始的北京时间分时计价，默认闲时 00:00–08:00 为 0.25 元/GB，忙时 08:00–24:00 为 0.50 元/GB。当前价格见官网素材库。",
+        "body": "示例使用阿里云。上传给 Seedance 系列使用时，将 provider 的值改为 tos。需要 curl、jq。示例使用 reference.mp4，返回的签名上传地址仅限该文件，10 分钟内有效。PUT 不携带项目密钥，请勿将签名地址写入日志。上传成功后保留素材编号。每个账号共享 1 GB 临时空间。签发前按 size 预占容量，待上传、待校验和可用文件都占空间。1 GB 限制当前占用量，不是每日累计上传字节数上限。删除或到期释放空间后可以继续上传，每日累计上传字节数可超过 1 GB。临时素材从申请起 24 小时到期。上传和平台校验免费，模型拉取、预览和下载按实际下行字节每日汇总。外网下行按请求开始的北京时间分时计价，默认闲时 00:00–08:00 为 0.25 元/GB，忙时 08:00–24:00 为 0.50 元/GB。当前价格见官网素材库。",
         "language": "cURL · Bash",
-        "code": "set -eu\nfile=reference.mp4\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/video-assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"model\\\":\\\"happywan\\\",\\\"content_type\\\":\\\"video/mp4\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\""
+        "code": "set -eu\nfile=reference.mp4\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/video-assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"provider\\\":\\\"oss\\\",\\\"content_type\\\":\\\"video/mp4\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\""
       },
       {
         "id": "result",

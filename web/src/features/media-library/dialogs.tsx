@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -11,7 +11,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { toIntlLocale } from '@/i18n/languages'
 import { getSelf } from '@/lib/api'
 import { formatLocalCurrencyAmount } from '@/lib/currency'
@@ -21,6 +23,7 @@ import {
   type Asset,
   type Grant,
   type Library,
+  type StorageProvider,
   assetAction,
   orderSpace,
   uploadAsset,
@@ -49,7 +52,13 @@ export function MediaDialog(props: {
   const [file, setFile] = useState<File>()
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState(a?.filename || '')
-  const [model, setModel] = useState(props.data.models?.[0] || '')
+  const selector = useId()
+  const providers = props.data.providers ?? []
+  const [provider, setProvider] = useState<StorageProvider | undefined>(
+    providers[0]
+  )
+  const available = provider && providers.includes(provider)
+  const incompatible = provider === 'tos' && file?.type === 'video/webm'
   const [blocks, setBlocks] = useState(String(renew?.blocks || 1))
   const [months, setMonths] = useState('1')
   const [key] = useState(() => crypto.randomUUID())
@@ -88,7 +97,7 @@ export function MediaDialog(props: {
       'Payment is deducted from your wallet. Manual renewal only. Access stops on expiry and files are deleted after 7 days.'
     ),
     upload: t(
-      'Upload directly to private storage. Choose the target model before uploading.'
+      'Upload once and reuse the asset across compatible models on the same provider.'
     ),
     save: t(
       'The asset ID stays the same. The selected plan determines its new expiration date.'
@@ -119,8 +128,9 @@ export function MediaDialog(props: {
             }
           })
           .catch(() => undefined)
-      } else if (d.action === 'upload' && file) {
-        await uploadAsset(file, model, Number(space))
+      } else if (d.action === 'upload') {
+        if (!file || !provider || !available || incompatible) return
+        await uploadAsset(file, provider, Number(space))
       } else if (a && d.action === 'check') {
         await inspectAsset(a.id)
       } else if (a) {
@@ -164,6 +174,8 @@ export function MediaDialog(props: {
           t('Prices changed. Review the new prices before confirming.')
         )
         props.close()
+      } else if (code === 'asset_model_forbidden') {
+        toast.error(t('No compatible models are available in this group.'))
       } else if (code === 'media_capacity') {
         toast.error(
           t('Not enough space. Delete unused assets or select another plan.')
@@ -219,7 +231,7 @@ export function MediaDialog(props: {
   }
   const disabled =
     (d.action === 'buy' && !valid) ||
-    (d.action === 'upload' && (!file || !model)) ||
+    (d.action === 'upload' && (!file || !available || incompatible)) ||
     (d.action === 'save' && !space) ||
     (d.action === 'rename' && !name.trim())
   return (
@@ -299,16 +311,60 @@ export function MediaDialog(props: {
         )}
         {d.action === 'upload' && (
           <>
-            <CloudSelect
-              label={t('Target model')}
-              value={model}
-              onChange={setModel}
-              options={(props.data.models || []).map((m) => ({
-                value: m,
-                label: m,
-              }))}
-            />
-            {!model && (
+            <RadioGroup
+              aria-label={t('Storage provider')}
+              value={provider ?? null}
+              onValueChange={(value) => {
+                if (value === 'oss' || value === 'tos') setProvider(value)
+              }}
+              className='grid-cols-2'
+              disabled={busy}
+            >
+              {(
+                [
+                  [
+                    'oss',
+                    t('Alibaba Cloud OSS'),
+                    t('Wan, Yike and other models'),
+                  ],
+                  ['tos', t('Volcengine TOS'), t('Seedance series')],
+                ] as const
+              ).map(([id, label, hint]) => {
+                const enabled = providers.includes(id)
+                const fieldId = `${selector}-${id}`
+                return (
+                  <FieldLabel
+                    key={id}
+                    htmlFor={fieldId}
+                    className={
+                      enabled
+                        ? 'cursor-pointer'
+                        : 'cursor-not-allowed opacity-60'
+                    }
+                  >
+                    <Field orientation='horizontal'>
+                      <RadioGroupItem
+                        id={fieldId}
+                        value={id}
+                        disabled={!enabled}
+                        aria-label={label}
+                        aria-describedby={`${fieldId}-hint`}
+                      />
+                      <div className='min-w-0'>
+                        <span className='font-medium'>{label}</span>
+                        <FieldDescription
+                          id={`${fieldId}-hint`}
+                          className='mt-1 text-xs'
+                        >
+                          {enabled ? hint : t('Unavailable')}
+                        </FieldDescription>
+                      </div>
+                    </Field>
+                  </FieldLabel>
+                )
+              })}
+            </RadioGroup>
+            {!available && (
               <p role='alert'>
                 {t('No compatible models are available in this group.')}
               </p>
@@ -316,19 +372,27 @@ export function MediaDialog(props: {
             <Input
               aria-label={t('Choose file')}
               type='file'
-              accept={Object.keys(mediaTypes)
-                .filter(
-                  (m) =>
-                    !model.toLowerCase().includes('seedance') ||
-                    m !== 'video/webm'
-                )
+              disabled={!available || busy}
+              accept={[...Object.keys(mediaTypes), 'audio/x-wav']
+                .filter((m) => provider === 'oss' || m !== 'video/webm')
                 .join(',')}
               onChange={(e) => setFile(e.target.files?.[0])}
             />
-            <small>
-              {t(
-                'JPEG, PNG, WebP ≤ 30 MB · MP4, MOV ≤ 50 MiB · MP3, PCM WAV ≤ 15 MB'
-              )}
+            {incompatible && (
+              <p role='alert' className='text-destructive'>
+                {t(
+                  'For WebM, choose Alibaba Cloud OSS or convert the file to MP4 or MOV.'
+                )}
+              </p>
+            )}
+            <small className='text-muted-foreground'>
+              {provider === 'oss'
+                ? t(
+                    'JPEG, PNG, WebP ≤ 30 MB · MP4, MOV, WebM ≤ 50 MiB · MP3, PCM WAV ≤ 15 MB'
+                  )
+                : t(
+                    'JPEG, PNG, WebP ≤ 30 MB · MP4, MOV ≤ 50 MiB · MP3, PCM WAV ≤ 15 MB'
+                  )}
             </small>
           </>
         )}

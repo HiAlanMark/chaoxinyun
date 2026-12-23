@@ -93,6 +93,7 @@ export function Reconciliation({
     ],
     gcTime: 0,
     refetchInterval: 60000,
+    refetchOnWindowFocus: 'always',
     enabled: !!day,
     queryFn: async ({ signal }) => {
       const { data } = await api.get<Report>(
@@ -203,8 +204,18 @@ export function Reconciliation({
             )}
           </div>
         )}
-        {r && !hasLogs && (
-          <p>{t('No log files imported yet. Reconciliation is incomplete.')}</p>
+        {r && r.sync.state !== 'active' && r.sync.checked > 0 && (
+          <p>
+            {t('Last check')} · {stamp(r.sync.checked)} ·{' '}
+            {t('Automatic check every 15 minutes')}
+          </p>
+        )}
+        {r && !hasLogs && r.sync.state === 'active' && (
+          <p>
+            {t(
+              'Waiting for the first log file. The system checks every 15 minutes.'
+            )}
+          </p>
         )}
         <p>
           {t(

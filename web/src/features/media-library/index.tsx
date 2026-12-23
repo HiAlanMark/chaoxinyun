@@ -150,7 +150,9 @@ function AssetRow({
               : `${formatNumber(a.size / 1e6, locale)} MB`}{' '}
             {a.width > 0 && ` · ${a.width} × ${a.height}`}{' '}
             {a.duration > 0 && ` · ${formatNumber(a.duration, locale)} s`} ·{' '}
-            {a.provider.toUpperCase()}
+            {a.provider === 'tos'
+              ? t('Volcengine TOS')
+              : t('Alibaba Cloud OSS')}
           </p>
         </div>
       </div>
