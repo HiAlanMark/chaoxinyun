@@ -104,6 +104,7 @@ test('an empty platform overview never shows a personal storage allowance or a p
   })
   mount(true)
   expect(await screen.findByText('No matching assets')).toBeVisible()
+  expect(screen.getAllByText('Count 0')).toHaveLength(2)
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.queryByText('Today’s outbound traffic')).toBeNull()
 })

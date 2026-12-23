@@ -79,7 +79,7 @@ function Overview({ data }: { data: Library }) {
             </strong>
             {data.totals ? (
               <p>
-                {formatNumber(total?.count || 0, locale)} {t('Assets')}
+                {t('Count')} {formatNumber(total?.count || 0, locale)}
               </p>
             ) : (
               <progress
@@ -230,7 +230,8 @@ function AssetRow({
       )}
       {admin && (
         <div>
-          {ready ? t('Ready') : t('Pending upload')}
+          {expired && t('Expired')}
+          {!expired && (ready ? t('Ready') : t('Pending upload'))}
           <p>
             {t('Created')} {date.format(a.created_at * 1000)}
           </p>
