@@ -308,7 +308,12 @@ var upgrader = websocket.Upgrader{
 }
 
 func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service.RetryParam) (*model.Channel, *types.NewAPIError) {
-	if info.ChannelMeta == nil {
+	pin, pinned, _ := service.GetChannelConstraints(c).ResolvedPin()
+	customer := pinned && pin.Source == taskdto.PinSourceCustomer
+	if customer && (retryParam.GetRetry() != 0 || pin.ChannelId != c.GetInt("channel_id")) {
+		return nil, types.NewError(errors.New("selected channel unavailable"), types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
+	}
+	if info.ChannelMeta == nil || customer {
 		autoBan := c.GetBool("auto_ban")
 		autoBanInt := 1
 		if !autoBan {
@@ -780,6 +785,8 @@ func executeTaskSubmissionWith(
 	task.PrivateData.TokenId = relayInfo.TokenId
 	task.PrivateData.NodeName = common.NodeName
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
+		SelectedChannel: relayInfo.PriceData.GroupRatioInfo.ChannelID,
+		ChannelSource:   relayInfo.PriceData.GroupRatioInfo.ChannelSource,
 		ModelPrice:      relayInfo.PriceData.ModelPrice,
 		GroupRatio:      relayInfo.PriceData.GroupRatioInfo.GroupRatio,
 		ModelRatio:      relayInfo.PriceData.ModelRatio,

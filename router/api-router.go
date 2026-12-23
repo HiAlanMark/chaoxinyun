@@ -245,6 +245,8 @@ func SetApiRouter(router *gin.Engine) {
 		pricingOptions.PATCH("/model_pricing", controller.UpdateModelPricingConfig)
 		pricingOptions.POST("/model_pricing/convert", controller.PreviewModelPricingConversion)
 		pricingOptions.POST("/model_pricing/preview", controller.PreviewModelPricing)
+		pricingOptions.GET("/channel_pricing", controller.GetChannelPricing)
+		pricingOptions.PUT("/channel_pricing", middleware.BrowserJSONGuard(), middleware.UserCriticalRateLimit("channel-pricing"), controller.UpdateChannelPricing)
 
 		operations := apiRouter.Group("/operations", middleware.DisableCache(), middleware.AdminAuth())
 		operations.GET("/media", middleware.RequirePermission(authz.OperationsUsage), controller.AdminMediaList)

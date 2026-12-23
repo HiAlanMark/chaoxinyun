@@ -65,6 +65,7 @@ const languages: Record<
 }
 
 export type ModelApiProps = {
+  channelID?: number
   resolution?: string
   model: PricingModel
   endpointMap: PricingData['supported_endpoint']
@@ -73,6 +74,7 @@ export type ModelApiProps = {
 // Use exactly the same operations, payloads and parameters as the model
 // handbook. An unknown endpoint must never receive a guessed request.
 export function ModelDetailsApi({
+  channelID,
   model,
   endpointMap,
   resolution,
@@ -108,7 +110,14 @@ export function ModelDetailsApi({
   const chapter = referenceURL(current.id, api, level)
   const endpoint = origin + modelPath(api, current.id)
   const { params, summary, links } = modelFlow(current, api, level)
-  const code = modelExample(languages[lang].sample, origin, current, api, level)
+  const code = modelExample(
+    languages[lang].sample,
+    origin,
+    current,
+    api,
+    level,
+    channelID
+  )
 
   return (
     <div className='cx-model-api min-w-0 space-y-5'>
@@ -238,7 +247,7 @@ export function ModelDetailsApi({
               className='cx-textlink'
               href={
                 referenceURL(current.id, api, level, link.slug) +
-                (link.fragment ? '#' + link.fragment : '')
+                (link.fragment ? `#${link.fragment}` : '')
               }
             >
               {link.title}

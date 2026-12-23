@@ -3,6 +3,7 @@ package dto
 type ChannelPinSource string
 
 const (
+	PinSourceCustomer   ChannelPinSource = "customer"
 	PinSourceToken      ChannelPinSource = "token"       // Rank 0, highest
 	PinSourceOriginTask ChannelPinSource = "origin_task" // Rank 10
 )

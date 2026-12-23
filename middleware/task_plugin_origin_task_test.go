@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,9 +18,9 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
-	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -27,11 +28,22 @@ func setupOriginTaskDB(t *testing.T) {
 	t.Helper()
 	previousDB := model.DB
 	previousType := common.MainDatabaseType()
-	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	dsn := os.Getenv("TEST_POSTGRES_DSN")
+	require.True(t, common.ValidPostgreSQLDSN(dsn) && dsn != os.Getenv("SQL_DSN") && dsn != os.Getenv("LOG_SQL_DSN"))
+	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := database.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	database = database.Begin()
+	t.Cleanup(func() { database.Rollback() })
+	require.NoError(t, database.Exec("CREATE SCHEMA cxy_origin_pin_test").Error)
+	require.NoError(t, database.Exec("SET LOCAL search_path TO cxy_origin_pin_test").Error)
+	err = database.AutoMigrate(&model.Ability{})
 	require.NoError(t, err)
 	require.NoError(t, database.AutoMigrate(&model.Task{}, &model.Channel{}))
 	model.DB = database
-	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
+	common.SetMainDatabaseType(common.DatabaseTypePostgreSQL)
 	t.Cleanup(func() {
 		model.DB = previousDB
 		common.SetMainDatabaseType(previousType)
@@ -447,4 +459,43 @@ func TestDistributePinViolatingIdentityFilterErrors(t *testing.T) {
 	assert.True(t, c.IsAborted())
 	assert.Equal(t, http.StatusBadRequest, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), string(dto.FilterTaskPluginIdentity))
+}
+
+func TestChannelPricingCustomerPin(t *testing.T) {
+	require.NoError(t, appI18n.Init())
+	setupOriginTaskDB(t)
+	cached := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = false
+	t.Cleanup(func() { common.MemoryCacheEnabled = cached })
+	ch := &model.Channel{Type: constant.ChannelTypeOpenAI, Name: "selected", Key: "fixture", Status: common.ChannelStatusEnabled, Models: "m", Group: "default"}
+	require.NoError(t, model.DB.Create(ch).Error)
+	require.NoError(t, model.DB.Create(&model.Ability{ChannelId: ch.Id, Group: "default", Model: "m", Enabled: true}).Error)
+	id := strconv.Itoa(ch.Id)
+	for _, tc := range []struct {
+		header, group string
+		repeat, limit bool
+		status        int
+	}{{id, "default", false, false, 200}, {id, "other", false, false, 403}, {id, "default", false, true, 403}, {id, "default", true, false, 400}, {"-1", "default", false, false, 400}, {"1,2", "default", false, false, 400}} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"m"}`))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Request.Header.Set(customerChannelHeader, tc.header)
+		if tc.repeat {
+			c.Request.Header.Add(customerChannelHeader, tc.header)
+		}
+		common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+		common.SetContextKey(c, constant.ContextKeyUsingGroup, tc.group)
+		common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, tc.limit)
+		Distribute()(c)
+		require.Equal(t, tc.status, rec.Code, rec.Body.String())
+		if tc.status == 200 {
+			require.False(t, c.IsAborted())
+			require.Empty(t, c.Request.Header.Get(customerChannelHeader))
+			require.True(t, service.GetChannelConstraints(c).SuppressesRetry())
+			require.Equal(t, ch.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+		} else {
+			require.True(t, c.IsAborted())
+		}
+	}
 }

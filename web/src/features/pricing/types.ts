@@ -55,7 +55,15 @@ export type BillingPluginVariant = {
   billing_usage_examples?: BillingUsageExample[]
 }
 
+export type ChannelOffer = {
+  channel_id: number
+  label?: string
+  ratio: number
+  source: 'legacy' | 'channel' | 'model'
+  price: PricingModel
+}
 export type PricingModel = {
+  channels?: ChannelOffer[]
   billing_plugin_variants?: BillingPluginVariant[]
   // Requests outside the plugin variants still pay the model-level price.
   ordinary_pricing?: boolean

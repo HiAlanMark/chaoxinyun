@@ -26,7 +26,17 @@ type PricingPluginVariant struct {
 	BillingUsageExamples []jsplugin.UsageExample              `json:"billing_usage_examples,omitempty"`
 }
 
+type PricingBinding struct {
+	Relay     bool
+	ID        int
+	Group     string
+	Plugin    string
+	Endpoints []constant.EndpointType
+}
+
 type Pricing struct {
+	Bindings []PricingBinding `json:"-"`
+	Channels []ChannelOffer   `json:"channels,omitempty"`
 	// Internal listing order for the dashboard. Never expose database IDs.
 	ListedAt  int64 `json:"-"`
 	ListingID int   `json:"-"`
@@ -332,6 +342,7 @@ func updatePricing() {
 
 	//这里使用切片而不是Set，因为一个模型可能支持多个端点类型，并且第一个端点是优先使用端点
 	modelSupportEndpointsStr := make(map[string][]string)
+	bindings := map[string][]PricingBinding{}
 	activeProviders := make(map[string]map[string][]string)
 
 	// 先根据已有能力填充原生端点
@@ -348,6 +359,12 @@ func updatePricing() {
 			}
 		}
 		channelTypes := getPricingEndpointTypesForAbility(ability, channelRoutes[ability.ChannelId], pluginGeneration)
+		binding := PricingBinding{ID: ability.ChannelId, Group: ability.Group, Endpoints: channelTypes}
+		if plugin := channelRoutes[ability.ChannelId].plugin; plugin != nil {
+			binding.Plugin = plugin.Meta.Key
+			binding.Relay = len(channelRoutes[ability.ChannelId].relay.SupportedEndpointTypesForModel(ability.Model)) > 0
+		}
+		bindings[ability.Model] = append(bindings[ability.Model], binding)
 		for _, channelType := range channelTypes {
 			if !common.StringsContains(endpoints, string(channelType)) {
 				endpoints = append(endpoints, string(channelType))
@@ -428,6 +445,7 @@ func updatePricing() {
 	pricingMap = make([]Pricing, 0)
 	for model, groups := range modelGroupsMap {
 		pricing := Pricing{
+			Bindings: bindings[model],
 			ListedAt: firstChannel[model].ChannelCreatedTime, ListingID: firstChannel[model].ChannelId,
 			TaskProviders:          activeProviders[model],
 			OrdinaryGroups:         ordinaryGroups[model],
@@ -571,4 +589,82 @@ func GetSupportedEndpointMap() map[string]common.EndpointInfo {
 	modelSupportEndpointsLock.RLock()
 	defer modelSupportEndpointsLock.RUnlock()
 	return supportedEndpointMap
+}
+
+// ChannelOffer contains only the chosen route's public rates. No channel
+// metadata, other group's discounts or internal endpoints leave this layer.
+type ChannelOffer struct {
+	ChannelQuote
+	Price Pricing `json:"price"`
+}
+
+func (p Pricing) ForBinding(binding PricingBinding) (Pricing, bool) {
+	p.Bindings = nil
+	p.Channels = nil
+	p.EnableGroup = []string{binding.Group}
+	p.SupportedEndpointTypes = binding.Endpoints
+	variants := p.BillingPluginVariants
+	p.BillingPluginVariants = nil
+	if len(variants) > 0 && binding.Plugin != "" {
+		found := false
+		for _, v := range variants {
+			if v.PluginKey != binding.Plugin {
+				continue
+			}
+			found = true
+			if p.OrdinaryPricing && binding.Relay {
+				p.BillingPluginVariants = []PricingPluginVariant{v}
+				break
+			}
+			p.BillingMode, p.BillingExpr = v.BillingMode, v.BillingExpr
+			p.BillingUsageSchema, p.BillingUsageExamples = v.BillingUsageSchema, v.BillingUsageExamples
+			break
+		}
+		if !found {
+			return Pricing{}, false
+		}
+	}
+	if p.BillingMode == billing_setting.BillingModeTieredExpr && p.BillingExpr == "" && len(p.BillingPluginVariants) == 0 {
+		return Pricing{}, false
+	}
+	if p.QuotaType == 0 && p.BillingExpr == "" && len(p.BillingPluginVariants) == 0 {
+		if _, ok, _ := ratio_setting.GetModelRatio(p.ModelName); !ok {
+			return Pricing{}, false
+		}
+	}
+	return p, true
+}
+func (p Pricing) AcceptsBase(b ChannelBase) bool {
+	if p.BillingExpr != "" || len(p.BillingPluginVariants) > 0 || p.BillingUsageSchema != nil || p.QuotaType > 1 {
+		return b.Scale != nil
+	}
+	if p.QuotaType == 1 {
+		return b.Request != nil
+	}
+	return b.Input != nil && b.Output != nil
+}
+func (p Pricing) Offers(book *ChannelPriceBook, group string, legacy float64) []ChannelOffer {
+	var offers []ChannelOffer
+	for _, binding := range p.Bindings {
+		if binding.Group != group {
+			continue
+		}
+		price, ok := p.ForBinding(binding)
+		if !ok {
+			continue
+		}
+		q := book.Rule(binding.ID).Quote(group, p.ModelName, legacy)
+		if q.Base != (ChannelBase{}) && !price.AcceptsBase(q.Base) {
+			continue
+		}
+		if q.Base.Request != nil {
+			price.ModelPrice = q.Base.RequestRate()
+		}
+		if q.Base.Input != nil {
+			price.ModelRatio, price.CompletionRatio = q.Base.TokenRates()
+		}
+		offers = append(offers, ChannelOffer{ChannelQuote: q, Price: price})
+	}
+	slices.SortFunc(offers, func(a, b ChannelOffer) int { return a.ChannelID - b.ChannelID })
+	return offers
 }

@@ -272,7 +272,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/chat"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/images/generations": {
@@ -340,7 +345,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/images"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/images/edits": {
@@ -420,7 +430,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/image-edits"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/videos": {
@@ -499,7 +514,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/videos"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/videos/{task_id}": {
@@ -1021,7 +1041,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/responses"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/responses/{response_id}": {
@@ -1717,7 +1742,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/compact"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/completions": {
@@ -1793,7 +1823,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/completions"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/messages": {
@@ -1819,6 +1854,9 @@
               "default": "2023-06-01"
             },
             "description": "Messages 协议版本"
+          },
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
           }
         ],
         "requestBody": {
@@ -1957,6 +1995,9 @@
               "type": "string"
             },
             "description": "对话或生成模型的完整 ID"
+          },
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
           }
         ],
         "requestBody": {
@@ -2144,7 +2185,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/video-generate"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/video/generations/{task_id}": {
@@ -2277,7 +2323,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/transcriptions"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/audio/translations": {
@@ -2347,7 +2398,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/translations"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/audio/speech": {
@@ -2448,7 +2504,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/speech"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/embeddings": {
@@ -2526,7 +2587,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/embeddings"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/rerank": {
@@ -2596,7 +2662,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/rerank"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/moderations": {
@@ -2667,7 +2738,12 @@
         "externalDocs": {
           "description": "请求示例与使用限制",
           "url": "https://chaoxinyun.com/guide/moderations"
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CxyChannelID"
+          }
+        ]
       }
     },
     "/v1/tools/search": {
@@ -8415,6 +8491,19 @@
           "created_at",
           "expires_at"
         ]
+      }
+    },
+    "parameters": {
+      "CxyChannelID": {
+        "name": "X-CXY-Channel-ID",
+        "in": "header",
+        "required": false,
+        "description": "从模型定价详情选择可用渠道。按渠道基础价和当前用户组折扣计费，失败不切换。省略时保持自动路由与原分组价。",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 123
       }
     }
   }

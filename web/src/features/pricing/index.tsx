@@ -321,6 +321,14 @@ export function Pricing() {
                     <div role='cell'>
                       <ModelLabel model={m} href={link} />
                       <MediaLevels id={m.model_name} />
+                      {!!m.channels?.length && (
+                        <a
+                          href={`${link}#channel-prices`}
+                          className='cx-textlink text-xs'
+                        >
+                          {t('Compare channels')} · {m.channels.length}
+                        </a>
+                      )}
                     </div>
                     <div data-label={columns[1]} role='cell'>
                       <span className='cx-cost-badge'>

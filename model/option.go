@@ -78,6 +78,7 @@ func InitOptionMap() {
 	common.OptionMap["SMTPInsecureSkipVerify"] = strconv.FormatBool(common.SMTPInsecureSkipVerify)
 	common.OptionMap["SMTPForceAuthLogin"] = strconv.FormatBool(common.SMTPForceAuthLogin)
 	common.OptionMap["Notice"] = ""
+	common.OptionMap[channelPricingOptionKey] = "[]"
 	common.OptionMap["About"] = ""
 	common.OptionMap["HomePageContent"] = ""
 	common.OptionMap["Footer"] = common.Footer
@@ -237,6 +238,14 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == channelPricingOptionKey {
+		var rules []ChannelPricingRule
+		if err := common.Unmarshal([]byte(value), &rules); err != nil {
+			return err
+		}
+		_, err := normalizeChannelPricingRules(rules)
+		return err
+	}
 	if err := operation_setting.ValidateSettlementOption(key, value); err != nil {
 		return err
 	}

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { PricingModel } from '@/features/pricing/types'
 import type { OperationPage } from '@/lib/admin-permissions'
 import { api } from '@/lib/api'
 
@@ -91,8 +92,9 @@ export async function getAlipayPageStatus(check = false) {
     : await api.get<AlipayPageResponse>('/api/option/alipay_page', {
         skipErrorHandler: true,
       })
-  if (!res.data.success || !res.data.data)
+  if (!res.data.success || !res.data.data) {
     throw new Error('Payment status unavailable')
+  }
   return res.data.data
 }
 
@@ -162,4 +164,49 @@ export async function fetchUpstreamRatios(request: FetchUpstreamRatiosRequest) {
     request
   )
   return res.data
+}
+
+export type ChannelBase = {
+  request_cny?: number
+  input_cny?: number
+  output_cny?: number
+  scale?: number
+}
+export type ChannelPricingRule = {
+  channel_id: number
+  label?: string
+  bases?: Record<string, ChannelBase>
+  group_ratios?: Record<string, number>
+  group_model_ratios?: Record<string, Record<string, number>>
+}
+export type ChannelPricingChannel = {
+  id: number
+  name: string
+  status: number
+  groups: Record<string, number>
+  models: PricingModel[] | null
+}
+export type ChannelPricingData = {
+  rules: ChannelPricingRule[]
+  channels: ChannelPricingChannel[]
+  revision: string
+  exchange: number
+}
+export async function getChannelPricing() {
+  const { data } = await api.get<{
+    success: boolean
+    data: ChannelPricingData
+  }>('/api/option/channel_pricing')
+  if (!data.success) throw new Error('Failed to load channel pricing')
+  return data.data
+}
+export async function saveChannelPricing(
+  rule: ChannelPricingRule,
+  revision: string
+) {
+  const { data } = await api.put<{ success: boolean }>(
+    '/api/option/channel_pricing',
+    { rule, revision, confirm: true }
+  )
+  if (!data.success) throw new Error('Invalid channel prices')
 }

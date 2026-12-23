@@ -29,13 +29,14 @@ type TokenDetails struct {
 }
 
 type QuotaInfo struct {
-	InputDetails  TokenDetails
-	OutputDetails TokenDetails
-	ModelName     string
-	UsePrice      bool
-	ModelPrice    float64
-	ModelRatio    float64
-	GroupRatio    float64
+	ChannelCompletion *float64
+	InputDetails      TokenDetails
+	OutputDetails     TokenDetails
+	ModelName         string
+	UsePrice          bool
+	ModelPrice        float64
+	ModelRatio        float64
+	GroupRatio        float64
 }
 
 func hasCustomModelRatio(modelName string, currentRatio float64) bool {
@@ -57,6 +58,9 @@ func calculateAudioQuota(info QuotaInfo) (int, *common.QuotaClamp) {
 	}
 
 	completionRatio := decimal.NewFromFloat(ratio_setting.GetCompletionRatio(info.ModelName))
+	if info.ChannelCompletion != nil {
+		completionRatio = decimal.NewFromFloat(*info.ChannelCompletion)
+	}
 	audioRatio := decimal.NewFromFloat(ratio_setting.GetAudioRatio(info.ModelName))
 	audioCompletionRatio := decimal.NewFromFloat(ratio_setting.GetAudioCompletionRatio(info.ModelName))
 
@@ -137,6 +141,12 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 		GroupRatio: actualGroupRatio,
 	}
 
+	if relayInfo.PriceData.GroupRatioInfo.HasChannelRatio {
+		quotaInfo.GroupRatio = relayInfo.PriceData.GroupRatioInfo.GroupRatio
+		quotaInfo.ModelPrice = relayInfo.PriceData.ModelPrice
+		quotaInfo.ModelRatio = relayInfo.PriceData.ModelRatio
+		quotaInfo.ChannelCompletion = &relayInfo.PriceData.CompletionRatio
+	}
 	quota, clamp := calculateAudioQuota(quotaInfo)
 	noteQuotaClamp(relayInfo, clamp)
 
@@ -201,6 +211,12 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 		GroupRatio: groupRatio,
 	}
 
+	if relayInfo.PriceData.GroupRatioInfo.HasChannelRatio {
+		quotaInfo.GroupRatio = relayInfo.PriceData.GroupRatioInfo.GroupRatio
+		quotaInfo.ModelPrice = relayInfo.PriceData.ModelPrice
+		quotaInfo.ModelRatio = relayInfo.PriceData.ModelRatio
+		quotaInfo.ChannelCompletion = &relayInfo.PriceData.CompletionRatio
+	}
 	quota, clamp := calculateAudioQuota(quotaInfo)
 	noteQuotaClamp(relayInfo, clamp)
 	if tieredOk {
@@ -340,6 +356,12 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 		GroupRatio: groupRatio,
 	}
 
+	if relayInfo.PriceData.GroupRatioInfo.HasChannelRatio {
+		quotaInfo.GroupRatio = relayInfo.PriceData.GroupRatioInfo.GroupRatio
+		quotaInfo.ModelPrice = relayInfo.PriceData.ModelPrice
+		quotaInfo.ModelRatio = relayInfo.PriceData.ModelRatio
+		quotaInfo.ChannelCompletion = &relayInfo.PriceData.CompletionRatio
+	}
 	quota, clamp := calculateAudioQuota(quotaInfo)
 	noteQuotaClamp(relayInfo, clamp)
 	if tieredOk {

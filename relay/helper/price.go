@@ -59,7 +59,28 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
 	}
 
+	price := selectedPrice(ctx)
+	if price.ChannelID > 0 {
+		groupRatioInfo.ChannelID = price.ChannelID
+		groupRatioInfo.ChannelSource = price.Source
+		if price.Configured {
+			if price.Source == "legacy" {
+				price.Ratio *= groupRatioInfo.GroupRatio
+			}
+			groupRatioInfo.HasChannelRatio = true
+			groupRatioInfo.ChannelRatio = price.Ratio
+			groupRatioInfo.GroupRatio = price.Ratio
+			groupRatioInfo.GroupSpecialRatio = -1
+			groupRatioInfo.HasSpecialRatio = false
+		}
+	}
 	return groupRatioInfo
+}
+
+func selectedPrice(c *gin.Context) model.ChannelQuote {
+	v, _ := c.Get(model.SelectedPriceKey)
+	q, _ := v.(model.ChannelQuote)
+	return q
 }
 
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (hosttypes.PriceData, error) {
@@ -73,6 +94,13 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 
 	groupRatioInfo := HandleGroupRatio(c, info)
 
+	base := selectedPrice(c).Base
+	if base.Request != nil {
+		modelPrice, usePrice = base.RequestRate(), true
+	}
+	if base.Input != nil {
+		usePrice = false
+	}
 	// Check if this model uses tiered_expr billing
 	if billing_setting.GetBillingMode(billingModelName) == billing_setting.BillingModeTieredExpr {
 		return modelPriceHelperTiered(c, info, billingModelName, promptTokens, groupRatioInfo)
@@ -109,6 +137,9 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 			}
 		}
 		completionRatio = ratio_setting.GetCompletionRatio(billingModelName)
+		if base.Input != nil {
+			modelRatio, completionRatio = base.TokenRates()
+		}
 		cacheRatio, _ = ratio_setting.GetCacheRatio(billingModelName)
 		cacheCreationRatio, _ = ratio_setting.GetCreateCacheRatio(billingModelName)
 		cacheCreationRatio5m = cacheCreationRatio
@@ -214,6 +245,10 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 	groupRatioInfo := HandleGroupRatio(c, info)
 
 	modelPrice, success := ratio_setting.GetModelPrice(info.OriginModelName, true)
+	base := selectedPrice(c).Base
+	if base.Request != nil {
+		modelPrice, success = base.RequestRate(), true
+	}
 	usePrice := success
 	var modelRatio float64
 
@@ -236,6 +271,9 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (hostt
 		}
 	}
 
+	if base.Input != nil && !usePrice {
+		modelRatio, _ = base.TokenRates()
+	}
 	var quota int
 	freeModel := false
 

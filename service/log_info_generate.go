@@ -110,6 +110,9 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	other.SetPublic("cache_tokens", cacheTokens)
 	other.SetPublic("cache_ratio", cacheRatio)
 	other.SetPublic("model_price", modelPrice)
+	if relayInfo != nil {
+		recordSelectedPrice(other, relayInfo.PriceData.GroupRatioInfo.ChannelID, relayInfo.PriceData.GroupRatioInfo.ChannelSource)
+	}
 	other.SetPublic("user_group_ratio", userGroupRatio)
 	other.SetPublic("frt", float64(relayInfo.FirstResponseTime.UnixMilli()-relayInfo.StartTime.UnixMilli()))
 	if relayInfo.ReasoningEffort != "" {
@@ -340,6 +343,7 @@ func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData hosttypes.PriceData) *model.LogOther {
 	other := model.NewLogOther()
 	other.SetPublic("model_price", priceData.ModelPrice)
+	recordSelectedPrice(other, priceData.GroupRatioInfo.ChannelID, priceData.GroupRatioInfo.ChannelSource)
 	other.SetPublic("group_ratio", priceData.GroupRatioInfo.GroupRatio)
 	if priceData.GroupRatioInfo.HasSpecialRatio {
 		other.SetPublic("user_group_ratio", priceData.GroupRatioInfo.GroupSpecialRatio)
@@ -394,5 +398,12 @@ func InjectTieredBillingInfo(other *model.LogOther, relayInfo *relaycommon.Relay
 		if snap.EstimatedFixedPrice != nil {
 			other.SetPublic("fixed_price", *snap.EstimatedFixedPrice)
 		}
+	}
+}
+
+func recordSelectedPrice(other *model.LogOther, id int, source string) {
+	if id > 0 {
+		other.SetPublic("selected_channel_id", id)
+		other.SetPublic("channel_discount_source", source)
 	}
 }

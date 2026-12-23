@@ -1850,3 +1850,35 @@ func TestSettle_TokenRecalcFallsBackToCompletionTokens(t *testing.T) {
 		})
 	}
 }
+
+func TestChannelPricingFrozenTask(t *testing.T) {
+	truncate(t)
+	seedUser(t, 158, 10000)
+	task := makeTask(158, 0, 50, 0, BillingSourceWallet, 0)
+	task.Group = "default"
+	task.Status = model.TaskStatusSuccess
+	bc := task.PrivateData.BillingContext
+	bc.SelectedChannel = 22
+	bc.ChannelSource = "model"
+	bc.GroupRatio = .6
+	bc.ModelRatio = 2
+	expr := `tier("base", u("seconds") * 10)`
+	bc.TieredSnapshot = &billingexpr.BillingSnapshot{ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), GroupRatio: bc.GroupRatio, QuotaPerUnit: 1, ExprVersion: 1, TaskUsageBilling: true, UsageFacts: map[string]any{"seconds": float64(5)}}
+	require.True(t, settleTaskBillingOnComplete(context.Background(), &mockAdaptor{}, task, &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, UsageFacts: map[string]any{"seconds": float64(12)}}))
+	require.Equal(t, 72, task.Quota)
+	require.Equal(t, 9978, getUserQuota(t, 158))
+	require.Contains(t, getLastLog(t).Other, "selected_channel_id")
+}
+func TestChannelPricingTokenAdjustment(t *testing.T) {
+	truncate(t)
+	seedUser(t, 159, 10000)
+	task := makeTask(159, 0, 50, 0, BillingSourceWallet, 0)
+	task.Group = "default"
+	bc := task.PrivateData.BillingContext
+	bc.SelectedChannel = 22
+	bc.GroupRatio = .6
+	bc.ModelRatio = 2
+	require.True(t, RecalculateTaskQuotaByTokens(context.Background(), task, 100))
+	require.Equal(t, 120, task.Quota)
+	require.Equal(t, 9930, getUserQuota(t, 159))
+}

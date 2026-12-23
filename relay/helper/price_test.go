@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -802,3 +803,35 @@ func (s *priceTestReservation) GetPreConsumedQuota() int { return s.held }
 func (s *priceTestReservation) Reserve(quota int) error  { s.held = max(s.held, quota); return nil }
 
 func (s *priceTestReservation) ReserveBeforeSubmit(quota int) error { return s.Reserve(quota) }
+
+func TestChannelPricingReservation(t *testing.T) {
+	prev := ratio_setting.ModelRatio2JSONString()
+	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(prev)) })
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o":2}`))
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+	info := &relaycommon.RelayInfo{OriginModelName: "gpt-4o", UserGroup: "default", UsingGroup: "default"}
+	price, discount := operation_setting.USDExchangeRate, .6
+	rule := model.ChannelPricingRule{ChannelID: 1, Bases: map[string]model.ChannelBase{"gpt-4o": {Request: &price}}, GroupRatios: map[string]*float64{"default": &discount}}
+	c.Set(model.SelectedPriceKey, rule.Quote("default", "gpt-4o", 1))
+	p, err := ModelPriceHelper(c, info, 100, &types.TokenCountMeta{})
+	require.NoError(t, err)
+	require.Equal(t, 1., p.ModelPrice)
+	require.Equal(t, common.QuotaFromFloat(.6*common.QuotaPerUnit), p.QuotaToPreConsume)
+	perCall, err := ModelPriceHelperPerCall(c, info)
+	require.NoError(t, err)
+	require.Equal(t, p.QuotaToPreConsume, perCall.Quota)
+	in, out := price*2, price*6
+	rule.Bases["gpt-4o"] = model.ChannelBase{Input: &in, Output: &out}
+	c.Set(model.SelectedPriceKey, rule.Quote("default", "gpt-4o", 1))
+	p, err = ModelPriceHelper(c, info, 100, &types.TokenCountMeta{})
+	require.NoError(t, err)
+	require.InDelta(t, 1., p.ModelRatio, 1e-9)
+	require.InDelta(t, 3., p.CompletionRatio, 1e-9)
+	require.Equal(t, .6, p.GroupRatioInfo.GroupRatio)
+	discount = 0
+	c.Set(model.SelectedPriceKey, rule.Quote("default", "gpt-4o", 1))
+	p, err = ModelPriceHelper(c, info, 100, &types.TokenCountMeta{})
+	require.NoError(t, err)
+	require.Zero(t, p.QuotaToPreConsume)
+}

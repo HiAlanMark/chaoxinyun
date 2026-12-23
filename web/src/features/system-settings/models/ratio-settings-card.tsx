@@ -45,6 +45,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useOperationScope } from '../hooks/operation-scope'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { positiveIntegerSchema } from '../utils/numeric-field'
+import { ChannelPricingCard } from './channel-pricing-card'
 import { GroupRatioForm } from './group-ratio-form'
 import { ModelRatioForm } from './model-ratio-form'
 import { ToolPriceSettings } from './tool-price-settings'
@@ -159,6 +160,7 @@ type RatioTabId =
   | 'media-prices'
   | 'tool-prices'
   | 'upstream-sync'
+  | 'channel-pricing'
 
 type RatioSettingsCardProps = {
   modelDefaults: ModelFormValues
@@ -481,6 +483,7 @@ export function RatioSettingsCard({
     'media-prices': 'Media storage and traffic',
     'tool-prices': 'Tool prices',
     'upstream-sync': 'Upstream price sync',
+    'channel-pricing': 'Channel pricing',
   }
   const tabsGridClass =
     {
@@ -540,6 +543,7 @@ export function RatioSettingsCard({
       )
     }
     if (tab === 'media-prices') return <MediaPricing />
+    if (tab === 'channel-pricing') return <ChannelPricingCard />
     if (tab === 'tool-prices') {
       return <ToolPriceSettings defaultValue={toolPricesDefault} />
     }

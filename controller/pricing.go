@@ -118,7 +118,23 @@ func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricingGroup, groupRatio := service.PricingGroupRatios(userGroup, usableGroup)
-	pricing := customerPricing(model.GetPricing(), usableGroup, pricingGroup)
+	source := model.GetPricing()
+	pricing := customerPricing(source, usableGroup, pricingGroup)
+	if legacy, ok := groupRatio[pricingGroup]; ok {
+		book, err := model.ChannelPrices()
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		index := make(map[string]*model.Pricing, len(source))
+		for i := range source {
+			index[source[i].ModelName] = &source[i]
+		}
+		for i := range pricing {
+			pricing[i].Channels = index[pricing[i].ModelName].Offers(book, pricingGroup, legacy)
+		}
+	}
+	c.Header("Cache-Control", "private, no-store")
 	c.JSON(200, gin.H{
 		"success":            true,
 		"pricing_group":      pricingGroup,

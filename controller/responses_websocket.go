@@ -112,6 +112,12 @@ func newResponsesWSRequestRunner(c *gin.Context) relay.ResponsesWSRequestRunner 
 }
 
 func ResponsesWebSocket(c *gin.Context) {
+	// A persistent connection does not pass through HTTP distribution.
+	// Never accept a channel header and silently use automatic routing.
+	if len(c.Request.Header.Values("X-CXY-Channel-ID")) > 0 {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": gin.H{"message": "X-CXY-Channel-ID requires HTTP POST"}})
+		return
+	}
 	requestID := c.GetString(common.RequestIdKey)
 	runner := newResponsesWSRequestRunner(c)
 	ws, err := upgrader.Upgrade(c.Writer, c.Request, nil)

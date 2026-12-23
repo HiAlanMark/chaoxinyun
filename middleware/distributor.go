@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -98,6 +99,17 @@ func Distribute() func(c *gin.Context) {
 				}
 			}
 		}
+		// Keep token model limits and playground group checks ahead of customer pins.
+		if len(c.Request.Header.Values(customerChannelHeader)) != 0 {
+			pin, ok := customerChannelPin(c)
+			c.Request.Header.Del(customerChannelHeader)
+			if !ok || pinned || !shouldSelectChannel {
+				abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidChannelId))
+				return
+			}
+			constraints.AddPin(pin)
+			pinned = true
+		}
 		if pinned || shouldSelectChannel {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			var selectErr *service.ChannelSelectError
@@ -139,7 +151,15 @@ func Distribute() func(c *gin.Context) {
 			}
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
-		SetupContextForSelectedChannel(c, channel, modelRequest.Model)
+		setupErr := SetupContextForSelectedChannel(c, channel, modelRequest.Model)
+		if pin, ok, _ := constraints.ResolvedPin(); ok && pin.Source == taskdto.PinSourceCustomer {
+			if setupErr != nil || channel == nil || channel.Id != pin.ChannelId || common.GetContextKeyInt(c, constant.ContextKeyChannelId) != pin.ChannelId {
+				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
+				return
+			}
+			c.Next()
+			return // Customer choices must not alter later automatic affinity.
+		}
 		c.Next()
 		if channel != nil && c.Writer != nil && c.Writer.Status() < http.StatusBadRequest {
 			service.RecordChannelAffinity(c, channel.Id)
@@ -787,4 +807,19 @@ func extractModelNameFromGeminiPath(path string) string {
 
 	// 返回模型名部分
 	return path[startIndex : startIndex+colonIndex]
+}
+
+const customerChannelHeader = "X-CXY-Channel-ID"
+
+func customerChannelPin(c *gin.Context) (taskdto.ChannelPin, bool) {
+	values := c.Request.Header.Values(customerChannelHeader)
+	if len(values) != 1 {
+		return taskdto.ChannelPin{}, false
+	}
+	raw := strings.TrimSpace(values[0])
+	id, err := strconv.Atoi(raw)
+	if err != nil || id <= 0 || strconv.Itoa(id) != raw {
+		return taskdto.ChannelPin{}, false
+	}
+	return taskdto.ChannelPin{ChannelId: id, Source: taskdto.PinSourceCustomer, Rank: taskdto.PinRankToken, RetryMode: taskdto.PinRetrySingleAttempt}, true
 }

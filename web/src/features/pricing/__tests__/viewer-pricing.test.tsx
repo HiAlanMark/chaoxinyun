@@ -464,3 +464,35 @@ it('ignores old group filters on the price list and in detail links', async () =
   )
   expect(screen.getByText('¥12')).toBeVisible()
 })
+
+it('uses the selected channel quote exactly once and restores automatic pricing', async () => {
+  const user = userEvent.setup()
+  const data = response('premium')
+  const price = { ...data.data[0], model_ratio: 1.25, completion_ratio: 2 }
+  data.data[0].channels = [
+    { channel_id: 21, source: 'model', ratio: 0.6, label: 'Route A', price },
+    { channel_id: 22, source: 'channel', ratio: 0.8, label: 'Route B', price },
+  ]
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+  const select = await screen.findByRole('combobox', {
+    name: 'Upstream channel',
+  })
+  const region = within(screen.getByRole('region', { name: 'Model pricing' }))
+  expect(region.getByText('¥4')).toBeVisible()
+  for (const [label, expected] of [
+    ['Route A #21', '¥12'],
+    ['Route B #22', '¥16'],
+    ['Automatic routing', '¥4'],
+  ]) {
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: label }))
+    expect(region.getByText(expected)).toBeVisible()
+    if (label.includes('#')) {
+      expect(
+        screen.getByText(`X-CXY-Channel-ID: ${label.split('#')[1]}`)
+      ).toBeVisible()
+    }
+  }
+  expect(screen.queryByText(/X-CXY-Channel-ID/)).not.toBeInTheDocument()
+})

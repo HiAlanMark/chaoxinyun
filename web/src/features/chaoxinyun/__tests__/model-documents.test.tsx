@@ -7,6 +7,7 @@ import { availablePath, pageMeta } from '@/lib/site-pages'
 import { catalog } from '../catalog'
 import { GuidePage } from '../documents'
 import type { Inventory } from '../index'
+import { guideModels, modelAPIs, modelExample } from '../model-guides'
 
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original<typeof import('@tanstack/react-router')>()),
@@ -340,3 +341,16 @@ it.each(['loading', 'blocked', 'error', 'absent'] as const)(
     } else expect(page.getByRole('status')).toBeInTheDocument()
   }
 )
+
+it('adds the selected channel only to explicit customer examples', () => {
+  const model = guideModels(inventory.entries)[0]
+  const api = modelAPIs(model, inventory.endpointMap)[0]
+  for (const lang of ['cURL', 'Python', 'Node.js', 'PowerShell']) {
+    expect(
+      modelExample(lang, 'https://cloud.example', model, api, undefined, 21)
+    ).toContain('X-CXY-Channel-ID')
+    expect(
+      modelExample(lang, 'https://cloud.example', model, api)
+    ).not.toContain('X-CXY-Channel-ID')
+  }
+})

@@ -13,6 +13,7 @@ import {
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import { catalog } from '@/features/chaoxinyun/catalog'
 import { mediaFormat } from '@/features/chaoxinyun/formats'
 import { MediaSpecs } from '@/features/chaoxinyun/media-formats'
@@ -35,6 +36,7 @@ import {
 import {
   CalculatorPanel,
   ModelLabel,
+  SelectField,
   PricingFrame,
   PricingGroup,
   RateCell,
@@ -47,7 +49,22 @@ export function PublicModelDetails() {
   const { modelId } = useParams({ from: '/pricing/$modelId/' })
   const search = useSearch({ from: '/pricing/$modelId/' })
   const data = usePricingData()
-  const model = data.models.find((m) => m.model_name === modelId)
+  const original = data.models.find((m) => m.model_name === modelId)
+  const [channel, setChannel] = useState<{ model: string; id: number }>()
+  const offer = original?.channels?.find(
+    (x) => channel?.model === modelId && x.channel_id === channel.id
+  )
+  const model =
+    original && offer
+      ? {
+          ...offer.price,
+          key: original.key,
+          vendor_name: original.vendor_name,
+          vendor_icon: original.vendor_icon,
+          vendor_description: original.vendor_description,
+          group_ratio: { [data.pricingGroup]: offer.ratio },
+        }
+      : original
   const item = model ? catalog([model])[0] : null
   const [unit, setUnit] = useState<'K' | 'M'>(search.tokenUnit ?? 'M')
   const [recharge, changeRecharge] = useState(search.rechargePrice ?? false)
@@ -162,6 +179,47 @@ export function PublicModelDetails() {
         </div>
       </header>
       <div className='cx-container cx-cost-main'>
+        {!!original?.channels?.length && (
+          <section
+            id='channel-prices'
+            className='cx-price-table mb-5 flex flex-wrap items-center justify-between gap-3 p-5'
+          >
+            <div className='grid gap-1'>
+              <h2 className='font-semibold'>{t('Upstream channel')}</h2>
+              <p className='text-muted-foreground text-sm'>
+                {offer
+                  ? t(
+                      'The example uses this channel only. If unavailable, the request fails.'
+                    )
+                  : t('Automatic routing uses the existing group price.')}
+              </p>
+              {offer && (
+                <div className='flex items-center gap-2'>
+                  <code>X-CXY-Channel-ID: {offer.channel_id}</code>
+                  <CopyButton value={`X-CXY-Channel-ID: ${offer.channel_id}`} />
+                </div>
+              )}
+            </div>
+            <SelectField
+              label={t('Upstream channel')}
+              value={String(offer?.channel_id ?? 'auto')}
+              options={{
+                auto: t('Automatic routing'),
+                ...Object.fromEntries(
+                  original.channels.map((o) => [
+                    String(o.channel_id),
+                    `${o.label || t('Channel')} #${o.channel_id}`,
+                  ])
+                ),
+              }}
+              onChange={(v) =>
+                setChannel(
+                  v === 'auto' ? undefined : { model: modelId, id: Number(v) }
+                )
+              }
+            />
+          </section>
+        )}
         <div className='cx-detail-layout' data-media={!!spec}>
           <MediaSpecs
             id={modelId}
@@ -256,6 +314,7 @@ export function PublicModelDetails() {
             </summary>
             {showExample && (
               <PricingApiTab
+                channelID={offer?.channel_id}
                 model={scoped}
                 resolution={selectedResolution}
                 endpointMap={data.endpointMap}

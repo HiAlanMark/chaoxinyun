@@ -606,6 +606,23 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			})
 			return ch, err
 		}
+		// Preselection must use the same channel as final distribution. Remove
+		// the provisional pin before model limits and origin-task conflicts run.
+		if len(c.Request.Header.Values(customerChannelHeader)) > 0 {
+			pin, valid := customerChannelPin(c)
+			_, pinned, _ := constraints.ResolvedPin()
+			if !valid || pinned {
+				abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidChannelId))
+				return
+			}
+			normalSelect := selectFor
+			selectFor = func(name string) (*model.Channel, *service.ChannelSelectError) {
+				previous := constraints.Pins
+				constraints.AddPin(pin)
+				defer func() { constraints.Pins = previous }()
+				return normalSelect(name)
+			}
+		}
 		channel, selectErr := selectFor(request.Model)
 		selectionName := request.Model
 		// Preserve exact ordinary model names. When the original spelling

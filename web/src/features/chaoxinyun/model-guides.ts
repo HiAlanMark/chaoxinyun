@@ -367,7 +367,8 @@ export function modelExample(
   origin: string,
   model: GuideModel,
   api: ModelAPI,
-  resolution?: string
+  resolution?: string,
+  channelID?: number
 ) {
   const payload = requestPayload(model, api, resolution)
   if (!payload) return ''
@@ -375,6 +376,9 @@ export function modelExample(
   const path = modelPath(api, model.id)
   const endpoint = origin + path
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (channelID && Number.isSafeInteger(channelID) && channelID > 0) {
+    headers['X-CXY-Channel-ID'] = String(channelID)
+  }
   let key = 'Authorization'
   let prefix = 'Bearer '
   if (api.slug === 'messages') {
