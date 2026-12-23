@@ -67,6 +67,8 @@ func TestHandbookParameterLinksAndAvailability(t *testing.T) {
 		want []string
 	}{
 		{"/guide/responses", []string{"/v1/responses", `id="video-reference"`, "video_url", "/guide/video-assets", "happywan", "https://cloud.example/v1", "/guide/get-response"}},
+		{"/guide/assets", []string{"/v1/assets", `id="limits"`, "申请次数不设上限", "media_capacity", "10 分钟", "24 小时"}},
+		{"/guide/asset-info", []string{"preview", "download", "temporary_limit", "grant_id"}},
 		{"/guide/video-assets", []string{"/v1/video-assets", "X-Tos-Forbid-Overwrite", "X-Oss-Forbid-Overwrite", "vid_oss_", "happywan", "upload_url", "video-assets-python"}},
 		{"/guide/video-asset-info", []string{"/v1/video-assets/", "duration", "expires_at"}},
 		{"/guide/videos", []string{`id="fields-dynamic_range"`, `href="#fields-dynamic_range"`, "https://cloud.example/v1/videos"}},
@@ -328,6 +330,8 @@ func TestHandbookPerModelPermalinks(t *testing.T) {
 	assert.Contains(t, string(body), "768P")
 	assert.Contains(t, string(body), "POST /v1/videos")
 	assert.Contains(t, string(body), "/guide/video-status")
+	assert.Contains(t, string(body), "/guide/assets")
+	assert.Contains(t, string(body), "/guide/asset-info#management")
 	assert.Contains(t, string(body), "/guide/video-assets")
 	assert.Contains(t, string(body), "/guide/video-asset-info")
 	assert.NotContains(t, string(body), "POST /v1/chat/completions")

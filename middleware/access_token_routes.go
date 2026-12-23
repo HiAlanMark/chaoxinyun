@@ -59,6 +59,11 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/verify":                    accessTokenAnyRule,
 
 	// router/api-router.go: /api/user (self)
+	"GET /api/user/media":                          accessTokenSessionRule,
+	"GET /api/user/media/:id":                      accessTokenSessionRule,
+	"POST /api/user/media":                         accessTokenSessionRule,
+	"POST /api/user/media/:id":                     accessTokenSessionRule,
+	"POST /api/user/media-orders":                  accessTokenSessionRule,
 	"GET /api/user/teams":                          accessTokenSessionRule,
 	"POST /api/user/teams":                         accessTokenSessionRule,
 	"GET /api/user/phone/status":                   accessTokenSessionRule,
@@ -153,6 +158,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"DELETE /api/subscription/admin/user_subscriptions/:id":          accessTokenScopeRule("billing:write"),
 
 	// router/api-router.go: /api/option
+	"GET /api/operations/media":                                  accessTokenSessionRule,
 	"GET /api/operations/groups":                                 accessTokenSessionRule,
 	"PUT /api/operations/groups":                                 accessTokenSessionRule,
 	"GET /api/operations/announcements":                          accessTokenSessionRule,

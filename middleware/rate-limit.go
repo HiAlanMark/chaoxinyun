@@ -198,7 +198,19 @@ func GlobalWebRateLimit(frontendFS static.ServeFileSystem) func(c *gin.Context) 
 
 func GlobalAPIRateLimit() func(c *gin.Context) {
 	if common.GlobalApiRateLimitEnable {
-		return rateLimitFactory(common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration, "GA")
+		globalLimit := rateLimitFactory(common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration, "GA")
+		return func(c *gin.Context) {
+			// Upload-ticket creation is governed by reserved media capacity and
+			// signed-upload constraints, not by a request-count quota.
+			if c.Request.Method == http.MethodPost {
+				switch c.FullPath() {
+				case "/api/user/media", "/v1/assets", "/v1/video-assets":
+					c.Next()
+					return
+				}
+			}
+			globalLimit(c)
+		}
 	}
 	return defNext
 }

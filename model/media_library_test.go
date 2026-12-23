@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +11,43 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMediaCapacityReusedAcrossKeysWithinOneDay(t *testing.T) {
+	require.NoError(t, DB.AutoMigrate(&MediaAsset{}, &MediaDay{}))
+	u := User{Username: "media-space-reuse", AffCode: "space-reuse", Status: common.UserStatusEnabled}
+	require.NoError(t, DB.Create(&u).Error)
+	t.Cleanup(func() {
+		assert.NoError(t, DB.Where("user_id = ?", u.Id).Delete(&MediaAsset{}).Error)
+		assert.NoError(t, DB.Where("user_id = ?", u.Id).Delete(&MediaDay{}).Error)
+		assert.NoError(t, DB.Unscoped().Delete(&u).Error)
+	})
+	now := time.Now().Truncate(time.Second)
+	const size = 50_000_000
+	var first MediaAsset
+	for i := range 20 {
+		a := MediaAsset{ID: "capacity-" + strconv.Itoa(i), UserID: u.Id, TokenID: 1 + i%2, Size: size, Created: now.Unix()}
+		require.NoError(t, ReserveMedia(&a))
+		if i == 0 {
+			first = a
+		} else {
+			require.NoError(t, FinishMedia(&a, now))
+		}
+	}
+	// The pending file and 19 ready files together occupy exactly one GB.
+	next := MediaAsset{ID: "capacity-next", UserID: u.Id, TokenID: 2, Size: 1, Created: now.Unix()}
+	require.ErrorIs(t, ReserveMedia(&next), ErrMediaCapacity)
+	require.NoError(t, FinishMedia(&first, now))
+	require.NoError(t, RetireMedia(first, now.Unix(), true))
+	next.Size = size
+	require.NoError(t, ReserveMedia(&next))
+	require.NoError(t, FinishMedia(&next, now))
+	var day MediaDay
+	require.NoError(t, DB.Where("user_id = ? AND day = ?", u.Id, MediaDate(now)).First(&day).Error)
+	require.EqualValues(t, 1_050_000_000, day.UploadBytes)
+	require.Zero(t, day.Bytes())
+	next.ID, next.Size = "capacity-more", 1
+	require.ErrorIs(t, ReserveMedia(&next), ErrMediaCapacity)
+}
 
 func TestMediaLibrary(t *testing.T) {
 	oldRate, oldUnit := operation_setting.USDExchangeRate, common.QuotaPerUnit

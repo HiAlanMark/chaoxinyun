@@ -7,7 +7,7 @@
   "videos": {
     "summary": "提交后先保存任务 id。使用同一把项目密钥查询进度，状态变为 completed 后再下载。不要把任务编号当作文件地址。",
     "fields": ["prompt", "seconds", "resolution", "ratio"],
-    "links": [["video-assets", "", "上传参考视频"], ["video-asset-info", "", "查询素材时长"], ["videos", "video-assets", "参考视频限制与计费"], ["video-status", "", "查询视频进度"], ["video-content", "", "下载第一条视频"], ["artifacts", "", "列出结果文件"], ["artifact-content", "", "下载指定结果文件"], ["video-workflow", "", "轮询与下载示例"]]
+    "links": [["assets", "", "上传图片、视频与音频"], ["asset-info", "management", "查询和管理素材"], ["video-assets", "", "上传参考视频（兼容）"], ["video-asset-info", "", "查询素材时长"], ["videos", "video-assets", "参考视频限制与计费"], ["video-status", "", "查询视频进度"], ["video-content", "", "下载第一条视频"], ["artifacts", "", "列出结果文件"], ["artifact-content", "", "下载指定结果文件"], ["video-workflow", "", "轮询与下载示例"]]
   },
   "images": {
     "summary": "同步请求在当前连接中返回图片。检查 data 数组，按每一项实际返回的 url 或 b64_json 保存文件。",
@@ -22,6 +22,6 @@
   "responses": {
     "summary": "后台模式先返回 resp_ 开头的响应 id。用该 id 查询响应，完成后读取 output。需要通过任务接口下载时，请使用返回的 task_ 编号。",
     "fields": ["input", "background", "stream", "seconds", "resolution", "ratio", "n"],
-    "links": [["video-assets", "", "上传参考视频"], ["video-asset-info", "", "查询素材时长"], ["responses", "video-reference", "用素材编号生成视频"], ["get-response", "", "按 ID 查询响应"], ["responses", "output", "读取输出内容"], ["responses", "events", "处理流式事件"], ["task", "", "查询通用任务"], ["artifacts", "", "列出结果文件"], ["artifact-content", "", "下载指定结果文件"]]
+    "links": [["assets", "", "上传图片、视频与音频"], ["asset-info", "management", "查询和管理素材"], ["video-assets", "", "上传参考视频（兼容）"], ["video-asset-info", "", "查询素材时长"], ["responses", "video-reference", "用素材编号生成视频"], ["get-response", "", "按 ID 查询响应"], ["responses", "output", "读取输出内容"], ["responses", "events", "处理流式事件"], ["task", "", "查询通用任务"], ["artifacts", "", "列出结果文件"], ["artifact-content", "", "下载指定结果文件"]]
   }
 }

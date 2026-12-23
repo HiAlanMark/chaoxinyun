@@ -3,7 +3,7 @@
   "info": {
     "title": "超信云模型 API",
     "description": "用项目密钥调用超信云。路径已含版本号，服务地址填站点根地址。先查 GET /v1/models，并核对所选模型支持的接口。标为兼容参考的操作需要对应模型与权限。创建请求可能计费，查询任务时请复用原 ID。",
-    "version": "1.2.0"
+    "version": "1.2.1"
   },
   "servers": [
     {
@@ -2895,17 +2895,18 @@
                       "type": "object",
                       "additionalProperties": {
                         "type": "string"
-                      }
+                      },
+                      "description": "原样传入 Content-Type 和防覆盖头 X-Tos-Forbid-Overwrite 或 X-Oss-Forbid-Overwrite。由 HTTP 客户端按原始文件设置 Content-Length。"
                     },
                     "upload_expires_at": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unix 秒"
+                      "description": "签名 PUT 的截止时间，Unix 秒。过期后无法再次发起上传，不影响已上传素材的使用。"
                     },
                     "expires_at": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unix 秒"
+                      "description": "素材到期时间，Unix 秒。临时素材自申请起 24 小时。"
                     }
                   }
                 }
@@ -2921,6 +2922,28 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "检查文件大小、类型、目标模型和 JSON 请求体。"
+          },
+          "403": {
+            "description": "检查项目密钥权限、可用余额和目标模型。"
+          },
+          "409": {
+            "description": "media_capacity 所选空间的剩余容量不足。检查待确认记录，释放容量或换用有余量的空间。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "存储服务暂不可用，请稍后重试。"
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
           }
         },
         "requestBody": {
@@ -2933,7 +2956,7 @@
             }
           }
         },
-        "description": "用项目密钥申请后，10 分钟内将原始字节 PUT 到 upload_url，原样发送 headers，不携带项目密钥。素材编号 24 小时内有效。"
+        "description": "兼容接口仅用于临时视频，要求项目密钥拥有目标模型权限且账户有可用余额。上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数，每次申请对应一个视频文件，实际可申请量受剩余空间、文件规格、模型输入要求和余额约束。10 分钟内发送原始字节，不附带项目密钥。签名只允许向指定位置 PUT 一个文件，限定媒体类型和字节数，禁止覆盖。上传中断时先用原 ID 查询。确认文件未写入且签名仍有效时，可用原地址重传完整文件。每个账号共享 1 GB 临时空间，1 GB 限制当前占用量而非每日累计上传字节数。签发前按 size 预占容量，待上传、待校验和可用文件都占空间。地址过期不会立即释放预占。可通过 DELETE /v1/assets/{id} 取消待上传记录，成功后立即释放容量。申请满 11 分钟后后台分批校验，未上传或不合格的记录会被回收。临时素材从申请起保留 24 小时。上传与校验免费，模型拉取、预览、下载按实际下行 0.15 元/GB 另计。申请的 JSON 请求体最多 2048 字节。"
       }
     },
     "/v1/video-assets/{id}": {
@@ -2991,6 +3014,18 @@
               }
             }
           },
+          "429": {
+            "description": "请求过于频繁。响应体可能为空，按 Retry-After 提示等待，缺少该头时使用退避重试。",
+            "headers": {
+              "Retry-After": {
+                "description": "再次请求前应等待的秒数。",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "default": {
             "description": "请求被拒绝、参数无效或渠道调用出错。请同时检查 HTTP 状态码和返回体。",
             "content": {
@@ -3000,6 +3035,18 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
+          },
+          "400": {
+            "description": "invalid_video_asset。检查视频格式、时长和有效期。"
+          },
+          "404": {
+            "description": "video_asset_not_found。请核对视频 ID、项目密钥和上传结果。"
+          },
+          "503": {
+            "description": "video_library_unavailable。请稍后重试查询。"
           }
         },
         "parameters": [
@@ -3056,17 +3103,18 @@
                       "type": "object",
                       "additionalProperties": {
                         "type": "string"
-                      }
+                      },
+                      "description": "原样传入 Content-Type 和防覆盖头 X-Tos-Forbid-Overwrite 或 X-Oss-Forbid-Overwrite。由 HTTP 客户端按原始文件设置 Content-Length。"
                     },
                     "upload_expires_at": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unix 秒"
+                      "description": "签名 PUT 的截止时间，Unix 秒。过期后无法再次发起上传，不影响已上传素材的使用。"
                     },
                     "expires_at": {
                       "type": "integer",
                       "format": "int64",
-                      "description": "Unix 秒"
+                      "description": "素材到期时间，Unix 秒。临时素材自申请起 24 小时。长期素材随选定空间到期。"
                     }
                   }
                 }
@@ -3082,6 +3130,28 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "检查文件大小、类型、目标模型和 JSON 请求体。"
+          },
+          "403": {
+            "description": "检查项目密钥权限和目标模型。通用素材上传地址申请阶段不要求账户有正余额。"
+          },
+          "409": {
+            "description": "media_capacity 所选空间的剩余容量不足。检查待确认记录，释放容量或换用有余量的空间。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "存储服务暂不可用，请稍后重试。"
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
           }
         },
         "requestBody": {
@@ -3093,7 +3163,8 @@
               }
             }
           }
-        }
+        },
+        "description": "图片、音频和视频通用接口。省略 grant_id 使用临时空间。上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数，每次申请对应一个文件，实际可申请量只受剩余空间、文件规格和模型输入要求约束。10 分钟内发送原始字节，不附带项目密钥。签名只允许向指定位置 PUT 一个文件，限定媒体类型和字节数，禁止覆盖。上传中断时先用原 ID 查询。确认文件未写入且签名仍有效时，可用原地址重传完整文件。每个账号共享 1 GB 临时空间，1 GB 限制当前占用量而非每日累计上传字节数。签发前按 size 预占容量，待上传、待校验和可用文件都占空间。地址过期不会立即释放预占。可通过 DELETE /v1/assets/{id} 取消待上传记录，成功后立即释放容量。申请满 11 分钟后后台分批校验，未上传或不合格的记录会被回收。临时素材从申请起保留 24 小时。上传与校验免费，模型拉取、预览、下载按实际下行 0.15 元/GB 另计。通用素材接口申请阶段不要求账户有正余额。申请的 JSON 请求体最多 4096 字节。"
       },
       "get": {
         "operationId": "listMediaAssets",
@@ -3108,7 +3179,80 @@
         ],
         "responses": {
           "200": {
-            "description": "成功"
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MediaAsset"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "当前页，每页 20 条。"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "筛选后记录数。"
+                    },
+                    "temporary_limit": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "账号临时空间字节数。"
+                    },
+                    "block_bytes": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "每份长期空间字节数。"
+                    },
+                    "today": {
+                      "type": "string",
+                      "description": "北京时间日期"
+                    },
+                    "now": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "当前 Unix 秒。"
+                    },
+                    "usage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "grant_id": {
+                            "type": "integer",
+                            "format": "int64",
+                            "description": "空间编号，0 表示临时空间。"
+                          },
+                          "used": {
+                            "type": "integer",
+                            "format": "int64",
+                            "description": "该项目可见且未到期的占用字节，含待确认文件。"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "format": "int64",
+                            "description": "相应文件数量。"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
+          },
+          "503": {
+            "description": "素材列表暂不可用，请稍后重试。"
           }
         },
         "parameters": [
@@ -3116,21 +3260,33 @@
             "name": "page",
             "in": "query",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 1000000
             }
           },
           {
             "name": "storage",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "temporary",
+                "paid"
+              ]
             }
           },
           {
             "name": "type",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "audio"
+              ]
             }
           },
           {
@@ -3138,9 +3294,11 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "文件名或完整编号，最多 180 个 UTF-8 字节。"
           }
-        ]
+        ],
+        "description": "用 GET /v1/assets 查看当前密钥可见的素材。列表按申请时间从新到旧排列。筛选条件只影响 items 和 total。核对整个账号的占用量与长期空间编号，请打开控制台素材库。其他项目的私有素材不在本次统计内，不能直接用 temporary_limit 减去当前密钥的 used 推算整个账号的剩余容量。"
       }
     },
     "/v1/assets/{id}": {
@@ -3157,7 +3315,38 @@
         ],
         "responses": {
           "200": {
-            "description": "成功"
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaAsset"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。响应体可能为空，按 Retry-After 提示等待，缺少该头时使用退避重试。",
+            "headers": {
+              "Retry-After": {
+                "description": "再次请求前应等待的秒数。",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "素材无效、已到期或操作不符合要求。"
+          },
+          "404": {
+            "description": "核对素材、项目密钥、上传状态或长期空间编号。"
+          },
+          "503": {
+            "description": "存储服务暂不可用，请稍后重试。"
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
           }
         },
         "parameters": [
@@ -3167,16 +3356,18 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "完整素材 ID，保留扩展名。"
           }
-        ]
+        ],
+        "description": "上传后立即查询一次，触发平台校验。将 ASSET_ID 替换为申请时返回的完整 id。若文件已经就绪，重复查询会返回已确认的元数据，无需再次 PUT。"
       },
       "patch": {
         "operationId": "updateMediaAsset",
         "tags": [
           "素材库"
         ],
-        "summary": "转存或重命名素材",
+        "summary": "转存、重命名或申请预览与下载链接",
         "security": [
           {
             "BearerAuth": []
@@ -3184,7 +3375,75 @@
         ],
         "responses": {
           "200": {
-            "description": "成功"
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "success"
+                      ],
+                      "properties": {
+                        "success": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "url"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "相对路径，勿公开签名参数或添加 Authorization。"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "素材无效、已到期或操作不符合要求。"
+          },
+          "404": {
+            "description": "核对素材、项目密钥、上传状态或长期空间编号。"
+          },
+          "429": {
+            "description": "请求过于频繁。响应体可能为空，按 Retry-After 提示等待，缺少该头时使用退避重试。",
+            "headers": {
+              "Retry-After": {
+                "description": "再次请求前应等待的秒数。",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "存储服务暂不可用，请稍后重试。"
+          },
+          "409": {
+            "description": "media_capacity 所选空间的剩余容量不足。检查待确认记录，释放容量或换用有余量的空间。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
           }
         },
         "parameters": [
@@ -3194,7 +3453,8 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "完整素材 ID，保留扩展名。"
           }
         ],
         "requestBody": {
@@ -3211,20 +3471,76 @@
                     "type": "string",
                     "enum": [
                       "save",
-                      "rename"
-                    ]
+                      "rename",
+                      "preview",
+                      "download",
+                      "delete"
+                    ],
+                    "description": "转存、重命名、预览或下载。"
                   },
                   "grant_id": {
-                    "type": "integer"
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "save 必填，填写已购买的有效空间编号。",
+                    "minimum": 1
                   },
                   "filename": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "rename 必填，最长 180 个 UTF-8 字节。",
+                    "minLength": 1,
+                    "maxLength": 180
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "save"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "grant_id"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "rename"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "filename"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "preview",
+                          "download",
+                          "delete"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ]
+                  }
+                ]
               }
             }
           }
-        }
+        },
+        "description": "以下请求均使用创建素材时的项目密钥。PATCH 使用 application/json。重命名、转存、删除成功返回 success 为 true。转存只适用于未到期且已就绪的临时文件，原 ID 保持不变。每次传入一个 action，JSON 请求体最多 4096 字节。也可以用 action 为 delete 的 PATCH 请求删除自己的素材。preview 和 download 返回相对路径，最长有效 10 分钟。将其拼接到本站根地址，保留签名参数，无需 Authorization。HEAD 仅取响应头，GET 支持单个 Range，按实际下行流量收费。读取时 402 表示余额不足，403 表示签名无效或过期，404 表示素材不可读，416 表示范围无效。"
       },
       "delete": {
         "operationId": "deleteMediaAsset",
@@ -3239,7 +3555,49 @@
         ],
         "responses": {
           "200": {
-            "description": "成功"
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "素材无效、已到期或操作不符合要求。"
+          },
+          "404": {
+            "description": "核对素材、项目密钥、上传状态或长期空间编号。"
+          },
+          "429": {
+            "description": "请求过于频繁。响应体可能为空，按 Retry-After 提示等待，缺少该头时使用退避重试。",
+            "headers": {
+              "Retry-After": {
+                "description": "再次请求前应等待的秒数。",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "存储服务暂不可用，请稍后重试。"
+          },
+          "401": {
+            "description": "请使用有效的项目密钥。"
           }
         },
         "parameters": [
@@ -3249,9 +3607,11 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "完整素材 ID，保留扩展名。"
           }
-        ]
+        ],
+        "description": "使用创建素材的项目密钥取消 pending 或删除 ready 素材。成功后立即释放占用，存储端异步清理，已发生的流量费用仍会结算。"
       }
     }
   },
@@ -4082,19 +4442,18 @@
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "object",
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                     "example": "https://example.com/source.png",
-                    "description": "媒体文件的 HTTPS 地址。"
+                    "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                   }
                 },
                 "required": [
@@ -4108,19 +4467,18 @@
                     "oneOf": [
                       {
                         "type": "string",
-                        "format": "uri",
-                        "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                        "example": "https://example.com/source.png"
+                        "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                        "example": "https://example.com/source.png",
+                        "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                       },
                       {
                         "type": "object",
                         "properties": {
                           "url": {
                             "type": "string",
-                            "format": "uri",
-                            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                             "example": "https://example.com/source.png",
-                            "description": "媒体文件的 HTTPS 地址。"
+                            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                           }
                         },
                         "required": [
@@ -4138,15 +4496,15 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "优先使用 HTTPS 字符串。图片支持参考图，视频可指定首帧。也可使用 input 中的素材片段。"
+            "description": "优先使用 HTTPS 字符串。图片支持参考图，视频可指定首帧。也可使用 input 中的素材片段。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "image_url": {
             "oneOf": [
@@ -4154,19 +4512,18 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                    "example": "https://example.com/source.png"
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                    "example": "https://example.com/source.png",
+                    "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                   },
                   {
                     "type": "object",
                     "properties": {
                       "url": {
                         "type": "string",
-                        "format": "uri",
-                        "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                        "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                         "example": "https://example.com/source.png",
-                        "description": "媒体文件的 HTTPS 地址。"
+                        "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                       }
                     },
                     "required": [
@@ -4179,21 +4536,21 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "单独的 HTTPS 图片引用。与 input_image 避免重复。图片及万镜一刻也可接受数组。"
+            "description": "单独的 HTTPS 图片引用。与 input_image 避免重复。图片及万镜一刻也可接受数组。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "input_video": {
             "type": "string",
             "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+            "description": "单条参考视频的 HTTPS 地址，或用相同项目密钥、目标模型申请并上传的素材编号。计价取决于型号。"
           },
           "media": {
             "type": "array",
@@ -4223,45 +4580,45 @@
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "图像模型或万镜一刻视频模型可用。单个 HTTPS 地址或地址数组，图片生成最多 9 张。"
+            "description": "图像模型或万镜一刻视频模型可用。单个 HTTPS 地址或地址数组，图片生成最多 9 张。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "images": {
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "image 的兼容写法。引用多个地址时只选择一种写法。"
+            "description": "image 的兼容写法。引用多个地址时只选择一种写法。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "job_type": {
             "type": "string",
@@ -5837,19 +6194,18 @@
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "object",
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                     "example": "https://example.com/source.png",
-                    "description": "媒体文件的 HTTPS 地址。"
+                    "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                   }
                 },
                 "required": [
@@ -5863,19 +6219,18 @@
                     "oneOf": [
                       {
                         "type": "string",
-                        "format": "uri",
-                        "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                        "example": "https://example.com/source.png"
+                        "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                        "example": "https://example.com/source.png",
+                        "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                       },
                       {
                         "type": "object",
                         "properties": {
                           "url": {
                             "type": "string",
-                            "format": "uri",
-                            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                             "example": "https://example.com/source.png",
-                            "description": "媒体文件的 HTTPS 地址。"
+                            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                           }
                         },
                         "required": [
@@ -5893,15 +6248,15 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "单张首帧优先传 HTTPS 字符串。万镜一刻也可传地址数组，按图片数量推断任务。其他型号也接受含 image_url 的对象。"
+            "description": "单张首帧优先传 HTTPS 字符串。万镜一刻也可传地址数组，按图片数量推断任务。其他型号也接受含 image_url 的对象。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "image_url": {
             "oneOf": [
@@ -5909,19 +6264,18 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                    "example": "https://example.com/source.png"
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                    "example": "https://example.com/source.png",
+                    "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                   },
                   {
                     "type": "object",
                     "properties": {
                       "url": {
                         "type": "string",
-                        "format": "uri",
-                        "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                        "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                         "example": "https://example.com/source.png",
-                        "description": "媒体文件的 HTTPS 地址。"
+                        "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                       }
                     },
                     "required": [
@@ -5934,21 +6288,21 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "首图地址，与 input_reference 选一种。万镜一刻用字符串或数组，其他型号用字符串或含 url 的对象。"
+            "description": "首图地址，与 input_reference 选一种。万镜一刻用字符串或数组，其他型号用字符串或含 url 的对象。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "input_video": {
             "type": "string",
             "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+            "description": "单条参考视频的 HTTPS 地址，或用相同项目密钥、目标模型申请并上传的素材编号。计价取决于型号。"
           },
           "media": {
             "type": "array",
@@ -5978,45 +6332,45 @@
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "万镜一刻参考图的另一种写法。使用 HTTPS 字符串或其数组。按下方各型号上限控制合计张数。"
+            "description": "万镜一刻参考图的另一种写法。使用 HTTPS 字符串或其数组。按下方各型号上限控制合计张数。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "images": {
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uri",
-                  "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                  "example": "https://example.com/source.png"
+                  "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                  "example": "https://example.com/source.png",
+                  "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                 },
                 "minItems": 1,
                 "maxItems": 10
               }
             ],
-            "description": "万镜一刻支持的图片地址数组或单个地址。请勿与 image、input_reference 等重复提交同一素材。"
+            "description": "万镜一刻支持的图片地址数组或单个地址。请勿与 image、input_reference 等重复提交同一素材。 支持该字段的视频模型也可使用相应图片素材 ID。"
           },
           "job_type": {
             "type": "string",
@@ -6907,9 +7261,9 @@
           },
           "url": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_oss_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_oss_[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp)|vid_oss_[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)|aud_oss_[0-9]{10}_[a-f0-9]{32}\\.(mp3|wav))$",
             "example": "https://example.com/source.png",
-            "description": "可直接读取的 HTTPS 文件地址。万镜一刻视频生成仅在 type 为 video 时也可填 vid_oss_ 素材编号。"
+            "description": "视频生成支持 HTTPS 直链或同类型素材 ID。按 type 使用对应的完整编号。image 用 img_oss_，video 用 vid_oss_，audio 用 aud_oss_。单段视频也可单独用 input_video，避免重复引用。"
           }
         },
         "required": [
@@ -7098,9 +7452,9 @@
           },
           "url": {
             "type": "string",
-            "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp)|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm)|aud_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp3|wav))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+            "description": "视频生成支持 HTTPS 直链或同类型素材 ID。文件的 HTTPS 地址或完整素材 ID。首尾帧与参考图用 img_，参考视频用 vid_，参考音频用 aud_。类型与存储须匹配。"
           }
         },
         "required": [
@@ -7135,19 +7489,18 @@
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
               },
               {
                 "type": "object",
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
                     "example": "https://example.com/source.png",
-                    "description": "媒体文件的 HTTPS 地址。"
+                    "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
                   }
                 },
                 "required": [
@@ -7155,7 +7508,7 @@
                 ]
               }
             ],
-            "description": "type 为 image_url 时必填，可传 URL 或含 url 的对象。"
+            "description": "传入图片的 HTTPS 地址或图片素材 ID。也可放在对象的 url 字段内。"
           },
           "video_url": {
             "oneOf": [
@@ -7163,7 +7516,7 @@
                 "type": "string",
                 "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
                 "example": "https://example.com/video.mp4",
-                "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+                "description": "HTTPS 视频地址或受支持的完整视频素材 ID。"
               },
               {
                 "type": "object",
@@ -7172,7 +7525,7 @@
                     "type": "string",
                     "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
                     "example": "https://example.com/video.mp4",
-                    "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+                    "description": "HTTPS 视频地址或受支持的完整视频素材 ID。"
                   }
                 },
                 "required": [
@@ -7180,25 +7533,24 @@
                 ]
               }
             ],
-            "description": "参考视频地址或对应模型的素材编号，也可放在 url 字段内。"
+            "description": "参考视频的 HTTPS 地址。也可使用同一项目密钥为目标模型上传的素材编号。"
           },
           "audio_url": {
             "oneOf": [
               {
                 "type": "string",
-                "format": "uri",
-                "pattern": "^https://[^\\s#]+/[^\\s#]+",
-                "example": "https://example.com/source.png"
+                "pattern": "^(https://[^\\s#]+/[^\\s#]+|aud_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp3|wav))$",
+                "example": "https://example.com/source.png",
+                "description": "HTTPS 音频地址或受支持的完整音频素材 ID。"
               },
               {
                 "type": "object",
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri",
-                    "pattern": "^https://[^\\s#]+/[^\\s#]+",
+                    "pattern": "^(https://[^\\s#]+/[^\\s#]+|aud_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp3|wav))$",
                     "example": "https://example.com/source.png",
-                    "description": "媒体文件的 HTTPS 地址。"
+                    "description": "HTTPS 音频地址或受支持的完整音频素材 ID。"
                   }
                 },
                 "required": [
@@ -7206,7 +7558,7 @@
                 ]
               }
             ],
-            "description": "type 为 audio_url 时必填，可传 URL 或含 url 的对象。"
+            "description": "传入音频的 HTTPS 地址或音频素材 ID。也可放在对象的 url 字段内。"
           }
         },
         "required": [
@@ -7280,37 +7632,33 @@
           },
           "input_reference": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
             "example": "https://example.com/source.png",
-            "description": "单条 HTTPS 字符串。需要多个素材、对象或数组时请使用 JSON。"
+            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
           },
           "image_url": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
             "example": "https://example.com/source.png",
-            "description": "单条 HTTPS 字符串。需要多个素材、对象或数组时请使用 JSON。"
+            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
           },
           "input_video": {
             "type": "string",
             "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "可直接读取的 HTTPS 文件地址。仅参考视频可使用同一项目密钥为目标模型申请的素材编号。"
+            "description": "HTTPS 视频地址或受支持的完整视频素材 ID。"
           },
           "image": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
             "example": "https://example.com/source.png",
-            "description": "单条 HTTPS 字符串。需要多个素材、对象或数组时请使用 JSON。"
+            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
           },
           "images": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
             "example": "https://example.com/source.png",
-            "description": "单条 HTTPS 字符串。需要多个素材、对象或数组时请使用 JSON。"
+            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
           },
           "job_type": {
             "type": "string",
@@ -7551,16 +7899,15 @@
           },
           "image_url": {
             "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s#]+/[^\\s#]+",
+            "pattern": "^(https://[^\\s#]+/[^\\s#]+|img_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(jpg|png|webp))$",
             "example": "https://example.com/source.png",
-            "description": "type 为 input_image 时提供 HTTPS 字符串。输入图片会作为参考素材，不上传本地文件。"
+            "description": "HTTPS 图片地址。用于支持图片输入的视频模型时也可填图片素材 ID。"
           },
           "video_url": {
             "type": "string",
             "pattern": "^(https://[^\\s#]+/[^\\s#]+|vid_(?:oss_)?[0-9]{10}_[a-f0-9]{32}\\.(mp4|mov|webm))$",
             "example": "https://example.com/video.mp4",
-            "description": "当 type 为 input_video 时，填写 HTTPS 直链或同一项目密钥从 POST /v1/video-assets 取得的完整素材 id。Seedance 使用 TOS，其他已接入的视频生成模型使用 OSS。不要填写 upload_url。"
+            "description": "HTTPS 视频地址或受支持的完整视频素材 ID。"
           }
         },
         "required": [
@@ -7791,13 +8138,13 @@
               "video/quicktime",
               "video/webm"
             ],
-            "description": "文件媒体类型，签名后不可更改。"
+            "description": "MP4 为 video/mp4，MOV 为 video/quicktime。仅非 Seedance 型号还支持 WebM（video/webm）。"
           },
           "size": {
             "type": "integer",
             "minimum": 1,
             "maximum": 52428800,
-            "description": "上传的原始文件字节数，必须与实际上传完全一致。"
+            "description": "文件实际字节数，1 至 52428800（50 MiB）。文件大小参与签名，不能使用估算值。"
           }
         }
       },
@@ -7812,7 +8159,9 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "填写当前密钥可调用的目标视频生成模型。Seedance 走北京 TOS，其他已适配型号走北京 OSS。"
+            "description": "填写当前密钥可调用的目标视频生成模型。Seedance 走北京 TOS，其他已适配型号走北京 OSS。最长 180 字节。",
+            "minLength": 1,
+            "maxLength": 180
           },
           "type": {
             "type": "string",
@@ -7825,7 +8174,17 @@
           },
           "content_type": {
             "type": "string",
-            "description": "图片支持 image/jpeg、image/png、image/webp，上限 30 MB。音频支持 audio/mpeg、audio/wav（PCM），上限 15 MB。视频支持 video/mp4、video/quicktime，非 Seedance 还可上传 video/webm，上限 50 MiB。模型可能有更严格的限制。"
+            "description": "图片支持 image/jpeg、image/png、image/webp，上限 30 MB。音频支持 audio/mpeg、audio/wav（PCM），上限 15 MB。视频支持 video/mp4、video/quicktime，非 Seedance 还可上传 video/webm，上限 50 MiB。模型可能有更严格的限制。",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "audio/mpeg",
+              "audio/wav",
+              "video/mp4",
+              "video/quicktime",
+              "video/webm"
+            ]
           },
           "size": {
             "type": "integer",
@@ -7835,13 +8194,197 @@
           },
           "filename": {
             "type": "string",
-            "description": "显示名称，不超过 180 个 UTF-8 字节，不含路径、控制字符。省略时以编号命名。"
+            "description": "显示名称，不超过 180 个 UTF-8 字节，不含路径、控制字符。省略时以编号命名。",
+            "maxLength": 180
           },
           "grant_id": {
             "type": "integer",
-            "description": "0 或省略使用账号共享的临时额度。长期保存先在控制台购买，填写有效长期空间的编号，不能填订单号。"
+            "description": "0 或省略使用账号共享的临时额度。长期保存先在控制台购买，填写有效长期空间的编号，不能填订单号。在控制台素材库中查看空间编号。",
+            "minimum": 0,
+            "format": "int64",
+            "default": 0
           }
-        }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "image"
+                ]
+              },
+              "content_type": {
+                "type": "string",
+                "enum": [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp"
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "maximum": 30000000
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "audio"
+                ]
+              },
+              "content_type": {
+                "type": "string",
+                "enum": [
+                  "audio/mpeg",
+                  "audio/wav"
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "maximum": 15000000
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "video"
+                ]
+              },
+              "content_type": {
+                "type": "string",
+                "enum": [
+                  "video/mp4",
+                  "video/quicktime",
+                  "video/webm"
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "maximum": 52428800
+              }
+            }
+          }
+        ]
+      },
+      "MediaAsset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "完整素材 ID。"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "所属账号编号"
+          },
+          "token_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "项目密钥编号，0 表示控制台上传。"
+          },
+          "grant_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "0 为临时素材，大于 0 为长期空间编号。"
+          },
+          "filename": {
+            "type": "string",
+            "description": "显示名称，重命名不会改变素材 ID。"
+          },
+          "type": {
+            "type": "string",
+            "description": "媒体类别",
+            "enum": [
+              "image",
+              "video",
+              "audio"
+            ]
+          },
+          "content_type": {
+            "type": "string",
+            "description": "文件的 MIME 类型。",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "audio/mpeg",
+              "audio/wav",
+              "video/mp4",
+              "video/quicktime",
+              "video/webm"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "description": "存储服务",
+            "enum": [
+              "tos",
+              "oss"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "原始文件字节数。"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int64",
+            "description": "宽度，像素。音频为 0。"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int64",
+            "description": "高度，像素。音频为 0。"
+          },
+          "duration": {
+            "type": "number",
+            "description": "视频或音频识别到的秒数。图片为 0。"
+          },
+          "status": {
+            "type": "string",
+            "description": "列表中 pending 表示等待上传或校验。详情校验成功返回 ready，引用时还须在 expires_at 之前。",
+            "enum": [
+              "pending",
+              "ready"
+            ]
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "申请时间，Unix 秒。"
+          },
+          "expires_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "到期时间，Unix 秒。"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "token_id",
+          "grant_id",
+          "filename",
+          "type",
+          "content_type",
+          "provider",
+          "size",
+          "width",
+          "height",
+          "duration",
+          "status",
+          "created_at",
+          "expires_at"
+        ]
       }
     }
   }

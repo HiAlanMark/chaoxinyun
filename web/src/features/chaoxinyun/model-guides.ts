@@ -260,6 +260,8 @@ export function modelFlow(model: GuideModel, api: ModelAPI, level?: string) {
   const links = (flow?.links ?? [])
     .filter(([slug, fragment]) => {
       if (
+        slug === 'assets' ||
+        slug === 'asset-info' ||
         slug === 'video-assets' ||
         slug === 'video-asset-info' ||
         fragment === 'video-reference' ||

@@ -88,7 +88,7 @@ func modelGuideChapter(id string, listing modelListing) *guideArticle {
 		}
 		for _, link := range flow.Links {
 			// The shared Responses guide also serves text and image models.
-			if slug == "responses" && (link[0] == "video-assets" || link[0] == "video-asset-info" || link[1] == "video-reference") {
+			if slug == "responses" && (link[0] == "assets" || link[0] == "asset-info" || link[0] == "video-assets" || link[0] == "video-asset-info" || link[1] == "video-reference") {
 				if !slices.Contains(listing.GuideAPIs, "videos") || link[1] != "video-reference" {
 					continue
 				}

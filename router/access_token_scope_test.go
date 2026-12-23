@@ -64,6 +64,10 @@ var accessTokenExemptRoutes = []string{
 	"POST /api/user/auth/refresh",
 	"POST /api/user/auth/logout",
 
+	// DeliverMedia checks the signed URL, including its purpose and expiry.
+	"GET /api/media/read/:id",
+	"HEAD /api/media/read/:id",
+
 	// Payment callbacks.
 	"POST /api/stripe/webhook",
 	"POST /api/creem/webhook",
@@ -151,6 +155,24 @@ func TestAccessTokenRouteRulesCoverEveryDashboardRoute(t *testing.T) {
 		require.True(t, ok, key)
 		assert.Equal(t, "scope", rule.Kind(), key)
 		assert.Equal(t, service.AccessTokenScopeOf(permission), rule.Scope(), key)
+	}
+}
+
+func TestMediaManagementRequiresBrowserSession(t *testing.T) {
+	for _, key := range []string{
+		"GET /api/user/media", "GET /api/user/media/:id",
+		"POST /api/user/media", "POST /api/user/media/:id",
+		"POST /api/user/media-orders", "GET /api/operations/media",
+	} {
+		rule, ok := middleware.AccessTokenRouteRule(key)
+		require.True(t, ok, key)
+		require.Equal(t, "session", rule.Kind(), key)
+	}
+	engine := newAccessTokenScopeTestEngine(t)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		w := httptest.NewRecorder()
+		engine.ServeHTTP(w, httptest.NewRequest(method, "/api/media/read/unsigned", nil))
+		require.Equal(t, http.StatusForbidden, w.Code, method)
 	}
 }
 

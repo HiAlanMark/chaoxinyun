@@ -113,7 +113,7 @@ func SetApiRouter(router *gin.Engine) {
 			{
 				selfRoute.GET("/media", controller.MediaList)
 				selfRoute.GET("/media/:id", middleware.UserCriticalRateLimit("media-inspect"), controller.MediaDetail)
-				selfRoute.POST("/media", middleware.BrowserJSONGuard(), middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateMedia)
+				selfRoute.POST("/media", middleware.BrowserJSONGuard(), controller.CreateMedia)
 				selfRoute.POST("/media-orders", middleware.BrowserJSONGuard(), middleware.UserCriticalRateLimit("media-buy"), controller.PurchaseMedia)
 				selfRoute.POST("/media/:id", middleware.BrowserJSONGuard(), middleware.UserCriticalRateLimit("media-change"), controller.MediaAction)
 				selfRoute.GET("/teams", controller.GetCustomerTeams)

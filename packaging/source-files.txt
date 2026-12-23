@@ -216,6 +216,9 @@
 644 controller/log.go
 644 controller/log_export_test.go
 644 controller/login_verification.go
+644 controller/media_library.go
+644 controller/media_library_test.go
+644 controller/media_maintenance.go
 644 controller/midjourney.go
 644 controller/misc.go
 644 controller/misc_oidc_test.go
@@ -474,6 +477,8 @@
 644 model/log_other_test.go
 644 model/login_verification.go
 644 model/main.go
+644 model/media_library.go
+644 model/media_library_test.go
 644 model/midjourney.go
 644 model/migration_dialector.go
 644 model/migration_dialector_test.go
@@ -1213,6 +1218,8 @@
 644 service/access_token_scope.go
 644 service/account_security.go
 644 service/alipay_page.go
+644 service/arkmedia/assets.go
+644 service/arkmedia/assets_integration_test.go
 644 service/arkmedia/container.go
 644 service/arkmedia/library.go
 644 service/arkmedia/library_test.go
@@ -1466,6 +1473,7 @@
 644 web/public/cxy/openapi.json
 644 web/public/cxy/servers.svg
 644 web/public/cxy/site-icon.svg
+644 web/public/cxy/storage.svg
 644 web/public/favicon.ico
 644 web/public/logo.png
 644 web/public/pay-apple.png
@@ -2036,6 +2044,8 @@
 644 web/src/features/chaoxinyun/portal.css
 644 web/src/features/chaoxinyun/server-plans.css
 644 web/src/features/chaoxinyun/server-plans.tsx
+644 web/src/features/chaoxinyun/storage.css
+644 web/src/features/chaoxinyun/storage.tsx
 644 web/src/features/chaoxinyun/syntax.tsx
 644 web/src/features/chat/hooks/use-active-chat-key.ts
 644 web/src/features/chat/hooks/use-chat-presets.ts
@@ -2187,6 +2197,12 @@
 644 web/src/features/legal/privacy-policy.tsx
 644 web/src/features/legal/types.ts
 644 web/src/features/legal/user-agreement.tsx
+644 web/src/features/media-library/__tests__/library.test.tsx
+644 web/src/features/media-library/api.ts
+644 web/src/features/media-library/billing.tsx
+644 web/src/features/media-library/dialogs.tsx
+644 web/src/features/media-library/index.tsx
+644 web/src/features/media-library/library.css
 644 web/src/features/model-pricing/__tests__/editor-currency.test.tsx
 644 web/src/features/model-pricing/__tests__/editor-layout.test.tsx
 644 web/src/features/model-pricing/__tests__/pricing.test.ts
@@ -2325,6 +2341,7 @@
 644 web/src/features/pricing/__tests__/viewer-pricing.test.tsx
 644 web/src/features/pricing/api.ts
 644 web/src/features/pricing/chaoxinyun.css
+644 web/src/features/pricing/components/__tests__/video-duration-quote.test.tsx
 644 web/src/features/pricing/components/cached-price-cell.tsx
 644 web/src/features/pricing/components/dynamic-pricing-breakdown.tsx
 644 web/src/features/pricing/components/empty-state.tsx
@@ -2346,6 +2363,7 @@
 644 web/src/features/pricing/components/pricing-table.tsx
 644 web/src/features/pricing/components/pricing-toolbar.tsx
 644 web/src/features/pricing/components/search-bar.tsx
+644 web/src/features/pricing/components/video-duration-quote.tsx
 644 web/src/features/pricing/constants.ts
 644 web/src/features/pricing/detail-page.tsx
 644 web/src/features/pricing/hooks/__tests__/read-pricing.test.ts
@@ -3082,6 +3100,8 @@
 644 web/src/routes/_authenticated/dashboard/index.tsx
 644 web/src/routes/_authenticated/errors/$error.tsx
 644 web/src/routes/_authenticated/keys/index.tsx
+644 web/src/routes/_authenticated/media-admin/index.tsx
+644 web/src/routes/_authenticated/media-library/index.tsx
 644 web/src/routes/_authenticated/models/$section.tsx
 644 web/src/routes/_authenticated/models/index.tsx
 644 web/src/routes/_authenticated/oauth/plugin/$key/callback.tsx
@@ -3135,6 +3155,7 @@
 644 web/src/routes/rankings/index.tsx
 644 web/src/routes/servers.tsx
 644 web/src/routes/setup/index.tsx
+644 web/src/routes/storage.tsx
 644 web/src/routes/user-agreement.tsx
 644 web/src/stores/__tests__/yuan-settlement.test.ts
 644 web/src/stores/auth-store.ts

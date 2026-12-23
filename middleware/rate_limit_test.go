@@ -293,6 +293,41 @@ func TestRedisRateLimiterRequestContextErrors(t *testing.T) {
 	}
 }
 
+func TestGlobalAPIRateLimitExcludesOnlyUploadTicketCreation(t *testing.T) {
+	useRateLimitMiniRedis(t)
+	enabled, count, duration := common.GlobalApiRateLimitEnable, common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration
+	t.Cleanup(func() {
+		common.GlobalApiRateLimitEnable, common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration = enabled, count, duration
+	})
+	common.GlobalApiRateLimitEnable, common.GlobalApiRateLimitNum, common.GlobalApiRateLimitDuration = true, 1, 60
+	r := gin.New()
+	r.Use(GlobalAPIRateLimit())
+	ok := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+	paths := []string{"/api/user/media", "/v1/assets", "/v1/video-assets"}
+	for _, path := range paths {
+		r.POST(path, ok)
+	}
+	r.GET("/api/user/media", ok)
+	r.POST("/api/user/media/:id", ok)
+	r.POST("/api/user/media-orders", ok)
+	request := func(method, path string, want int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		require.Equal(t, want, w.Code, "%s %s", method, path)
+	}
+	for _, path := range paths {
+		request(http.MethodPost, path, http.StatusNoContent)
+	}
+	request(http.MethodGet, "/api/user/media", http.StatusNoContent)
+	request(http.MethodGet, "/api/user/media", http.StatusTooManyRequests)
+	request(http.MethodPost, "/api/user/media-orders", http.StatusTooManyRequests)
+	request(http.MethodPost, "/api/user/media/item", http.StatusTooManyRequests)
+	for _, path := range paths {
+		request(http.MethodPost, path, http.StatusNoContent)
+	}
+}
+
 func TestGlobalWebRateLimitCountsFrontendFilesInStaticBucket(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	previousWebEnable, previousWebNum, previousWebDuration := common.GlobalWebRateLimitEnable, common.GlobalWebRateLimitNum, common.GlobalWebRateLimitDuration

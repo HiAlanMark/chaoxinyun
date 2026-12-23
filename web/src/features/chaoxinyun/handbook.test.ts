@@ -17,6 +17,62 @@ type Schema = {
 }
 
 describe('customer-facing API contracts', () => {
+  it('documents unlimited upload-ticket issuance and capacity-based limits', () => {
+    for (const path of ['/v1/assets', '/v1/video-assets'] as const) {
+      const { responses, description } = spec.paths[path].post
+      expect(responses['409'].description).toContain('media_capacity')
+      expect(responses).not.toHaveProperty('429')
+      expect(description).toContain('上传地址申请次数不设上限')
+      expect(description).toContain('剩余空间')
+      const article = handbook.find((p) => p.path === path)
+      expect(JSON.stringify(article)).toContain('申请次数不设上限')
+      expect(JSON.stringify(article)).toContain('每次申请对应一个文件')
+      expect(JSON.stringify(article)).toContain('剩余空间')
+      expect(JSON.stringify(article)).not.toContain('最多申请')
+    }
+    const generic = spec.paths['/v1/assets'].post
+    expect(generic.description).not.toContain('余额约束')
+    expect(generic.description).toContain('不要求账户有正余额')
+    expect(generic.responses['403'].description).not.toContain('可用余额')
+    const compatibility = spec.paths['/v1/video-assets'].post
+    expect(compatibility.description).toContain('可用余额')
+    expect(compatibility.description).toContain('余额约束')
+    expect(compatibility.responses['403'].description).toContain('余额')
+    // Detail reads keep their independent request-frequency protection.
+    expect(
+      spec.paths['/v1/assets/{id}'].get.responses['429'].headers
+    ).toHaveProperty('Retry-After')
+    expect(
+      spec.paths['/v1/video-assets/{id}'].get.responses['429'].headers
+    ).toHaveProperty('Retry-After')
+    const assets = handbook.find((p) => p.slug === 'assets')
+    const limits = assets?.sections.find((section) => section.id === 'limits')
+    expect(JSON.stringify(limits)).toContain('每 GB 0.15 元')
+    expect(JSON.stringify(limits)).toContain('申请上传、直传和平台校验免费')
+    expect(JSON.stringify(limits)).toContain('每个文件从申请起保留 24 小时')
+    expect(JSON.stringify(limits)).toContain('1 GB 限制当前占用量')
+    expect(
+      JSON.stringify(handbook.find((p) => p.slug === 'video-assets'))
+    ).toContain('0.15 元/GB')
+  })
+  it('accepts typed library IDs on video reference fields', () => {
+    const schemas = spec.components.schemas
+    const video = new RegExp(schemas.VideoMedia.properties.url.pattern)
+    const yike = new RegExp(schemas.MediaReference.properties.url.pattern)
+    for (const [prefix, ext] of [
+      ['img', 'png'],
+      ['vid', 'mp4'],
+      ['aud', 'wav'],
+    ]) {
+      const suffix = `1800000000_0123456789abcdef0123456789abcdef.${ext}`
+      expect(video.test(`${prefix}_${suffix}`)).toBe(true)
+      expect(yike.test(`${prefix}_${suffix}`)).toBe(false)
+      expect(yike.test(`${prefix}_oss_${suffix}`)).toBe(true)
+    }
+    expect(
+      video.test('img_1800000000_0123456789abcdef0123456789abcdef.mp4')
+    ).toBe(false)
+  })
   it('documents headers, download checks and form examples alongside the JSON fields', () => {
     for (const page of handbook.filter((item) => item.method)) {
       if (page.slug === 'artifact-content') continue

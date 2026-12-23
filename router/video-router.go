@@ -21,11 +21,11 @@ func SetVideoRouter(router *gin.Engine) {
 	})
 	assets := assetRoutes.Group("/assets")
 	assets.GET("", controller.MediaList)
-	assets.POST("", middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateMedia)
+	assets.POST("", controller.CreateMedia)
 	assets.GET("/:id", middleware.UserCriticalRateLimit("ark-info"), controller.MediaDetail)
 	assets.PATCH("/:id", middleware.UserCriticalRateLimit("media-change"), controller.MediaAction)
 	assets.DELETE("/:id", middleware.UserCriticalRateLimit("media-change"), controller.MediaAction)
-	assetRoutes.POST("/video-assets", middleware.UploadRateLimit(), middleware.UserCriticalRateLimit("ark-upload"), controller.CreateArkUpload)
+	assetRoutes.POST("/video-assets", controller.CreateArkUpload)
 	assetRoutes.GET("/video-assets/:id", middleware.UserCriticalRateLimit("ark-info"), controller.GetArkVideoInfo)
 	videoSharedRouter.POST(
 		"/video/generations",

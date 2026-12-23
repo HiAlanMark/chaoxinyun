@@ -208,6 +208,12 @@ it('uses the selected video model in a copyable request, then changes the payloa
   const code = () =>
     page.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
   expect(page.getByText('input_video')).toBeTruthy()
+  expect(
+    page.getByRole('link', { name: /上传图片、视频与音频/ })
+  ).toHaveAttribute(
+    'href',
+    expect.stringContaining('/guide/assets?model=MiniMax-H3')
+  )
   expect(page.getByRole('link', { name: /上传参考视频/ })).toHaveAttribute(
     'href',
     expect.stringContaining('/guide/video-assets?model=MiniMax-H3')
@@ -278,6 +284,7 @@ it('never introduces editing, video, or unrelated resolution options for a gener
   expect(page.queryByText('/v1/images/edits')).toBeNull()
   expect(page.queryByText('/v1/videos')).toBeNull()
   expect(page.queryByText('/v1/video-assets')).toBeNull()
+  expect(page.queryByText('/v1/assets')).toBeNull()
 })
 it('gives namespaced chat models a canonical API guide and keeps the exact ID in examples', () => {
   const route = '/guide/models/provider%2Ftest-a'

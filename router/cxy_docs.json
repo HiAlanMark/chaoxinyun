@@ -692,7 +692,7 @@
       {
         "id": "media-library",
         "title": "图片、视频与音频素材库",
-        "body": "按目标模型选择素材。在支持对应输入的模型上，可将图片、视频、音频的完整素材 ID 填入原链接字段。Seedance 与非 Seedance 不跨存储引用。模型实际读取素材产生下行流量费，与视频生成费、输入时长费分开结算。",
+        "body": "按目标模型选择素材。在支持对应输入的模型上，可将图片、视频、音频的完整素材 ID 填入原链接字段。Seedance 与非 Seedance 不跨存储引用。模型实际读取素材产生下行流量费，与视频生成费、输入时长费分开结算。 直传地址只用于上传，不要把 upload_url 传给模型。",
         "links": [
           [
             "申请上传、类型限制与费用",
@@ -701,6 +701,10 @@
           [
             "查询、转存与删除",
             "/guide/asset-info"
+          ],
+          [
+            "素材上传与空间限制",
+            "/guide/assets#limits"
           ]
         ]
       }
@@ -1411,6 +1415,17 @@
             "生成一条 5 秒视频",
             "每秒计价",
             "普通规则下按对应档位每秒单价乘 5。若计费单位为视频 Token，不使用此公式。"
+          ]
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "素材库费用单独结算",
+        "body": "上传和平台校验免费。模型拉取、预览、下载按实际下行字节累计，每 GB 0.15 元，按北京时间每日汇总，次日扣款。免费临时空间为每账号 1 GB。长期空间每 100 GB 每月 15 元或每年 180 元，手动续费。素材流量与模型输入时长、视频生成费用分开计算。",
+        "links": [
+          [
+            "计费示例与到期处理",
+            "/guide/assets#billing"
           ]
         ]
       },
@@ -3732,13 +3747,13 @@
             "input_reference",
             "string / object / string[]",
             "否",
-            "单张首帧优先传 HTTPS 字符串。万镜一刻也可传地址数组，按图片数量推断任务。其他型号也接受含 image_url 的对象。"
+            "单张首帧优先传 HTTPS 字符串。万镜一刻也可传地址数组，按图片数量推断任务。其他型号也接受含 image_url 的对象。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "image_url",
             "string / object / string[]",
             "否",
-            "首图地址，与 input_reference 选一种。万镜一刻用字符串或数组，其他型号用字符串或含 url 的对象。"
+            "首图地址，与 input_reference 选一种。万镜一刻用字符串或数组，其他型号用字符串或含 url 的对象。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "input_video",
@@ -3768,13 +3783,13 @@
             "image",
             "string / string[]",
             "否",
-            "万镜一刻参考图的另一种写法。使用 HTTPS 字符串或其数组。按下方各型号上限控制合计张数。"
+            "万镜一刻参考图的另一种写法。使用 HTTPS 字符串或其数组。按下方各型号上限控制合计张数。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "images",
             "string / string[]",
             "否",
-            "万镜一刻支持的图片地址数组或单个地址。请勿与 image、input_reference 等重复提交同一素材。"
+            "万镜一刻支持的图片地址数组或单个地址。请勿与 image、input_reference 等重复提交同一素材。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "job_type",
@@ -3919,7 +3934,7 @@
       {
         "id": "video-assets",
         "title": "私有参考视频的上传与计费",
-        "body": "先选生成模型，再用同一枚有模型权限的项目密钥申请上传、查询时长和提交任务。Seedance 系列（含第三方渠道）使用火山 TOS，其余已接入的视频生成型号使用阿里云 OSS。两种编号不可跨库使用。已有 HTTPS 直链仍可直接提交，平台不会将它复制到素材库。",
+        "body": "先选生成模型，再用同一枚有模型权限的项目密钥申请上传、查询时长和提交任务。Seedance 系列（含第三方渠道）使用火山 TOS，其余已接入的视频生成型号使用阿里云 OSS。两种编号不可跨库使用。已有 HTTPS 直链仍可直接提交，平台不会将它复制到素材库。 下表兼容视频专用接口。新项目可调用 POST /v1/assets 并指定 type 为 video，上传后用 GET /v1/assets/{id} 查询。",
         "table": [
           [
             "步骤",
@@ -3929,7 +3944,7 @@
           [
             "1. 申请上传",
             "POST /v1/video-assets",
-            "model 填目标模型 ID，如 happywan、wan3.0-video 或 doubao-seedance-2-5-260628。省略时仅为有 Seedance 权限的密钥申请 TOS 地址。Bearer 鉴权，使用 JSON。content_type 为 video/mp4、video/quicktime 或 video/webm。size 为文件实际字节数，整数 1–52428800。返回 id、upload_url、headers、upload_expires_at 和 expires_at，时间为 Unix 秒。"
+            "model 填目标模型 ID，如 happywan、wan3.0-video 或 doubao-seedance-2-5-260628。省略时仅为有 Seedance 权限的密钥申请 TOS 地址。Bearer 鉴权，使用 JSON。content_type 为 video/mp4 或 video/quicktime，非 Seedance 还支持 video/webm。size 为文件实际字节数，整数 1–52428800。返回 id、upload_url、headers、upload_expires_at 和 expires_at，时间为 Unix 秒。"
           ],
           [
             "2. 直传",
@@ -3939,7 +3954,7 @@
           [
             "3. 验证",
             "GET /v1/video-assets/{id}",
-            "Bearer 鉴权。返回 id、duration（秒，可含小数）、width、height（像素）和 expires_at。提交任务时服务端会重新读取时长。编号自申请起 24 小时有效，建议尽早提交。"
+            "Bearer 鉴权。返回 id、duration（秒，可含小数）、width、height（像素）和 expires_at。提交任务时使用平台校验的时长。临时编号自申请起 24 小时有效，建议尽早提交。"
           ],
           [
             "4. 提交",
@@ -3984,6 +3999,10 @@
         ],
         "links": [
           [
+            "图片、视频、音频统一上传",
+            "/guide/assets"
+          ],
+          [
             "申请上传及 Python 示例",
             "/guide/video-assets"
           ],
@@ -4000,7 +4019,7 @@
       {
         "id": "references",
         "title": "参考素材数量上限",
-        "body": "使用可直接读取的 HTTPS 文件地址，参考视频还支持私有素材编号。不要传本地路径、Base64、登录页或带 # 的链接。下表为请求校验上限，文件大小、编码和时长仍受模型限制。不同引用字段合并计数，不要重复提交同一个文件。",
+        "body": "使用可直接读取的 HTTPS 文件地址或同类型的私有素材编号。参考视频不能混用编号和外部直链。不要传本地路径、Base64、登录页或带 # 的链接。下表为请求校验上限，文件大小、编码和时长仍受模型限制。不同引用字段合并计数，不要重复提交同一个文件。",
         "table": [
           [
             "模型系列",
@@ -4052,7 +4071,7 @@
           [
             "media[].url",
             "string，必填",
-            "文件的 HTTPS 地址。仅 reference_video 也可填对应素材编号。"
+            "文件的 HTTPS 地址或完整素材 ID。首尾帧与参考图用 img_，参考视频用 vid_，参考音频用 aud_。类型与存储须匹配。"
           ],
           [
             "content[].type",
@@ -4067,7 +4086,7 @@
           [
             "content[].image_url",
             "字符串或对象",
-            "类型为 image_url 时填写。提供 HTTPS 地址或含 url 的对象。"
+            "传入图片的 HTTPS 地址或图片素材 ID。也可放在对象的 url 字段内。"
           ],
           [
             "content[].video_url",
@@ -4077,7 +4096,7 @@
           [
             "content[].audio_url",
             "字符串或对象",
-            "类型为 audio_url 时填写。提供 HTTPS 地址或含 url 的对象。"
+            "传入音频的 HTTPS 地址或音频素材 ID。也可放在对象的 url 字段内。"
           ]
         ]
       },
@@ -4098,8 +4117,8 @@
           ],
           [
             "medias[].url",
-            "HTTPS 链接或视频编号",
-            "只有 type 为 video 时可填 vid_oss_ 开头的编号。单段视频也可单独用 input_video，避免重复引用。"
+            "HTTPS 链接或素材 ID",
+            "按 type 使用对应的完整编号。image 用 img_oss_，video 用 vid_oss_，audio 用 aud_oss_。单段视频也可单独用 input_video，避免重复引用。"
           ],
           [
             "text_to_video",
@@ -4329,7 +4348,7 @@
       {
         "id": "media-library",
         "title": "图片、视频与音频素材库",
-        "body": "按目标模型选择素材。在支持对应输入的模型上，可将图片、视频、音频的完整素材 ID 填入原链接字段。Seedance 与非 Seedance 不跨存储引用。模型实际读取素材产生下行流量费，与视频生成费、输入时长费分开结算。",
+        "body": "按目标模型选择素材。在支持对应输入的模型上，可将图片、视频、音频的完整素材 ID 填入原链接字段。Seedance 与非 Seedance 不跨存储引用。模型实际读取素材产生下行流量费，与视频生成费、输入时长费分开结算。 直传地址只用于上传，不要把 upload_url 传给模型。",
         "links": [
           [
             "申请上传、类型限制与费用",
@@ -4338,6 +4357,10 @@
           [
             "查询、转存与删除",
             "/guide/asset-info"
+          ],
+          [
+            "素材上传与空间限制",
+            "/guide/assets#limits"
           ]
         ]
       }
@@ -4363,7 +4386,7 @@
           [
             "Authorization",
             "是",
-            "Bearer 后跟创建素材时使用的项目密钥。"
+            "Bearer 后跟有目标模型权限的项目密钥。"
           ],
           [
             "Content-Type",
@@ -4371,7 +4394,7 @@
             "application/json"
           ]
         ],
-        "body": "使用有模型权限的项目密钥申请。只在服务端保存密钥，直传时只带返回的签名请求头。"
+        "body": "使用有目标模型权限的项目密钥向超信云申请。一个文件申请一次，服务端保存返回的 id。直传时只向 upload_url 发送文件和返回的 headers。请勿将项目密钥放进网页、移动端或存储请求。申请的 JSON 请求体最多 4096 字节，文件内容通过 PUT 单独直传。申请通用素材上传地址不要求账户有正余额。"
       },
       {
         "id": "fields",
@@ -4387,7 +4410,7 @@
             "model",
             "string",
             "是",
-            "填写当前密钥可调用的目标视频生成模型。Seedance 走北京 TOS，其他已适配型号走北京 OSS。"
+            "填写当前密钥可调用的目标视频生成模型。Seedance 走北京 TOS，其他已适配型号走北京 OSS。最长 180 字节。"
           ],
           [
             "type",
@@ -4417,7 +4440,56 @@
             "grant_id",
             "integer",
             "否",
-            "0 或省略使用账号共享的临时额度。长期保存先在控制台购买，填写有效长期空间的编号，不能填订单号。"
+            "0 或省略使用账号共享的临时额度。长期保存先在控制台购买，填写有效长期空间的编号，不能填订单号。在控制台素材库中查看空间编号。"
+          ]
+        ]
+      },
+      {
+        "id": "limits",
+        "title": "素材上传与容量",
+        "body": "素材上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数。请先核对剩余空间、单文件规格和模型输入要求。每次申请对应一个文件，并按声明的 size 预占容量。",
+        "table": [
+          [
+            "限制",
+            "实际规则"
+          ],
+          [
+            "上传地址",
+            "自签发起 10 分钟内有效。签名只允许向指定位置 PUT 一个文件，限定媒体类型和字节数，禁止覆盖。上传中断时先用原 ID 查询。确认文件未写入且签名仍有效时，可用原地址重传完整文件。"
+          ],
+          [
+            "临时空间",
+            "每个账号共享 1 GB 临时空间。1 GB 限制当前占用量，待上传、待校验和可用文件都占空间。每个文件从申请起保留 24 小时，删除或到期后可复用容量。"
+          ],
+          [
+            "容量示例",
+            "临时空间已占 980 MB 时，申请 30 MB 文件会返回 409 media_capacity。删除 20 MB 后即可申请，申请后占用 990 MB。即使当天累计上传量已超过 1 GB，也可以继续使用剩余容量。"
+          ],
+          [
+            "长期空间",
+            "指定 grant_id 后，只使用该份长期空间的剩余容量，文件随空间到期。长期空间仍遵循单文件大小和格式要求，上传地址申请次数不设上限。"
+          ],
+          [
+            "文件校验",
+            "平台核对大小、类型及媒体信息。图片宽高各不超过 16384 像素。音频时长大于 0 且不超过 3600 秒。TOS 视频每段 2–30 秒，OSS 视频每段大于 0 且不超过 45 秒。生成任务还受具体模型限制。"
+          ],
+          [
+            "未完成上传",
+            "上传地址过期时，预占容量不会立即释放。申请满 11 分钟后，后台分批检查待确认的素材。已上传且合格的文件转为可用，未上传或无效的文件释放预占。存储服务暂时异常时会重试，满 1 小时仍未确认的记录进入回收队列。清理异步执行。"
+          ],
+          [
+            "费用",
+            "申请上传、直传和平台校验免费。模型读取、预览和下载按实际下行字节计费，每 GB 0.15 元，按北京时间每日汇总并在次日从余额结算。重复读取和 Range 分段读取按实际发生量累计。费用与模型生成或输入视频时长费用分开。"
+          ]
+        ],
+        "links": [
+          [
+            "上传中断和超限处理",
+            "/guide/assets#retry"
+          ],
+          [
+            "按模型查输入要求",
+            "/guide/videos#references"
           ]
         ]
       },
@@ -4425,8 +4497,8 @@
         "id": "request",
         "title": "直传并校验商品图",
         "language": "cURL · Bash",
-        "body": "需要 Bash、curl 和 jq。将 product.jpg 替换为真实 JPEG 文件。10 分钟内用 PUT 上传原始二进制文件，不使用 multipart，不添加项目密钥。示例不会创建生成任务。",
-        "code": "set -eu\nfile=product.jpg\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"model\\\":\\\"happywan\\\",\\\"type\\\":\\\"image\\\",\\\"content_type\\\":\\\"image/jpeg\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\"\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS \"{{origin}}/v1/assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
+        "body": "需要 Bash、curl 和 jq。将 product.jpg 替换为真实 JPEG 文件。10 分钟内用 PUT 上传原始二进制文件，不使用 multipart，不添加项目密钥。示例不会创建生成任务。第三方应用建议从自己的服务端直传。浏览器直传需要存储端允许网页来源跨域访问。",
+        "code": "set -eu\nfile=product.jpg\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"model\\\":\\\"happywan\\\",\\\"type\\\":\\\"image\\\",\\\"content_type\\\":\\\"image/jpeg\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\"\ncurl -fsS \"{{origin}}/v1/assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
       },
       {
         "id": "result",
@@ -4446,11 +4518,11 @@
           ],
           [
             "headers",
-            "逐项原样传入 PUT。浏览器会按照文件设置 Content-Length。"
+            "原样传入 Content-Type 和防覆盖头 X-Tos-Forbid-Overwrite 或 X-Oss-Forbid-Overwrite。由 HTTP 客户端按原始文件设置 Content-Length。"
           ],
           [
             "upload_expires_at",
-            "上传地址到期时间，Unix 秒。"
+            "签名 PUT 的截止时间，Unix 秒。过期后无法再次发起上传，不影响已上传素材的使用。"
           ],
           [
             "expires_at",
@@ -4459,9 +4531,46 @@
         ]
       },
       {
+        "id": "retry",
+        "title": "上传中断、重复上传和超限处理",
+        "body": "先确认错误发生在超信云接口还是存储服务。保存原 id 即可查询进度，不要把带签名的 URL 记入日志。",
+        "table": [
+          [
+            "请求与响应",
+            "下一步"
+          ],
+          [
+            "申请返回 409 media_capacity",
+            "检查所选空间和待上传记录。可用 DELETE /v1/assets/{id} 取消自己创建的待上传记录，成功后立即释放容量，存储端异步清理。重新申请会生成新 ID。也可指定有余量的长期空间。"
+          ],
+          [
+            "PUT 中断或返回 409",
+            "文件可能已成功写入。用同一项目密钥请求 GET /v1/assets/{id}，返回 ready 就直接使用。已写入的文件不能覆盖。"
+          ],
+          [
+            "查询返回 404",
+            "核对密钥、完整 ID 和上传结果。若上传未成功，地址仍有效可原样重传。地址过期且文件未上传则重新申请，改用新 ID。"
+          ],
+          [
+            "PUT 返回 403",
+            "检查是否超时、URL 是否被改写、签名头和文件大小是否一致。不要把 Authorization 发给存储服务。"
+          ],
+          [
+            "文件内容不合格",
+            "校验未通过时检查格式、时长与大小。换文件需重新申请，可先删除无效记录。"
+          ]
+        ],
+        "links": [
+          [
+            "查询与删除素材",
+            "/guide/asset-info#management"
+          ]
+        ]
+      },
+      {
         "id": "use",
         "title": "提交给支持素材输入的模型",
-        "body": "校验成功后，将完整 ID 放入支持该类型的链接字段。通用视频接口中，首帧可以使用 image_url，视频可以使用 input_video。支持 media 的型号使用 media[].url，配合 first_frame、last_frame、reference_image、reference_video 或 reference_audio。一刻使用 medias[].url，搭配 type 为 image、video 或 audio。音频和图像不会当作视频秒数计费。上游读取链接最长 1 小时，剩余有效期不足 10 分钟时请先转存或重新上传。",
+        "body": "校验成功后，将完整 ID 放入支持该类型的链接字段。通用视频接口中，首帧可以使用 image_url，视频可以使用 input_video。支持 media 的型号使用 media[].url，配合 first_frame、last_frame、reference_image、reference_video 或 reference_audio。一刻使用 medias[].url，搭配 type 为 image、video 或 audio。音频和图像不会当作视频秒数计费。上游读取链接最长 1 小时，剩余有效期不足 10 分钟时请先转存或重新上传。同一任务的参考视频请统一使用素材 ID 或统一使用外部直链。",
         "language": "JSON",
         "code": "{\n  \"model\": \"happywan\",\n  \"prompt\": \"镜头缓慢靠近商品\",\n  \"image_url\": \"替换为上一步返回的图片 ID\",\n  \"seconds\": 5\n}"
       },
@@ -4539,13 +4648,14 @@
             "Bearer 后跟创建素材时使用的项目密钥。"
           ]
         ],
-        "body": "使用创建素材的项目密钥。控制台上传的素材可供同一账号的项目引用，修改操作请回到控制台。"
+        "body": "API 上传的文件请用原项目密钥查询和管理，也可在账号控制台查看。控制台上传的素材可由同一账号的项目密钥查询和引用，修改、预览及删除请回到控制台。"
       },
       {
         "id": "request",
         "title": "查询素材",
         "language": "cURL · Bash",
-        "code": "curl -fsS \"{{origin}}/v1/assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
+        "code": "curl -fsS \"{{origin}}/v1/assets/$ASSET_ID\" -H \"Authorization: Bearer $OPENAI_API_KEY\"",
+        "body": "上传后立即查询一次，触发平台校验。将 ASSET_ID 替换为申请时返回的完整 id。若文件已经就绪，重复查询会返回已确认的元数据，无需再次 PUT。"
       },
       {
         "id": "fields",
@@ -4561,7 +4671,7 @@
           ],
           [
             "status",
-            "pending 等待上传或校验，ready 可以引用。上传后调用详情接口触发校验。"
+            "列表中 pending 表示等待上传或校验。详情校验成功返回 ready，引用时还须在 expires_at 之前。"
           ],
           [
             "type",
@@ -4590,13 +4700,58 @@
           [
             "provider",
             "tos 或 oss。"
+          ],
+          [
+            "filename",
+            "显示名称，重命名不会改变素材 ID。"
+          ],
+          [
+            "content_type",
+            "文件的 MIME 类型。"
+          ],
+          [
+            "user_id / token_id",
+            "所属账号编号和项目密钥编号。token_id 为 0 表示从控制台上传。"
+          ],
+          [
+            "created_at",
+            "申请时间，Unix 秒。"
           ]
         ]
       },
       {
+        "id": "list",
+        "title": "查看占用和剩余容量",
+        "body": "用 GET /v1/assets 查看当前密钥可见的素材。列表按申请时间从新到旧排列。筛选条件只影响 items 和 total。核对整个账号的占用量与长期空间编号，请打开控制台素材库。其他项目的私有素材不在本次统计内，不能直接用 temporary_limit 减去当前密钥的 used 推算整个账号的剩余容量。",
+        "table": [
+          [
+            "字段",
+            "说明"
+          ],
+          [
+            "items / page / total",
+            "当前页记录、页码、筛选后的记录总数。"
+          ],
+          [
+            "usage",
+            "按 grant_id 汇总可见且未到期的记录。used 是占用字节数，count 是文件数，均含待确认记录。其他密钥占用的容量也会影响本次申请。"
+          ],
+          [
+            "temporary_limit / block_bytes",
+            "账号临时容量和每份长期容量，单位为字节。"
+          ],
+          [
+            "now / today",
+            "服务器当前 Unix 秒与北京时间日期。"
+          ]
+        ],
+        "language": "cURL · Bash",
+        "code": "curl -fsS \"{{origin}}/v1/assets?storage=temporary&type=image&page=1\" -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
         "id": "management",
         "title": "列表和管理操作",
-        "body": "以下接口都需要同一 Authorization 请求头。PATCH 使用 application/json，成功返回 success 为 true。",
+        "body": "以下请求均使用创建素材时的项目密钥。PATCH 使用 application/json。重命名、转存、删除成功返回 success 为 true。转存只适用于未到期且已就绪的临时文件，原 ID 保持不变。每次传入一个 action，JSON 请求体最多 4096 字节。也可以用 action 为 delete 的 PATCH 请求删除自己的素材。",
         "table": [
           [
             "请求",
@@ -4604,19 +4759,27 @@
           ],
           [
             "GET /v1/assets",
-            "page 从 1 开始，每页 20 条。storage 可选 temporary 或 paid，type 可选 image、video、audio。q 按文件名或完整编号搜索。返回 items、total 和 page。"
+            "page 取 1 至 1000000，默认 1，每页 20 条。storage 可选 temporary 或 paid，type 可选 image、video、audio。q 按文件名或完整编号搜索，最多 180 个 UTF-8 字节。"
           ],
           [
             "PATCH /v1/assets/{id}",
-            "{\"action\": \"rename\", \"filename\": \"product.jpg\"}"
+            "{\"action\": \"rename\", \"filename\": \"product.jpg\"} 名称非空，最长 180 个 UTF-8 字节。"
           ],
           [
             "PATCH /v1/assets/{id}",
             "{\"action\": \"save\", \"grant_id\": 1} 将临时文件转存至已购买的空间，请替换为自己的空间编号。"
           ],
           [
+            "PATCH /v1/assets/{id}",
+            "{\"action\":\"preview\"} 或 {\"action\":\"download\"} 返回 url。将相对路径拼到本站根地址后读取，保留完整查询串，勿附加项目密钥。有效期最长 10 分钟，且不会超过素材到期时间。"
+          ],
+          [
+            "请求返回的 url（GET 或 HEAD）",
+            "GET 预览或下载按实际下行流量收费。支持单个 Range，例如 bytes=0-1023，返回 206。HEAD 仅取响应头。请勿公开该链接。"
+          ],
+          [
             "DELETE /v1/assets/{id}",
-            "立即撤销访问并排队清理，删除后不可恢复。"
+            "可取消 pending 或删除 ready 素材。成功后立即释放容量，文件异步清理，无法恢复。删除后请停止向旧的签名地址发送 PUT。"
           ]
         ]
       },
@@ -4634,11 +4797,11 @@
           ],
           [
             "403",
-            "确认密钥和分组允许使用目标模型。"
+            "申请时检查目标模型权限。读取签名链接时确认查询参数完整、链接未过期，必要时重新申请链接。"
           ],
           [
             "404",
-            "先完成 PUT，核对账号及项目。"
+            "核对编号、项目密钥和上传结果。读取文件时确认素材已就绪、未删除且仍在有效期内。"
           ],
           [
             "409",
@@ -4647,6 +4810,18 @@
           [
             "503",
             "存储或校验服务暂不可用，请稍后再试。"
+          ],
+          [
+            "402 media_balance",
+            "付费读取时余额不足，请充值并核对流量账单。"
+          ],
+          [
+            "416",
+            "检查文件字节范围。每次请求只传一个 Range。"
+          ],
+          [
+            "429",
+            "详情查询、修改、删除及申请预览或下载链接有频率保护。若有 Retry-After，按提示秒数等待，否则逐步延长重试间隔。上传地址申请不计次数。"
           ]
         ]
       },
@@ -4654,6 +4829,10 @@
         "id": "help",
         "title": "相关文档",
         "links": [
+          [
+            "上传中断与 409 的区别",
+            "/guide/assets#retry"
+          ],
           [
             "申请上传和费用说明",
             "/guide/assets#billing"
@@ -4673,7 +4852,7 @@
       {
         "id": "auth",
         "title": "请求头",
-        "body": "使用有目标模型权限的项目密钥，账户须有可用余额。密钥仅供服务端使用。",
+        "body": "使用有目标模型权限的项目密钥，账户须有可用余额。密钥仅供服务端使用。申请的 JSON 请求体最多 2048 字节，文件内容通过 PUT 单独直传。",
         "table": [
           [
             "请求头",
@@ -4683,7 +4862,7 @@
           [
             "Authorization",
             "是",
-            "Bearer 后跟创建素材时使用的项目密钥。"
+            "Bearer 后跟有目标模型权限的项目密钥。"
           ],
           [
             "Content-Type",
@@ -4712,7 +4891,7 @@
             "content_type",
             "string",
             "是",
-            "取 video/mp4、video/quicktime 或 video/webm，分别对应 MP4、MOV、WebM。"
+            "MP4 为 video/mp4，MOV 为 video/quicktime。仅非 Seedance 型号还支持 WebM（video/webm）。"
           ],
           [
             "size",
@@ -4720,14 +4899,15 @@
             "是",
             "文件实际字节数，1 至 52428800（50 MiB）。文件大小参与签名，不能使用估算值。"
           ]
-        ]
+        ],
+        "body": "兼容接口仅申请临时视频上传。新项目推荐使用 POST /v1/assets，同时支持图片、音频和长期空间。上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数，每次申请对应一个文件（本接口为一个视频文件）。该兼容接口仍要求项目密钥拥有目标模型权限且账户有可用余额，申请还受剩余空间、文件大小与格式和模型输入要求限制。"
       },
       {
         "id": "request",
         "title": "申请地址并直传",
-        "body": "需要 curl、jq。示例使用 reference.mp4，返回的签名上传地址仅限该文件，10 分钟内有效。PUT 不携带项目密钥，请勿将签名地址写入日志。上传成功后保留素材编号。",
+        "body": "需要 curl、jq。示例使用 reference.mp4，返回的签名上传地址仅限该文件，10 分钟内有效。PUT 不携带项目密钥，请勿将签名地址写入日志。上传成功后保留素材编号。每个账号共享 1 GB 临时空间。签发前按 size 预占容量，待上传、待校验和可用文件都占空间。1 GB 限制当前占用量，不是每日累计上传字节数上限。删除或到期释放空间后可以继续上传，每日累计上传字节数可超过 1 GB。临时素材从申请起 24 小时到期。上传和平台校验免费，模型拉取、预览和下载按实际下行 0.15 元/GB 计费，按北京时间每日汇总。",
         "language": "cURL · Bash",
-        "code": "set -eu\nfile=reference.mp4\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/video-assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"model\\\":\\\"happywan\\\",\\\"content_type\\\":\\\"video/mp4\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\"\nprintf '%s\\n' \"$ASSET_ID\""
+        "code": "set -eu\nfile=reference.mp4\nsize=$(wc -c < \"$file\" | tr -d ' ')\nticket=$(curl -fsS \"{{origin}}/v1/video-assets\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" -H \"Content-Type: application/json\" \\\n  --data \"{\\\"model\\\":\\\"happywan\\\",\\\"content_type\\\":\\\"video/mp4\\\",\\\"size\\\":$size}\")\nurl=$(printf '%s' \"$ticket\" | jq -er .upload_url)\nASSET_ID=$(printf '%s' \"$ticket\" | jq -er .id)\nheaders=()\nwhile IFS= read -r line; do\n  headers+=(-H \"$line\")\ndone < <(printf '%s' \"$ticket\" | jq -r '.headers | to_entries[] | .key + \": \" + .value')\nprintf '%s\\n' \"$ASSET_ID\"\ncurl -fsS -T \"$file\" \"${headers[@]}\" \"$url\""
       },
       {
         "id": "result",
@@ -4780,6 +4960,10 @@
           [
             "图片、视频和音频统一上传",
             "/guide/assets"
+          ],
+          [
+            "申请限额与失败重试",
+            "/guide/assets#limits"
           ],
           [
             "核对时长、分辨率与错误处理",
@@ -4838,8 +5022,12 @@
       {
         "id": "help",
         "title": "查询失败时",
-        "body": "400 检查有效期、编码及长度。404 请核实文件已上传且密钥相同。上传返回 409 表示已有文件，先查询这个编号。若上传签名失效，请重新申请。429 或 503 可稍后重试查询。 如果是分片 MP4、缺失时长的 WebM 或元数据过大的文件，请先转为含完整时长信息的常规 MP4 再上传。",
+        "body": "400 检查有效期、编码及长度。404 请核实文件已上传且密钥相同。上传返回 409 表示已有文件，先查询这个编号。若签名过期且未上传成功，请重新申请。429 或 503 可稍后重试查询。 如果是分片 MP4、缺失时长的 WebM 或元数据过大的文件，请先转为含完整时长信息的常规 MP4 再上传。",
         "links": [
+          [
+            "上传中断与超限处理",
+            "/guide/assets#retry"
+          ],
           [
             "申请上传",
             "/guide/video-assets"
@@ -5518,13 +5706,13 @@
             "input_reference",
             "string / object / string[]",
             "否",
-            "优先使用 HTTPS 字符串。图片支持参考图，视频可指定首帧。也可使用 input 中的素材片段。"
+            "优先使用 HTTPS 字符串。图片支持参考图，视频可指定首帧。也可使用 input 中的素材片段。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "image_url",
             "string / object / string[]",
             "否",
-            "单独的 HTTPS 图片引用。与 input_image 避免重复。图片及万镜一刻也可接受数组。"
+            "单独的 HTTPS 图片引用。与 input_image 避免重复。图片及万镜一刻也可接受数组。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "input_video",
@@ -5554,13 +5742,13 @@
             "image",
             "string / string[]",
             "否",
-            "图像模型或万镜一刻视频模型可用。单个 HTTPS 地址或地址数组，图片生成最多 9 张。"
+            "图像模型或万镜一刻视频模型可用。单个 HTTPS 地址或地址数组，图片生成最多 9 张。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "images",
             "string / string[]",
             "否",
-            "image 的兼容写法。引用多个地址时只选择一种写法。"
+            "image 的兼容写法。引用多个地址时只选择一种写法。 支持该字段的视频模型也可使用相应图片素材 ID。"
           ],
           [
             "job_type",
@@ -5753,7 +5941,7 @@
           [
             "content[].image_url",
             "string",
-            "图片片段必填，使用可读取的 HTTPS 字符串。不同于对话接口嵌套的 image_url.url。"
+            "input_image 片段传入 HTTPS 图片字符串。用于支持参考图的视频生成时也可填完整图片素材 ID。不要嵌套 image_url.url。"
           ],
           [
             "content[].video_url",
@@ -5797,10 +5985,14 @@
       {
         "id": "video-reference",
         "title": "通过 Responses 提交参考视频",
-        "body": "完整请求路径为 POST /v1/responses。客户端的 Base URL 已包含 /v1 时，按相对路径 responses 调用，避免重复拼接 /v1。示例会创建付费任务。请先按下表上传并查询素材，在同一 Bash 终端保留 OPENAI_API_KEY 和 ASSET_ID。示例使用 happywan，切换型号时请同时修改申请上传和提交任务的 model。已有可直接读取的 HTTPS 视频链接也可填入 video_url。",
+        "body": "完整请求路径为 POST /v1/responses。客户端的 Base URL 已包含 /v1 时，按相对路径 responses 调用，避免重复拼接 /v1。示例会创建付费任务。请先按下表上传并查询素材，在同一 Bash 终端保留 OPENAI_API_KEY 和 ASSET_ID。示例使用 happywan，切换型号时请同时修改申请上传和提交任务的 model。已有可直接读取的 HTTPS 视频链接也可填入 video_url。 下表兼容视频专用接口。新项目可调用 POST /v1/assets 并指定 type 为 video，上传后用 GET /v1/assets/{id} 查询。",
         "language": "cURL · Bash",
         "code": "set -euo pipefail\n: \"${OPENAI_API_KEY:?请先设置项目密钥}\" \"${ASSET_ID:?请先上传视频并保存完整编号}\"\nbase=\"{{origin}}/v1\"\nauth=\"Authorization: Bearer $OPENAI_API_KEY\"\ncurl -fsS \"$base/video-assets/$ASSET_ID\" -H \"$auth\" | jq -e 'select(.duration > 0) | {id,duration,width,height}'\npayload=$(jq -n --arg video \"$ASSET_ID\" '{\n  model: \"happywan\", background: true, stream: false,\n  input: [\n    {type: \"input_text\", text: \"保留参考视频的镜头运动，将场景换成清晨的湖面。\"},\n    {type: \"input_video\", video_url: $video}\n  ],\n  seconds: 5, resolution: \"720P\", ratio: \"16:9\"\n}')\nresult=$(curl -fsS \"$base/responses\" -H \"$auth\" -H 'Content-Type: application/json' --data-binary \"$payload\")\nRESPONSE_ID=$(printf '%s' \"$result\" | jq -er '.id | select(startswith(\"resp_\"))')\nprintf '%s\\n' \"$RESPONSE_ID\"\n# 等待生成时仅重复下面这一行，避免重复提交和扣费。\ncurl -fsS \"$base/responses/$RESPONSE_ID\" -H \"$auth\"",
         "links": [
+          [
+            "图片、视频、音频统一上传",
+            "/guide/assets"
+          ],
           [
             "申请上传并取得 ASSET_ID",
             "/guide/video-assets#request"
@@ -5837,7 +6029,7 @@
           [
             "检查素材",
             "GET /v1/video-assets/{id}",
-            "用申请时的项目密钥读取 duration、width 和 height。ASSET_ID 取完整 id，保留扩展名，有效期 24 小时。"
+            "用申请时的项目密钥读取 duration、width 和 height。ASSET_ID 取完整 id，保留扩展名，临时素材从申请起有效 24 小时。"
           ],
           [
             "后台生成",
@@ -6246,7 +6438,7 @@
       {
         "id": "media-library",
         "title": "图片、视频与音频素材库",
-        "body": "按目标模型选择素材。在支持对应输入的模型上，可将图片、视频、音频的完整素材 ID 填入原链接字段。Seedance 与非 Seedance 不跨存储引用。模型实际读取素材产生下行流量费，与视频生成费、输入时长费分开结算。",
+        "body": "按目标模型选择素材。在支持对应输入的模型上，可将图片、视频、音频的完整素材 ID 填入原链接字段。Seedance 与非 Seedance 不跨存储引用。模型实际读取素材产生下行流量费，与视频生成费、输入时长费分开结算。 直传地址只用于上传，不要把 upload_url 传给模型。",
         "links": [
           [
             "申请上传、类型限制与费用",
@@ -6255,6 +6447,10 @@
           [
             "查询、转存与删除",
             "/guide/asset-info"
+          ],
+          [
+            "直传频率与空间限制",
+            "/guide/assets#limits"
           ]
         ]
       }
@@ -7328,8 +7524,8 @@
           ],
           [
             "409",
-            "指定文件尚不可取",
-            "等待 task.status 变为 SUCCESS，重新获取文件列表。"
+            "文件未就绪、空间不足或上传对象已存在",
+            "先确认请求地址。申请素材返回 media_capacity 时释放空间。直传 PUT 冲突先查原 ID。生成结果未就绪时先查任务进度。"
           ],
           [
             "410",
@@ -7490,6 +7686,10 @@
           [
             "后台响应",
             "/guide/get-response"
+          ],
+          [
+            "素材上传与超限处理",
+            "/guide/assets#retry"
           ]
         ]
       },
@@ -7533,6 +7733,21 @@
         "id": "limit",
         "title": "控制请求速率",
         "body": "按项目和模型分别控制并发与队列长度。区分调用速率、剩余额度与上游容量。遇到 429 时先查看响应描述和 Retry-After，避免所有客户端同时重试。"
+      },
+      {
+        "id": "uploads",
+        "title": "申请素材上传地址",
+        "body": "上传地址申请次数不设上限，不限制每日提交次数或累计上传字节数。每个签名地址只允许 PUT 一个文件，有效期 10 分钟。实际可上传量只受所选空间剩余容量、单文件规格和模型输入要求限制。通用素材接口申请阶段不要求账户有正余额，但仍可能因参数无效、权限不足、空间已满或服务暂时不可用而返回相应错误。",
+        "links": [
+          [
+            "容量预占与文件限制",
+            "/guide/assets#limits"
+          ],
+          [
+            "上传中断后如何恢复",
+            "/guide/assets#retry"
+          ]
+        ]
       },
       {
         "id": "retry",
@@ -7652,6 +7867,17 @@
         "body": "仅在服务端环境变量或密钥管理系统保存密钥。前端应用通过自己的业务服务调用。按项目分配最小权限，限制模型、IP、额度和有效期。"
       },
       {
+        "id": "uploads",
+        "title": "保护素材上传与读取链接",
+        "body": "只向可信的上传方传递临时 PUT 地址和签名请求头。不要记录签名查询串，也不要把这些链接发给模型。预览与下载链接在有效期内可以发起付费读取。误分享时立即停止分发，必要时删除相关素材。",
+        "links": [
+          [
+            "上传凭证与有效期",
+            "/guide/assets#result"
+          ]
+        ]
+      },
+      {
         "id": "incident",
         "title": "发现异常用量",
         "body": "立即禁用暴露的密钥，核对使用日志与余额。检查代码仓库、构建日志和前端资源中的泄露源，修复后再签发新密钥。",
@@ -7769,6 +7995,17 @@
           [
             "参考图与素材",
             "/guide/multimodal"
+          ]
+        ]
+      },
+      {
+        "id": "upload",
+        "title": "直传链接可以重复使用吗？",
+        "body": "签名只允许向指定位置 PUT 一个文件，限定媒体类型和字节数，禁止覆盖。上传中断时先用原 ID 查询。确认文件未写入且签名仍有效时，可用原地址重传完整文件。地址自申请起 10 分钟有效。上传地址申请次数不设上限，每次申请对应一个文件。每个账号共享 1 GB 临时空间，签发前按 size 预占容量，待上传、待校验和可用的文件都占空间。删除或到期释放空间后可继续申请。",
+        "links": [
+          [
+            "上传容量与回收时间",
+            "/guide/assets#limits"
           ]
         ]
       },
