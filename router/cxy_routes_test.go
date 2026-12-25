@@ -106,7 +106,7 @@ func TestPublicModelChannelRate(t *testing.T) {
 	}
 	offer.ChannelID = 2
 	base.Channels = append(base.Channels, offer)
-	if got := publicPrice(base, map[string]float64{"default": .8}, 10); got != "选择渠道查看实付价" {
+	if got := publicPrice(base, map[string]float64{"default": .8}, 10); got != "选择通道查看实付价" {
 		t.Fatal(got)
 	}
 }

@@ -1,13 +1,19 @@
 package arkmedia
 
 import (
-	"github.com/QuantumNous/new-api/model"
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
 	"math"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/model"
 	"github.com/stretchr/testify/require"
 	"github.com/volcengine/ve-tos-golang-sdk/v2/tos"
 )
@@ -188,4 +194,46 @@ func TestMediaRejectsIncorrectFormats(t *testing.T) {
 		_, err := NewAsset(&a, "tos")
 		require.ErrorIs(t, err, ErrInvalid)
 	}
+}
+
+func TestParseInlineImageDataURIAndOSSReadURL(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 16, 12))
+	img.Set(0, 0, color.RGBA{R: 12, G: 34, B: 56, A: 255})
+	var pngBuf, jpgBuf bytes.Buffer
+	require.NoError(t, png.Encode(&pngBuf, img))
+	require.NoError(t, jpeg.Encode(&jpgBuf, img, nil))
+
+	pngURI := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBuf.Bytes())
+	parsedPNG, err := ParseInlineImageDataURI(pngURI)
+	require.NoError(t, err)
+	require.Equal(t, "image/png", parsedPNG.MIME)
+	require.Equal(t, "png", parsedPNG.Ext)
+	require.Len(t, parsedPNG.SHA256, 64)
+	require.True(t, strings.HasPrefix(parsedPNG.PlaceholderURL(), "https://inline-media.chaoxinyun.com/"))
+
+	jpgURI := "data:image/jpg;base64,\n" + base64.StdEncoding.EncodeToString(jpgBuf.Bytes())
+	parsedJPG, err := ParseInlineImageDataURI(jpgURI)
+	require.NoError(t, err)
+	require.Equal(t, "image/jpeg", parsedJPG.MIME)
+	require.Equal(t, "jpg", parsedJPG.Ext)
+
+	for _, bad := range []string{
+		"",
+		"https://example.com/a.png",
+		"data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte("<svg/>")),
+		"data:video/mp4;base64," + base64.StdEncoding.EncodeToString([]byte("0000ftyp")),
+		"data:image/png;base64,not-valid-base64!!!",
+		"data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(pngBuf.Bytes()),
+	} {
+		_, err = ParseInlineImageDataURI(bad)
+		require.Error(t, err, "expected rejection for %q", bad)
+	}
+
+	store := newOSSStore("example-ak", "test-only-secret", "")
+	readLink, err := store.readURL(t.Context(), "chaoxinyun/inline-ref-v1/2026-12-24/abc.png", time.Now().Add(30*time.Minute))
+	require.NoError(t, err)
+	parsedRead, err := url.Parse(readLink)
+	require.NoError(t, err)
+	require.Equal(t, "https", parsedRead.Scheme)
+	require.Empty(t, parsedRead.Query().Get("x-oss-additional-headers"))
 }

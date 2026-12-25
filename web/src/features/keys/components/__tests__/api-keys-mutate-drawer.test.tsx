@@ -74,6 +74,30 @@ function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
             data: { groups: ['vip', 'default'], max_count: 3 },
           },
         }
+      case '/api/token/passages':
+        return {
+          data: {
+            success: true,
+            data: {
+              pricing_group: 'default',
+              passages: [
+                {
+                  channel_id: 11,
+                  label: 'Full Spec Passage',
+                  models: [
+                    {
+                      model_name: 'doubao-seedance-2.5',
+                      ratio: 0.8,
+                      capability: {
+                        resolutions: ['480P', '720P', '1080P', '4K'],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        }
       default:
         throw new Error(`Unexpected GET ${url}`)
     }
@@ -118,6 +142,31 @@ async function renderCreateDrawer(): Promise<void> {
     {
       success: true,
       data: { groups: ['vip', 'default'], max_count: 3 },
+    },
+    { updatedAt: freshAt }
+  )
+  queryClient.setQueryData(
+    ['token-passages'],
+    {
+      success: true,
+      data: {
+        pricing_group: 'default',
+        passages: [
+          {
+            channel_id: 11,
+            label: 'Full Spec Passage',
+            models: [
+              {
+                model_name: 'doubao-seedance-2.5',
+                ratio: 0.8,
+                capability: {
+                  resolutions: ['480P', '720P', '1080P', '4K'],
+                },
+              },
+            ],
+          },
+        ],
+      },
     },
     { updatedAt: freshAt }
   )
@@ -453,5 +502,21 @@ describe('API keys mutate drawer user quota query switch', () => {
     fireEvent.click(findButton('Create key', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.allow_user_quota_query).toBe(false)
+  })
+
+  test('binds an API key to a specific passage and previews supported models and resolutions', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer()
+
+    const passageSelect = screen.getByLabelText('Bound passage')
+    fireEvent.change(passageSelect, { target: { value: '11' } })
+    expect(await screen.findByText('doubao-seedance-2.5')).toBeVisible()
+    expect(screen.getByText(/480P\/720P\/1080P\/4K/)).toBeVisible()
+
+    changeInput(getControlByLabel('Name'), 'seedance-passage-key')
+    fireEvent.click(findButton('Create key', true))
+    await waitFor(() => expect(createdPayloads).toHaveLength(1))
+    expect(createdPayloads[0]?.channel_id).toBe(11)
   })
 })

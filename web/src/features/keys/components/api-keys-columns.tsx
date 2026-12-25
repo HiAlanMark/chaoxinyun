@@ -30,8 +30,9 @@ import { getCurrencyDisplay } from '@/lib/currency'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
+import { getTokenPassages } from '../api'
 import { API_KEY_STATUSES } from '../constants'
-import type { ApiKey } from '../types'
+import type { ApiKey, TokenPassage } from '../types'
 import { ApiKeyGroupCell } from './api-key-group-cell'
 import { ApiKeyQuotaCell } from './api-key-quota-cell'
 import {
@@ -67,12 +68,31 @@ function useGroupRatios(): Record<string, number | string> {
   return data ?? EMPTY_GROUP_RATIOS
 }
 
+const EMPTY_PASSAGES: Record<number, TokenPassage> = {}
+
+function usePassageMap(): Record<number, TokenPassage> {
+  const { data } = useQuery({
+    queryKey: ['token-passages'],
+    queryFn: async () => requireServerSuccess(await getTokenPassages()),
+    staleTime: 30_000,
+    select: (res) => {
+      const map: Record<number, TokenPassage> = {}
+      for (const p of res.data?.passages ?? []) {
+        map[p.channel_id] = p
+      }
+      return map
+    },
+  })
+  return data ?? EMPTY_PASSAGES
+}
+
 export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
   const { meta: currency } = getCurrencyDisplay()
   const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
   const groupRatios = useGroupRatios()
+  const passageMap = usePassageMap()
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const justNowLabel = t('Just now')
@@ -137,6 +157,35 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => <ApiKeyCell apiKey={row.original} />,
         enableSorting: false,
         size: 260,
+      },
+      {
+        id: 'channel_id',
+        accessorKey: 'channel_id',
+        header: t('Bound passage'),
+        cell: ({ row }) => {
+          const channelId = Number(row.original.channel_id ?? 0)
+          if (!channelId || channelId <= 0) {
+            return (
+              <StatusBadge
+                label={t('Auto match')}
+                variant='neutral'
+                copyable={false}
+              />
+            )
+          }
+          const passage = passageMap[channelId]
+          const label = passage?.label
+            ? `${passage.label} (#${channelId})`
+            : `${t('Passage')} #${channelId}`
+          return (
+            <StatusBadge
+              label={label}
+              variant='info'
+              copyable={false}
+            />
+          )
+        },
+        size: 190,
       },
       {
         id: 'quota',
@@ -230,6 +279,15 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         meta: { pinned: 'right' as const },
       },
     ],
-    [t, quotaUnit, now, groupRatios, shouldReduceMotion, locale, justNowLabel]
+    [
+      t,
+      quotaUnit,
+      now,
+      groupRatios,
+      passageMap,
+      shouldReduceMotion,
+      locale,
+      justNowLabel,
+    ]
   )
 }

@@ -20,6 +20,13 @@ const (
 	EndpointTypeImageEdit             = types.EndpointTypeImageEdit
 	EndpointTypeEmbeddings            = types.EndpointTypeEmbeddings
 	EndpointTypeOpenAIVideo           = types.EndpointTypeOpenAIVideo
+
+	EndpointTypeDashScopeVideo           = EndpointType("dashscope-video")
+	EndpointTypeDashScopeMultimodalImage = EndpointType("dashscope-multimodal-generation")
+	EndpointTypeDashScopeImageGeneration = EndpointType("dashscope-image-generation")
+	EndpointTypeArkVideoTask             = EndpointType("ark-video-generation")
+	EndpointTypeMiniMaxVideoV2           = EndpointType("minimax-video-v2")
+	EndpointTypeMiniMaxVideoV1           = EndpointType("minimax-video-v1")
 )
 
 // Model names the distributor assigns to /v1/tools/search and /v1/tools/fetch,

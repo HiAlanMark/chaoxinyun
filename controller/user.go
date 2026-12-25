@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -697,12 +698,32 @@ func GetUserModels(c *gin.Context) {
 		listModels = service.GetPlaygroundChatModels
 	}
 	enabled := listModels(groupsToQuery)
+	viewer := user.Group
+	if viewer == "" {
+		viewer = "default"
+	}
+	if book, bookErr := model.ChannelPrices(); bookErr == nil && book != nil && len(book.Rules) > 0 {
+		allowedSet := make(map[string]bool)
+		knownModels := make(map[string]bool)
+		for _, p := range model.GetPricing() {
+			knownModels[p.ModelName] = true
+			if len(p.Bindings) == 0 || slices.ContainsFunc(p.Bindings, func(b model.PricingBinding) bool {
+				return slices.Contains(groupsToQuery, b.Group) && book.AllowsGroupModel(b.ID, viewer, p.ModelName)
+			}) {
+				allowedSet[p.ModelName] = true
+			}
+		}
+		filtered := make([]string, 0, len(enabled))
+		for _, m := range enabled {
+			canon := model.CanonicalPublicModelID(m, false)
+			if allowedSet[m] || allowedSet[canon] || (!knownModels[m] && !knownModels[canon]) {
+				filtered = append(filtered, m)
+			}
+		}
+		enabled = filtered
+	}
 	result := gin.H{"success": true, "message": "", "data": enabled}
 	if c.Query("featured") == "1" {
-		viewer := user.Group
-		if viewer == "" {
-			viewer = "default"
-		}
 		result["featured"] = latestListedModels(enabled, model.GetPricing(), viewer)
 	}
 	c.JSON(http.StatusOK, result)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -250,6 +251,17 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 		claimedModel := ""
 		if bodyValue, isObject := bodyObject["value"].(map[string]any); isObject {
 			claimedModel, _ = bodyValue["model"].(string)
+			if normalized := resolveCanonicalRequestModel(c, claimedModel, bodyValue); normalized != "" && normalized != claimedModel {
+				claimedModel = normalized
+				clonedValue := maps.Clone(bodyValue)
+				clonedValue["model"] = normalized
+				clonedBody := maps.Clone(bodyObject)
+				clonedBody["value"] = clonedValue
+				requestContext.Body = clonedBody
+				bodyObject = clonedBody
+				c.Set(pluginruntime.ContextKeyRouteRequest, requestContext)
+				_ = rewriteTaskPluginJSONModel(c, normalized)
+			}
 		}
 		hookStarted := time.Now()
 		var (
@@ -398,6 +410,16 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 		c.Set("task_plugin_key", owner.Plugin.Meta.Key)
 		c.Set("platform", owner.Plugin.Meta.Key)
 		service.AppendTaskPluginIdentityFilter(c, owner.Plugin.Meta.Key)
+		applyRequestPassageConstraints(c, true)
+		if reqMap, ok := resolvedContext.RequestBody.(map[string]any); ok {
+			_, hasExplicitPin, _ := service.GetChannelConstraints(c).ResolvedPin()
+			if requiresArk, _ := reqMap["requiresArkV3"].(bool); requiresArk && !hasExplicitPin && len(c.Request.Header.Values(customerChannelHeader)) == 0 {
+				service.GetChannelConstraints(c).AddFilter(dto.ChannelFilter{
+					Kind:          dto.FilterTaskBaseURLSuffix,
+					BaseURLSuffix: "/v3",
+				})
+			}
+		}
 		if resolvedIntent.action != "" {
 			c.Set("task_action", resolvedIntent.action)
 		}
@@ -582,6 +604,12 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			pinEndpoint(c)
 			return
 		}
+		if normalized := resolveCanonicalRequestModel(c, request.Model, nil); normalized != "" && normalized != request.Model {
+			if rewriteErr := rewriteTaskPluginJSONModel(c, normalized); rewriteErr == nil {
+				request.Model = normalized
+			}
+		}
+		applyRequestPassageConstraints(c, true)
 		endpoint, found := lookupTaskPluginEndpoint(generation, c.Request.Method, c.Request.URL.Path, request.Model)
 		if !found {
 			c.Set(contextKeyTaskPluginEndpointModel, *request)
@@ -703,6 +731,12 @@ func PinTaskPluginEndpoint() gin.HandlerFunc {
 			c.Set(contextKeyTaskPluginEndpointModel, *modelRequest)
 			c.Next()
 			return
+		}
+		if normalized := resolveCanonicalRequestModel(c, claimedModel, nil); normalized != "" && normalized != claimedModel {
+			if rewriteErr := rewriteTaskPluginJSONModel(c, normalized); rewriteErr == nil {
+				claimedModel = normalized
+				modelRequest.Model = normalized
+			}
 		}
 		pinnedEndpoint, found := lookupTaskPluginEndpoint(generation, c.Request.Method, c.Request.URL.Path, claimedModel)
 		if !found {

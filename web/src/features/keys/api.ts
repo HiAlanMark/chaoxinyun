@@ -26,6 +26,7 @@ import type {
   SearchApiKeysParams,
   ApiKeyFormData,
   TokenAutoGroupsConfig,
+  TokenPassagesData,
 } from './types'
 
 // ============================================================================
@@ -69,6 +70,14 @@ export async function getTokenAutoGroups(): Promise<
   ApiResponse<TokenAutoGroupsConfig>
 > {
   const res = await api.get('/api/token/auto-groups')
+  return res.data
+}
+
+// Get passages visible to the current user's account group for API key binding.
+export async function getTokenPassages(): Promise<
+  ApiResponse<TokenPassagesData>
+> {
+  const res = await api.get('/api/token/passages')
   return res.data
 }
 

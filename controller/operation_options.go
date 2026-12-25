@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/console_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -77,12 +78,37 @@ func UpdateOperationOption(scope string) gin.HandlerFunc {
 			values[option.Key] = value
 			keys = append(keys, option.Key)
 		}
+		var prevGroups map[string]float64
+		if _, hasGroupRatio := values["GroupRatio"]; hasGroupRatio {
+			prevGroups = ratio_setting.GetGroupRatioCopy()
+		}
 		if err := model.UpdateOptionsBulk(values); err != nil {
 			common.ApiError(c, err)
 			return
 		}
+		if prevGroups != nil {
+			syncAddedPublicGroups(prevGroups)
+		}
 		recordManageAudit(c, "option.update", map[string]any{"key": strings.Join(keys, ",")})
 		common.ApiSuccess(c, nil)
+	}
+}
+
+func syncAddedPublicGroups(prevGroups map[string]float64) {
+	nextGroups := ratio_setting.GetGroupRatioCopy()
+	var added []string
+	for g := range nextGroups {
+		if g == "auto" {
+			continue
+		}
+		if _, existed := prevGroups[g]; !existed {
+			added = append(added, g)
+		}
+	}
+	if len(added) > 0 {
+		if err := model.SyncPublicChannelsForGroups(added); err != nil {
+			common.SysLog(common.LogText("failed to sync public channels for new groups: %v", err))
+		}
 	}
 }
 

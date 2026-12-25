@@ -1,12 +1,19 @@
 package model
 
 import (
+	"math"
+	"path/filepath"
+	"testing"
+
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"math"
-	"testing"
+	"gorm.io/gorm"
 )
 
 func TestChannelPricingIsolationAndRevision(t *testing.T) {
@@ -95,4 +102,352 @@ func TestChannelPricingTwoLayers(t *testing.T) {
 		_, err := normalizeChannelPricingRules([]ChannelPricingRule{{ChannelID: 1, DefaultScale: &bad}})
 		require.Error(t, err)
 	}
+}
+
+func TestCanonicalPublicModelIDAndResolution(t *testing.T) {
+	cases := map[string]string{
+		"doubao-seedance-2-5-260628":                 "doubao-seedance-2.5",
+		"doubao-seedance-2-5-betydance":              "doubao-seedance-2.5",
+		"tcs-seedance-2.5":                           "doubao-seedance-2.5",
+		"tcs-seedance-2-5-bety":                      "doubao-seedance-2.5",
+		"seedance-2-5":                               "doubao-seedance-2.5",
+		"doubao-seedance-2-5-flash-261115":           "doubao-seedance-2.5-flash",
+		"doubao-seedance-2-5-flash-261115-betydance": "doubao-seedance-2.5-flash",
+		"doubao-seedance-2-0-260128":                 "doubao-seedance-2.0",
+		"doubao-seedance-2-0-260128-betydance":       "doubao-seedance-2.0",
+		"tcs-seedance-2.0":                           "doubao-seedance-2.0",
+		"seedance-2-0":                               "doubao-seedance-2.0",
+		"doubao-seedance-2-0-fast-260128":            "doubao-seedance-2.0-fast",
+		"doubao-seedance-2-0-fast-260129-betydance":  "doubao-seedance-2.0-fast",
+		"doubao-seedance-2-0-mini-260615":            "doubao-seedance-2.0-mini",
+		"doubao-seedance-2-0-mini-260616-betydance":  "doubao-seedance-2.0-mini",
+		"seedance-2.0-lite":                          "doubao-seedance-2.0-lite",
+		"wan3.0":                                     "wan3.0-video",
+		"wan2.7":                                     "wan2.7-t2v",
+		"minimax-h3-fast":                            "MiniMax-H3-Fast",
+		"MINIMAX-H3":                                 "MiniMax-H3",
+		"happywan-prime":                             "happywan-prime",
+		"vendor/custom-model":                        "vendor/custom-model",
+	}
+	for input, expected := range cases {
+		assert.Equal(t, expected, CanonicalPublicModelID(input, false), input)
+	}
+	assert.Equal(t, "wan2.7-i2v", CanonicalPublicModelID("wan2.7", true))
+}
+
+func TestPassageVisibilityIsolationAndSpecValidation(t *testing.T) {
+	rules, err := normalizeChannelPricingRules([]ChannelPricingRule{
+		{
+			ChannelID:     11,
+			Label:         "Official Full Passage",
+			AllowedGroups: []string{"vip", "enterprise"},
+			Capabilities: map[string]ChannelModelCapability{
+				"doubao-seedance-2.5": {
+					Resolutions: []string{"1080P", "4K"},
+					Formats:     []string{"MP4", "MOV"},
+					Ratios:      []string{"16:9", "9:16", "adaptive"},
+					Note:        "Full spec",
+				},
+			},
+		},
+		{
+			ChannelID: 9,
+			Label:     "Standard Passage",
+			Capabilities: map[string]ChannelModelCapability{
+				"doubao-seedance-2.5": {
+					Resolutions: []string{"480P", "720P"},
+					Formats:     []string{"MP4"},
+					Ratios:      []string{"16:9", "9:16"},
+					Note:        "Fixed ratio MP4",
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+	byID := make(map[int]ChannelPricingRule, len(rules))
+	for _, r := range rules {
+		byID[r.ChannelID] = r
+	}
+	book := &ChannelPriceBook{byID: byID}
+
+	// Visibility isolation
+	assert.False(t, book.AllowsGroup(11, ""))
+	assert.False(t, book.AllowsGroup(11, "default"))
+	assert.True(t, book.AllowsGroup(11, "vip"))
+	assert.True(t, book.AllowsGroup(9, "default"))
+
+	p := Pricing{
+		ModelName:  "doubao-seedance-2.5",
+		QuotaType:  1,
+		ModelPrice: 1,
+		Bindings: []PricingBinding{
+			{ID: 11, Group: "default"},
+			{ID: 11, Group: "vip"},
+			{ID: 9, Group: "default"},
+			{ID: 9, Group: "vip"},
+		},
+	}
+	defaultOffers := p.Offers(book, "default", map[string]float64{"default": 1, "vip": 0.8}, 1)
+	require.Len(t, defaultOffers, 1)
+	assert.Equal(t, 9, defaultOffers[0].ChannelID)
+	assert.Equal(t, []string{"480P", "720P"}, defaultOffers[0].Capability.Resolutions)
+
+	vipOffers := p.Offers(book, "vip", map[string]float64{"default": 1, "vip": 0.8}, 0.8)
+	require.Len(t, vipOffers, 2)
+
+	// Per-passage request specification validation
+	ok, dim, reqVal, supVal := book.SupportsRequestSpec(9, "doubao-seedance-2.5", "720p", "mp4", "16:9")
+	assert.True(t, ok)
+	assert.Empty(t, dim)
+	assert.Empty(t, reqVal)
+	assert.Empty(t, supVal)
+
+	ok, dim, reqVal, supVal = book.SupportsRequestSpec(9, "doubao-seedance-2.5", "4K", "mp4", "16:9")
+	assert.False(t, ok)
+	assert.Equal(t, "resolution", dim)
+	assert.Equal(t, "4K", reqVal)
+	assert.Equal(t, "480P / 720P", supVal)
+
+	ok, dim, _, supVal = book.SupportsRequestSpec(9, "doubao-seedance-2.5", "720P", "mov", "16:9")
+	assert.False(t, ok)
+	assert.Equal(t, "output_format", dim)
+	assert.Equal(t, "MP4", supVal)
+
+	ok, dim, _, supVal = book.SupportsRequestSpec(9, "doubao-seedance-2.5", "720P", "mp4", "adaptive")
+	assert.False(t, ok)
+	assert.Equal(t, "ratio", dim)
+	assert.Equal(t, "16:9 / 9:16", supVal)
+
+	// ChannelSatisfiesFilters enforcement
+	prev := common.OptionMap
+	raw, err := common.Marshal(rules)
+	require.NoError(t, err)
+	common.OptionMap = map[string]string{channelPricingOptionKey: string(raw)}
+	t.Cleanup(func() { common.OptionMap = prev })
+
+	ch11 := &Channel{Id: 11}
+	ch9 := &Channel{Id: 9}
+	sat, failedKind := ChannelSatisfiesFilters(ch11, "doubao-seedance-2.5", []dto.ChannelFilter{{Kind: dto.FilterPassageAccess, UserGroup: "default"}})
+	assert.False(t, sat)
+	assert.Equal(t, dto.FilterPassageAccess, failedKind)
+	sat, _ = ChannelSatisfiesFilters(ch11, "doubao-seedance-2.5", []dto.ChannelFilter{{Kind: dto.FilterPassageAccess, UserGroup: "vip"}})
+	assert.True(t, sat)
+	sat, failedKind = ChannelSatisfiesFilters(ch9, "doubao-seedance-2.5", []dto.ChannelFilter{{Kind: dto.FilterPassageCapability, Resolution: "4K"}})
+	assert.False(t, sat)
+	assert.Equal(t, dto.FilterPassageCapability, failedKind)
+	sat, _ = ChannelSatisfiesFilters(ch11, "doubao-seedance-2.5", []dto.ChannelFilter{{Kind: dto.FilterPassageCapability, Resolution: "4K", OutputFormat: "mov"}})
+	assert.True(t, sat)
+
+	// Per-(passage x model x userGroup) fine-grained open/close isolation
+	fineRules, err := normalizeChannelPricingRules([]ChannelPricingRule{
+		{
+			ChannelID: 3,
+			Label:     "High-Speed Passage",
+			ModelAllowedGroups: map[string][]string{
+				"happywan-prime": {"vip"},
+			},
+			GroupDisabledModels: map[string][]string{
+				"trial": {"wan3.0-video"},
+			},
+		},
+	})
+	require.NoError(t, err)
+	fineBook := &ChannelPriceBook{byID: map[int]ChannelPricingRule{3: fineRules[0]}}
+	assert.True(t, fineBook.AllowsGroupModel(3, "vip", "happywan-prime"))
+	assert.False(t, fineBook.AllowsGroupModel(3, "default", "happywan-prime"))
+	assert.False(t, fineBook.AllowsGroupModel(3, "trial", "happywan-prime"))
+
+	assert.True(t, fineBook.AllowsGroupModel(3, "default", "wan3.0-video"))
+	assert.True(t, fineBook.AllowsGroupModel(3, "vip", "wan3.0-video"))
+	assert.False(t, fineBook.AllowsGroupModel(3, "trial", "wan3.0-video"))
+	// Canonical alias resolution ("wan3.0" -> "wan3.0-video") is also enforced consistently
+	assert.False(t, fineBook.AllowsGroupModel(3, "trial", "wan3.0"))
+
+	wanPricing := Pricing{
+		ModelName:  "wan3.0-video",
+		QuotaType:  1,
+		ModelPrice: 1,
+		Bindings: []PricingBinding{
+			{ID: 3, Group: "trial"},
+			{ID: 8, Group: "trial"},
+		},
+	}
+	trialOffers := wanPricing.Offers(fineBook, "trial", map[string]float64{"trial": 0.9}, 0.9)
+	require.Len(t, trialOffers, 1)
+	assert.Equal(t, 8, trialOffers[0].ChannelID)
+
+	rawFine, err := common.Marshal(fineRules)
+	require.NoError(t, err)
+	common.OptionMap = map[string]string{channelPricingOptionKey: string(rawFine)}
+	ch3 := &Channel{Id: 3}
+	sat, failedKind = ChannelSatisfiesFilters(ch3, "wan3.0-video", []dto.ChannelFilter{{Kind: dto.FilterPassageAccess, UserGroup: "trial"}})
+	assert.False(t, sat)
+	assert.Equal(t, dto.FilterPassageAccess, failedKind)
+	sat, _ = ChannelSatisfiesFilters(ch3, "wan3.0-video", []dto.ChannelFilter{{Kind: dto.FilterPassageAccess, UserGroup: "default"}})
+	assert.True(t, sat)
+}
+
+func TestTokenChannelBindingSchemaMigrationSQLiteAndPostgres(t *testing.T) {
+	// 1. SQLite fresh AutoMigrate (run twice for idempotency) + legacy table upgrade AutoMigrate (run twice)
+	freshPath := filepath.Join(t.TempDir(), "fresh.sqlite")
+	freshSQLite, err := gorm.Open(sqlite.Open(freshPath), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, freshSQLite.AutoMigrate(&Token{}))
+	require.NoError(t, freshSQLite.AutoMigrate(&Token{}))
+	sqliteTok := &Token{UserId: 1, Key: "sqlitekeyfresh12345678901234567890123456789012", Name: "bound-sqlite", Status: 1, ChannelId: 11}
+	require.NoError(t, freshSQLite.Create(sqliteTok).Error)
+	var loadedSQLite Token
+	require.NoError(t, freshSQLite.First(&loadedSQLite, sqliteTok.Id).Error)
+	assert.Equal(t, 11, loadedSQLite.ChannelId)
+
+	legacyPath := filepath.Join(t.TempDir(), "legacy.sqlite")
+	legacySQLite, err := gorm.Open(sqlite.Open(legacyPath), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, legacySQLite.Exec(`CREATE TABLE tokens (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id INTEGER,
+		key CHAR(48),
+		status INTEGER DEFAULT 1,
+		name VARCHAR(255)
+	)`).Error)
+	require.NoError(t, legacySQLite.Exec(`INSERT INTO tokens (user_id, key, status, name) VALUES (7, 'legacysqlitekey1234567890123456789012345678901', 1, 'legacy-key')`).Error)
+	require.NoError(t, legacySQLite.AutoMigrate(&Token{}))
+	require.NoError(t, legacySQLite.AutoMigrate(&Token{}))
+	var upgraded Token
+	require.NoError(t, legacySQLite.Where("name = ?", "legacy-key").First(&upgraded).Error)
+	assert.Equal(t, 0, upgraded.ChannelId)
+	require.NoError(t, legacySQLite.Model(&upgraded).Select("channel_id").Updates(map[string]any{"channel_id": 8}).Error)
+	require.NoError(t, legacySQLite.First(&upgraded, upgraded.Id).Error)
+	assert.Equal(t, 8, upgraded.ChannelId)
+
+	// 2. PostgreSQL AutoMigrate (run twice for idempotency) + Insert / Update / Reset ChannelId round-trip
+	require.NoError(t, DB.AutoMigrate(&Token{}))
+	require.NoError(t, DB.AutoMigrate(&Token{}))
+	pgTok := &Token{
+		UserId:         99,
+		Key:            "pgboundtokenkey12345678901234567890123456789012",
+		Status:         common.TokenStatusEnabled,
+		Name:           "bound-pg",
+		ExpiredTime:    -1,
+		UnlimitedQuota: true,
+		ChannelId:      11,
+	}
+	require.NoError(t, pgTok.Insert())
+	t.Cleanup(func() { DB.Delete(&Token{}, pgTok.Id) })
+
+	fetched, err := GetTokenByIds(pgTok.Id, 99)
+	require.NoError(t, err)
+	assert.Equal(t, 11, fetched.ChannelId)
+
+	fetched.ChannelId = 0
+	require.NoError(t, fetched.Update())
+	reloaded, err := GetTokenByIds(pgTok.Id, 99)
+	require.NoError(t, err)
+	assert.Equal(t, 0, reloaded.ChannelId)
+}
+
+func TestSyncChannelRoutingGroupsAndPublicChannelIsolation(t *testing.T) {
+	require.NoError(t, DB.AutoMigrate(&Option{}, &Channel{}, &Ability{}))
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		// Simulate legacy varchar(64) schema and verify migrateChannelGroupToText widens it to text
+		require.NoError(t, DB.Exec(`ALTER TABLE channels ALTER COLUMN "group" TYPE varchar(64)`).Error)
+		require.NoError(t, migrateChannelGroupToText())
+	}
+	prev := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() {
+		common.OptionMap = prev
+		DB.Where("key = ?", channelPricingOptionKey).Delete(&Option{})
+	})
+
+	publicCh := &Channel{
+		Name:   "Public Standard Passage",
+		Type:   constant.ChannelTypeOpenAI,
+		Key:    "sk-test-public",
+		Status: common.ChannelStatusEnabled,
+		Models: "doubao-seedance-2.5",
+		Group:  "default,vip",
+	}
+	privateCh := &Channel{
+		Name:   "VIP Exclusive Passage",
+		Type:   constant.ChannelTypeOpenAI,
+		Key:    "sk-test-private",
+		Status: common.ChannelStatusEnabled,
+		Models: "doubao-seedance-2.5",
+		Group:  "default,vip",
+	}
+	require.NoError(t, DB.Create(publicCh).Error)
+	require.NoError(t, DB.Create(privateCh).Error)
+	t.Cleanup(func() {
+		_ = publicCh.DeleteAbilities()
+		_ = privateCh.DeleteAbilities()
+		DB.Delete(&Channel{}, publicCh.Id)
+		DB.Delete(&Channel{}, privateCh.Id)
+	})
+	require.NoError(t, publicCh.UpdateAbilities(nil))
+	require.NoError(t, privateCh.UpdateAbilities(nil))
+
+	// Restrict privateCh to AllowedGroups = ["vip"]
+	book, err := ChannelPrices()
+	require.NoError(t, err)
+	require.NoError(t, UpdateChannelPricingRule(ChannelPricingRule{
+		ChannelID:     privateCh.Id,
+		Label:         "Official Full Passage",
+		AllowedGroups: []string{"vip"},
+	}, book.Revision))
+
+	// 1. Reconciling 25+ user groups (>220 chars total, exceeding legacy varchar(64)) syncs publicCh automatically while leaving privateCh untouched!
+	prevRatio := ratio_setting.GetGroupRatioCopy()
+	manyGroupsJSON := `{"default":1,"vip":1,"vip1":1,"VIP2":1,"svip":1,"standard":1,"professional":1,"flagship":1,"enterprise":1,"wanlian":1,"NanjingJujing":1,"HangzhouJujing":1,"sanling-shuzhi":1,"private-wdlfw":1,"tcs-seedance":1,"r1_default":1,"r4_default":1,"r4_77421":0.8,"xialinming":1,"xunliukeji":1,"tokenyang":1,"test":1,"cxy":1,"标准":1,"微信：勇敢的心":1,"partner-a":0.9,"migrated-b":0.85,"auto":1}`
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(manyGroupsJSON))
+	t.Cleanup(func() {
+		if raw, mErr := common.Marshal(prevRatio); mErr == nil {
+			_ = ratio_setting.UpdateGroupRatioByJSONString(string(raw))
+		}
+	})
+	require.NoError(t, SyncAllDefinedGroupsToPublicChannels())
+
+	var reloadedPublic, reloadedPrivate Channel
+	require.NoError(t, DB.First(&reloadedPublic, publicCh.Id).Error)
+	require.NoError(t, DB.First(&reloadedPrivate, privateCh.Id).Error)
+	assert.Greater(t, len(reloadedPublic.Group), 200)
+	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "partner-a")
+	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "migrated-b")
+	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "HangzhouJujing")
+	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "微信：勇敢的心")
+	assert.NotContains(t, splitChannelGroups(reloadedPublic.Group), "auto")
+	assert.NotContains(t, splitChannelGroups(reloadedPrivate.Group), "partner-a")
+	assert.NotContains(t, splitChannelGroups(reloadedPrivate.Group), "migrated-b")
+
+	var pubAbilityCount, privAbilityCount int64
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", publicCh.Id, "partner-a").Count(&pubAbilityCount).Error)
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", privateCh.Id, "partner-a").Count(&privAbilityCount).Error)
+	assert.EqualValues(t, 1, pubAbilityCount)
+	assert.EqualValues(t, 0, privAbilityCount)
+
+	// 2. Explicitly authorizing "enterprise-vip" on privateCh via SyncChannelRoutingGroups adds it to privateCh + abilities!
+	require.NoError(t, SyncChannelRoutingGroups(privateCh.Id, []string{"enterprise-vip"}, nil))
+	require.NoError(t, DB.First(&reloadedPrivate, privateCh.Id).Error)
+	assert.Contains(t, splitChannelGroups(reloadedPrivate.Group), "enterprise-vip")
+	var entAbilityCount int64
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", privateCh.Id, "enterprise-vip").Count(&entAbilityCount).Error)
+	assert.EqualValues(t, 1, entAbilityCount)
+
+	// 3. Also verify SQLite compatibility for SyncChannelRoutingGroups & SyncPublicChannelsForGroups
+	sqliteDB, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "sync_groups.sqlite")), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, sqliteDB.AutoMigrate(&Option{}, &Channel{}, &Ability{}))
+	origDB := DB
+	DB = sqliteDB
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	defer func() {
+		DB = origDB
+		common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
+	}()
+	sqCh := &Channel{Name: "SQLite Public", Type: constant.ChannelTypeOpenAI, Key: "sk-sq", Status: common.ChannelStatusEnabled, Models: "wan3.0-video", Group: "default"}
+	require.NoError(t, DB.Create(sqCh).Error)
+	require.NoError(t, SyncPublicChannelsForGroups([]string{"sqlite-vip"}))
+	var sqReloaded Channel
+	require.NoError(t, DB.First(&sqReloaded, sqCh.Id).Error)
+	assert.Equal(t, "default,sqlite-vip", sqReloaded.Group)
 }

@@ -369,7 +369,9 @@ describe('public documentation', () => {
     const paths = Object.entries(spec.paths)
     expect(paths).toHaveLength(pages.length)
     for (const [path, ops] of paths) {
-      expect(path).not.toMatch(/fine-tunes|files|variations|countTokens/)
+      expect(path).not.toMatch(
+        /fine-tunes|\/v1\/files(?:$|\/\{)|variations|countTokens/
+      )
       const p = pages.find((item) => item.path === path)
       expect(p?.method).toBe(Object.keys(ops)[0].toUpperCase())
       const code = p?.sections.find((s) => s.id === 'request')?.code ?? ''

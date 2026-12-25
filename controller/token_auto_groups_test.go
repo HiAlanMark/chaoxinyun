@@ -111,6 +111,9 @@ func TestAddTokenEmptyAutoGroupsInheritGlobalAuto(t *testing.T) {
 
 func TestAddTokenPersistsOrderedAutoGroupsSnapshot(t *testing.T) {
 	configureTokenAutoGroupsTest(t, "5", `["default","vip"]`)
+	origModelRatio := ratio_setting.ModelRatio2JSONString()
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o":1}`))
+	t.Cleanup(func() { _ = ratio_setting.UpdateModelRatioByJSONString(origModelRatio) })
 	user := setupTokenAutoGroupsControllerTest(t)
 	request := baseAutoTokenRequest("ordered-snapshot")
 	request["auto_groups"] = []string{"vip", "default"}
@@ -231,4 +234,125 @@ func TestGetTokenAutoGroupsReturnsFullFilteredGlobalOrderAndLimit(t *testing.T) 
 	require.NoError(t, common.Unmarshal(response.Data, &data))
 	assert.Equal(t, []string{"vip", "default"}, data.Groups)
 	assert.Equal(t, 1, data.MaxCount)
+}
+
+func TestGetTokenPassagesAndTokenBindingAuthorization(t *testing.T) {
+	configureTokenAutoGroupsTest(t, "5", `["default","vip"]`)
+	origModelRatio := ratio_setting.ModelRatio2JSONString()
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o":1}`))
+	t.Cleanup(func() { _ = ratio_setting.UpdateModelRatioByJSONString(origModelRatio) })
+	user := setupTokenAutoGroupsControllerTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.Option{}, &model.Model{}, &model.Vendor{}))
+
+	chOpen := &model.Channel{
+		Type:   constant.ChannelTypeOpenAI,
+		Name:   "internal-supplier-secret-open",
+		Key:    "k1",
+		Status: common.ChannelStatusEnabled,
+		Models: "gpt-4o",
+		Group:  "default,vip",
+	}
+	chVipOnly := &model.Channel{
+		Type:   constant.ChannelTypeOpenAI,
+		Name:   "internal-supplier-secret-vip",
+		Key:    "k2",
+		Status: common.ChannelStatusEnabled,
+		Models: "gpt-4o",
+		Group:  "default,vip",
+	}
+	require.NoError(t, model.DB.Create(chOpen).Error)
+	require.NoError(t, model.DB.Create(chVipOnly).Error)
+	for _, ch := range []*model.Channel{chOpen, chVipOnly} {
+		require.NoError(t, model.DB.Create(&model.Ability{ChannelId: ch.Id, Group: "default", Model: "gpt-4o", Enabled: true}).Error)
+	}
+	model.InvalidatePricingCache()
+	t.Cleanup(model.InvalidatePricingCache)
+
+	rulesRaw, err := common.Marshal([]model.ChannelPricingRule{
+		{
+			ChannelID: chOpen.Id,
+			Label:     "标准视频通道",
+			Capabilities: map[string]model.ChannelModelCapability{
+				"gpt-4o": {Resolutions: []string{"480P", "720P"}},
+			},
+		},
+		{
+			ChannelID:     chVipOnly.Id,
+			Label:         "专属全规格通道",
+			AllowedGroups: []string{"vip"},
+			Capabilities: map[string]model.ChannelModelCapability{
+				"gpt-4o": {Resolutions: []string{"1080P", "4K"}},
+			},
+		},
+	})
+	require.NoError(t, err)
+	prevOpts := common.OptionMap
+	common.OptionMap = map[string]string{"ChannelPricingRules": string(rulesRaw)}
+	t.Cleanup(func() { common.OptionMap = prevOpts })
+
+	// 1. GET /api/token/passages hides internal supplier names and hides vip-only passage from default user
+	ctx, recorder := newTokenAutoGroupsAuthenticatedContext(t, http.MethodGet, "/api/token/passages", nil, user.Id)
+	GetTokenPassages(ctx)
+	rawBody := recorder.Body.String()
+	assert.NotContains(t, rawBody, "internal-supplier-secret")
+	passagesResp := decodeAPIResponse(t, recorder)
+	require.True(t, passagesResp.Success, passagesResp.Message)
+	var passagesPayload struct {
+		PricingGroup string `json:"pricing_group"`
+		Passages     []struct {
+			ChannelID int    `json:"channel_id"`
+			Label     string `json:"label"`
+		} `json:"passages"`
+	}
+	require.NoError(t, common.Unmarshal(passagesResp.Data, &passagesPayload))
+	require.Len(t, passagesPayload.Passages, 1)
+	assert.Equal(t, chOpen.Id, passagesPayload.Passages[0].ChannelID)
+	assert.Equal(t, "标准视频通道", passagesPayload.Passages[0].Label)
+
+	// 2. POST /api/token/ rejects binding to unauthorized passage chVipOnly
+	badCreate := baseAutoTokenRequest("unauth-passage")
+	badCreate["group"] = "default"
+	badCreate["channel_id"] = chVipOnly.Id
+	ctx, recorder = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", badCreate, user.Id)
+	AddToken(ctx)
+	assert.False(t, decodeAPIResponse(t, recorder).Success)
+
+	// 3. POST /api/token/ succeeds when binding to visible passage chOpen
+	goodCreate := baseAutoTokenRequest("bound-open-passage")
+	goodCreate["group"] = "default"
+	goodCreate["channel_id"] = chOpen.Id
+	ctx, recorder = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/", goodCreate, user.Id)
+	AddToken(ctx)
+	require.True(t, decodeAPIResponse(t, recorder).Success)
+
+	var created model.Token
+	require.NoError(t, model.DB.Where("name = ?", "bound-open-passage").First(&created).Error)
+	assert.Equal(t, chOpen.Id, created.ChannelId)
+
+	// 4. PUT /api/token/ rejects switching to unauthorized passage, allows resetting to 0 (Auto match)
+	badUpdate := map[string]any{
+		"id":              created.Id,
+		"name":            created.Name,
+		"expired_time":    -1,
+		"unlimited_quota": true,
+		"group":           "default",
+		"channel_id":      chVipOnly.Id,
+	}
+	ctx, recorder = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPut, "/api/token/", badUpdate, user.Id)
+	UpdateToken(ctx)
+	assert.False(t, decodeAPIResponse(t, recorder).Success)
+
+	resetUpdate := map[string]any{
+		"id":              created.Id,
+		"name":            created.Name,
+		"expired_time":    -1,
+		"unlimited_quota": true,
+		"group":           "default",
+		"channel_id":      0,
+	}
+	ctx, recorder = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPut, "/api/token/", resetUpdate, user.Id)
+	UpdateToken(ctx)
+	require.True(t, decodeAPIResponse(t, recorder).Success)
+	require.NoError(t, model.DB.First(&created, created.Id).Error)
+	assert.Equal(t, 0, created.ChannelId)
 }

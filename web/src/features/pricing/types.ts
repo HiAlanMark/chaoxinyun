@@ -55,6 +55,14 @@ export type BillingPluginVariant = {
   billing_usage_examples?: BillingUsageExample[]
 }
 
+export type ChannelModelCapability = {
+  resolutions?: string[]
+  duration?: string
+  formats?: string[]
+  ratios?: string[]
+  note?: string
+}
+
 export type ChannelOffer = {
   routing_groups?: string[]
   configured?: boolean
@@ -62,6 +70,7 @@ export type ChannelOffer = {
   label?: string
   ratio: number
   source: 'legacy' | 'channel' | 'model'
+  capability?: ChannelModelCapability
   price: PricingModel
 }
 export type PricingModel = {

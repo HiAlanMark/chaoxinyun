@@ -4,6 +4,36 @@
     "fields": ["messages", "stream", "max_tokens"],
     "links": [["chat", "choices", "读取对话回复"], ["streaming", "", "流式输出与中断处理"], ["chat", "usage", "核对 Token 用量"]]
   },
+  "dashscope-video": {
+    "summary": "阿里云百炼官方异步视频协议。提交后从 output.task_id 读取任务编号，轮询 GET /api/v1/tasks/{task_id}，待 output.task_status 变为 SUCCEEDED 后下载 output.video_url。",
+    "fields": ["input", "parameters"],
+    "links": [["dashscope-task", "", "查询百炼异步任务"], ["assets", "", "上传图片、视频与音频"], ["asset-info", "management", "查询和管理素材"], ["channels", "channel-capabilities", "分渠道能力差异说明"]]
+  },
+  "dashscope-image": {
+    "summary": "阿里云百炼官方同步多模态生图协议。当前连接在图像生成完成后直接返回，从 output.choices[0].message.content[].image 读取图片地址。",
+    "fields": ["input", "parameters"],
+    "links": [["dashscope-image", "response", "读取百炼图像结果"], ["assets", "", "上传参考图片素材"], ["channels", "channel-capabilities", "分渠道能力差异说明"]]
+  },
+  "dashscope-image-async": {
+    "summary": "阿里云百炼官方异步生图协议。提交后保存 output.task_id，轮询 GET /api/v1/tasks/{task_id}，待 SUCCEEDED 后读取图片结果。",
+    "fields": ["input", "parameters"],
+    "links": [["dashscope-task", "", "查询百炼异步任务"], ["assets", "", "上传参考图片素材"]]
+  },
+  "ark-video": {
+    "summary": "火山引擎方舟 Ark v3 官方视频任务协议。提交后保存返回的 id，轮询 GET /api/v3/contents/generations/tasks/{task_id}，待 status 变为 succeeded 后从 content.video_url 下载视频。",
+    "fields": ["content", "resolution", "duration", "ratio"],
+    "links": [["ark-video-status", "", "查询方舟视频任务"], ["assets", "", "上传图片、视频与音频"], ["asset-info", "management", "查询和管理素材"], ["channels", "channel-capabilities", "分渠道能力差异说明"]]
+  },
+  "minimax-video-v2": {
+    "summary": "MiniMax H3 官方 v2 多模态视频协议。提交后保存返回的 task_id，轮询 GET /v2/query/video_generation/{task_id}，待 task.status 变为 succeeded 后从 task.content.url 下载视频。",
+    "fields": ["content", "resolution", "duration", "ratio"],
+    "links": [["minimax-video-v2-status", "", "查询 MiniMax H3 任务 (v2)"], ["assets", "", "上传图片、视频与音频"], ["channels", "channel-capabilities", "分渠道能力差异说明"]]
+  },
+  "minimax-video-v1": {
+    "summary": "MiniMax 海螺 v1 兼容视频协议。提交后保存 task_id，查询 GET /v1/query/video_generation?task_id=... 获取 file_id，再调用 GET /v1/files/retrieve?file_id=... 获取 download_url。",
+    "fields": ["prompt", "resolution", "duration"],
+    "links": [["minimax-video-v1-status", "", "查询 MiniMax 任务 (v1)"], ["minimax-file-retrieve", "", "获取视频下载链接 (v1)"], ["channels", "channel-capabilities", "分渠道能力差异说明"]]
+  },
   "videos": {
     "summary": "提交后先保存任务 id。使用同一把项目密钥查询进度，状态变为 completed 后再下载。不要把任务编号当作文件地址。",
     "fields": ["prompt", "seconds", "resolution", "ratio"],

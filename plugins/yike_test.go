@@ -397,6 +397,11 @@ func TestYikePlugin(t *testing.T) {
 			rendered, err := plugin.Engine.CallPath(t.Context(), "protocols", path, ctx, task)
 			require.NoError(t, err)
 			switch path[1] {
+			case "render":
+				renderedMap, ok := rendered.(map[string]any)
+				require.True(t, ok)
+				assert.Equal(t, "https://gateway.example/0", renderedMap["video_url"])
+				assert.Equal(t, "https://gateway.example/0", renderedMap["url"])
 			case "renderFinal":
 				machine := relay.NewPluginResponsesMachine("task_public", "Wonder-Pro", 10, relay.DefaultPluginProtocolLimits())
 				_, err := machine.FinalResponse(rendered, "SUCCESS")
@@ -510,5 +515,230 @@ func TestYikePlugin(t *testing.T) {
 		_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
 		require.Error(t, err)
 		assert.NotContains(t, err.Error(), "exampleSecret")
+	})
+
+	t.Run("official DashScope image/video and Volcengine Ark v3 native routes map cleanly to Yike RPC", func(t *testing.T) {
+		// 1. DashScope synchronous multimodal-generation/generation (qwen-image-3.0 with 1664*928)
+		imgDecoded, err := plugin.CallRouteDecode(t.Context(), 0, "createDashScopeImage", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/multimodal-generation/generation",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model": "qwen-image-3.0",
+					"input": map[string]any{
+						"messages": []any{
+							map[string]any{
+								"role": "user",
+								"content": []any{
+									map[string]any{"image": "https://cdn.example/ref.png"},
+									map[string]any{"text": "warm coffee shop illustration"},
+								},
+							},
+						},
+					},
+					"parameters": map[string]any{"size": "1664*928", "n": 2},
+				},
+			},
+		})
+		require.NoError(t, err)
+		imgCtx := driver("qwen-image-3.0", imgDecoded.Result["requestBody"].(map[string]any))
+		q := yikeRPC(t, plugin, "buildSubmitRequest", imgCtx, "SubmitImageGenerationJob")
+		assert.Equal(t, "qwen-image-3.0", q.Get("Model"))
+		assert.Equal(t, "1K", q.Get("Resolution"))
+		assert.Equal(t, "16:9", q.Get("AspectRatio"))
+		assert.Equal(t, "2", q.Get("N"))
+		assert.Equal(t, "image_to_image", q.Get("JobType"))
+
+		syncRender, err := plugin.Engine.CallPath(t.Context(), "native", []string{"dashScopeImageCreated"},
+			map[string]any{"artifacts": map[string]any{
+				"image-1": map[string]any{"url": "https://chaoxinyun.com/signed/1.png"},
+				"image-2": map[string]any{"url": "https://chaoxinyun.com/signed/2.png"},
+			}},
+			map[string]any{
+				"task_id": "task_img_1",
+				"status":  "SUCCESS",
+				"data":    map[string]any{"ImageGenerationJob": map[string]any{"Status": "Finished", "Output": `{"Medias":[{"OutputUrl":"https://cdn.example/1.png"},{"OutputUrl":"https://cdn.example/2.png"}]}`}},
+			},
+		)
+		require.NoError(t, err)
+		syncMap := decodePluginValue(t, syncRender)
+		choices := syncMap["output"].(map[string]any)["choices"].([]any)
+		content := choices[0].(map[string]any)["message"].(map[string]any)["content"].([]any)
+		assert.Equal(t, "https://chaoxinyun.com/signed/1.png", content[0].(map[string]any)["image"])
+		assert.EqualValues(t, 2, syncMap["usage"].(map[string]any)["image_count"])
+
+		// 2. DashScope video route on wan3.0-video rejects 21:9 with channel #8 hint
+		_, err = plugin.CallRouteDecode(t.Context(), 0, "createDashScopeVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/video-generation/video-synthesis",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model":      "wan3.0-video",
+					"input":      map[string]any{"prompt": "wide landscape"},
+					"parameters": map[string]any{"ratio": "21:9", "resolution": "720P", "duration": 5},
+				},
+			},
+		})
+		require.ErrorContains(t, err, "passage #8")
+
+		// 3. Volcengine Ark v3 route for canonical doubao-seedance-2.0-lite -> Wonder-Standard
+		arkCanonical, err := plugin.CallRouteDecode(t.Context(), 0, "createArkVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v3/contents/generations/tasks",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model":   "doubao-seedance-2.0-lite",
+					"content": []any{map[string]any{"type": "text", "text": "misty river --rs 1080p --dur 6"}},
+				},
+			},
+		})
+		require.NoError(t, err)
+		arkCanonicalCtx := driver("doubao-seedance-2.0-lite", arkCanonical.Result["requestBody"].(map[string]any))
+		vqCanonical := yikeRPC(t, plugin, "buildSubmitRequest", arkCanonicalCtx, "SubmitVideoGenerationJob")
+		assert.Equal(t, "Wonder-Standard", vqCanonical.Get("Model"))
+		assert.Equal(t, "1080P", vqCanonical.Get("Resolution"))
+		assert.Equal(t, "6", vqCanonical.Get("Duration"))
+
+		// Legacy alias seedance-2.0-lite -> Wonder-Standard also continues to map cleanly
+		arkDecoded, err := plugin.CallRouteDecode(t.Context(), 0, "createArkVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v3/contents/generations/tasks",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model":   "seedance-2.0-lite",
+					"content": []any{map[string]any{"type": "text", "text": "misty river --rs 1080p --dur 6"}},
+				},
+			},
+		})
+		require.NoError(t, err)
+		arkCtx := driver("Wonder-Standard", arkDecoded.Result["requestBody"].(map[string]any))
+		arkCtx["model"] = "seedance-2.0-lite"
+		vq := yikeRPC(t, plugin, "buildSubmitRequest", arkCtx, "SubmitVideoGenerationJob")
+		assert.Equal(t, "Wonder-Standard", vq.Get("Model"))
+		assert.Equal(t, "1080P", vq.Get("Resolution"))
+		assert.Equal(t, "6", vq.Get("Duration"))
+
+		// 4. Official Bailian split aliases wan2.7-t2v / wan2.7-i2v, inline Base64, multi-text messages & callback_url
+		const tinyB64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+		t2vDecoded, err := plugin.CallRouteDecode(t.Context(), 0, "createDashScopeVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/video-generation/video-synthesis",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model": "wan2.7-t2v",
+					"input": map[string]any{
+						"prompt":          "bamboo forest in morning mist",
+						"negative_prompt": "watermark, text",
+					},
+					"parameters": map[string]any{
+						"resolution":   "1080P",
+						"duration":     5,
+						"shot_type":    "single",
+						"seed":         42,
+						"callback_url": "https://hooks.example.com/bailian",
+					},
+				},
+			},
+		})
+		require.NoError(t, err)
+		t2vReq := t2vDecoded.Result["requestBody"].(map[string]any)
+		assert.Equal(t, "https://hooks.example.com/bailian", t2vReq["gatewayCallbackUrl"])
+		t2vQuery := yikeRPC(t, plugin, "buildSubmitRequest", driver("wan2.7-t2v", t2vReq), "SubmitVideoGenerationJob")
+		assert.Equal(t, "wan2.7", t2vQuery.Get("Model"))
+		assert.Equal(t, "text_to_video", t2vQuery.Get("JobType"))
+
+		// wan2.7-t2v rejects image inputs post-selection (before billing) so it returns HTTP 400 instead of falling through to alibaba (503)
+		badT2V, err := plugin.CallRouteDecode(t.Context(), 0, "createDashScopeVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/image2video/video-synthesis",
+			Body: map[string]any{
+				"kind":  "json",
+				"value": map[string]any{"model": "wan2.7-t2v", "input": map[string]any{"prompt": "x", "img_url": "https://cdn.example/frame.png"}},
+			},
+		})
+		require.NoError(t, err)
+		_, err = plugin.CallUsage(t.Context(), "extractUsage", driver("wan2.7-t2v", badT2V.Result["requestBody"].(map[string]any)))
+		require.ErrorContains(t, err, "wan2.7-t2v")
+
+		i2vDecoded, err := plugin.CallRouteDecode(t.Context(), 0, "createDashScopeVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/image2video/video-synthesis",
+			Body: map[string]any{
+				"kind":  "json",
+				"value": map[string]any{"model": "wan2.7-i2v", "input": map[string]any{"prompt": "camera zoom in", "head_frame": tinyB64}},
+			},
+		})
+		require.NoError(t, err)
+		i2vReq := i2vDecoded.Result["requestBody"].(map[string]any)
+		assert.NotContains(t, i2vReq, "libraryVideos")
+		i2vReq["medias"] = []any{map[string]any{"type": "image", "url": "https://aliaigc.oss-cn-beijing.aliyuncs.com/staged-head.png"}}
+		i2vQuery := yikeRPC(t, plugin, "buildSubmitRequest", driver("wan2.7-i2v", i2vReq), "SubmitVideoGenerationJob")
+		assert.Equal(t, "wan2.7", i2vQuery.Get("Model"))
+		assert.Equal(t, "image_to_video", i2vQuery.Get("JobType"))
+
+		// Synchronous multimodal-generation/generation accepts inline Base64 & multi-text but rejects callback_url
+		b64ImgDecoded, err := plugin.CallRouteDecode(t.Context(), 0, "createDashScopeImage", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/multimodal-generation/generation",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model": "qwen-image-3.0",
+					"input": map[string]any{
+						"messages": []any{
+							map[string]any{
+								"role": "user",
+								"content": []any{
+									map[string]any{"image": tinyB64},
+									map[string]any{"text": "replace background"},
+									map[string]any{"text": "keep warm lighting"},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "replace background\nkeep warm lighting", b64ImgDecoded.Result["requestBody"].(map[string]any)["prompt"])
+
+		syncWithCb, err := plugin.CallRouteDecode(t.Context(), 0, "createDashScopeImage", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/multimodal-generation/generation",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model":      "qwen-image-3.0",
+					"input":      map[string]any{"prompt": "cat"},
+					"parameters": map[string]any{"callback_url": "https://hooks.example.com/sync"},
+				},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "https://hooks.example.com/sync", syncWithCb.Result["requestBody"].(map[string]any)["gatewayCallbackUrl"])
+
+		// External HTTPS reference video on Yike Wan 3 reserves 15s and preserves reservation unless upstream reports InputVideoDuration
+		extWanCtx := decode(t, "/v1/videos", "wan3.0-video-prime", map[string]any{
+			"model": "wan3.0-video-prime", "prompt": "restyle", "seconds": 5, "input_video": "https://cdn.example/ext.mp4",
+		})
+		extFacts, err := plugin.CallUsage(t.Context(), "extractUsage", extWanCtx)
+		require.NoError(t, err)
+		assert.EqualValues(t, 15, extFacts["input_seconds"])
+		extSub, err := plugin.CallParseSubmitResponse(t.Context(), extWanCtx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"JobId": "job_ext"}})
+		require.NoError(t, err)
+		extWanCtx["state"] = extSub.State
+		extJob := map[string]any{"Duration": "5", "N": 1, "Output": `{"Medias":[{"OutputUrl":"https://cdn.example/out.mp4"}]}`}
+		extNoUsage, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", extWanCtx, map[string]any{"status": "SUCCESS"}, map[string]any{"VideoGenerationJob": extJob})
+		require.NoError(t, err)
+		assert.NotContains(t, extNoUsage, "input_seconds")
+		extJob["Usage"] = map[string]any{"InputVideoDuration": 4.5}
+		extWithUsage, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", extWanCtx, map[string]any{"status": "SUCCESS"}, map[string]any{"VideoGenerationJob": extJob})
+		require.NoError(t, err)
+		assert.EqualValues(t, 4.5, extWithUsage["input_seconds"])
 	})
 }

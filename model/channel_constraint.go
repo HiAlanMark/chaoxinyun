@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
@@ -9,9 +10,12 @@ import (
 )
 
 var filterEvalOrder = []dto.ChannelFilterKind{
+	dto.FilterPassageAccess,
 	dto.FilterRequestPath,
 	dto.FilterTaskPluginEndpoint,
 	dto.FilterTaskPluginIdentity,
+	dto.FilterTaskBaseURLSuffix,
+	dto.FilterPassageCapability,
 	dto.FilterResponsesWebSocket,
 }
 
@@ -91,6 +95,22 @@ func candidatePassesKindFilters(ch *Channel, exists bool, modelName string, kind
 
 func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter) bool {
 	switch filter.Kind {
+	case dto.FilterPassageAccess:
+		book, err := ChannelPrices()
+		if err != nil || book == nil {
+			return true
+		}
+		return book.AllowsGroupModel(ch.Id, filter.UserGroup, modelName)
+	case dto.FilterPassageCapability:
+		if filter.Resolution == "" && filter.OutputFormat == "" && filter.AspectRatio == "" {
+			return true
+		}
+		book, err := ChannelPrices()
+		if err != nil || book == nil {
+			return true
+		}
+		ok, _, _, _ := book.SupportsRequestSpec(ch.Id, modelName, filter.Resolution, filter.OutputFormat, filter.AspectRatio)
+		return ok
 	case dto.FilterRequestPath:
 		if filter.RequestPath == "" {
 			return true
@@ -124,6 +144,11 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		// group, priority, weight, affinity, and pin rules. Unrelated type-61
 		// plugins cannot execute this endpoint unless their relay routes do.
 		return relayChannel || pluginChannel
+	case dto.FilterTaskBaseURLSuffix:
+		if filter.BaseURLSuffix == "" {
+			return true
+		}
+		return strings.HasSuffix(strings.TrimRight(ch.GetBaseURL(), "/"), filter.BaseURLSuffix)
 	case dto.FilterResponsesWebSocket:
 		if !ch.GetSetting().ResponsesWebSocketEnabled {
 			return false

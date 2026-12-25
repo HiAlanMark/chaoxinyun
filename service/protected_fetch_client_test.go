@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/stretchr/testify/require"
 )
@@ -314,4 +318,87 @@ func TestProtectedFetchRoundTripperReusesTransportPerProxy(t *testing.T) {
 	require.NotSame(t, direct, proxied)
 	require.True(t, direct.ForceAttemptHTTP2)
 	require.False(t, direct.DisableKeepAlives)
+}
+
+type stubWebhookRoundTripper func(*http.Request) (*http.Response, error)
+
+func (f stubWebhookRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+type stubTaskWebhookAdaptor struct {
+	payload []byte
+}
+
+func (s stubTaskWebhookAdaptor) Init(*relaycommon.RelayInfo) {}
+func (s stubTaskWebhookAdaptor) FetchTask(string, string, *model.Task, string) (*http.Response, error) {
+	return nil, nil
+}
+func (s stubTaskWebhookAdaptor) ParseTaskResult(*model.Task, *http.Response, []byte) (*relaycommon.TaskInfo, error) {
+	return nil, nil
+}
+func (s stubTaskWebhookAdaptor) AdjustBillingOnComplete(*model.Task, *relaycommon.TaskInfo) int {
+	return 0
+}
+func (s stubTaskWebhookAdaptor) RenderNativeWebhookPayload(_ *model.Task, renderer string) ([]byte, error) {
+	return []byte(`{"renderer":"` + renderer + `","status":"succeeded"}`), nil
+}
+
+func TestTaskWebhookCallbackSSRFValidationAndDelivery(t *testing.T) {
+	for _, blocked := range []string{
+		"",
+		"http://example.com/webhook",
+		"https://127.0.0.1/webhook",
+		"https://169.254.169.254/latest/meta-data",
+		"https://10.0.0.8:8443/hook",
+		"https://user:secret@example.com/hook",
+		"https://example.com/hook#frag",
+	} {
+		_, err := ValidateTaskCallbackURL(blocked)
+		require.Error(t, err, "expected SSRF/scheme rejection for %q", blocked)
+	}
+
+	var attempts int
+	var receivedBody string
+	var receivedTaskHeader string
+	fakeClient := &http.Client{
+		Transport: stubWebhookRoundTripper(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			bodyBytes, _ := io.ReadAll(req.Body)
+			receivedBody = string(bodyBytes)
+			receivedTaskHeader = req.Header.Get("X-CXY-Task-ID")
+			status := http.StatusOK
+			if attempts == 1 {
+				status = http.StatusBadGateway
+			}
+			return &http.Response{
+				StatusCode: status,
+				Header:     make(http.Header),
+				Body:       io.NopCloser(strings.NewReader("ok")),
+			}, nil
+		}),
+	}
+	restore := SetTaskWebhookHTTPClientForTest(fakeClient, func(raw string) error {
+		if !strings.HasPrefix(raw, "https://webhook.chaoxinyun-test.example/") {
+			return errors.New("unexpected host")
+		}
+		return nil
+	})
+	defer restore()
+
+	task := &model.Task{
+		TaskID:   "task_webhook_01",
+		Platform: "cxy-video",
+		Status:   model.TaskStatusSuccess,
+		PrivateData: model.TaskPrivateData{
+			CallbackURL:      "https://webhook.chaoxinyun-test.example/ark",
+			CallbackRenderer: "arkStatus",
+		},
+	}
+	DeliverTaskWebhookCallback(task, stubTaskWebhookAdaptor{})
+	WaitTaskWebhookDeliveriesForTest()
+
+	require.Equal(t, 2, attempts)
+	require.Equal(t, "task_webhook_01", receivedTaskHeader)
+	require.JSONEq(t, `{"renderer":"arkStatus","status":"succeeded"}`, receivedBody)
 }

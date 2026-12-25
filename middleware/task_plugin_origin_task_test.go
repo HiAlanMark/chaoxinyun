@@ -465,11 +465,12 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 	require.NoError(t, appI18n.Init())
 	setupOriginTaskDB(t)
 	cached := common.MemoryCacheEnabled
-	common.MemoryCacheEnabled = false
+	common.MemoryCacheEnabled = true
 	t.Cleanup(func() { common.MemoryCacheEnabled = cached })
 	ch := &model.Channel{Type: constant.ChannelTypeOpenAI, Name: "selected", Key: "fixture", Status: common.ChannelStatusEnabled, Models: "m", Group: "default"}
 	require.NoError(t, model.DB.Create(ch).Error)
 	require.NoError(t, model.DB.Create(&model.Ability{ChannelId: ch.Id, Group: "default", Model: "m", Enabled: true}).Error)
+	model.InitChannelCache()
 	id := strconv.Itoa(ch.Id)
 	prev := common.OptionMap
 	t.Cleanup(func() { common.OptionMap = prev })
@@ -478,7 +479,7 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 		header, group string
 		repeat, limit bool
 		status        int
-	}{{"", "default", false, false, 400}, {id, "default", false, false, 200}, {id, "other", false, false, 403}, {id, "default", false, true, 403}, {id, "default", true, false, 400}, {"-1", "default", false, false, 400}, {"1,2", "default", false, false, 400}} {
+	}{{"", "default", false, false, 200}, {id, "default", false, false, 200}, {id, "other", false, false, 403}, {id, "default", false, true, 403}, {id, "default", true, false, 400}, {"-1", "default", false, false, 400}, {"1,2", "default", false, false, 400}} {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"m"}`))
@@ -494,16 +495,14 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 		common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, tc.limit)
 		Distribute()(c)
 		require.Equal(t, tc.status, rec.Code, rec.Body.String())
-		if tc.header == "" {
-			assert.Contains(t, rec.Body.String(), "channel_required")
-			assert.Contains(t, rec.Body.String(), customerChannelHeader)
-			assert.Zero(t, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
-		}
 		if tc.status == 200 {
 			require.False(t, c.IsAborted())
 			require.Empty(t, c.Request.Header.Get(customerChannelHeader))
-			require.True(t, service.GetChannelConstraints(c).SuppressesRetry())
+			require.Equal(t, tc.header != "", service.GetChannelConstraints(c).SuppressesRetry())
 			require.Equal(t, ch.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+			q, ok := c.Get(model.SelectedPriceKey)
+			require.True(t, ok)
+			require.Equal(t, .6, q.(model.ChannelQuote).Ratio)
 		} else {
 			require.True(t, c.IsAborted())
 		}
@@ -521,7 +520,7 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 			common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
 			service.GetChannelConstraints(c).AddPin(dto.ChannelPin{ChannelId: ch.Id, Source: source})
 			Distribute()(c)
-			if header != id {
+			if header != "" && header != id {
 				require.Equal(t, 400, rec.Code)
 				require.True(t, c.IsAborted())
 				continue
@@ -533,4 +532,121 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 		}
 	}
 
+}
+
+func TestTokenBoundPassageVisibilitySpecValidationAndCanonicalAlias(t *testing.T) {
+	require.NoError(t, appI18n.Init())
+	setupOriginTaskDB(t)
+	cached := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = true
+	t.Cleanup(func() { common.MemoryCacheEnabled = cached })
+
+	p20, p30 := int64(20), int64(30)
+	chFull := &model.Channel{
+		Type:     constant.ChannelTypeOpenAI,
+		Name:     "internal-hangzhou-telecom",
+		Key:      "fixture-full",
+		Status:   common.ChannelStatusEnabled,
+		Models:   "doubao-seedance-2.5",
+		Group:    "default,vip",
+		Priority: &p20,
+	}
+	chBasic := &model.Channel{
+		Type:     constant.ChannelTypeOpenAI,
+		Name:     "internal-millu",
+		Key:      "fixture-basic",
+		Status:   common.ChannelStatusEnabled,
+		Models:   "doubao-seedance-2.5",
+		Group:    "default,vip",
+		Priority: &p30,
+	}
+	require.NoError(t, model.DB.Create(chFull).Error)
+	require.NoError(t, model.DB.Create(chBasic).Error)
+	for _, grp := range []string{"default", "vip"} {
+		require.NoError(t, model.DB.Create(&model.Ability{ChannelId: chFull.Id, Group: grp, Model: "doubao-seedance-2.5", Enabled: true, Priority: &p20}).Error)
+		require.NoError(t, model.DB.Create(&model.Ability{ChannelId: chBasic.Id, Group: grp, Model: "doubao-seedance-2.5", Enabled: true, Priority: &p30}).Error)
+	}
+	model.InitChannelCache()
+
+	prev := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = prev })
+	rulesJSON, err := common.Marshal([]model.ChannelPricingRule{
+		{
+			ChannelID:     chFull.Id,
+			Label:         "官方全规格通道",
+			AllowedGroups: []string{"vip"},
+			Capabilities: map[string]model.ChannelModelCapability{
+				"doubao-seedance-2.5": {
+					Resolutions: []string{"1080P", "4K"},
+					Formats:     []string{"MP4", "MOV"},
+					Ratios:      []string{"16:9", "9:16", "adaptive"},
+				},
+			},
+		},
+		{
+			ChannelID: chBasic.Id,
+			Label:     "标准视频通道",
+			Capabilities: map[string]model.ChannelModelCapability{
+				"doubao-seedance-2.5": {
+					Resolutions: []string{"480P", "720P"},
+					Formats:     []string{"MP4"},
+					Ratios:      []string{"16:9", "9:16"},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+	common.OptionMap = map[string]string{"ChannelPricingRules": string(rulesJSON)}
+
+	runPost := func(userGroup string, tokenChannelID int, body string) (*httptest.ResponseRecorder, *gin.Context) {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/videos", strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		common.SetContextKey(c, constant.ContextKeyUserGroup, userGroup)
+		common.SetContextKey(c, constant.ContextKeyUsingGroup, userGroup)
+		if tokenChannelID > 0 {
+			c.Set("token_channel_id", tokenChannelID)
+		}
+		Distribute()(c)
+		return rec, c
+	}
+
+	// 1. Legacy dated snapshot alias normalizes to canonical doubao-seedance-2.5 and routes cleanly
+	rec, c := runPost("default", 0, `{"model":"doubao-seedance-2-5-260628","resolution":"720P","ratio":"16:9"}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, chBasic.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+	assert.Equal(t, "doubao-seedance-2.5", common.GetContextKeyString(c, constant.ContextKeyOriginalModel))
+
+	// 2. Passage restricted to ["vip"] rejects "default" user even if bound on token (403, before billing)
+	rec, c = runPost("default", chFull.Id, `{"model":"doubao-seedance-2.5","resolution":"1080P"}`)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	assert.True(t, c.IsAborted())
+
+	// 3. Bound passage rejects unsupported 4K spec on chBasic with HTTP 400 BEFORE quota deduction
+	rec, c = runPost("vip", chBasic.Id, `{"model":"doubao-seedance-2.5","resolution":"4K"}`)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	assert.True(t, c.IsAborted())
+	assert.NotContains(t, rec.Body.String(), "internal-millu")
+
+	// 4. Auto-matching key for "vip" skips higher-priority chBasic (480P/720P) and selects chFull for 4K + MOV
+	rec, c = runPost("vip", 0, `{"model":"doubao-seedance-2.5","resolution":"4K","output_format":"mov","ratio":"adaptive"}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, chFull.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+
+	// 5. Auto-matching key for "default" requesting 4K (where chFull is hidden from default) fails cleanly with HTTP 400
+	rec, c = runPost("default", 0, `{"model":"doubao-seedance-2.5","resolution":"4K"}`)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	assert.True(t, c.IsAborted())
+
+	// 6. Bound key on GET polling route (shouldSelectChannel=false) never aborts or pins
+	pollRec := httptest.NewRecorder()
+	pollCtx, _ := gin.CreateTestContext(pollRec)
+	pollCtx.Request = httptest.NewRequest(http.MethodGet, "/v1/videos/task_123", nil)
+	common.SetContextKey(pollCtx, constant.ContextKeyUserGroup, "default")
+	common.SetContextKey(pollCtx, constant.ContextKeyUsingGroup, "default")
+	pollCtx.Set("token_channel_id", chBasic.Id)
+	Distribute()(pollCtx)
+	assert.Equal(t, http.StatusOK, pollRec.Code)
+	assert.False(t, pollCtx.IsAborted())
 }

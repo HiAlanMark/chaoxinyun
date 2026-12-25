@@ -8,8 +8,37 @@ import {
   type DisplayOptions,
 } from './lib/estimate'
 import { RateCell } from './pricing-elements'
-import type { PricingModel } from './types'
+import type { ChannelModelCapability, PricingModel } from './types'
 import { UsageQuote } from './usage-quote'
+
+export function PassageCapabilitySummary({
+  capability,
+}: {
+  capability?: ChannelModelCapability
+}) {
+  if (!capability) return null
+  const chips: string[] = []
+  if (capability.resolutions?.length) {
+    chips.push(capability.resolutions.join(' / '))
+  }
+  if (capability.duration) {
+    chips.push(capability.duration)
+  }
+  if (capability.formats?.length) {
+    chips.push(capability.formats.map((f) => f.toUpperCase()).join('/'))
+  }
+  if (!chips.length && !capability.note) return null
+  return (
+    <span className='cx-passage-caps'>
+      {chips.length > 0 && (
+        <small className='cx-passage-cap-chips'>{chips.join(' · ')}</small>
+      )}
+      {capability.note && (
+        <small className='cx-passage-cap-note'>{capability.note}</small>
+      )}
+    </span>
+  )
+}
 
 export function PriceSummary({
   model,
@@ -72,11 +101,13 @@ export function ChannelQuotes({
   options,
   selected,
   href,
+  onSelect,
 }: {
   model: PricingModel
   options: DisplayOptions
   selected?: number
   href?: string
+  onSelect?: (channelId: number) => void
 }) {
   const { t } = useTranslation()
   return (
@@ -85,9 +116,14 @@ export function ChannelQuotes({
         <li
           key={o.channel_id}
           aria-current={selected === o.channel_id || undefined}
+          className={onSelect ? 'cx-channel-selectable' : undefined}
+          onClick={onSelect ? () => onSelect(o.channel_id) : undefined}
         >
           <span className='cx-channel-label'>
-            {o.label || t('Channel')} <small>#{o.channel_id}</small>
+            <span>
+              {o.label || t('Channel')} <small>#{o.channel_id}</small>
+            </span>
+            <PassageCapabilitySummary capability={o.capability} />
           </span>
           <PriceSummary
             model={channelModel(model, o, options.group)}

@@ -57,6 +57,7 @@ import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-i
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
+  canOpenOperation,
   hasPermission,
   channelLifecycleAccess,
 } from '@/lib/admin-permissions'
@@ -102,6 +103,7 @@ export function ChannelsPrimaryButtons() {
 
   const canCreate =
     canEditSensitive || channelLifecycleAccess(currentUser).create
+  const canOpenPricing = canOpenOperation(currentUser, 'pricing')
   const handleTagModeToggle = (checked: boolean) => {
     localStorage.setItem('enable-tag-mode', String(checked))
     setEnableTagMode(checked)
@@ -161,6 +163,21 @@ export function ChannelsPrimaryButtons() {
             })
           }}
         />
+
+        {canOpenPricing && (
+          <Button
+            variant='outline'
+            onClick={() =>
+              void navigate({
+                to: '/operations/$section',
+                params: { section: 'pricing' },
+              })
+            }
+          >
+            <DollarSign data-icon='inline-start' />
+            <span className='max-sm:hidden'>{t('Channel pricing')}</span>
+          </Button>
+        )}
 
         {/* Create Channel */}
         <Tooltip>

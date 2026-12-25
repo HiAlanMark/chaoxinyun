@@ -463,9 +463,53 @@
 }
 .cx-channel-label {
   font-weight: 600;
+  display: grid;
+  gap: 2px;
 }
 .cx-channel-label small {
   margin-left: 3px;
+}
+.cx-passage-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.cx-passage-cap-chips {
+  display: inline-block;
+  margin-left: 0 !important;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--cx-raised, rgba(127, 127, 127, 0.1));
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+.cx-passage-cap-note {
+  margin-left: 0 !important;
+  font-size: 12px !important;
+}
+.cx-channel-selectable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.cx-channel-selectable:hover {
+  background: var(--cx-hover, rgba(37, 99, 235, 0.05));
+}
+.cx-passage-bind-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+.cx-passage-bind-btn:hover {
+  opacity: 0.92;
 }
 #channel-prices {
   scroll-margin-top: 88px;

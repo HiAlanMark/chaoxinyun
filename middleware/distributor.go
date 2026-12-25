@@ -52,9 +52,18 @@ func Distribute() func(c *gin.Context) {
 			abortWithOpenAiMessage(c, invalidRequestStatus(err), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 			return
 		}
+		if shouldSelectChannel && modelRequest.Model != "" && c.GetString("resolved_task_model") == "" {
+			if normalized := resolveCanonicalRequestModel(c, modelRequest.Model, nil); normalized != "" && normalized != modelRequest.Model {
+				_ = rewriteTaskPluginJSONModel(c, normalized)
+				modelRequest.Model = normalized
+				c.Set(contextKeyTaskPluginEndpointModel, *modelRequest)
+			}
+		}
+		applyRequestPassageConstraints(c, shouldSelectChannel)
 		_, pinned, _ := constraints.ResolvedPin()
 		hasChoice := len(c.Request.Header.Values(customerChannelHeader)) != 0
-		if !pinned || hasChoice {
+		isCustomerTokenPin := c.GetInt("token_channel_id") > 0 && shouldSelectChannel
+		if !pinned || hasChoice || isCustomerTokenPin {
 			// Select a channel for the user
 			// check token model mapping
 			modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
@@ -113,13 +122,8 @@ func Distribute() func(c *gin.Context) {
 			pinned = true
 		}
 		if !hasChoice && shouldSelectChannel && (c.Request.Method == http.MethodPost || !pinned) {
-			required, priceErr := service.RequiresCustomerChannel(common.GetContextKeyString(c, constant.ContextKeyUserGroup), modelRequest.Model)
-			if priceErr != nil {
+			if _, priceErr := model.ChannelPrices(); priceErr != nil {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
-				return
-			}
-			if required {
-				abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorChannelRequired), types.ErrorCode("channel_required"))
 				return
 			}
 		}
@@ -165,7 +169,7 @@ func Distribute() func(c *gin.Context) {
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
 		setupErr := SetupContextForSelectedChannel(c, channel, modelRequest.Model)
-		if pin, ok, _ := constraints.ResolvedPin(); ok && hasChoice {
+		if pin, ok, _ := constraints.ResolvedPin(); ok && (hasChoice || isCustomerTokenPin) {
 			if setupErr != nil || channel == nil || channel.Id != pin.ChannelId || common.GetContextKeyInt(c, constant.ContextKeyChannelId) != pin.ChannelId {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
 				return
@@ -713,6 +717,9 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 		}
 	}
 	common.SetContextKey(c, constant.ContextKeyChannelId, channel.Id)
+	if priceErr := service.BindSelectedChannelPrice(c, channel.Id, modelName); priceErr != nil {
+		return types.NewError(errors.New(i18n.T(c, priceErr.MessageID)), priceErr.Code, types.ErrOptionWithSkipRetry())
+	}
 	common.SetContextKey(c, constant.ContextKeyChannelName, channel.Name)
 	common.SetContextKey(c, constant.ContextKeyChannelType, channel.Type)
 	common.SetContextKey(c, constant.ContextKeyChannelCreateTime, channel.CreatedTime)

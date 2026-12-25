@@ -30,6 +30,13 @@ var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeImageEdit:             {Path: "/v1/images/edits", Method: "POST"},
 	constant.EndpointTypeOpenAIVideo:           {Path: "/v1/videos", Method: "POST"},
 	constant.EndpointTypeEmbeddings:            {Path: "/v1/embeddings", Method: "POST"},
+
+	constant.EndpointTypeDashScopeVideo:           {Path: "/api/v1/services/aigc/video-generation/video-synthesis", Method: "POST"},
+	constant.EndpointTypeDashScopeMultimodalImage: {Path: "/api/v1/services/aigc/multimodal-generation/generation", Method: "POST"},
+	constant.EndpointTypeDashScopeImageGeneration: {Path: "/api/v1/services/aigc/image-generation/generation", Method: "POST"},
+	constant.EndpointTypeArkVideoTask:             {Path: "/api/v3/contents/generations/tasks", Method: "POST"},
+	constant.EndpointTypeMiniMaxVideoV2:           {Path: "/v2/video_generation", Method: "POST"},
+	constant.EndpointTypeMiniMaxVideoV1:           {Path: "/v1/video_generation", Method: "POST"},
 }
 
 // GetDefaultEndpointInfo 返回指定端点类型的默认信息以及是否存在

@@ -51,7 +51,12 @@ var formatByModel = func() map[string]string {
 	return specs
 }()
 
-func publicModelFormat(id string) string { return formatByModel[strings.ToLower(id)] }
+func publicModelFormat(id string) string {
+	if s, ok := formatByModel[strings.ToLower(id)]; ok {
+		return s
+	}
+	return formatByModel[strings.ToLower(model.CanonicalPublicModelID(id, false))]
+}
 
 // The shared HTML cache must never include a signed-in viewer’s price.
 func publicPrice(m model.Pricing, ratios map[string]float64, rate float64) string {
@@ -60,7 +65,7 @@ func publicPrice(m model.Pricing, ratios map[string]float64, rate float64) strin
 			continue
 		}
 		if len(m.Channels) != 1 {
-			return "选择渠道查看实付价"
+			return "选择通道查看实付价"
 		}
 		m = offer.Price
 		ratios = map[string]float64{"default": offer.Ratio}

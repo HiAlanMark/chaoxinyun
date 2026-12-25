@@ -287,6 +287,38 @@ func ListModels(c *gin.Context, modelType int) {
 	}
 	ownerGroups := groups.ownerGroups
 	models := service.GetGroupsEnabledModels(ownerGroups)
+	tokenChannelID := c.GetInt("token_channel_id")
+	book, _ := model.ChannelPrices()
+	if tokenChannelID > 0 {
+		if book != nil && !book.AllowsGroup(tokenChannelID, groups.userGroup) {
+			models = nil
+		} else {
+			filtered := make([]string, 0, len(models))
+			for _, m := range models {
+				if model.IsChannelEnabledForAnyGroupModel(ownerGroups, m, tokenChannelID) &&
+					(book == nil || book.AllowsGroupModel(tokenChannelID, groups.userGroup, m)) {
+					filtered = append(filtered, m)
+				}
+			}
+			models = filtered
+		}
+	} else if book != nil && len(book.Rules) > 0 {
+		allowedSet := make(map[string]bool)
+		for _, p := range model.GetPricing() {
+			if len(p.Bindings) == 0 || slices.ContainsFunc(p.Bindings, func(b model.PricingBinding) bool {
+				return slices.Contains(ownerGroups, b.Group) && book.AllowsGroupModel(b.ID, groups.userGroup, p.ModelName)
+			}) {
+				allowedSet[p.ModelName] = true
+			}
+		}
+		filtered := make([]string, 0, len(models))
+		for _, m := range models {
+			if allowedSet[m] || allowedSet[model.CanonicalPublicModelID(m, false)] {
+				filtered = append(filtered, m)
+			}
+		}
+		models = filtered
+	}
 	policy := requestModelListPolicy(c, ownerGroups)
 	for _, modelName := range models {
 		if !policy.allows(modelName) {

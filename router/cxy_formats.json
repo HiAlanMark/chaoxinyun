@@ -27,7 +27,7 @@
     "maxOutputs": 4
   },
   {
-    "models": ["happyhorse-1.1", "happyhorse-1.0", "wan2.7"],
+    "models": ["happyhorse-1.1", "happyhorse-1.0", "wan2.7", "wan2.7-t2v", "wan2.7-i2v"],
     "levels": ["720P", "1080P"],
     "defaultResolution": "720P",
     "seconds": [4, 15],
@@ -72,7 +72,7 @@
     "maxOutputs": 1
   },
   {
-    "models": ["minimax-h3-fast"],
+    "models": ["MiniMax-H3-Fast"],
     "levels": ["768P"],
     "defaultResolution": "768P",
     "seconds": [5, 15],
@@ -81,7 +81,16 @@
     "maxOutputs": 1
   },
   {
-    "models": ["doubao-seedance-2-0-mini-260615", "doubao-seedance-2-0-mini-260616-betydance", "doubao-seedance-2-0-fast-260128", "doubao-seedance-2-0-fast-260129-betydance"],
+    "models": ["doubao-seedance-2.0-lite"],
+    "levels": ["480P", "720P", "1080P"],
+    "defaultResolution": "720P",
+    "seconds": [4, 15],
+    "formats": ["MP4"],
+    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+    "maxOutputs": 4
+  },
+  {
+    "models": ["doubao-seedance-2.0-mini", "doubao-seedance-2.0-fast"],
     "levels": ["480P", "720P"],
     "defaultResolution": "720P",
     "seconds": [4, 15],
@@ -90,7 +99,7 @@
     "maxOutputs": 1
   },
   {
-    "models": ["doubao-seedance-2-5-flash-261115", "doubao-seedance-2-5-flash-261115-betydance"],
+    "models": ["doubao-seedance-2.5-flash"],
     "levels": ["480P", "720P"],
     "defaultResolution": "720P",
     "seconds": [4, 30],
@@ -99,39 +108,21 @@
     "maxOutputs": 1
   },
   {
-    "models": ["doubao-seedance-2-0-260128", "doubao-seedance-2-0-260128-betydance", "seedance-2-0", "tcs-seedance-2.0"],
+    "models": ["doubao-seedance-2.0"],
     "levels": ["480P", "720P", "1080P", "4K"],
     "defaultResolution": "720P",
     "seconds": [4, 15],
     "formats": ["MP4"],
-    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"],
     "maxOutputs": 1
   },
   {
-    "models": ["doubao-seedance-2-5-260628", "doubao-seedance-2-5-betydance", "seedance-2-5"],
+    "models": ["doubao-seedance-2.5"],
     "levels": ["480P", "720P", "1080P", "4K"],
     "defaultResolution": "720P",
     "seconds": [4, 30],
     "formats": ["MP4", "MOV"],
-    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
-    "maxOutputs": 1
-  },
-  {
-    "models": ["tcs-seedance-2-5-bety"],
-    "levels": ["480P", "720P", "1080P", "4K"],
-    "defaultResolution": "720P",
-    "seconds": [4, 30],
-    "formats": ["MP4"],
-    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
-    "maxOutputs": 1
-  },
-  {
-    "models": ["tcs-seedance-2.5"],
-    "levels": ["480P", "720P", "1080P", "4K"],
-    "defaultResolution": "720P",
-    "seconds": [5, 30],
-    "formats": ["MP4"],
-    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+    "ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"],
     "maxOutputs": 1
   }
 ]

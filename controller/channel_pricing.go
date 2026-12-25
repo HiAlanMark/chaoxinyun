@@ -8,23 +8,23 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
 
 type pricingChannel struct {
-	ID     int                `json:"id"`
-	Name   string             `json:"name"`
-	Status int                `json:"status"`
-	Groups map[string]float64 `json:"groups"`
-	Models []model.Pricing    `json:"models"`
+	ID           int                `json:"id"`
+	Name         string             `json:"name"`
+	Status       int                `json:"status"`
+	Groups       map[string]float64 `json:"groups"`
+	ModelMapping map[string]string  `json:"model_mapping,omitempty"`
+	Models       []model.Pricing    `json:"models"`
 }
 
 func pricingChannels() ([]pricingChannel, error) {
 	var rows []model.Channel
-	if err := model.DB.Select("id", "name", "status", "group").Order("id").Find(&rows).Error; err != nil {
+	if err := model.DB.Select("id", "name", "status", "group", "model_mapping").Order("id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	prices := map[int][]model.Pricing{}
@@ -46,17 +46,14 @@ func pricingChannels() ([]pricingChannel, error) {
 	}
 	result := make([]pricingChannel, 0, len(rows))
 	for _, c := range rows {
-		channel := pricingChannel{ID: c.Id, Name: c.Name, Status: c.Status, Groups: map[string]float64{}, Models: prices[c.Id]}
-		enabled := strings.Split(c.Group, ",")
+		var mapping map[string]string
+		if rawMap := strings.TrimSpace(c.GetModelMapping()); rawMap != "" && rawMap != "{}" {
+			_ = common.UnmarshalJsonStr(rawMap, &mapping)
+		}
+		channel := pricingChannel{ID: c.Id, Name: c.Name, Status: c.Status, Groups: map[string]float64{}, ModelMapping: mapping, Models: prices[c.Id]}
 		for g, legacy := range groups {
 			if g == "auto" {
 				continue
-			}
-			if !slices.Contains(enabled, g) {
-				usable := service.GetUserUsableGroups(g)
-				if !slices.ContainsFunc(enabled, func(route string) bool { _, ok := usable[route]; return ok }) {
-					continue
-				}
 			}
 			channel.Groups[g] = legacy
 		}
@@ -104,6 +101,46 @@ func UpdateChannelPricing(c *gin.Context) {
 	for _, p := range ch.Models {
 		prices[p.ModelName] = p
 	}
+	allGroups := ratio_setting.GetGroupRatioCopy()
+	if _, ok := allGroups["default"]; !ok {
+		allGroups["default"] = 1
+	}
+	for _, g := range req.Rule.AllowedGroups {
+		if _, ok := allGroups[g]; !ok || g == "auto" {
+			invalid()
+			return
+		}
+	}
+	for name, groups := range req.Rule.ModelAllowedGroups {
+		if _, ok := prices[name]; !ok {
+			invalid()
+			return
+		}
+		for _, g := range groups {
+			if _, ok := allGroups[g]; !ok || g == "auto" {
+				invalid()
+				return
+			}
+		}
+	}
+	for group, models := range req.Rule.GroupDisabledModels {
+		if _, ok := ch.Groups[group]; !ok {
+			invalid()
+			return
+		}
+		for _, name := range models {
+			if _, ok := prices[name]; !ok {
+				invalid()
+				return
+			}
+		}
+	}
+	for name := range req.Rule.Capabilities {
+		if _, ok := prices[name]; !ok {
+			invalid()
+			return
+		}
+	}
 	for name, b := range req.Rule.Bases {
 		if p, ok := prices[name]; !ok || !p.AcceptsBase(b) {
 			invalid()
@@ -135,6 +172,33 @@ func UpdateChannelPricing(c *gin.Context) {
 		}
 		invalid()
 		return
+	}
+	explicitGroups := make([]string, 0, len(req.Rule.AllowedGroups)+len(req.Rule.GroupRatios)+len(req.Rule.GroupModelRatios))
+	explicitGroups = append(explicitGroups, req.Rule.AllowedGroups...)
+	for _, groups := range req.Rule.ModelAllowedGroups {
+		explicitGroups = append(explicitGroups, groups...)
+	}
+	for group, ratio := range req.Rule.GroupRatios {
+		if ratio != nil {
+			explicitGroups = append(explicitGroups, group)
+		}
+	}
+	for group, models := range req.Rule.GroupModelRatios {
+		if len(models) > 0 {
+			explicitGroups = append(explicitGroups, group)
+		}
+	}
+	var openGroups []string
+	if len(req.Rule.AllowedGroups) == 0 {
+		openGroups = make([]string, 0, len(allGroups))
+		for group := range allGroups {
+			if group != "auto" {
+				openGroups = append(openGroups, group)
+			}
+		}
+	}
+	if syncErr := model.SyncChannelRoutingGroups(ch.ID, explicitGroups, openGroups); syncErr != nil {
+		common.SysLog(common.LogText("failed to sync channel routing groups for channel %d: %v", ch.ID, syncErr))
 	}
 	recordManageAudit(c, "channel.pricing.update", map[string]any{"channel_id": ch.ID, "previous_revision": req.Revision, "rule": req.Rule})
 	common.ApiSuccess(c, nil)

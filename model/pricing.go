@@ -164,17 +164,39 @@ func getPricingEndpointTypesForAbility(ability AbilityWithChannel, routes pricin
 	}
 
 	endpoints := routes.relay.SupportedEndpointTypesForModel(ability.Model)
-	if len(routes.plugin.Meta.Protocols) == 0 {
+	if len(routes.plugin.Meta.Protocols) == 0 && len(routes.plugin.Meta.Routes) == 0 {
 		if len(endpoints) == 0 {
 			return common.GetEndpointTypesByChannelType(ability.ChannelType, ability.Model)
 		}
 		return endpoints
 	}
-	// A model can have both relay routes and task protocols. Keep relay
-	// priority and check the same model bindings as the request router.
+	// A model can have relay routes, vendor-native task routes, and compatibility
+	// protocols. Keep relay priority, surface official vendor endpoints ahead of
+	// generic compatibility wrappers, and check the same model bindings as the
+	// request router.
 	_, declared, ok := ResolveTaskPluginModel(generation, ability.Model, routes.plugin.Meta.Models)
 	if !ok {
 		return endpoints
+	}
+	for _, endpoint := range []constant.EndpointType{
+		constant.EndpointTypeDashScopeVideo,
+		constant.EndpointTypeDashScopeMultimodalImage,
+		constant.EndpointTypeDashScopeImageGeneration,
+		constant.EndpointTypeArkVideoTask,
+		constant.EndpointTypeMiniMaxVideoV2,
+		constant.EndpointTypeMiniMaxVideoV1,
+	} {
+		info, exists := common.GetDefaultEndpointInfo(endpoint)
+		if !exists || slices.Contains(endpoints, endpoint) {
+			continue
+		}
+		for _, route := range routes.plugin.Meta.Routes {
+			if route.Type == jsplugin.RouteTypeSubmit && route.Method == info.Method && route.Path == info.Path &&
+				(len(route.Models) == 0 || slices.Contains(route.Models, declared)) {
+				endpoints = append(endpoints, endpoint)
+				break
+			}
+		}
 	}
 	for _, endpoint := range []constant.EndpointType{
 		constant.EndpointTypeImageGeneration, constant.EndpointTypeImageEdit, constant.EndpointTypeOpenAIVideo, constant.EndpointTypeOpenAIResponse,
@@ -664,7 +686,7 @@ func (p Pricing) Offers(book *ChannelPriceBook, group string, routes map[string]
 	groups := map[int][]string{}
 	required := false
 	for _, binding := range bindings {
-		if _, ok := routes[binding.Group]; !ok || binding.Group == "auto" {
+		if _, ok := routes[binding.Group]; !ok || binding.Group == "auto" || !book.AllowsGroupModel(binding.ID, group, p.ModelName) {
 			continue
 		}
 		if !slices.Contains(groups[binding.ID], binding.Group) {
@@ -677,7 +699,7 @@ func (p Pricing) Offers(book *ChannelPriceBook, group string, routes map[string]
 	var offers []ChannelOffer
 	for _, binding := range bindings {
 		legacy, allowed := routes[binding.Group]
-		if !allowed || binding.Group == "auto" || seen[binding.ID] {
+		if !allowed || binding.Group == "auto" || seen[binding.ID] || !book.AllowsGroupModel(binding.ID, group, p.ModelName) {
 			continue
 		}
 		price, ok := p.ForBinding(binding)

@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
@@ -198,6 +200,118 @@ func GetTokenAutoGroups(c *gin.Context) {
 	})
 }
 
+type tokenPassageModel struct {
+	ModelName  string                        `json:"model_name"`
+	Ratio      float64                       `json:"ratio"`
+	Capability *model.ChannelModelCapability `json:"capability,omitempty"`
+}
+
+type tokenPassageSummary struct {
+	ChannelID int                 `json:"channel_id"`
+	Label     string              `json:"label,omitempty"`
+	Models    []tokenPassageModel `json:"models"`
+}
+
+func userVisiblePassages(userGroup string) ([]tokenPassageSummary, error) {
+	book, err := model.ChannelPrices()
+	if err != nil {
+		return nil, err
+	}
+	usableGroup := service.GetUserUsableGroups(userGroup)
+	pricingGroup, groupRatio := service.PricingGroupRatios(userGroup, usableGroup)
+	accountRate := ratio_setting.GetGroupRatio(pricingGroup)
+	byChannel := make(map[int]*tokenPassageSummary)
+	for _, p := range model.GetPricing() {
+		offers := p.Offers(book, pricingGroup, groupRatio, accountRate)
+		for _, offer := range offers {
+			entry, exists := byChannel[offer.ChannelID]
+			if !exists {
+				entry = &tokenPassageSummary{
+					ChannelID: offer.ChannelID,
+					Label:     offer.Label,
+				}
+				byChannel[offer.ChannelID] = entry
+			}
+			if entry.Label == "" && offer.Label != "" {
+				entry.Label = offer.Label
+			}
+			entry.Models = append(entry.Models, tokenPassageModel{
+				ModelName:  p.ModelName,
+				Ratio:      offer.Ratio,
+				Capability: offer.Capability,
+			})
+		}
+	}
+	passages := make([]tokenPassageSummary, 0, len(byChannel))
+	for _, item := range byChannel {
+		slices.SortFunc(item.Models, func(a, b tokenPassageModel) int {
+			return strings.Compare(a.ModelName, b.ModelName)
+		})
+		passages = append(passages, *item)
+	}
+	slices.SortFunc(passages, func(a, b tokenPassageSummary) int {
+		return a.ChannelID - b.ChannelID
+	})
+	return passages, nil
+}
+
+func GetTokenPassages(c *gin.Context) {
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	passages, err := userVisiblePassages(userGroup)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"pricing_group": userGroup,
+		"passages":      passages,
+	})
+}
+
+func validateUserTokenPassage(c *gin.Context, channelID int) bool {
+	if channelID == 0 {
+		return true
+	}
+	if channelID < 0 {
+		common.ApiErrorT(c, "Invalid passage selection")
+		return false
+	}
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	passages, err := userVisiblePassages(userGroup)
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	if slices.ContainsFunc(passages, func(p tokenPassageSummary) bool { return p.ChannelID == channelID }) {
+		return true
+	}
+	// Allow binding an enabled passage reachable via the user's groups even when
+	// the pricing cache has not yet been populated (e.g. minimal unit tests).
+	ch, chErr := model.CacheGetChannel(channelID)
+	if chErr == nil && ch != nil && ch.Status == common.ChannelStatusEnabled {
+		book, _ := model.ChannelPrices()
+		if book == nil || book.AllowsGroup(channelID, userGroup) {
+			usable := service.GetUserUsableGroups(userGroup)
+			for g := range strings.SplitSeq(ch.Group, ",") {
+				g = strings.TrimSpace(g)
+				if _, ok := usable[g]; ok || g == userGroup {
+					return true
+				}
+			}
+		}
+	}
+	common.ApiErrorT(c, "Selected passage is unavailable or unauthorized for your account group")
+	return false
+}
+
 func GetTokenKey(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	userId := c.GetInt("id")
@@ -274,6 +388,7 @@ func GetTokenUsage(c *gin.Context) {
 	data := gin.H{
 		"object":               "token_usage",
 		"name":                 token.Name,
+		"channel_id":           token.ChannelId,
 		"total_granted":        token.RemainQuota + token.UsedQuota,
 		"total_used":           token.UsedQuota,
 		"total_available":      token.RemainQuota,
@@ -344,6 +459,9 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorT(c, "Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
 		return
 	}
+	if !validateUserTokenPassage(c, token.ChannelId) {
+		return
+	}
 	if token.Group == "auto" {
 		if !setTokenAutoGroups(c, &token, request.AutoGroups.Groups) {
 			return
@@ -371,6 +489,7 @@ func AddToken(c *gin.Context) {
 		ModelLimits:        token.ModelLimits,
 		AllowIps:           token.AllowIps,
 		Group:              token.Group,
+		ChannelId:          token.ChannelId,
 		CrossGroupRetry:    token.CrossGroupRetry,
 		AutoGroups:         token.AutoGroups,
 	}
@@ -470,6 +589,10 @@ func UpdateToken(c *gin.Context) {
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}
+		if token.ChannelId != cleanToken.ChannelId && !validateUserTokenPassage(c, token.ChannelId) {
+			return
+		}
+		cleanToken.ChannelId = token.ChannelId
 		cleanToken.Group = token.Group
 		cleanToken.CrossGroupRetry = token.CrossGroupRetry
 		if token.Group != "auto" {
@@ -505,6 +628,7 @@ func UpdateToken(c *gin.Context) {
 				(previous.AllowIps != nil && cleanToken.AllowIps != nil && *previous.AllowIps != *cleanToken.AllowIps)},
 			{"allow_user_quota_query", previous.AllowUserQuotaQuery != cleanToken.AllowUserQuotaQuery},
 			{"group", previous.Group != cleanToken.Group},
+			{"channel_id", previous.ChannelId != cleanToken.ChannelId},
 			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
 			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},
 		} {

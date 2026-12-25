@@ -19,6 +19,7 @@ import (
 	pluginruntime "github.com/QuantumNous/new-api/pkg/jsplugin"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/relay"
+	taskjsplugin "github.com/QuantumNous/new-api/relay/channel/task/jsplugin"
 	"github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -559,6 +560,26 @@ func RelayTask(c *gin.Context) {
 		respondTaskSubmissionError(c, taskErr)
 		return
 	}
+	if pluginruntime.DiscardsImmediateResult(c) && outcome != nil && outcome.Task != nil &&
+		outcome.Task.Status != model.TaskStatusSuccess && outcome.Task.Status != model.TaskStatusFailure {
+		if waitErr := waitTaskPluginImageTask(c, outcome.Task, defaultPluginProtocolBridgeDeps()); waitErr != nil {
+			if c.Request.Context().Err() == nil {
+				taskErr = waitErr
+				respondTaskSubmissionError(c, taskErr)
+			}
+			return
+		}
+		if outcome.Task.Status == model.TaskStatusFailure {
+			reason := strings.TrimSpace(outcome.Task.PublicFailReason())
+			if reason == "" {
+				reason = "task failed"
+			}
+			taskErr = service.TaskErrorWrapper(errors.New(reason), "task_failed", http.StatusBadRequest, common.UpstreamAddresses(c)...)
+			taskErr.LocalError = true
+			respondTaskSubmissionError(c, taskErr)
+			return
+		}
+	}
 	presentTaskSubmission(c, outcome)
 }
 
@@ -803,6 +824,8 @@ func executeTaskSubmissionWith(
 	// A request plugin instance that may report the task gets it once, at
 	// its final state.
 	task.PrivateData.RequestPlugins = requestplugin.TaskReport(c, relayInfo)
+	task.PrivateData.CallbackURL = c.GetString("task_callback_url")
+	task.PrivateData.CallbackRenderer = c.GetString("task_callback_renderer")
 	task.Action = relayInfo.Action
 	if immediate := result.Immediate; immediate != nil {
 		task.Status = model.TaskStatus(immediate.Status)
@@ -870,6 +893,9 @@ func executeTaskSubmissionWith(
 		policy.AddEvent(service.PolicyEvent{Decision: service.PolicyDecision{Action: "stop", Reason: "task_failed", Source: "upstream"}})
 	}
 	service.LogTaskConsumption(c, relayInfo, task)
+	if immediateTerminal && !task.PrivateData.ResultDiscarded {
+		service.DeliverTaskWebhookCallback(task, nil)
+	}
 	diagnostics.complete(task, result.Quota)
 
 	return &taskSubmissionOutcome{Result: result, Task: task, RelayInfo: relayInfo}, nil
@@ -897,7 +923,13 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 			if err == nil {
 				viewValue, valueErr := taskPluginProtocolJSONValue(view)
 				if valueErr == nil {
-					if body, callErr := pinned.Plugin.Engine.CallPath(c.Request.Context(), "native", []string{pinned.Route.Render}, requestContext.JSValue(), viewValue); callErr == nil {
+					presenterContext := requestContext.JSValue()
+					if outcome.Task != nil && outcome.Task.Status == model.TaskStatusSuccess {
+						if artifacts, projectErr := taskjsplugin.RendererArtifacts(pinned.Plugin, outcome.Task, service.BuildTaskArtifactContentURL); projectErr == nil {
+							presenterContext["artifacts"] = artifacts
+						}
+					}
+					if body, callErr := pinned.Plugin.Engine.CallPath(c.Request.Context(), "native", []string{pinned.Route.Render}, presenterContext, viewValue); callErr == nil {
 						if replyErr := middleware.WriteNativeReply(c, http.StatusOK, body); replyErr == nil {
 							diagnostics.present(outcome.Task, "native_presenter")
 							return

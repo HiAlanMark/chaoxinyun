@@ -111,7 +111,7 @@ function OperationEditor({
       toolPricesDefault='{}'
       visibleTabs={
         section === 'pricing'
-          ? ['models', 'unset-models', 'channel-pricing', 'media-prices']
+          ? ['channel-pricing', 'models', 'media-prices']
           : ['groups']
       }
       titleKey={operationPages[section]}

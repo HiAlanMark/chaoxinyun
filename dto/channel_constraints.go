@@ -41,11 +41,19 @@ const (
 	FilterTaskPluginEndpoint ChannelFilterKind = "task_plugin_endpoint"
 	FilterTaskPluginIdentity ChannelFilterKind = "task_plugin_identity"
 	FilterResponsesWebSocket ChannelFilterKind = "responses_websocket"
+	FilterTaskBaseURLSuffix  ChannelFilterKind = "task_base_url_suffix"
+	FilterPassageAccess      ChannelFilterKind = "passage_access"
+	FilterPassageCapability  ChannelFilterKind = "passage_capability"
 )
 
 type ChannelFilter struct {
 	Kind                   ChannelFilterKind
 	RequestPath            string
+	BaseURLSuffix          string
+	UserGroup              string
+	Resolution             string
+	OutputFormat           string
+	AspectRatio            string
 	TaskPluginKey          string
 	TaskPluginKeys         []string
 	TaskPluginChannelTypes []int

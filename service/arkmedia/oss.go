@@ -19,7 +19,7 @@ const (
 	ossPrefix = "chaoxinyun/oss-ref-v1/"
 )
 
-type ossStore struct{ client, check *oss.Client }
+type ossStore struct{ client, check, plain *oss.Client }
 
 var aliyun = sync.OnceValue(func() *Library {
 	id, secret, token := os.Getenv("CXY_OSS_ACCESS_KEY_ID"), os.Getenv("CXY_OSS_ACCESS_KEY_SECRET"), os.Getenv("CXY_OSS_SECURITY_TOKEN")
@@ -34,12 +34,14 @@ var aliyun = sync.OnceValue(func() *Library {
 })
 
 func newOSSStore(id, secret, token string) *ossStore {
-	cfg := oss.LoadDefaultConfig().WithRegion("cn-beijing").WithEndpoint("https://oss-cn-beijing.aliyuncs.com").
+	baseCfg := oss.LoadDefaultConfig().WithRegion("cn-beijing").WithEndpoint("https://oss-cn-beijing.aliyuncs.com").
 		WithCredentialsProvider(credentials.NewStaticCredentialsProvider(id, secret, token)).
-		WithAdditionalHeaders([]string{"content-length"}).WithRetryMaxAttempts(2)
-	verify := *cfg
+		WithRetryMaxAttempts(2)
+	uploadCfg := *baseCfg
+	uploadCfg.WithAdditionalHeaders([]string{"content-length"})
+	verify := uploadCfg
 	verify.WithUserAgent(verificationAgent)
-	return &ossStore{client: oss.NewClient(cfg), check: oss.NewClient(&verify)}
+	return &ossStore{client: oss.NewClient(&uploadCfg), check: oss.NewClient(&verify), plain: oss.NewClient(baseCfg)}
 }
 
 func (s *ossStore) upload(key, id, mime string, size int64, now time.Time, expires int64) (Upload, error) {
@@ -60,7 +62,11 @@ func (s *ossStore) readURL(ctx context.Context, key string, expires time.Time) (
 	if latest := now.Add(readTTL); expires.After(latest) {
 		expires = latest
 	}
-	r, err := s.client.Presign(ctx, &oss.GetObjectRequest{Bucket: oss.Ptr(ossBucket), Key: &key}, oss.PresignExpiration(expires))
+	presigner := s.plain
+	if presigner == nil {
+		presigner = s.client
+	}
+	r, err := presigner.Presign(ctx, &oss.GetObjectRequest{Bucket: oss.Ptr(ossBucket), Key: &key}, oss.PresignExpiration(expires))
 	if err != nil {
 		return "", ErrUnavailable
 	}

@@ -29,6 +29,8 @@ import type { ApiKey, ApiKeysDialogType } from '../types'
 type ApiKeysContextType = {
   open: ApiKeysDialogType | null
   setOpen: (str: ApiKeysDialogType | null) => void
+  initialChannelId: number
+  setInitialChannelId: React.Dispatch<React.SetStateAction<number>>
   currentRow: ApiKey | null
   setCurrentRow: React.Dispatch<React.SetStateAction<ApiKey | null>>
   refreshTrigger: number
@@ -48,6 +50,12 @@ const ApiKeysContext = React.createContext<ApiKeysContextType | null>(null)
 export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const [open, setOpen] = useDialogState<ApiKeysDialogType>(null)
+  const [initialChannelId, setInitialChannelId] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('channel_id')
+    const parsed = raw ? Number(raw) : 0
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 0
+  })
   const [currentRow, setCurrentRow] = useState<ApiKey | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [resolvedKey, setResolvedKey] = useState('')
@@ -60,8 +68,19 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const rawChannel = params.get('channel_id')
+    const wantCreate = params.get('create') === '1' || rawChannel !== null
+    if (wantCreate) {
+      setOpen('create')
+      params.delete('create')
+      params.delete('channel_id')
+      const nextQuery = params.toString()
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`
+      window.history.replaceState(null, '', nextUrl)
+    }
     return () => clearTimeout(copiedTimerRef.current)
-  }, [])
+  }, [setOpen])
 
   const markKeyCopied = useCallback((id: number) => {
     setCopiedKeyId(id)
@@ -159,6 +178,8 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
       value={{
         open,
         setOpen,
+        initialChannelId,
+        setInitialChannelId,
         currentRow,
         setCurrentRow,
         refreshTrigger,

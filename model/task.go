@@ -143,6 +143,11 @@ type TaskPrivateData struct {
 	// RequestPlugins is set when a request plugin instance may report the
 	// task: the task reports once, at its final state.
 	RequestPlugins *TaskRequestPlugins `json:"request_plugins,omitempty"`
+	// CallbackURL and CallbackRenderer store a gateway-managed async webhook
+	// destination validated before quota pre-consumption and delivered once at
+	// terminal task state.
+	CallbackURL      string `json:"callback_url,omitempty"`
+	CallbackRenderer string `json:"callback_renderer,omitempty"`
 }
 
 // TaskRequestPlugins is what the report of a task needs from its

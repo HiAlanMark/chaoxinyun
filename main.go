@@ -123,6 +123,11 @@ func main() {
 		// for compatibility with old versions
 		common.MemoryCacheEnabled = true
 	}
+	if common.IsMasterNode {
+		if syncErr := model.SyncAllDefinedGroupsToPublicChannels(); syncErr != nil {
+			common.SysLog(common.LogText("failed to sync defined groups to public channels on startup: %s", syncErr.Error()))
+		}
+	}
 	if common.MemoryCacheEnabled {
 		common.SysLog(common.LogText("memory cache enabled"))
 		common.SysLog(common.LogText("sync frequency: %d seconds", common.SyncFrequency))

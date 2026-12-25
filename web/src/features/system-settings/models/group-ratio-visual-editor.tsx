@@ -555,12 +555,12 @@ function GroupPricingTable({
         name,
         ratio: '100',
         topupRatio: '',
-        selectable: true,
+        selectable: !scoped,
         description: '',
       },
       ...rows,
     ])
-  }, [emitRows, rows])
+  }, [emitRows, rows, scoped])
 
   const removeRow = useCallback(
     (id: string) => {

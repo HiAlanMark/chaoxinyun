@@ -69,7 +69,20 @@ func customerPricing(pricing []model.Pricing, usable map[string]string, viewer s
 	if viewer == "" {
 		viewer = "default"
 	}
+	book, _ := model.ChannelPrices()
 	rows := filterPricingByUsableGroups(pricing, usable)
+	if book != nil && len(book.Rules) > 0 {
+		visible := make([]model.Pricing, 0, len(rows))
+		for _, row := range rows {
+			if len(row.Bindings) == 0 || slices.ContainsFunc(row.Bindings, func(b model.PricingBinding) bool {
+				_, ok := usable[b.Group]
+				return (ok || b.Group == "all") && book.AllowsGroupModel(b.ID, viewer, row.ModelName)
+			}) {
+				visible = append(visible, row)
+			}
+		}
+		rows = visible
+	}
 	for i := range rows {
 		p := &rows[i]
 		if len(p.TaskProviders) == 0 || len(p.BillingPluginVariants) == 0 {

@@ -1315,8 +1315,7 @@ function ProviderGroupPricingSection(
                   ]}
                 />
                 {props.viewerPricing &&
-                  props.model.billing_usage_schema?.input_seconds?.unit ===
-                    'second' && (
+                  Boolean(props.model.billing_usage_schema) && (
                     <VideoDurationQuote
                       key={props.model.model_name}
                       model={props.model}

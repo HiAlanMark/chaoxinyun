@@ -45,6 +45,7 @@ func mediaJobs(items []model.MediaAsset, job func(model.MediaAsset)) {
 	wg.Wait()
 }
 func maintainMedia(now time.Time) {
+	arkmedia.CleanupExpiredInlineImages(context.Background(), now)
 	ts := now.Unix()
 	model.DB.Where("expires < ?", ts-86400).Delete(&model.MediaRead{})
 	var pending []model.MediaAsset

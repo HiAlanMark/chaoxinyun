@@ -33,7 +33,7 @@ import {
   billingKind,
   type DisplayOptions,
 } from './lib/estimate'
-import { ChannelQuotes } from './price-summary'
+import { ChannelQuotes, PassageCapabilitySummary } from './price-summary'
 import {
   CalculatorPanel,
   ModelLabel,
@@ -118,7 +118,21 @@ export function PublicModelDetails() {
     model.description || (item.hint ? t(item.hint) : model.vendor_description)
   const kind = billingKind(model)
   const spec = mediaFormat(modelId)
-  const selectedResolution = resolution ?? spec?.defaultResolution
+  let selectedResolution = resolution ?? spec?.defaultResolution
+  if (offer?.capability?.resolutions?.length) {
+    const allowedUpper = new Set(
+      offer.capability.resolutions.map((item) => item.trim().toUpperCase())
+    )
+    if (
+      !selectedResolution ||
+      !allowedUpper.has(selectedResolution.trim().toUpperCase())
+    ) {
+      const matched = spec?.levels.find((lvl) =>
+        allowedUpper.has(lvl.trim().toUpperCase())
+      )
+      selectedResolution = matched ?? offer.capability.resolutions[0]
+    }
+  }
   const category = {
     chat: t('Language models'),
     image: t('Image generation'),
@@ -130,10 +144,12 @@ export function PublicModelDetails() {
     const ep = Object.hasOwn(data.endpointMap, key)
       ? data.endpointMap[key]
       : undefined
-    if (
-      ep?.path?.startsWith('/v1/') &&
-      (!ep.method || ep.method.toUpperCase() === 'POST')
-    ) {
+    const validPrefix =
+      ep?.path?.startsWith('/v1/') ||
+      ep?.path?.startsWith('/v2/') ||
+      ep?.path?.startsWith('/api/v1/') ||
+      ep?.path?.startsWith('/api/v3/')
+    if (ep?.path && validPrefix && (!ep.method || ep.method.toUpperCase() === 'POST')) {
       return [ep.path]
     }
     return []
@@ -150,24 +166,36 @@ export function PublicModelDetails() {
   const variable = kind === 'variable' && ratio !== null
   const showTokenUnits =
     kind === 'token' || (variable && hasDynamicTokenPrices(model))
+  const createKeyHref = offer
+    ? `/keys?create=1&channel_id=${offer.channel_id}`
+    : '/keys'
   const channelControl = original?.channels?.length ? (
     <div className='cx-channel-control'>
-      <div className='grid gap-1'>
+      <div className='grid gap-1.5'>
         {(required || multiple) && (
           <h2>{multiple ? t('Compare channels') : t('Upstream channel')}</h2>
         )}
         <p className='text-muted-foreground text-sm'>
           {offer
             ? t(
-                'The example uses this channel only. If unavailable, the request fails.'
+                'Bind an API key to this passage to call standard model IDs directly without custom headers.'
               )
             : prompt}
         </p>
         {offer && (
-          <div className='flex items-center gap-2'>
-            <code>X-CXY-Channel-ID: {offer.channel_id}</code>
-            <CopyButton value={`X-CXY-Channel-ID: ${offer.channel_id}`} />
-          </div>
+          <>
+            <PassageCapabilitySummary capability={offer.capability} />
+            <div className='flex flex-wrap items-center gap-2 pt-0.5'>
+              <a href={createKeyHref} className='cx-passage-bind-btn'>
+                <KeyRound size={14} />
+                {t('Bind passage & create API key')}
+              </a>
+              <div className='flex items-center gap-1.5 text-xs'>
+                <code>X-CXY-Channel-ID: {offer.channel_id}</code>
+                <CopyButton value={`X-CXY-Channel-ID: ${offer.channel_id}`} />
+              </div>
+            </div>
+          </>
         )}
       </div>
       <SelectField
@@ -205,7 +233,7 @@ export function PublicModelDetails() {
                   {t('Playground')}
                 </a>
               )}
-              <a href='/keys'>
+              <a href={createKeyHref}>
                 <KeyRound size={17} />
                 {t('Create an API key')}
               </a>
@@ -230,6 +258,7 @@ export function PublicModelDetails() {
                 model={original}
                 options={options}
                 selected={offer?.channel_id}
+                onSelect={(id) => setChannel({ model: modelId, id })}
               />
             )}
           </section>
@@ -237,7 +266,8 @@ export function PublicModelDetails() {
         <div className='cx-detail-layout' data-media={!!spec}>
           <MediaSpecs
             id={modelId}
-            resolution={resolution}
+            resolution={selectedResolution}
+            capability={offer?.capability}
             onSelect={(level) => selectFormat({ id: modelId, level })}
           />
           <div className='cx-model-quote'>

@@ -88,12 +88,30 @@ func TestBuiltInVendorPluginsDeclareNativeRoutesAndLegacyChannelTypes(t *testing
 		{"POST", "/v1" + vertexModel, "vertex-ai", jsplugin.RouteTypeDynamic, "", "operation", false, false},
 		{"POST", "/v1beta1" + vertexModel, "vertex-ai", jsplugin.RouteTypeDynamic, "", "operation", false, false},
 		{"POST", "/vertex-ai/v1beta1" + vertexModel, "vertex-ai", jsplugin.RouteTypeDynamic, "", "operation", true, false},
+		{"POST", "/api/v1/services/aigc/video-generation/video-synthesis", "cxy-video", jsplugin.RouteTypeSubmit, "", "dashScopeCreated", false, false},
+		{"GET", "/api/v1/tasks/:task_id", "cxy-video", jsplugin.RouteTypeQuery, "", "dashScopeStatus", false, false},
+		{"POST", "/api/v3/contents/generations/tasks", "cxy-video", jsplugin.RouteTypeSubmit, "", "arkCreated", false, false},
+		{"GET", "/api/v3/contents/generations/tasks/:task_id", "cxy-video", jsplugin.RouteTypeQuery, "", "arkStatus", false, false},
+		{"POST", "/v2/video_generation", "cxy-video", jsplugin.RouteTypeSubmit, "", "miniMaxV2Created", false, false},
+		{"GET", "/v2/query/video_generation/:task_id", "cxy-video", jsplugin.RouteTypeQuery, "", "miniMaxV2Status", false, false},
+		{"POST", "/v1/video_generation", "cxy-video", jsplugin.RouteTypeSubmit, "", "miniMaxV1Created", false, false},
+		{"GET", "/v1/query/video_generation", "cxy-video", jsplugin.RouteTypeQuery, "", "miniMaxV1Status", false, false},
+		{"GET", "/v1/files/retrieve", "cxy-video", jsplugin.RouteTypeQuery, "", "miniMaxFileRetrieve", false, false},
+		{"POST", "/api/v1/services/aigc/multimodal-generation/generation", "yike", jsplugin.RouteTypeSubmit, "", "dashScopeImageCreated", false, false},
+		{"POST", "/api/v1/services/aigc/image-generation/generation", "yike", jsplugin.RouteTypeSubmit, "", "dashScopeCreated", false, false},
+		{"POST", "/api/v1/services/aigc/video-generation/video-synthesis", "yike", jsplugin.RouteTypeSubmit, "", "dashScopeCreated", false, false},
+		{"GET", "/api/v1/tasks/:task_id", "yike", jsplugin.RouteTypeQuery, "", "dashScopeStatus", false, false},
+		{"POST", "/api/v3/contents/generations/tasks", "yike", jsplugin.RouteTypeSubmit, "", "arkCreated", false, false},
+		{"GET", "/api/v3/contents/generations/tasks/:task_id", "yike", jsplugin.RouteTypeQuery, "", "arkStatus", false, false},
 	}
+	allRoutes := generation.Routes()
 	for _, expected := range routes {
-		t.Run(expected.method+" "+expected.path, func(t *testing.T) {
-			binding, found := generation.LookupDeclaredRoute(expected.method, expected.path)
-			require.True(t, found)
-			require.Equal(t, expected.key, binding.Plugin.Meta.Key)
+		t.Run(expected.key+"_"+expected.method+" "+expected.path, func(t *testing.T) {
+			idx := slices.IndexFunc(allRoutes, func(b jsplugin.RouteBinding) bool {
+				return b.Plugin.Meta.Key == expected.key && b.Route.Method == expected.method && b.Route.Path == expected.path
+			})
+			require.GreaterOrEqual(t, idx, 0, "%s %s %s", expected.key, expected.method, expected.path)
+			binding := allRoutes[idx]
 			require.Equal(t, expected.routeType, binding.Route.Type)
 			require.Equal(t, expected.action, binding.Route.Action)
 			require.Equal(t, expected.renderer, binding.Route.Render)

@@ -84,14 +84,24 @@ func reportFinalTask(task *model.Task) {
 func reportFailedTasks(tasks []*model.Task, reason string) {
 	now := time.Now().Unix()
 	for _, task := range tasks {
-		if task == nil || task.PrivateData.RequestPlugins == nil {
+		if task == nil {
+			continue
+		}
+		hasReport := task.PrivateData.RequestPlugins != nil
+		hasWebhook := task.PrivateData.CallbackURL != "" && task.PrivateData.CallbackRenderer != ""
+		if !hasReport && !hasWebhook {
 			continue
 		}
 		task.Status, task.Progress, task.FailReason = model.TaskStatusFailure, "100%", reason
 		if task.FinishTime == 0 {
 			task.FinishTime = now
 		}
-		reportFinalTask(task)
+		if hasReport {
+			reportFinalTask(task)
+		}
+		if hasWebhook {
+			DeliverTaskWebhookCallback(task, nil)
+		}
 	}
 }
 
@@ -707,7 +717,7 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 	return nil
 }
 
-// finalizeTerminalTask 终态统一收尾（状态 CAS 赢家调用，恰好一次）：采样 + 结算 + 失败兜底退款。
+// finalizeTerminalTask 终态统一收尾（状态 CAS 赢家调用，恰好一次）：采样 + 结算 + 失败兜底退款 + 回调通知。
 func finalizeTerminalTask(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, taskResult *relaycommon.TaskInfo) {
 	perfmetrics.RecordTaskResult(task, taskResult)
 	billingSettled := settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)
@@ -715,6 +725,7 @@ func finalizeTerminalTask(ctx context.Context, adaptor TaskPollingAdaptor, task 
 		RefundTaskQuota(ctx, task, task.FailReason)
 	}
 	reportFinalTask(task)
+	DeliverTaskWebhookCallback(task, adaptor)
 }
 
 // bulkFailedTasks are the tasks of upstream ids a bulk update failed.
@@ -728,7 +739,7 @@ func bulkFailedTasks(upstreamIDs []string, tasks map[string]*model.Task) []*mode
 
 // Providers may echo signed inputs, even inside a JSON string. Keep the
 // closing quote and its escapes, and leave output and external URLs alone.
-var privateVideoReference = regexp.MustCompile(`https:(?:\\*/){2}(?:aliaigc\.oss-cn-beijing\.aliyuncs\.com\\*/chaoxinyun\\*/oss|aigc-ark\.tos-cn-beijing\.volces\.com\\*/chaoxinyun\\*/ark)-ref-v1\\*/[^"\s<>]*?(\\*["\s<>]|$)`)
+var privateVideoReference = regexp.MustCompile(`https:(?:\\*/){2}(?:aliaigc\.oss-cn-beijing\.aliyuncs\.com\\*/chaoxinyun\\*/(?:oss|inline)|aigc-ark\.tos-cn-beijing\.volces\.com\\*/chaoxinyun\\*/(?:ark|inline))-ref-v1\\*/[^"\s<>]*?(\\*["\s<>]|$)`)
 
 func redactPrivateVideoReferences(body []byte) []byte {
 	if !bytes.Contains(body, []byte("-ref-v1")) {

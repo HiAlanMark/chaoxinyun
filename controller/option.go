@@ -428,6 +428,10 @@ func UpdateOption(c *gin.Context) {
 		common.ApiSuccess(c, change)
 		return
 	}
+	var prevGroups map[string]float64
+	if option.Key == "GroupRatio" {
+		prevGroups = ratio_setting.GetGroupRatioCopy()
+	}
 	err = model.UpdateOption(option.Key, option.Value.(string))
 	if err != nil {
 		if errors.Is(err, system_setting.ErrPasskeyRPIDInvalid) {
@@ -436,6 +440,9 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 		}
 		return
+	}
+	if prevGroups != nil {
+		syncAddedPublicGroups(prevGroups)
 	}
 	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
 	recordManageAudit(c, "option.update", map[string]any{

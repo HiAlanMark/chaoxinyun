@@ -12,7 +12,7 @@ import {
 import { getPricing } from '../api'
 import { PublicModelDetails } from '../detail-page'
 import { Pricing } from '../index'
-import type { PricingData } from '../types'
+import type { PricingData, PricingModel } from '../types'
 
 const params = vi.hoisted(() => ({ modelId: 'example', resolution: '' }))
 vi.mock('@tanstack/react-router', async (original) => ({
@@ -709,4 +709,83 @@ it('filters by the model library categories, preserves category in details and r
   await user.click(screen.getByRole('button', { name: 'Reset filters' }))
   expect(table.getByRole('link', { name: 'example' })).toBeVisible()
   expect(screen.getByRole('group', { name: 'Token unit' })).toBeVisible()
+})
+
+it('dynamically filters MediaSpecs by passage capabilities, shows plain-RMB Seedance estimates, and links direct API key binding', async () => {
+  const user = userEvent.setup()
+  const data = response('default')
+  params.modelId = 'doubao-seedance-2.5'
+  const baseModel: PricingModel = {
+    ...data.data[0],
+    model_name: 'doubao-seedance-2.5',
+    billing_mode: 'tiered_expr',
+    billing_expr: 'tier("base", u("tokens") * 5 / 1000000)',
+    billing_usage_schema: {
+      tokens: { type: 'number', unit: 'token' },
+      resolution: { enum: ['480P', '720P', '1080P', '4K'] },
+      video_input: { type: 'boolean' },
+    },
+  }
+  data.data[0] = {
+    ...baseModel,
+    channels: [
+      {
+        channel_id: 11,
+        configured: true,
+        source: 'model',
+        ratio: 1,
+        label: 'Official Full Passage',
+        capability: {
+          resolutions: ['1080P', '4K'],
+          formats: ['MP4', 'MOV'],
+          note: 'Supports 4K and MOV output',
+        },
+        price: baseModel,
+      },
+      {
+        channel_id: 9,
+        configured: true,
+        source: 'model',
+        ratio: 0.8,
+        label: 'Standard Passage',
+        capability: {
+          resolutions: ['480P', '720P'],
+          formats: ['MP4'],
+          note: 'Fixed aspect ratio MP4 only',
+        },
+        price: baseModel,
+      },
+    ],
+  }
+  vi.mocked(getPricing).mockResolvedValue(data)
+  show(PublicModelDetails)
+
+  const select = await screen.findByRole('combobox', {
+    name: 'Upstream channel',
+  })
+  await user.click(select)
+  await user.click(
+    await screen.findByRole('option', { name: 'Standard Passage #9' })
+  )
+
+  const specs = within(
+    screen.getByRole('region', { name: 'Output specifications' })
+  )
+  expect(specs.getByRole('button', { name: '480P' })).toBeVisible()
+  expect(specs.getByRole('button', { name: '720P' })).toBeVisible()
+  expect(
+    specs.queryByRole('button', { name: '1080P' })
+  ).not.toBeInTheDocument()
+  expect(specs.queryByRole('button', { name: '4K' })).not.toBeInTheDocument()
+  expect(specs.getByText('Fixed aspect ratio MP4 only')).toBeVisible()
+
+  expect(
+    screen.getByRole('link', { name: 'Bind passage & create API key' })
+  ).toHaveAttribute('href', '/keys?create=1&channel_id=9')
+
+  const pricingRegion = within(
+    screen.getByRole('region', { name: 'Model pricing' })
+  )
+  expect(pricingRegion.getByText(/108,000 tokens/)).toBeVisible()
+  expect(pricingRegion.getByText(/Billing safety:/)).toBeVisible()
 })

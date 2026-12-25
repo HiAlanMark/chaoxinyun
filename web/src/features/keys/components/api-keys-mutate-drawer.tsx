@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 
 import { DateTimePicker } from '@/components/datetime-picker'
 import { MultiSelect } from '@/components/multi-select'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 import '@/features/cxy-console/key-editor.css'
 import { Button } from '@/components/ui/button'
@@ -70,6 +71,7 @@ import {
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
+  getTokenPassages,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -103,7 +105,7 @@ export function ApiKeysMutateDrawer({
   const restrictionsDescription = useId()
   const isUpdate = !!currentRow
   const currentRowId = currentRow?.id
-  const { triggerRefresh } = useApiKeys()
+  const { triggerRefresh, initialChannelId, setInitialChannelId } = useApiKeys()
   const { status, loading: statusLoading } = useStatus()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [expiry, setExpiry] = useState('never')
@@ -156,6 +158,14 @@ export function ApiKeysMutateDrawer({
     staleTime: 0,
   })
 
+  const { data: passagesData } = useQuery({
+    queryKey: ['token-passages'],
+    queryFn: async () => requireServerSuccess(await getTokenPassages()),
+    enabled: open,
+    staleTime: 30_000,
+  })
+  const passages = passagesData?.data?.passages ?? []
+
   const models = modelsData?.data || []
   const groups = useMemo<ApiKeyGroupOption[]>(
     () =>
@@ -197,7 +207,10 @@ export function ApiKeysMutateDrawer({
 
   const form = useForm<ApiKeyFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: getApiKeyFormDefaultValues(defaultUseAutoGroup),
+    defaultValues: getApiKeyFormDefaultValues(
+      defaultUseAutoGroup,
+      initialChannelId
+    ),
   })
 
   // Load existing data when updating
@@ -205,8 +218,9 @@ export function ApiKeysMutateDrawer({
     if (!open) {
       setAdvancedOpen(false)
       setExpiry('never')
+      setInitialChannelId(0)
       form.reset(
-        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto, 0)
       )
       setInitializedTarget(null)
       return
@@ -238,7 +252,10 @@ export function ApiKeysMutateDrawer({
       }
     } else {
       form.reset(
-        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+        getApiKeyFormDefaultValues(
+          defaultUseAutoGroup && backendHasAuto,
+          initialChannelId
+        )
       )
       setInitializedTarget(target)
     }
@@ -260,6 +277,8 @@ export function ApiKeysMutateDrawer({
     availableAutoGroupNames,
     maxAutoGroups,
     initializedTarget,
+    initialChannelId,
+    setInitialChannelId,
   ])
 
   const formTarget =
@@ -355,6 +374,10 @@ export function ApiKeysMutateDrawer({
 
   const autoGroupsMode = form.watch('auto_groups_mode')
   const unlimitedQuota = form.watch('unlimited_quota')
+  const selectedChannelId = form.watch('channel_id') ?? 0
+  const selectedPassage = passages.find(
+    (p) => p.channel_id === selectedChannelId
+  )
   const count = form.watch('tokenCount') ?? 1
   let submitLabel =
     count > 1 ? t('Create {{count}} keys', { count }) : t('Create key')
@@ -441,6 +464,97 @@ export function ApiKeysMutateDrawer({
                   <FormMessage />
                 </FormItem>
               )}
+            />
+            <FormField
+              control={form.control}
+              name='channel_id'
+              render={({ field }) => {
+                const currentVal = Number(field.value ?? 0)
+                const missingCurrent =
+                  currentVal > 0 &&
+                  !passages.some((p) => p.channel_id === currentVal)
+                return (
+                  <FormItem>
+                    <FormLabel>{t('Bound passage')}</FormLabel>
+                    <FormControl>
+                      <NativeSelect
+                        className='w-full'
+                        value={String(currentVal)}
+                        onChange={(e) =>
+                          field.onChange(Number(e.target.value) || 0)
+                        }
+                      >
+                        <NativeSelectOption value='0'>
+                          {t(
+                            'Automatic passage matching (route by request specs)'
+                          )}
+                        </NativeSelectOption>
+                        {missingCurrent && (
+                          <NativeSelectOption value={String(currentVal)}>
+                            {`${t('Passage')} #${currentVal}`}
+                          </NativeSelectOption>
+                        )}
+                        {passages.map((p) => {
+                          const optionLabel = p.label
+                            ? `${p.label} (#${p.channel_id})`
+                            : `${t('Passage')} #${p.channel_id}`
+                          return (
+                            <NativeSelectOption
+                              key={p.channel_id}
+                              value={String(p.channel_id)}
+                            >
+                              {optionLabel}
+                            </NativeSelectOption>
+                          )
+                        })}
+                      </NativeSelect>
+                    </FormControl>
+                    {selectedPassage ? (
+                      <div className='bg-muted/35 space-y-2 rounded-lg border p-3 text-xs'>
+                        <div className='flex flex-wrap items-center justify-between gap-2'>
+                          <strong className='text-foreground'>
+                            {selectedPassage.label || t('Passage')} #
+                            {selectedPassage.channel_id}
+                          </strong>
+                          <span className='text-muted-foreground'>
+                            {t(
+                              'Standard model IDs work directly without custom headers.'
+                            )}
+                          </span>
+                        </div>
+                        {selectedPassage.models.length > 0 && (
+                          <div className='flex flex-wrap gap-1.5'>
+                            {selectedPassage.models.map((m) => {
+                              const resText =
+                                m.capability?.resolutions?.join('/') || ''
+                              return (
+                                <span
+                                  key={m.model_name}
+                                  className='bg-background inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px]'
+                                >
+                                  <span>{m.model_name}</span>
+                                  {resText && (
+                                    <small className='text-muted-foreground'>
+                                      · {resText}
+                                    </small>
+                                  )}
+                                </span>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <FormDescription>
+                        {t(
+                          'Automatically selects a compatible passage based on the requested model, resolution and format.'
+                        )}
+                      </FormDescription>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )
+              }}
             />
             <FormField
               control={form.control}

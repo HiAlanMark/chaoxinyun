@@ -355,7 +355,7 @@ it('adds the selected channel only to explicit customer examples', () => {
   }
 })
 
-it('requires a matching channel before copying model examples', () => {
+it('allows copying zero-config official examples immediately and pins X-CXY-Channel-ID when selected', () => {
   const price = inventory.entries.find((e) => e.id === 'happywan-prime')?.active
   if (!price) throw new Error('Missing test model')
   price.channels = [
@@ -375,7 +375,9 @@ it('requires a matching channel before copying model examples', () => {
     },
   ]
   const page = show('/guide/models/happywan-prime?api=videos')
-  expect(page.queryByRole('button', { name: '复制代码' })).toBeNull()
+  expect(
+    page.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
+  ).not.toContain('X-CXY-Channel-ID')
   expect(page.queryByRole('option', { name: /#12/ })).toBeNull()
   fireEvent.change(page.getByRole('combobox', { name: /Upstream channel/ }), {
     target: { value: '7' },
@@ -383,4 +385,55 @@ it('requires a matching channel before copying model examples', () => {
   expect(
     page.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
   ).toContain('X-CXY-Channel-ID: 7')
+})
+
+it('renders vendor-native endpoints, official env var fallbacks, and wan2.7-i2v image input payloads', () => {
+  Object.assign(inventory.endpointMap, {
+    'dashscope-video': {
+      method: 'POST',
+      path: '/api/v1/services/aigc/video-generation/video-synthesis',
+    },
+    'ark-video-generation': {
+      method: 'POST',
+      path: '/api/v3/contents/generations/tasks',
+    },
+    'minimax-video-v2': {
+      method: 'POST',
+      path: '/v2/video_generation',
+    },
+  })
+  inventory.entries.push(
+    ...catalog([
+      {
+        id: 99,
+        model_name: 'wan2.7-i2v',
+        supported_endpoint_types: ['dashscope-video', 'video'],
+        model_ratio: 1,
+        completion_ratio: 1,
+        enable_groups: ['default'],
+        quota_type: 0,
+      },
+    ])
+  )
+  const page = show('/guide/models/wan2.7-i2v')
+  expect(
+    page.getByRole('button', { name: '复制完整接口地址' })
+  ).toHaveAttribute(
+    'data-value',
+    'https://cloud.example/api/v1/services/aigc/video-generation/video-synthesis'
+  )
+  const curlSample =
+    page.getByRole('button', { name: '复制代码' }).getAttribute('data-value') ??
+    ''
+  expect(curlSample).toContain('"model": "wan2.7-i2v"')
+  expect(curlSample).toContain('"img_url": "https://example.com/first-frame.png"')
+  expect(curlSample).toContain('X-DashScope-Async: enable')
+
+  fireEvent.click(page.getByRole('button', { name: 'Python' }))
+  const pySample =
+    page.getByRole('button', { name: '复制代码' }).getAttribute('data-value') ??
+    ''
+  expect(pySample).toContain('DASHSCOPE_API_KEY')
+  expect(pySample).toContain('os.environ["OPENAI_API_KEY"]')
+  expect(page.getByText('callback_url')).toBeVisible()
 })

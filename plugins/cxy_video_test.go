@@ -154,17 +154,17 @@ func TestCXYVideo(t *testing.T) {
 			require.NotContains(t, string(raw), id)
 			facts, err := plugin.CallUsage(t.Context(), "extractUsage", ctx)
 			require.NoError(t, err)
-			if name == "MiniMax-H3" || name == "minimax-h3-fast" {
-				require.NotContains(t, facts, "input_seconds")
-				continue
-			}
 			require.EqualValues(t, 5.25, facts["input_seconds"])
 			task, err := plugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": "job_private"}})
 			require.NoError(t, err)
 			ctx["state"] = task.State
 			delete(ctx, "verifiedVideos")
 			for _, input := range []any{nil, -1, 0, 2.5} {
-				final, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", ctx, map[string]any{"status": "SUCCESS"}, map[string]any{"usage": map[string]any{"output_video_duration": 5, "input_video_duration": input}})
+				usagePayload := map[string]any{"output_video_duration": 5, "input_video_duration": input}
+				if name == "MiniMax-H3" || name == "minimax-h3-fast" {
+					usagePayload = map[string]any{"duration_seconds": 5, "input_video_duration": input}
+				}
+				final, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", ctx, map[string]any{"status": "SUCCESS"}, map[string]any{"usage": usagePayload})
 				require.NoError(t, err)
 				if input == nil || input == -1 {
 					require.NotContains(t, final, "input_seconds")
@@ -538,5 +538,354 @@ func TestCXYVideo(t *testing.T) {
 			_, err := plugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", bad)
 			assert.Error(t, err, "%v", bad["requestBody"])
 		}
+	})
+
+	t.Run("official DashScope, Volcengine Ark v3 and MiniMax v2/v1 native endpoints and channel capability guards", func(t *testing.T) {
+		nativeDecode := func(path, hook string, payload map[string]any) map[string]any {
+			req := pluginkit.RouteRequestContext{
+				Method: http.MethodPost, Path: path,
+				Body: map[string]any{"kind": "json", "value": payload},
+			}
+			decoded, err := plugin.CallRouteDecode(t.Context(), 0, hook, req)
+			require.NoError(t, err)
+			body, ok := decoded.Result["requestBody"].(map[string]any)
+			require.True(t, ok)
+			return body
+		}
+
+		// 1. DashScope official video route (happywan on #2 and wan3.0-video on #8)
+		dsBody := nativeDecode("/api/v1/services/aigc/video-generation/video-synthesis", "createDashScopeVideo", map[string]any{
+			"model":      "happywan",
+			"input":      map[string]any{"prompt": "dawn lake", "img_url": reference},
+			"parameters": map[string]any{"size": "1280*720", "duration": 6, "audio": true},
+		})
+		wire := build(t, driver("happywan", base+modelURL, dsBody), base+modelURL)
+		assert.Equal(t, "happywan", wire["model"])
+		assert.Equal(t, "720P", wire["parameters"].(map[string]any)["resolution"])
+		assert.Equal(t, "16:9", wire["parameters"].(map[string]any)["ratio"])
+
+		// wan3.0-video on #8 weilan supports 21:9 via DashScope route
+		dsWan := nativeDecode("/api/v1/services/aigc/video-generation/video-synthesis", "createDashScopeVideo", map[string]any{
+			"model":      "wan3.0-video",
+			"input":      map[string]any{"prompt": "cinematic desert"},
+			"parameters": map[string]any{"resolution": "1080P", "ratio": "21:9", "duration": 5},
+		})
+		wanWire := build(t, driver("wan3.0-video", base+"/v1", dsWan), base+"/v1/videos")
+		assert.Equal(t, "2206x946", wanWire["size"])
+
+		created, err := plugin.Engine.CallPath(t.Context(), "native", []string{"dashScopeCreated"}, map[string]any{}, map[string]any{"task_id": "task_ds_1", "data": map[string]any{"id": "job_private"}})
+		require.NoError(t, err)
+		createdMap := decodePluginValue(t, created)
+		assert.Equal(t, "task_ds_1", createdMap["output"].(map[string]any)["task_id"])
+		assert.Equal(t, "PENDING", createdMap["output"].(map[string]any)["task_status"])
+
+		statusVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"dashScopeStatus"},
+			map[string]any{"artifacts": map[string]any{"video": map[string]any{"url": "https://chaoxinyun.com/signed/ds.mp4"}}},
+			map[string]any{"task_id": "task_ds_1", "status": "SUCCESS", "data": map[string]any{"usage": map[string]any{"duration": 6}}},
+		)
+		require.NoError(t, err)
+		statusMap := decodePluginValue(t, statusVal)
+		assert.Equal(t, "SUCCEEDED", statusMap["output"].(map[string]any)["task_status"])
+		assert.Equal(t, "https://chaoxinyun.com/signed/ds.mp4", statusMap["output"].(map[string]any)["video_url"])
+
+		// 2. Volcengine Ark v3 official route (#11 allows adaptive + mov; #9 rejects adaptive + mov)
+		arkBody := nativeDecode("/api/v3/contents/generations/tasks", "createArkVideo", map[string]any{
+			"model": "doubao-seedance-2-5-260628",
+			"content": []any{
+				map[string]any{"type": "text", "text": "forest stream --rs 1080p --dur 6 --rt adaptive --wm false"},
+				map[string]any{"type": "image_url", "image_url": map[string]any{"url": reference}},
+			},
+			"output_format": "mov",
+		})
+		arkWire := build(t, driver("doubao-seedance-2-5-260628", base+"/jhApi/api/v3", arkBody), base+"/jhApi/api/v3/contents/generations/tasks")
+		assert.Equal(t, "1080p", arkWire["resolution"])
+		assert.Equal(t, "adaptive", arkWire["ratio"])
+		assert.EqualValues(t, 6, arkWire["duration"])
+		assert.Equal(t, "mov", arkWire["output_format"])
+		assert.Equal(t, false, arkWire["watermark"])
+		// Canonical standardized model ID doubao-seedance-2.5 maps cleanly to upstream dated snapshot ID
+		canonicalArkWire := build(t, driver("doubao-seedance-2.5", base+"/jhApi/api/v3", arkBody), base+"/jhApi/api/v3/contents/generations/tasks")
+		assert.Equal(t, "doubao-seedance-2-5-260628", canonicalArkWire["model"])
+		assert.Equal(t, "1080p", canonicalArkWire["resolution"])
+		// When routed to #9 (/v1), adaptive and mov are cleanly rejected before billing
+		_, err = plugin.CallUsage(t.Context(), "extractUsage", driver("doubao-seedance-2.5", base+"/v1", arkBody))
+		require.ErrorContains(t, err, "passage #11")
+
+		arkDone, err := plugin.Engine.CallPath(t.Context(), "native", []string{"arkStatus"},
+			map[string]any{"artifacts": map[string]any{"video": map[string]any{"url": "https://chaoxinyun.com/signed/ark.mp4"}}},
+			map[string]any{"task_id": "task_ark_1", "status": "SUCCESS", "created_at": 100, "updated_at": 120, "properties": map[string]any{"origin_model_name": "doubao-seedance-2-5-260628"}, "data": map[string]any{"usage": map[string]any{"completion_tokens": 108000}}},
+		)
+		require.NoError(t, err)
+		arkDoneMap := decodePluginValue(t, arkDone)
+		assert.Equal(t, "succeeded", arkDoneMap["status"])
+		assert.Equal(t, "https://chaoxinyun.com/signed/ark.mp4", arkDoneMap["content"].(map[string]any)["video_url"])
+
+		// 3. MiniMax official v2 & v1 routes on #5 GoodPut AI (including signed artifact URL when upstream omits CDN link)
+		mmV2 := nativeDecode("/v2/video_generation", "createMiniMaxV2", map[string]any{
+			"model": "MiniMax-H3",
+			"content": []any{
+				map[string]any{"type": "text", "text": "ocean waves"},
+				map[string]any{"type": "image_url", "image_url": map[string]any{"url": reference}},
+			},
+			"duration":   6,
+			"resolution": "768P",
+			"ratio":      "16:9",
+		})
+		mmWire := build(t, driver("MiniMax-H3", base+"/v1", mmV2), base+"/v1/videos")
+		assert.Equal(t, "minimax/h3", mmWire["model"])
+		assert.Equal(t, reference, mmWire["input_reference"])
+
+		mmFastWire := build(t, driver("MiniMax-H3-Fast", base+"/v1", nativeDecode("/v2/video_generation", "createMiniMaxV2", map[string]any{
+			"model":      "MiniMax-H3-Fast",
+			"content":    []any{map[string]any{"type": "text", "text": "fast clip"}},
+			"duration":   15,
+			"resolution": "768P",
+			"ratio":      "16:9",
+			"seed":       42,
+		})), base+"/v1/videos")
+		assert.Equal(t, "minimax/h3-fast", mmFastWire["model"])
+
+		// Reject unsupported 2K resolution and 4s duration on #5 before billing (after channel selection)
+		for _, badPayload := range []map[string]any{
+			{"model": "MiniMax-H3", "content": []any{map[string]any{"type": "text", "text": "x"}}, "resolution": "2K", "duration": 5},
+			{"model": "MiniMax-H3", "content": []any{map[string]any{"type": "text", "text": "x"}}, "resolution": "768P", "duration": 4},
+		} {
+			decodedBody := nativeDecode("/v2/video_generation", "createMiniMaxV2", badPayload)
+			_, err = plugin.CallUsage(t.Context(), "extractUsage", driver("MiniMax-H3", base+"/v1", decodedBody))
+			require.ErrorContains(t, err, "passage #5")
+		}
+
+		mmV2Status, err := plugin.Engine.CallPath(t.Context(), "native", []string{"miniMaxV2Status"},
+			map[string]any{"artifacts": map[string]any{"video": map[string]any{"url": "https://chaoxinyun.com/signed/h3.mp4"}}},
+			map[string]any{"task_id": "task_h3_1", "status": "SUCCESS", "created_at": 10, "updated_at": 20, "data": map[string]any{"id": "job_private", "status": "completed"}},
+		)
+		require.NoError(t, err)
+		assert.Equal(t, "https://chaoxinyun.com/signed/h3.mp4", decodePluginValue(t, mmV2Status)["task"].(map[string]any)["content"].(map[string]any)["url"])
+
+		mmV1File, err := plugin.Engine.CallPath(t.Context(), "native", []string{"miniMaxFileRetrieve"},
+			map[string]any{"artifacts": map[string]any{"video": map[string]any{"url": "https://chaoxinyun.com/signed/h3.mp4"}}},
+			map[string]any{"task_id": "task_h3_1", "status": "SUCCESS", "finished_at": 25},
+		)
+		require.NoError(t, err)
+		assert.Equal(t, "https://chaoxinyun.com/signed/h3.mp4", decodePluginValue(t, mmV1File)["file"].(map[string]any)["download_url"])
+
+		// Extended official parameters: inline Base64 acceptance, callback_url capture,
+		// DashScope negative_prompt/shot_type/head_frame, Ark --cf/--fps/return_last_frame, and MiniMax v2 flags.
+		const tinyB64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+		dsExt := nativeDecode("/api/v1/services/aigc/video-generation/video-synthesis", "createDashScopeVideo", map[string]any{
+			"model": "wan3.0",
+			"input": map[string]any{
+				"prompt":          "cinematic street",
+				"negative_prompt": "blurry, low quality",
+				"head_frame":      tinyB64,
+			},
+			"parameters": map[string]any{
+				"resolution":   "720P",
+				"duration":     5,
+				"shot_type":    "multi",
+				"callback_url": "https://hooks.example.com/dashscope",
+			},
+		})
+		assert.Equal(t, "https://hooks.example.com/dashscope", dsExt["gatewayCallbackUrl"])
+		assert.NotContains(t, dsExt, "libraryVideos")
+		// Simulate post-billing OSS staging replacing data:image with presigned HTTPS URL
+		dsExt["media"] = []any{map[string]any{"type": "first_frame", "url": "https://aliaigc.oss-cn-beijing.aliyuncs.com/staged.png"}}
+		dsExtWire := build(t, driver("wan3.0", base, dsExt), base+"/api/v1/services/aigc/video-generation/video-synthesis")
+		assert.Equal(t, "blurry, low quality", dsExtWire["input"].(map[string]any)["negative_prompt"])
+		assert.Equal(t, "multi", dsExtWire["parameters"].(map[string]any)["shot_type"])
+		assert.NotContains(t, dsExtWire, "callback_url")
+		assert.NotContains(t, dsExtWire["parameters"].(map[string]any), "callback_url")
+
+		arkExt := nativeDecode("/api/v3/contents/generations/tasks", "createArkVideo", map[string]any{
+			"model": "doubao-seedance-2-5-260628",
+			"content": []any{
+				map[string]any{"type": "text", "text": "sunrise mountains --cf true --fps 24 --rt adaptive"},
+				map[string]any{"type": "image_url", "image_url": tinyB64},
+			},
+			"return_last_frame": true,
+			"service_tier":      "flex",
+			"callback_url":      "https://hooks.example.com/ark",
+		})
+		assert.Equal(t, true, arkExt["requiresArkV3"])
+		assert.Equal(t, "https://hooks.example.com/ark", arkExt["gatewayCallbackUrl"])
+		arkExt["content"] = []any{map[string]any{"type": "image_url", "image_url": "https://aigc-ark.tos-cn-beijing.volces.com/staged.png", "role": "first_frame"}}
+		arkExtWire := build(t, driver("doubao-seedance-2-5-260628", base+"/api/v3", arkExt), base+"/api/v3/contents/generations/tasks")
+		assert.Equal(t, true, arkExtWire["camera_fixed"])
+		assert.EqualValues(t, 24, arkExtWire["frames_per_second"])
+		assert.Equal(t, true, arkExtWire["return_last_frame"])
+		assert.Equal(t, "flex", arkExtWire["service_tier"])
+		assert.NotContains(t, arkExtWire, "callback_url")
+
+		// Verify last_frame artifact projection & arkStatus content.last_frame_url
+		taskWithLastFrame := map[string]any{
+			"taskId": "task_ark_lf",
+			"status": "SUCCESS",
+			"data":   map[string]any{"id": "cgt_1", "status": "succeeded", "content": map[string]any{"video_url": "https://ark.example/out.mp4", "last_frame_url": "https://ark.example/last.png"}},
+		}
+		lfArtifacts, err := plugin.CallListArtifacts(t.Context(), taskWithLastFrame)
+		require.NoError(t, err)
+		require.Len(t, lfArtifacts, 2)
+		assert.Equal(t, "last_frame", lfArtifacts[1].Key)
+
+		arkLFStatus, err := plugin.Engine.CallPath(t.Context(), "native", []string{"arkStatus"},
+			map[string]any{"artifacts": map[string]any{
+				"video":      map[string]any{"url": "https://chaoxinyun.com/signed/out.mp4"},
+				"last_frame": map[string]any{"url": "https://chaoxinyun.com/signed/last.png"},
+			}},
+			map[string]any{"task_id": "task_ark_lf", "status": "SUCCESS", "created_at": 1, "updated_at": 2, "data": taskWithLastFrame["data"]},
+		)
+		require.NoError(t, err)
+		arkLFContent := decodePluginValue(t, arkLFStatus)["content"].(map[string]any)
+		assert.Equal(t, "https://chaoxinyun.com/signed/last.png", arkLFContent["last_frame_url"])
+
+		// Latest SDK parity: volcengine-ark-runtime 5.0.65 (draft, duration=-1 max reservation,
+		// frames-only without duration, priority, safety_identifier, tools, omni_reference_task_type),
+		// dashscope 2.1.7 (first_clip/driving_audio media types, input.extend_prompt, audio_setting),
+		// and MiniMax /v1/video_generation multimodal content array.
+		arkLatest := nativeDecode("/api/v3/contents/generations/tasks", "createArkVideo", map[string]any{
+			"model": "doubao-seedance-2-0-260128",
+			"content": []any{
+				map[string]any{"type": "text", "text": "cyberpunk rain --draft true"},
+			},
+			"duration":                 -1,
+			"priority":                 10,
+			"safety_identifier":        "user_audit_01",
+			"omni_reference_task_type": "subject_consistency",
+			"tools":                    []any{map[string]any{"type": "web_search"}},
+		})
+		assert.Equal(t, true, arkLatest["requiresArkV3"])
+		arkLatestUsage, err := plugin.CallUsage(t.Context(), "extractUsage", driver("doubao-seedance-2-0-260128", base+"/api/v3", arkLatest))
+		require.NoError(t, err)
+		// Seedance 2.0 max duration is 15s; duration=-1 reserves full 15s at 720P 16:9 (1280*720*24*15/1024 = 324000 tokens).
+		assert.EqualValues(t, 324000, arkLatestUsage["tokens"])
+		arkLatestWire := build(t, driver("doubao-seedance-2-0-260128", base+"/api/v3", arkLatest), base+"/api/v3/contents/generations/tasks")
+		assert.Equal(t, true, arkLatestWire["draft"])
+		assert.EqualValues(t, -1, arkLatestWire["duration"])
+		assert.EqualValues(t, 10, arkLatestWire["priority"])
+		assert.Equal(t, "user_audit_01", arkLatestWire["safety_identifier"])
+		assert.Equal(t, "subject_consistency", arkLatestWire["omni_reference_task_type"])
+		assert.Equal(t, []any{map[string]any{"type": "web_search"}}, arkLatestWire["tools"])
+
+		arkFramesOnly := nativeDecode("/api/v3/contents/generations/tasks", "createArkVideo", map[string]any{
+			"model":   "doubao-seedance-2-5-260628",
+			"content": []any{map[string]any{"type": "text", "text": "precise 121-frame shot"}},
+			"frames":  121,
+		})
+		arkFramesWire := build(t, driver("doubao-seedance-2-5-260628", base+"/api/v3", arkFramesOnly), base+"/api/v3/contents/generations/tasks")
+		assert.EqualValues(t, 121, arkFramesWire["frames"])
+		assert.NotContains(t, arkFramesWire, "duration")
+
+		ds217 := nativeDecode("/api/v1/services/aigc/video-generation/video-synthesis", "createDashScopeVideo", map[string]any{
+			"model": "happywan",
+			"input": map[string]any{
+				"prompt":        "continuation clip",
+				"extend_prompt": true,
+				"media": []any{
+					map[string]any{"type": "first_clip", "url": "https://cdn.example/clip.mp4"},
+					map[string]any{"type": "driving_audio", "url": "https://cdn.example/voice.mp3"},
+				},
+			},
+			"parameters": map[string]any{
+				"audio_setting":   "origin",
+				"enable_thinking": true,
+			},
+		})
+		ds217Wire := build(t, driver("happywan", base, ds217), base+"/api/v1/services/aigc/video-generation/video-synthesis")
+		assert.Equal(t, "origin", ds217Wire["parameters"].(map[string]any)["audio_setting"])
+		assert.Equal(t, true, ds217Wire["parameters"].(map[string]any)["enable_thinking"])
+		assert.Equal(t, []any{
+			map[string]any{"type": "reference_video", "url": "https://cdn.example/clip.mp4"},
+			map[string]any{"type": "reference_audio", "url": "https://cdn.example/voice.mp3"},
+		}, ds217Wire["input"].(map[string]any)["media"])
+
+		mmV1Content := nativeDecode("/v1/video_generation", "createMiniMaxV1", map[string]any{
+			"model": "MiniMax-H3",
+			"content": []any{
+				map[string]any{"type": "text", "text": "ocean waves at dusk"},
+				map[string]any{"type": "image_url", "image_url": map[string]any{"url": "https://cdn.example/frame.png"}},
+			},
+		})
+		mmV1Wire := build(t, driver("MiniMax-H3", base, mmV1Content), base+"/v1/videos")
+		assert.Equal(t, "ocean waves at dusk", mmV1Wire["prompt"])
+		assert.Equal(t, "https://cdn.example/frame.png", mmV1Wire["input_reference"])
+
+		// Multimodal input billing: MiniMax-H3 free 5 images + excess images + external video URL reservation across families
+		h3FiveImgs := driver("MiniMax-H3", base+"/v1", map[string]any{
+			"prompt":  "character turnaround",
+			"seconds": 5,
+			"media":   slices.Repeat([]any{map[string]any{"type": "reference_image", "url": reference}}, 5),
+		})
+		fiveFacts, err := plugin.CallUsage(t.Context(), "extractUsage", h3FiveImgs)
+		require.NoError(t, err)
+		assert.EqualValues(t, 5, fiveFacts["seconds"])
+		assert.EqualValues(t, 0, fiveFacts["input_seconds"])
+		assert.EqualValues(t, 0, fiveFacts["input_images"])
+
+		h3NineImgsAndExtVid := driver("MiniMax-H3", base+"/v1", map[string]any{
+			"prompt":  "motion transfer",
+			"seconds": 6,
+			"media": append(
+				slices.Repeat([]any{map[string]any{"type": "reference_image", "url": reference}}, 9),
+				map[string]any{"type": "reference_video", "url": video},
+			),
+		})
+		nineFacts, err := plugin.CallUsage(t.Context(), "extractUsage", h3NineImgsAndExtVid)
+		require.NoError(t, err)
+		assert.EqualValues(t, 6, nineFacts["seconds"])
+		assert.EqualValues(t, 15, nineFacts["input_seconds"])
+		assert.EqualValues(t, 4, nineFacts["input_images"])
+
+		settledH3, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", h3NineImgsAndExtVid, map[string]any{"status": "SUCCESS"}, map[string]any{
+			"usage": map[string]any{"duration_seconds": 6, "input_seconds": 4.5, "input_image_count": 7},
+		})
+		require.NoError(t, err)
+		assert.EqualValues(t, 6, settledH3["seconds"])
+		assert.EqualValues(t, 4.5, settledH3["input_seconds"])
+		assert.EqualValues(t, 2, settledH3["input_images"])
+
+		// External reference video URLs on non-DashScope Wan 3 and Seedance reserve the model input ceiling
+		wanExtCtx := driver("wan3.0-video", base+"/v1", map[string]any{"prompt": "follow motion", "seconds": 5, "input_video": video})
+		wanExtFacts, err := plugin.CallUsage(t.Context(), "extractUsage", wanExtCtx)
+		require.NoError(t, err)
+		assert.EqualValues(t, 15, wanExtFacts["input_seconds"])
+		wanExtAck, err := plugin.CallParseSubmitResponse(t.Context(), wanExtCtx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": "job_ext"}})
+		require.NoError(t, err)
+		wanExtCtx["state"] = wanExtAck.State
+		wanExtOmitted, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", wanExtCtx, map[string]any{"status": "SUCCESS"}, map[string]any{"usage": map[string]any{"output_video_duration": 5}})
+		require.NoError(t, err)
+		assert.NotContains(t, wanExtOmitted, "input_seconds")
+		wanExtReported, err := plugin.CallUsage(t.Context(), "extractUsageOnComplete", wanExtCtx, map[string]any{"status": "SUCCESS"}, map[string]any{"usage": map[string]any{"output_video_duration": 5, "input_video_duration": 3.5}})
+		require.NoError(t, err)
+		assert.EqualValues(t, 3.5, wanExtReported["input_seconds"])
+
+		seedExtCtx := driver("seedance-2-0", base+"/v1", map[string]any{"prompt": "dance", "seconds": 5, "size": "1280x720", "input_video": video})
+		seedExtFacts, err := plugin.CallUsage(t.Context(), "extractUsage", seedExtCtx)
+		require.NoError(t, err)
+		// 5s output + 15s max external video input = 20s at 1280x720@24fps/1024 = 432000 tokens
+		assert.EqualValues(t, 432000, seedExtFacts["tokens"])
+		assert.Equal(t, true, seedExtFacts["video_input"])
+
+		// MiniMax v2 & v1 query presenters reflect dynamic model, resolution and portrait dimensions from taskData
+		h3PortraitCtx := driver("MiniMax-H3-Fast", base+"/v1", map[string]any{"prompt": "vertical clip", "seconds": 6, "ratio": "9:16"})
+		h3PortraitAck, err := plugin.CallParseSubmitResponse(t.Context(), h3PortraitCtx, pluginkit.SubmitResponse{StatusCode: 200, Body: map[string]any{"id": "job_h3_portrait"}})
+		require.NoError(t, err)
+
+		v2StatusVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"miniMaxV2Status"},
+			map[string]any{"artifacts": map[string]any{"video": map[string]any{"url": "https://chaoxinyun.com/signed/h3.mp4"}}},
+			map[string]any{"task_id": "task_h3_v", "status": "SUCCESS", "created_at": 10, "updated_at": 20, "data": h3PortraitAck.TaskData},
+		)
+		require.NoError(t, err)
+		v2Task := decodePluginValue(t, v2StatusVal)["task"].(map[string]any)
+		assert.Equal(t, "MiniMax-H3-Fast", v2Task["model"])
+		assert.Equal(t, "768P", v2Task["resolution"])
+
+		v1StatusVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"miniMaxV1Status"},
+			map[string]any{},
+			map[string]any{"task_id": "task_h3_v", "status": "SUCCESS", "created_at": 10, "updated_at": 20, "data": h3PortraitAck.TaskData},
+		)
+		require.NoError(t, err)
+		v1Out := decodePluginValue(t, v1StatusVal)
+		assert.EqualValues(t, 768, v1Out["video_width"])
+		assert.EqualValues(t, 1344, v1Out["video_height"])
 	})
 }

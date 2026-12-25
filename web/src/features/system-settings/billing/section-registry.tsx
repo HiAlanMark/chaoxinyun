@@ -87,11 +87,11 @@ const BILLING_SECTIONS = [
         groupDefaults={getGroupDefaults(settings)}
         toolPricesDefault={settings['tool_price_setting.prices']}
         visibleTabs={[
+          'channel-pricing',
           'models',
           'unset-models',
           'tool-prices',
           'upstream-sync',
-          'channel-pricing',
         ]}
       />
     ),

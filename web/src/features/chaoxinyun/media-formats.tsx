@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
+import type { ChannelModelCapability } from '@/features/pricing/types'
 
 import { mediaFormat, mediaParameters } from './formats'
 
@@ -33,31 +34,57 @@ export function MediaLevels({
   )
 }
 
+function resolveAvailableLevels(
+  specLevels: readonly string[],
+  capability?: ChannelModelCapability
+): string[] {
+  if (!capability?.resolutions?.length) {
+    return [...specLevels]
+  }
+  const allowed = new Set(
+    capability.resolutions.map((item) => item.trim().toUpperCase())
+  )
+  const matched = specLevels.filter((level) =>
+    allowed.has(level.trim().toUpperCase())
+  )
+  if (matched.length > 0) return matched
+  return capability.resolutions.filter((item) => item.trim().length > 0)
+}
+
 export function ResolutionPicker({
   id,
   resolution,
+  capability,
   onSelect,
 }: {
   id: string
   resolution?: string
+  capability?: ChannelModelCapability
   onSelect: (level: string) => void
 }) {
   const { t } = useTranslation()
   const spec = mediaFormat(id)
   if (!spec) return null
+  const availableLevels = resolveAvailableLevels(spec.levels, capability)
+  let currentLevel = availableLevels[0] ?? spec.defaultResolution
+  if (resolution && availableLevels.includes(resolution)) {
+    currentLevel = resolution
+  } else if (availableLevels.includes(spec.defaultResolution)) {
+    currentLevel = spec.defaultResolution
+  }
   return (
     <div
       className='cx-spec-select'
       role='group'
       aria-label={t('Output resolution')}
     >
-      {spec.levels.map((level) => (
+      {availableLevels.map((level) => (
         <Button
           variant='ghost'
           size='sm'
           key={level}
           type='button'
-          aria-pressed={level === (resolution ?? spec.defaultResolution)}
+          aria-pressed={level === currentLevel}
           onClick={() => onSelect(level)}
         >
           {level}
@@ -69,20 +96,48 @@ export function ResolutionPicker({
 export function MediaSpecs({
   id,
   resolution,
+  capability,
   onSelect,
 }: {
   id: string
   resolution?: string
+  capability?: ChannelModelCapability
   onSelect: (level: string) => void
 }) {
   const { t } = useTranslation()
   const spec = mediaFormat(id)
-  const params = mediaParameters(id, resolution)
-  if (!spec || !params) return null
+  if (!spec) return null
+  const availableLevels = resolveAvailableLevels(spec.levels, capability)
+  let effectiveResolution = availableLevels[0] ?? spec.defaultResolution
+  if (resolution && availableLevels.includes(resolution)) {
+    effectiveResolution = resolution
+  } else if (availableLevels.includes(spec.defaultResolution)) {
+    effectiveResolution = spec.defaultResolution
+  }
+  const params = mediaParameters(id, effectiveResolution)
+  if (!params) return null
+  if (!spec.levels.includes(effectiveResolution)) {
+    params.resolution = effectiveResolution
+  }
   const { seconds, maxOutputs, ratios } = spec
   const prime4k =
     id.toLowerCase() === 'happywan-prime' && params.resolution === '4K'
-  const choices = prime4k ? ['MP4'] : spec.formats
+  let choices: readonly string[] = spec.formats
+  if (prime4k) {
+    choices = ['MP4']
+  } else if (capability?.formats?.length) {
+    choices = capability.formats.map((fmt) => fmt.toUpperCase())
+  }
+  let durationDisplay = `1–${maxOutputs}`
+  if (capability?.duration) {
+    durationDisplay = capability.duration
+  } else if (seconds) {
+    durationDisplay = `${seconds.join('–')} s`
+  }
+  const ratioChoices = capability?.ratios?.length ? capability.ratios : ratios
+  if (ratioChoices.length > 0 && !ratioChoices.includes(String(params.ratio))) {
+    params.ratio = ratioChoices[0]
+  }
   return (
     <section
       className='cx-price-table cx-media-spec'
@@ -93,6 +148,7 @@ export function MediaSpecs({
         <ResolutionPicker
           id={id}
           resolution={String(params.resolution)}
+          capability={capability}
           onSelect={onSelect}
         />
       </div>
@@ -103,17 +159,20 @@ export function MediaSpecs({
         </div>
         <div>
           <dt>{seconds ? t('Video duration') : t('Image count')}</dt>
-          <dd>{seconds ? `${seconds.join('–')} s` : `1–${maxOutputs}`}</dd>
+          <dd>{durationDisplay}</dd>
         </div>
         <div>
           <dt>{t('Aspect ratios')}</dt>
           <dd>
-            {ratios.map((r) => (
+            {ratioChoices.map((r) => (
               <span key={r}>{r}</span>
             ))}
           </dd>
         </div>
       </dl>
+      {capability?.note && (
+        <p className='text-primary text-xs font-medium'>{capability.note}</p>
+      )}
       <div className='cx-spec-code'>
         <code aria-live='polite'>
           {[

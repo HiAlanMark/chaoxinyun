@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -47,7 +47,9 @@ import { useUpdateOption } from '../hooks/use-update-option'
 import { positiveIntegerSchema } from '../utils/numeric-field'
 import { ChannelPricingCard } from './channel-pricing-card'
 import { GroupRatioForm } from './group-ratio-form'
+import { ModelBasePricingCard } from './model-base-pricing-card'
 import { ModelRatioForm } from './model-ratio-form'
+import { SimpleGroupManagerCard } from './simple-group-manager-card'
 import { ToolPriceSettings } from './tool-price-settings'
 import { UpstreamRatioSync } from './upstream-ratio-sync'
 import {
@@ -178,10 +180,13 @@ export function RatioSettingsCard({
   visibleTabs = ['models', 'groups', 'tool-prices', 'upstream-sync'],
 }: RatioSettingsCardProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const isMobile = useMediaQuery('(max-width: 639px)')
   const updateOption = useUpdateOption()
   const operation = useOperationScope()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [advancedModelsView, setAdvancedModelsView] = useState(false)
+  const [advancedGroupsView, setAdvancedGroupsView] = useState(false)
 
   const pricingQuery = useModelPricing(
     [],
@@ -463,8 +468,12 @@ export function RatioSettingsCard({
       }
 
       groupNormalizedDefaults.current = normalized
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['channel-pricing'] }),
+      ])
     },
-    [operation, updateOption]
+    [operation, queryClient, updateOption]
   )
 
   const handleResetRatios = () => {
@@ -496,6 +505,14 @@ export function RatioSettingsCard({
   const defaultTab = visibleTabs[0] ?? 'models'
 
   const renderTabContent = (tab: RatioTabId) => {
+    if (tab === 'models' && !advancedModelsView) {
+      return (
+        <ModelBasePricingCard
+          onSwitchAdvanced={() => setAdvancedModelsView(true)}
+          onSavedConfig={(cfg) => setPricingBaseline(cfg)}
+        />
+      )
+    }
     if (tab === 'models' || tab === 'unset-models') {
       if (pricingQuery.isError) {
         return (
@@ -508,6 +525,18 @@ export function RatioSettingsCard({
       if (!pricingBaseline) return <LoadingState />
       return (
         <>
+          {tab === 'models' && (
+            <div className='mb-2 flex justify-start'>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => setAdvancedModelsView(false)}
+              >
+                {t('Back to spreadsheet view')}
+              </Button>
+            </div>
+          )}
           {savePricing.isError && (
             <Button
               variant='outline'
@@ -534,12 +563,35 @@ export function RatioSettingsCard({
       )
     }
     if (tab === 'groups') {
+      if (operation === 'groups' && !advancedGroupsView) {
+        return (
+          <SimpleGroupManagerCard
+            groupRatioJson={groupDefaults.GroupRatio}
+            userUsableGroupsJson={groupDefaults.UserUsableGroups}
+            onSwitchAdvanced={() => setAdvancedGroupsView(true)}
+          />
+        )
+      }
       return (
-        <GroupRatioForm
-          form={groupForm}
-          onSave={saveGroupRatios}
-          isSaving={updateOption.isPending}
-        />
+        <>
+          {operation === 'groups' && (
+            <div className='mb-3 flex justify-start'>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => setAdvancedGroupsView(false)}
+              >
+                {t('Back to spreadsheet view')}
+              </Button>
+            </div>
+          )}
+          <GroupRatioForm
+            form={groupForm}
+            onSave={saveGroupRatios}
+            isSaving={updateOption.isPending}
+          />
+        </>
       )
     }
     if (tab === 'media-prices') return <MediaPricing />

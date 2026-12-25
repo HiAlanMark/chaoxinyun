@@ -432,6 +432,43 @@
         "body": "下面是 PowerShell 的清理命令。Bash 可执行 unset OPENAI_API_KEY OPENAI_BASE_URL。清除变量不会在控制台撤销密钥。",
         "code": "Remove-Item Env:OPENAI_API_KEY, Env:OPENAI_BASE_URL -ErrorAction SilentlyContinue\nRemove-Variable secret -ErrorAction SilentlyContinue",
         "language": "PowerShell"
+      },
+      {
+        "id": "vendor-sdks",
+        "title": "厂商官方原生 SDK 直连配置",
+        "body": "平台已打通阿里云百炼 DashScope、火山引擎方舟 Ark v3 与 MiniMax 官方原生接口。使用厂商官方最新版 SDK 时，只需将接口根地址（base_url）指向超信云并填入平台项目密钥，无需携带 X-CXY-Channel-ID 等自定义请求头即可直接调用。",
+        "table": [
+          [
+            "模型厂商与官方 SDK",
+            "base_url 配置值",
+            "覆盖的官方原生端点"
+          ],
+          [
+            "阿里云百炼 dashscope (Python v2.1.7 / 1.x 及 Java)",
+            "https://chaoxinyun.com/api/v1",
+            "POST /api/v1/services/aigc/video-generation/video-synthesis、POST /api/v1/services/aigc/multimodal-generation/generation、POST /api/v1/services/aigc/image-generation/generation、GET /api/v1/tasks/{task_id}"
+          ],
+          [
+            "火山引擎方舟 volcengine-python-sdk[ark] (v5.0.65)",
+            "https://chaoxinyun.com/api/v3",
+            "POST /api/v3/contents/generations/tasks、GET /api/v3/contents/generations/tasks/{task_id}"
+          ],
+          [
+            "MiniMax 开放平台 (官方 v2 / v1 REST API)",
+            "https://chaoxinyun.com",
+            "POST /v2/video_generation、GET /v2/query/video_generation/{task_id}、POST /v1/video_generation、GET /v1/query/video_generation、GET /v1/files/retrieve"
+          ]
+        ],
+        "links": [
+          [
+            "按模型查官方 API",
+            "/guide/models"
+          ],
+          [
+            "分通道能力差异",
+            "/guide/channels#channel-capabilities"
+          ]
+        ]
       }
     ]
   },
@@ -1202,13 +1239,13 @@
   {
     "group": "开发指南",
     "slug": "channels",
-    "title": "如何选择调用协议",
-    "summary": "核对模型与权限，选择调用协议。需要固定价格或上游时，可以在发起请求时指定渠道编号。",
+    "title": "通道绑定与调用协议",
+    "summary": "模型 ID 与通道相互独立。支持在创建 API Key 时直接绑定目标通道（或开启自动匹配通道），业务代码零改动直连模型厂商官方原生协议与标准模型 ID。",
     "sections": [
       {
         "id": "channels",
-        "title": "核对型号和权限",
-        "body": "按你准备用于上线的密钥查询 /v1/models。比较 data[].id 与请求体中的 model，保留完整版本号和后缀。名称相近的模型可能使用不同输入字段、价格和画幅。",
+        "title": "核对标准模型 ID 和密钥权限",
+        "body": "按准备上线的项目密钥查询 GET /v1/models。所有模型 ID 均为厂商官方标准型号（例如 doubao-seedance-2.5、happywan-prime、wan3.0-video、qwen-image-3.0、MiniMax-H3-Fast），不夹带任何通道后缀。若密钥已绑定具体通道，/v1/models 会精确返回该通道所支持的模型列表。",
         "links": [
           [
             "查询模型",
@@ -1222,26 +1259,35 @@
       },
       {
         "id": "channel-id",
-        "title": "指定上游渠道",
-        "body": "在模型定价中打开模型详情，选择上游渠道，确认该渠道的人民币报价后再复制示例。渠道可以同时提供不同厂商的模型，同一模型在不同渠道的费率也可能不同。未登录时展示默认组报价，登录后按账号所属用户组报价。同组用户在相同渠道、相同模型和相同用量条件下享受相同折扣。请确保项目密钥允许该模型和渠道所属的路由分组。编号前的 # 只用于展示。",
+        "title": "API Key 绑定通道与自动匹配",
+        "body": "同一模型可由多条通道提供，且不同用户组可见的通道与各通道支持的规格（如分辨率档位、MOV 封装、21:9 画幅）可能不同。推荐在控制台创建或编辑 API Key 时直接选择绑定通道：绑定后无需修改任何 SDK 代码或传自定义头，所有请求自动锁定该通道并按该通道当前用户组实付价结算；选择“自动匹配通道”时，网关会根据请求中的分辨率、格式与画幅自动筛选兼容通道。单次调试请求仍可选用 X-CXY-Channel-ID 临时指定。",
         "table": [
           [
-            "请求头",
-            "格式",
-            "规则"
+            "通道选择方式",
+            "配置位置",
+            "生效规则"
           ],
           [
-            "X-CXY-Channel-ID",
-            "渠道定价模型必填，十进制正整数",
-            "即使只有一个渠道也必须指定。例如 123。只传一次，不要带 #、逗号或前导零。未启用渠道定价的模型可省略，沿用原有路由和计费。"
+            "API Key 绑定通道（推荐）",
+            "控制台 → API Keys → 绑定通道",
+            "密钥与目标通道直接绑定，厂商官方 SDK（dashscope / Ark / MiniMax / OpenAI）无需加任何自定义请求头，失败不暗中换路。"
           ],
           [
-            "Authorization",
-            "Bearer 项目密钥",
-            "指定渠道不会扩大项目密钥权限，也不能覆盖原任务已绑定的渠道。"
+            "API Key 自动匹配通道",
+            "控制台 → API Keys → 自动匹配通道",
+            "网关在当前账号用户组可见的通道中，自动过滤掉不支持本次请求分辨率、画幅或输出格式的通道并择优路由。"
+          ],
+          [
+            "X-CXY-Channel-ID（可选单次覆盖）",
+            "新建请求的 HTTP POST 请求头",
+            "十进制通道编号（如 8 或 11，不带 #）。仅用于新建任务请求，轮询进度、下载成品与上传素材无需携带。"
           ]
         ],
         "links": [
+          [
+            "创建并绑定密钥",
+            "/keys"
+          ],
           [
             "查看模型定价",
             "/pricing"
@@ -1254,15 +1300,15 @@
       },
       {
         "id": "channel-example",
-        "title": "固定渠道请求示例",
-        "body": "示例为 Bash。将 MODEL 和 CHANNEL_ID 替换为同一模型详情页提供的值。仅在新建模型请求的 HTTP POST 中携带该请求头。上传素材、查询任务、下载结果和 WebSocket 连接请勿携带。启用渠道定价的模型请使用 HTTP 接口，暂不支持 WebSocket。用 OpenAI Python SDK 时也可以在创建请求的方法中传入 extra_headers={\"X-CXY-Channel-ID\": \"123\"}。",
+        "title": "单次请求临时指定通道示例",
+        "body": "若未在 API Key 上固定绑定通道，也可以在单次新建任务的 HTTP POST 请求中通过 X-CXY-Channel-ID 临时指定通道编号（上传素材、查询任务、下载结果请勿携带）：",
         "language": "bash",
         "code": "curl -sS --fail-with-body '{{origin}}/v1/chat/completions'\\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\"\\\n  -H \"X-CXY-Channel-ID: $CHANNEL_ID\"\\\n  -H \"Content-Type: application/json\"\\\n  -d \"{\\\"model\\\":\\\"$MODEL\\\",\\\"messages\\\":[{\\\"role\\\":\\\"user\\\",\\\"content\\\":\\\"你好\\\"}]}\""
       },
       {
         "id": "channel-errors",
-        "title": "指定渠道失败时",
-        "body": "未指定必选渠道会返回 HTTP 400（channel_required），不会预扣或转发。请选择模型详情中的可用渠道，并通过 HTTP POST 提交。平台不会自动切换到其他渠道。遇到其他 400，请检查编号、请求头重复、接口类型和原任务绑定。遇到 403，请核对项目密钥、模型权限、渠道启用状态及分组。遇到上游失败或超时，先查请求日志和任务状态，避免重复生成。需要换渠道时重新查看价格，并在确认后主动修改编号。"
+        "title": "预扣费前规格校验与零扣费保护",
+        "body": "当请求的参数超出所绑定通道的能力边界（如在仅支持 480P/720P 或仅支持 MP4 的通道请求 4K / MOV / 21:9）时，网关会在额度预扣（pre-consume）之前直接返回 HTTP 400 并说明该通道支持的规格范围，全程 0 扣费。已绑定通道的密钥若遇到目标通道维护不可用，平台不会暗中切换到其他价格或规格不同的通道，保障计费与输出规格确定性。"
       },
       {
         "id": "protocols",
@@ -1298,6 +1344,36 @@
             "openai-video",
             "POST /v1/videos",
             "异步视频，收到 task_ 编号后再查状态。"
+          ],
+          [
+            "dashscope-video",
+            "POST /api/v1/services/aigc/video-generation/video-synthesis",
+            "阿里云百炼官方异步视频协议，配合 GET /api/v1/tasks/{task_id} 查询。"
+          ],
+          [
+            "dashscope-multimodal-generation",
+            "POST /api/v1/services/aigc/multimodal-generation/generation",
+            "阿里云百炼官方同步多模态生图协议，单次连接直接返回 output.choices。"
+          ],
+          [
+            "dashscope-image-generation",
+            "POST /api/v1/services/aigc/image-generation/generation",
+            "阿里云百炼官方异步生图协议，配合 GET /api/v1/tasks/{task_id} 查询。"
+          ],
+          [
+            "ark-video-generation",
+            "POST /api/v3/contents/generations/tasks",
+            "火山引擎方舟 Ark v3 官方视频任务协议，配合 GET /api/v3/contents/generations/tasks/{task_id} 查询。"
+          ],
+          [
+            "minimax-video-v2",
+            "POST /v2/video_generation",
+            "MiniMax H3 官方 v2 多模态视频协议，配合 GET /v2/query/video_generation/{task_id} 查询。"
+          ],
+          [
+            "minimax-video-v1",
+            "POST /v1/video_generation",
+            "MiniMax 海螺 v1 兼容视频协议，配合 /v1/query/video_generation 与 /v1/files/retrieve 获取文件。"
           ]
         ],
         "links": [
@@ -1374,6 +1450,58 @@
             "/guide/errors"
           ]
         ]
+      },
+      {
+        "id": "channel-capabilities",
+        "title": "各模型分通道规格差异说明",
+        "body": "所有在线模型均使用厂商官方标准模型 ID 并对齐官方原生请求与响应格式。不同通道支持的规格差异如下（可在模型详情页一键绑定目标通道创建 API Key）：",
+        "table": [
+          [
+            "标准模型 ID",
+            "主力通道规格",
+            "可选通道与差异说明"
+          ],
+          [
+            "wan3.0-video、wan3.0-video-prime",
+            "通道 #3（高速优选通道）：支持 480P/720P/1080P、4–30 秒、16:9/9:16/4:3/3:4/1:1/adaptive 画幅、data:image Base64 内联图及 HTTPS callback_url；不支持 21:9 画幅。",
+            "通道 #8（超宽画幅通道）额外支持 21:9 超宽画幅与最多 20 个多模态素材；wan3.0-video 另可选通道 #10（标准扩展通道，2–30 秒）。"
+          ],
+          [
+            "wan2.7-t2v、wan2.7-i2v、happyhorse-1.1、happyhorse-1.0",
+            "通道 #3（高速优选通道）：完整兼容阿里云百炼官方 /api/v1/services/aigc/video-generation/video-synthesis 与 image2video/video-synthesis，支持 720P/1080P、4–15 秒、data:image Base64 内联图及 HTTPS callback_url。",
+            "wan2.7-t2v 对应文生视频，wan2.7-i2v 对应图生视频与首尾帧（同时兼容综合别名 wan2.7）。"
+          ],
+          [
+            "doubao-seedance-2.5",
+            "通道 #11（官方全规格通道）：原生火山方舟 v3 链路，支持 480P/720P/1080P/4K、4–30 秒（含自动时长 -1）、MP4/MOV、ratio: adaptive、return_last_frame、data:image Base64 内联图与 HTTPS callback_url。",
+            "通道 #9（标准视频通道）：支持 480P–4K、4–30 秒、固定画幅与 MP4（不支持 adaptive/MOV）；通道 #6（专线兼容通道）：支持 480P–4K、5–30 秒与 MP4（不支持 4 秒与 MOV）。"
+          ],
+          [
+            "doubao-seedance-2.5-flash、doubao-seedance-2.0、doubao-seedance-2.0-fast、doubao-seedance-2.0-mini",
+            "通道 #11（官方全规格通道）：原生方舟 v3 链路（2.0 支持 480P–4K 与 4–15 秒；2.5-flash/2.0-fast/2.0-mini 支持 480P/720P）。",
+            "doubao-seedance-2.0 另可绑定通道 #9（标准视频通道，固定画幅 MP4）；同时向下兼容火山官方带日期后缀的模型快照名。"
+          ],
+          [
+            "doubao-seedance-2.0-lite",
+            "通道 #3（高速优选通道）：支持火山方舟官方 /api/v3/contents/generations/tasks，分辨率 480P/720P/1080P，时长 4–15 秒，MP4 输出。",
+            "直接使用火山方舟官方 SDK 与模型 ID doubao-seedance-2.0-lite 调用。"
+          ],
+          [
+            "MiniMax-H3、MiniMax-H3-Fast",
+            "通道 #5（标准视频通道）：兼容 MiniMax 官方 /v2/video_generation 与 /v1/video_generation（含 data:image Base64 内联图与 HTTPS callback_url），当前开放 768P 分辨率与 5–15 秒时长。",
+            "MiniMax-H3 支持 6 种画幅；MiniMax-H3-Fast 支持 16:9 / 9:16 与 seed（15 秒按 14 秒优惠计费）；参考图前 5 张免输入费。"
+          ],
+          [
+            "qwen-image-3.0、qwen-image-2.0-pro、qwen-image-2.0、wan2.7-image",
+            "通道 #3（高速优选通道）：支持百炼官方同步与异步生图接口，1K/2K/4K 分辨率，单次 n=1–4 张；参考图全面支持 HTTPS URL、data:image Base64 内联（≤10 MiB）与 img_oss_ 素材编号。",
+            "直接使用百炼 dashscope SDK 或 HTTP 接口调用。"
+          ],
+          [
+            "happywan、happywan-prime",
+            "通道 #2（官方原生通道）：原生百炼视频链路，支持 2–45 秒及编辑模式（duration: -1、ratio: adaptive），happywan-prime 支持 4K 与 4K HDR（4K 仅 MP4）。",
+            "直接使用百炼官方 dashscope SDK 直连调用。"
+          ]
+        ]
       }
     ]
   },
@@ -1400,8 +1528,8 @@
       },
       {
         "id": "channel-price",
-        "title": "同一模型在不同渠道的费用",
-        "body": "渠道单价 = 模型基准价 × 渠道费率。按官方价配置的模型，费率 60% 即官价六折，120% 即加价 20%。渠道可为单个模型设置独立费率或固定单价，优先于整条渠道的费率。实付单价 = 渠道单价 × 用户组支付比例。支付比例优先使用该用户组在该渠道的单模型设置，其次使用该组的整条渠道设置，最后使用该组默认比例，三档只取一档。0 表示免费。未启用渠道定价的请求沿用原计费规则。启用渠道定价后，每次新建请求都要显式指定渠道。Token 输入、输出分别计算，视频按对应规格及实际计费用量结算。异步任务保留提交时的价格规则，素材存储和下行流量另计。以下为计算示例。",
+        "title": "同一模型在不同通道的费用",
+        "body": "通道单价 = 模型官方基准价 × 通道费率。按官方未折扣原价配置的模型，费率 60% 即官价六折，120% 即加价 20%。通道可为单个模型设置独立费率或固定单价，优先于整条通道的默认费率。实付单价 = 通道单价 × 用户组支付比例。支付比例优先使用该用户组在该通道的单模型设置，其次使用该组的整条通道设置，最后回退至该用户组默认比例，三档只乘一次。0 表示免费。可在创建 API Key 时直接绑定所需通道（或选择自动匹配通道）。任务提交时仅冻结预估额度，参数不兼容在扣费前直接拦截（0 扣费），任务失败 100% 自动退回，完成后按实际计费用量多退少补。异步任务保留提交时的价格快照，素材存储和下行流量另计。以下为计算示例。",
         "table": [
           [
             "同一用户组",
@@ -3619,7 +3747,7 @@
             "常用可选项"
           ],
           [
-            "wan3.0-video、wan3.0-video-prime、happyhorse-1.0、happyhorse-1.1、wan2.7",
+            "wan3.0-video、wan3.0-video-prime、happyhorse-1.0、happyhorse-1.1、wan2.7、wan2.7-t2v、wan2.7-i2v",
             "medias、job_type",
             "enable_audio、n。由图片数量推断任务类型。"
           ],
@@ -3634,14 +3762,14 @@
             "generate_audio、watermark、prompt_extend、seed。"
           ],
           [
-            "MiniMax-H3、minimax-h3-fast",
+            "MiniMax-H3、MiniMax-H3-Fast",
             "media 或 input_reference",
-            "固定 768P。只有 Fast 接收 seed。"
+            "固定 768P。只有 MiniMax-H3-Fast 接收 seed。"
           ],
           [
-            "doubao-seedance 开头的型号、seedance-2-0、seedance-2-5、tcs-seedance 系列",
+            "doubao-seedance-2.5、doubao-seedance-2.5-flash、doubao-seedance-2.0、doubao-seedance-2.0-fast、doubao-seedance-2.0-mini、doubao-seedance-2.0-lite",
             "media 或 content",
-            "seed、generate_audio、watermark。仅部分 2.5 型号可指定 mov。"
+            "seed、generate_audio、watermark。2.5 系列在官方全规格通道支持 mov。"
           ]
         ],
         "links": [
@@ -3673,7 +3801,7 @@
             "MP4，最多 4 条"
           ],
           [
-            "happyhorse-1.1、happyhorse-1.0、wan2.7",
+            "happyhorse-1.1、happyhorse-1.0、wan2.7、wan2.7-t2v、wan2.7-i2v",
             "720P、1080P",
             "4–15 秒",
             "MP4，最多 4 条"
@@ -3697,52 +3825,40 @@
             "MP4，最多 1 条"
           ],
           [
-            "MiniMax-H3",
+            "MiniMax-H3、MiniMax-H3-Fast",
             "768P",
             "5–15 秒",
             "MP4，最多 1 条"
           ],
           [
-            "minimax-h3-fast",
-            "768P",
-            "5–15 秒",
-            "MP4，最多 1 条"
-          ],
-          [
-            "doubao-seedance-2-0-mini-260615、doubao-seedance-2-0-mini-260616-betydance、doubao-seedance-2-0-fast-260128、doubao-seedance-2-0-fast-260129-betydance",
+            "doubao-seedance-2.0-mini、doubao-seedance-2.0-fast",
             "480P、720P",
             "4–15 秒",
             "MP4，最多 1 条"
           ],
           [
-            "doubao-seedance-2-5-flash-261115、doubao-seedance-2-5-flash-261115-betydance",
+            "doubao-seedance-2.0-lite",
+            "480P、720P、1080P",
+            "4–15 秒",
+            "MP4，最多 4 条"
+          ],
+          [
+            "doubao-seedance-2.5-flash",
             "480P、720P",
             "4–30 秒",
             "MP4、MOV，最多 1 条"
           ],
           [
-            "doubao-seedance-2-0-260128、doubao-seedance-2-0-260128-betydance、seedance-2-0、tcs-seedance-2.0",
+            "doubao-seedance-2.0",
             "480P、720P、1080P、4K",
             "4–15 秒",
             "MP4，最多 1 条"
           ],
           [
-            "doubao-seedance-2-5-260628、doubao-seedance-2-5-betydance、seedance-2-5",
+            "doubao-seedance-2.5",
             "480P、720P、1080P、4K",
             "4–30 秒",
-            "MP4、MOV，最多 1 条"
-          ],
-          [
-            "tcs-seedance-2-5-bety",
-            "480P、720P、1080P、4K",
-            "4–30 秒",
-            "MP4，最多 1 条"
-          ],
-          [
-            "tcs-seedance-2.5",
-            "480P、720P、1080P、4K",
-            "5–30 秒",
-            "MP4，最多 1 条"
+            "MP4、MOV（通道 #6 为 5–30 秒，通道 #6/#9 仅 MP4），最多 1 条"
           ]
         ]
       },
@@ -3767,7 +3883,7 @@
             "万镜一刻系列，不接受 21:9。"
           ],
           [
-            "happyhorse-1.0、happyhorse-1.1、wan2.7",
+            "happyhorse-1.0、happyhorse-1.1、wan2.7、wan2.7-t2v、wan2.7-i2v",
             "16:9、9:16、1:1、4:3、3:4",
             "仅 720P、1080P。"
           ],
@@ -3777,7 +3893,7 @@
             "H3 为 768P，Seedance 取值按型号。"
           ],
           [
-            "minimax-h3-fast",
+            "MiniMax-H3-Fast",
             "16:9、9:16",
             "横版 1344x768，竖版 768x1344。"
           ]
@@ -3906,7 +4022,7 @@
             "seed",
             "integer",
             "否",
-            "wan3.0 和 Seedance 为 -1–2147483647，minimax-h3-fast 为 0–2147483647。MiniMax-H3 不支持。其他型号请省略。固定值不保证逐帧相同。"
+            "wan3.0 和 Seedance 为 -1–2147483647，MiniMax-H3-Fast 为 0–2147483647。MiniMax-H3 不支持。其他型号请省略。固定值不保证逐帧相同。"
           ],
           [
             "generate_audio",
@@ -4031,7 +4147,7 @@
           [
             "1. 申请上传",
             "POST /v1/video-assets",
-            "model 填目标模型 ID，如 happywan、wan3.0-video 或 doubao-seedance-2-5-260628。省略时仅为有 Seedance 权限的密钥申请 TOS 地址。Bearer 鉴权，使用 JSON。content_type 为 video/mp4 或 video/quicktime，非 Seedance 还支持 video/webm。size 为文件实际字节数，整数 1–52428800。返回 id、upload_url、headers、upload_expires_at 和 expires_at，时间为 Unix 秒。"
+            "model 填目标模型 ID，如 happywan、wan3.0-video 或 doubao-seedance-2.5。省略时仅为有 Seedance 权限的密钥申请 TOS 地址。Bearer 鉴权，使用 JSON。content_type 为 video/mp4 或 video/quicktime，非 Seedance 还支持 video/webm。size 为文件实际字节数，整数 1–52428800。返回 id、upload_url、headers、upload_expires_at 和 expires_at，时间为 Unix 秒。"
           ],
           [
             "2. 直传",
@@ -4129,12 +4245,12 @@
             "总计最多 20 项，注意字段名的差异"
           ],
           [
-            "MiniMax-H3、minimax-h3-fast",
+            "MiniMax-H3、MiniMax-H3-Fast",
             "9 张、3 段、3 段",
             "总计最多 15 项"
           ],
           [
-            "happyhorse-1.0、happyhorse-1.1、wan2.7",
+            "happyhorse-1.0、happyhorse-1.1、wan2.7、wan2.7-t2v、wan2.7-i2v",
             "按所有素材合计",
             "总计最多 9 项"
           ]
@@ -4296,7 +4412,7 @@
         "id": "seedance",
         "title": "Seedance 竖屏参考图",
         "body": "把示例图换成可访问的图片。单独的 first_frame 对构图有更强约束，reference_image 用于参考。",
-        "code": "curl -sS --fail-with-body \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"doubao-seedance-2-5-260628\",\n  \"prompt\": \"镜头从湖岸缓慢推向晨雾中的小舟，柳枝在画面左侧轻轻摆动。\",\n  \"seconds\": 4,\n  \"ratio\": \"9:16\",\n  \"resolution\": \"720P\",\n  \"media\": [\n    {\n      \"type\": \"reference_image\",\n      \"url\": \"https://example.com/source.png\"\n    }\n  ],\n  \"generate_audio\": false\n}\nJSON",
+        "code": "curl -sS --fail-with-body \"{{origin}}/v1/videos\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"doubao-seedance-2.5\",\n  \"prompt\": \"镜头从湖岸缓慢推向晨雾中的小舟，柳枝在画面左侧轻轻摆动。\",\n  \"seconds\": 4,\n  \"ratio\": \"9:16\",\n  \"resolution\": \"720P\",\n  \"media\": [\n    {\n      \"type\": \"reference_image\",\n      \"url\": \"https://example.com/source.png\"\n    }\n  ],\n  \"generate_audio\": false\n}\nJSON",
         "language": "cURL · Bash"
       },
       {
@@ -4383,7 +4499,7 @@
           [
             "提示 invalid duration",
             "秒数范围、别名",
-            "只保留 seconds。H3 与 tcs-seedance-2.5 最短 5 秒，普通 Seedance 最短 4 秒。"
+            "只保留 seconds。H3 与通道 #6 上的 doubao-seedance-2.5 最短 5 秒，其余 Seedance 通道最短 4 秒。"
           ],
           [
             "素材无效或画面没用参考图",
@@ -5886,7 +6002,7 @@
             "seed",
             "integer",
             "否",
-            "视频。wan3.0 和 Seedance 为 -1–2147483647，minimax-h3-fast 为 0–2147483647。MiniMax-H3 不支持。其他型号请省略。固定值不保证逐帧相同。"
+            "视频。wan3.0 和 Seedance 为 -1–2147483647，MiniMax-H3-Fast 为 0–2147483647。MiniMax-H3 不支持。其他型号请省略。固定值不保证逐帧相同。"
           ],
           [
             "generate_audio",
@@ -7576,6 +7692,1253 @@
             "/guide/api"
           ]
         ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · 百炼",
+    "slug": "dashscope-video",
+    "title": "百炼视频生成任务",
+    "method": "POST",
+    "path": "/api/v1/services/aigc/video-generation/video-synthesis",
+    "summary": "阿里云百炼 DashScope 官方异步视频合成接口，适用于 happywan、happywan-prime、wan3.0、wan3.0-video、wan3.0-video-prime、wan2.7、wan2.7-t2v、wan2.7-i2v 与 happyhorse 系列（同时兼容 image2video/video-synthesis 与 /ali 前缀）。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用 application/json 发送与厂商官方一致的 JSON 请求体。将官方 SDK 的 base_url 指向当前站点即可免改业务代码调用。 wan3.0-video 默认渠道 #3 不支持 21:9 画幅，如需 21:9 可传 X-CXY-Channel-ID: 8 切换至渠道 #8。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，与厂商官方 SDK 的 api_key 鉴权头一致。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "固定使用 application/json 编码提交请求体。"
+          ],
+          [
+            "X-CXY-Channel-ID",
+            "否",
+            "可选渠道编号；省略时按优先级自动选路并套用用户组折扣，传入时锁定指定渠道。"
+          ],
+          [
+            "X-DashScope-Async",
+            "否",
+            "百炼官方异步标识 enable，网关在该端点默认按百炼异步任务协议受理。"
+          ]
+        ],
+        "links": [
+          [
+            "查询百炼异步任务",
+            "/guide/dashscope-task"
+          ],
+          [
+            "分通道能力差异",
+            "/guide/channels#channel-capabilities"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求字段",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "百炼视频模型 ID，例如 happywan、happywan-prime、wan3.0-video。"
+          ],
+          [
+            "input",
+            "object",
+            "是",
+            "输入对象，支持 prompt、negative_prompt、img_url / first_frame_url / head_frame、last_frame_url / tail_frame、ref_images_url、video_url、audio_url 及 media 数组（图片支持 HTTPS URL、data:image Base64 或 img_oss_ 编号）。"
+          ],
+          [
+            "parameters",
+            "object",
+            "否",
+            "合成参数对象，支持 resolution（480P/720P/1080P/4K）、size（如 1280*720）、duration、ratio、audio、shot_type（single/multi）、watermark、prompt_extend、seed、reference_task_type、dynamic_range、output_format、callback_url。"
+          ],
+          [
+            "callback_url",
+            "string",
+            "否",
+            "任务终态异步回调 HTTPS 地址（经过 SSRF 安全防护校验，任务成功或失败后以百炼官方查询 JSON 结构 POST 推送）。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议请求示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/api/v1/services/aigc/video-generation/video-synthesis' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"X-DashScope-Async: enable\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"happywan\",\n  \"input\": {\n    \"prompt\": \"镜头从湖岸缓慢推向晨雾中的小舟，柳枝在画面左侧轻轻摆动。\"\n  },\n  \"parameters\": {\n    \"resolution\": \"720P\",\n    \"duration\": 5,\n    \"ratio\": \"16:9\"\n  }\n}\nJSON"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "返回结构与模型厂商官方接口保持一致。异步任务请保存返回的任务编号并按厂商官方查询路径轮询状态。"
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"request_id\": \"task_01jexample0001\",\n  \"output\": {\n    \"task_id\": \"task_01jexample0001\",\n    \"task_status\": \"PENDING\"\n  }\n}"
+      },
+      {
+        "id": "troubleshoot",
+        "title": "常见状态码与排查",
+        "table": [
+          [
+            "HTTP 状态码",
+            "常见原因",
+            "处理建议"
+          ],
+          [
+            "400",
+            "参数超出模型或当前渠道支持范围（如不支持的画幅、分辨率、时长，或 callback_url 非公网 HTTPS 地址）",
+            "核对本模型页面的分渠道能力差异表，调整参数或通过 X-CXY-Channel-ID 切换支持该规格的渠道；被拒请求不会扣费。"
+          ],
+          [
+            "401 / 403",
+            "API Key 无效、已禁用或当前密钥分组无权访问该模型",
+            "核对控制台 API Keys 状态、绑定分组与模型权限。"
+          ],
+          [
+            "429 / 503",
+            "并发达到限流阈值或上游通道繁忙",
+            "按指数退避策略重试查询或稍后重新提交，避免无间隔重复创建任务。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · 百炼",
+    "slug": "dashscope-image",
+    "title": "百炼同步图像生成",
+    "method": "POST",
+    "path": "/api/v1/services/aigc/multimodal-generation/generation",
+    "summary": "阿里云百炼 DashScope 官方同步多模态生图接口，适用于 qwen-image-3.0、qwen-image-2.0-pro、qwen-image-2.0 与 wan2.7-image，请求在生成完成后直接返回 output.choices。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用 application/json 发送与厂商官方一致的 JSON 请求体。将官方 SDK 的 base_url 指向当前站点即可免改业务代码调用。 参考图支持 HTTPS 图片链接、data:image/<png|jpeg|webp>;base64 内联数据（≤10 MiB）或 img_oss_ 素材库编号（不支持 stream 流式图文混排）。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，与厂商官方 SDK 的 api_key 鉴权头一致。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "固定使用 application/json 编码提交请求体。"
+          ],
+          [
+            "X-CXY-Channel-ID",
+            "否",
+            "可选渠道编号；省略时按优先级自动选路并套用用户组折扣，传入时锁定指定渠道。"
+          ]
+        ],
+        "links": [
+          [
+            "分通道能力差异",
+            "/guide/channels#channel-capabilities"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求字段",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "图像模型 ID，例如 qwen-image-3.0、qwen-image-2.0-pro、wan2.7-image。"
+          ],
+          [
+            "input",
+            "object",
+            "是",
+            "输入对象，标准写法为 messages: [{role: \"user\", content: [{image: \"https://...\"}, {text: \"...\"}]}]，亦兼容 prompt 与 images。"
+          ],
+          [
+            "parameters",
+            "object",
+            "否",
+            "生成参数对象，支持 size（如 1024*1024、1664*928、2048*2048 或 1K/2K/4K）、n（1–4）、prompt_extend、prompt_extend_mode、watermark。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议请求示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/api/v1/services/aigc/multimodal-generation/generation' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"qwen-image-3.0\",\n  \"input\": {\n    \"messages\": [\n      {\n        \"role\": \"user\",\n        \"content\": [\n          {\n            \"text\": \"为咖啡店绘制横版开业插画，清晨阳光照在木桌与白瓷杯上，右侧留白。\"\n          }\n        ]\n      }\n    ]\n  },\n  \"parameters\": {\n    \"size\": \"1024*1024\",\n    \"n\": 1\n  }\n}\nJSON"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "返回结构与模型厂商官方接口保持一致。异步任务请保存返回的任务编号并按厂商官方查询路径轮询状态。"
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"request_id\": \"task_01jexample0002\",\n  \"output\": {\n    \"choices\": [\n      {\n        \"finish_reason\": \"stop\",\n        \"message\": {\n          \"role\": \"assistant\",\n          \"content\": [\n            {\n              \"image\": \"https://chaoxinyun.com/v1/tasks/task_01jexample0002/artifacts/image-1/content\"\n            }\n          ]\n        }\n      }\n    ]\n  },\n  \"usage\": {\n    \"image_count\": 1\n  }\n}"
+      },
+      {
+        "id": "troubleshoot",
+        "title": "常见状态码与排查",
+        "table": [
+          [
+            "HTTP 状态码",
+            "常见原因",
+            "处理建议"
+          ],
+          [
+            "400",
+            "参数超出模型或当前渠道支持范围（如不支持的画幅、分辨率、时长，或 callback_url 非公网 HTTPS 地址）",
+            "核对本模型页面的分渠道能力差异表，调整参数或通过 X-CXY-Channel-ID 切换支持该规格的渠道；被拒请求不会扣费。"
+          ],
+          [
+            "401 / 403",
+            "API Key 无效、已禁用或当前密钥分组无权访问该模型",
+            "核对控制台 API Keys 状态、绑定分组与模型权限。"
+          ],
+          [
+            "429 / 503",
+            "并发达到限流阈值或上游通道繁忙",
+            "按指数退避策略重试查询或稍后重新提交，避免无间隔重复创建任务。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · 百炼",
+    "slug": "dashscope-image-async",
+    "title": "百炼异步图像任务",
+    "method": "POST",
+    "path": "/api/v1/services/aigc/image-generation/generation",
+    "summary": "阿里云百炼 DashScope 官方异步图像生成接口（适用于 wan2.7-image，同时兼容 text2image/image-synthesis 与 image2image/image-synthesis），配合 GET /api/v1/tasks/{task_id} 轮询结果。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用 application/json 发送与厂商官方一致的 JSON 请求体。将官方 SDK 的 base_url 指向当前站点即可免改业务代码调用。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，与厂商官方 SDK 的 api_key 鉴权头一致。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "固定使用 application/json 编码提交请求体。"
+          ],
+          [
+            "X-CXY-Channel-ID",
+            "否",
+            "可选渠道编号；省略时按优先级自动选路并套用用户组折扣，传入时锁定指定渠道。"
+          ],
+          [
+            "X-DashScope-Async",
+            "否",
+            "百炼官方异步标识 enable，网关在该端点默认按百炼异步任务协议受理。"
+          ]
+        ],
+        "links": [
+          [
+            "查询百炼异步任务",
+            "/guide/dashscope-task"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求字段",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "支持异步生图的百炼图像模型 ID，例如 wan2.7-image。"
+          ],
+          [
+            "input",
+            "object",
+            "是",
+            "多模态 messages 数组或包含 prompt / images 的输入对象。"
+          ],
+          [
+            "parameters",
+            "object",
+            "否",
+            "生成参数对象，支持 size（1K/2K/4K 或宽*高）、n（1–4）、negative_prompt、prompt_extend、seed、watermark、callback_url。"
+          ],
+          [
+            "callback_url",
+            "string",
+            "否",
+            "任务终态异步回调 HTTPS 地址（任务完成后以百炼官方查询 JSON 结构 POST 推送）。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议请求示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/api/v1/services/aigc/image-generation/generation' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"X-DashScope-Async: enable\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"wan2.7-image\",\n  \"input\": {\n    \"messages\": [\n      {\n        \"role\": \"user\",\n        \"content\": [\n          {\n            \"text\": \"清晨阳光下的极简陶瓷茶具产品摄影，浅景深。\"\n          }\n        ]\n      }\n    ]\n  },\n  \"parameters\": {\n    \"size\": \"1K\",\n    \"n\": 1\n  }\n}\nJSON"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "返回结构与模型厂商官方接口保持一致。异步任务请保存返回的任务编号并按厂商官方查询路径轮询状态。"
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"request_id\": \"task_01jexample0003\",\n  \"output\": {\n    \"task_id\": \"task_01jexample0003\",\n    \"task_status\": \"PENDING\"\n  }\n}"
+      },
+      {
+        "id": "troubleshoot",
+        "title": "常见状态码与排查",
+        "table": [
+          [
+            "HTTP 状态码",
+            "常见原因",
+            "处理建议"
+          ],
+          [
+            "400",
+            "参数超出模型或当前渠道支持范围（如不支持的画幅、分辨率、时长，或 callback_url 非公网 HTTPS 地址）",
+            "核对本模型页面的分渠道能力差异表，调整参数或通过 X-CXY-Channel-ID 切换支持该规格的渠道；被拒请求不会扣费。"
+          ],
+          [
+            "401 / 403",
+            "API Key 无效、已禁用或当前密钥分组无权访问该模型",
+            "核对控制台 API Keys 状态、绑定分组与模型权限。"
+          ],
+          [
+            "429 / 503",
+            "并发达到限流阈值或上游通道繁忙",
+            "按指数退避策略重试查询或稍后重新提交，避免无间隔重复创建任务。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · 百炼",
+    "slug": "dashscope-task",
+    "title": "百炼异步任务查询",
+    "method": "GET",
+    "path": "/api/v1/tasks/{task_id}",
+    "summary": "按百炼官方格式查询异步视频或异步图像任务状态（PENDING / RUNNING / SUCCEEDED / FAILED），成功后返回 output.video_url 或图像结果及 usage 用量。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用与提交任务同一账号下的 Bearer 项目密钥发起 GET 查询，查询请求无需携带请求体或 X-CXY-Channel-ID。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，仅可查询当前账号创建的任务。"
+          ]
+        ],
+        "links": [
+          [
+            "百炼视频生成任务",
+            "/guide/dashscope-video"
+          ]
+        ]
+      },
+      {
+        "id": "params",
+        "title": "路径与查询参数",
+        "table": [
+          [
+            "参数",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "task_id",
+            "string",
+            "是",
+            "提交百炼异步任务返回的 output.task_id。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议查询示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/api/v1/tasks/task_01jexample0001' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"request_id\": \"task_01jexample0001\",\n  \"output\": {\n    \"task_id\": \"task_01jexample0001\",\n    \"task_status\": \"SUCCEEDED\",\n    \"video_url\": \"https://chaoxinyun.com/v1/tasks/task_01jexample0001/artifacts/video/content\"\n  },\n  \"usage\": {\n    \"video_count\": 1,\n    \"duration\": 5\n  }\n}"
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · 火山方舟",
+    "slug": "ark-video",
+    "title": "方舟视频生成任务",
+    "method": "POST",
+    "path": "/api/v3/contents/generations/tasks",
+    "summary": "火山引擎方舟 Ark v3 官方异步视频任务创建接口，适用于 doubao-seedance-2.0、doubao-seedance-2.5、seedance-2.0-lite 等全系 Seedance 模型，兼容 volcengine-python-sdk[ark]。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用 application/json 发送与厂商官方一致的 JSON 请求体。将官方 SDK 的 base_url 指向当前站点即可免改业务代码调用。 默认优先路由至渠道 #11（完整支持 4K、ratio: adaptive 与 2.5 的 mov）；若切换至渠道 #9 则仅支持固定画幅与 mp4。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，与厂商官方 SDK 的 api_key 鉴权头一致。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "固定使用 application/json 编码提交请求体。"
+          ],
+          [
+            "X-CXY-Channel-ID",
+            "否",
+            "可选渠道编号；省略时按优先级自动选路并套用用户组折扣，传入时锁定指定渠道。"
+          ]
+        ],
+        "links": [
+          [
+            "查询方舟视频任务",
+            "/guide/ark-video-status"
+          ],
+          [
+            "分通道能力差异",
+            "/guide/channels#channel-capabilities"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求字段",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "火山方舟视频模型 ID，例如 doubao-seedance-2.0、doubao-seedance-2.5。"
+          ],
+          [
+            "content",
+            "array",
+            "是",
+            "多模态输入数组，支持 text（含官方 --rs/--dur/--rt/--wm/--seed/--cf/--fps 内联参数）、image_url（HTTPS URL、data:image Base64 或 img_ 素材编号，支持 first_frame/last_frame/reference_image）、video_url 与 audio_url。"
+          ],
+          [
+            "resolution",
+            "string",
+            "否",
+            "输出分辨率档位：480p、720p、1080p、4k（Fast/Mini/Flash 最高支持 720p）。"
+          ],
+          [
+            "ratio",
+            "string",
+            "否",
+            "画幅比例：16:9、9:16、1:1、4:3、3:4、21:9 或 adaptive（渠道 #11 支持 adaptive，渠道 #9 仅支持固定比例）。"
+          ],
+          [
+            "duration",
+            "integer",
+            "否",
+            "输出视频时长（秒），2.0 系列支持 4–15 秒，2.5 系列支持 4–30 秒（doubao-seedance-2.5 为 5–30 秒）；渠道 #11 另支持传 -1 由模型自动决定时长。"
+          ],
+          [
+            "generate_audio",
+            "boolean",
+            "否",
+            "是否同步生成音效或环境音。"
+          ],
+          [
+            "watermark",
+            "boolean",
+            "否",
+            "是否添加水印标识。"
+          ],
+          [
+            "seed",
+            "integer",
+            "否",
+            "随机种子，取值 -1 至 2147483647。"
+          ],
+          [
+            "output_format",
+            "string",
+            "否",
+            "封装格式：mp4 或 mov（mov 仅 Seedance 2.5 在默认渠道 #11 支持）。"
+          ],
+          [
+            "return_last_frame",
+            "boolean",
+            "否",
+            "是否在任务完成时同时返回视频尾帧图片（content.last_frame_url，默认渠道 #11 支持）。"
+          ],
+          [
+            "camera_fixed",
+            "boolean",
+            "否",
+            "是否固定机位（亦可通过提示词后缀 --cf true/false 指定）。"
+          ],
+          [
+            "frames_per_second",
+            "integer",
+            "否",
+            "输出帧率（12–60，亦可通过 --fps 指定）。"
+          ],
+          [
+            "frames",
+            "integer",
+            "否",
+            "输出视频总帧数（29–2880）。"
+          ],
+          [
+            "service_tier",
+            "string",
+            "否",
+            "火山方舟服务等级：default 或 flex。"
+          ],
+          [
+            "execution_expires_after",
+            "integer",
+            "否",
+            "离线排队超时秒数（3600–259200）。"
+          ],
+          [
+            "draft",
+            "boolean",
+            "否",
+            "是否开启低分辨率快速草稿预览模式（亦可通过 --draft true/false 指定，渠道 #11 支持）。"
+          ],
+          [
+            "priority",
+            "integer",
+            "否",
+            "任务调度优先级（-100 至 100，渠道 #11 支持）。"
+          ],
+          [
+            "safety_identifier",
+            "string",
+            "否",
+            "终端用户安全审计标识符（不超过 128 字符）。"
+          ],
+          [
+            "tools",
+            "array",
+            "否",
+            "内容生成工具列表，例如 [{\"type\": \"web_search\"}]（渠道 #11 支持）。"
+          ],
+          [
+            "omni_reference_task_type",
+            "string",
+            "否",
+            "方舟全模态参考任务类型（渠道 #11 支持）。"
+          ],
+          [
+            "callback_url",
+            "string",
+            "否",
+            "任务终态异步回调 HTTPS 地址（完成或失败后按方舟官方任务 JSON 结构 POST 推送）。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议请求示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/api/v3/contents/generations/tasks' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"doubao-seedance-2.0\",\n  \"content\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"镜头从湖岸缓慢推向晨雾中的小舟，柳枝在画面左侧轻轻摆动。\"\n    }\n  ],\n  \"resolution\": \"720p\",\n  \"duration\": 5,\n  \"ratio\": \"16:9\"\n}\nJSON"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "返回结构与模型厂商官方接口保持一致。异步任务请保存返回的任务编号并按厂商官方查询路径轮询状态。"
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"id\": \"task_01jexample0010\"\n}"
+      },
+      {
+        "id": "troubleshoot",
+        "title": "常见状态码与排查",
+        "table": [
+          [
+            "HTTP 状态码",
+            "常见原因",
+            "处理建议"
+          ],
+          [
+            "400",
+            "参数超出模型或当前渠道支持范围（如不支持的画幅、分辨率、时长，或 callback_url 非公网 HTTPS 地址）",
+            "核对本模型页面的分渠道能力差异表，调整参数或通过 X-CXY-Channel-ID 切换支持该规格的渠道；被拒请求不会扣费。"
+          ],
+          [
+            "401 / 403",
+            "API Key 无效、已禁用或当前密钥分组无权访问该模型",
+            "核对控制台 API Keys 状态、绑定分组与模型权限。"
+          ],
+          [
+            "429 / 503",
+            "并发达到限流阈值或上游通道繁忙",
+            "按指数退避策略重试查询或稍后重新提交，避免无间隔重复创建任务。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · 火山方舟",
+    "slug": "ark-video-status",
+    "title": "方舟视频任务查询",
+    "method": "GET",
+    "path": "/api/v3/contents/generations/tasks/{task_id}",
+    "summary": "按火山引擎方舟 Ark v3 官方格式查询视频生成任务状态（queued / running / succeeded / failed），完成后返回 content.video_url 与 usage Token 用量。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用与提交任务同一账号下的 Bearer 项目密钥发起 GET 查询，查询请求无需携带请求体或 X-CXY-Channel-ID。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，仅可查询当前账号创建的任务。"
+          ]
+        ],
+        "links": [
+          [
+            "方舟视频生成任务",
+            "/guide/ark-video"
+          ]
+        ]
+      },
+      {
+        "id": "params",
+        "title": "路径与查询参数",
+        "table": [
+          [
+            "参数",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "task_id",
+            "string",
+            "是",
+            "创建方舟视频任务返回的 id。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议查询示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/api/v3/contents/generations/tasks/task_01jexample0010' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"id\": \"task_01jexample0010\",\n  \"model\": \"doubao-seedance-2.0\",\n  \"status\": \"succeeded\",\n  \"content\": {\n    \"video_url\": \"https://chaoxinyun.com/v1/tasks/task_01jexample0010/artifacts/video/content\"\n  },\n  \"usage\": {\n    \"completion_tokens\": 108000,\n    \"total_tokens\": 108000\n  },\n  \"created_at\": 1767225600,\n  \"updated_at\": 1767225645\n}"
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · MiniMax",
+    "slug": "minimax-video-v2",
+    "title": "MiniMax H3 视频生成 (v2)",
+    "method": "POST",
+    "path": "/v2/video_generation",
+    "summary": "MiniMax 开放平台官方 v2 多模态视频生成接口，适用于 MiniMax-H3 与 MiniMax-H3-Fast。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用 application/json 发送与厂商官方一致的 JSON 请求体。将官方 SDK 的 base_url 指向当前站点即可免改业务代码调用。 当前渠道 #5 仅支持 768P 与 5–15 秒，传入 2K 或 4 秒会在预扣费前直接返回 HTTP 400。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，与厂商官方 SDK 的 api_key 鉴权头一致。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "固定使用 application/json 编码提交请求体。"
+          ],
+          [
+            "X-CXY-Channel-ID",
+            "否",
+            "可选渠道编号；省略时按优先级自动选路并套用用户组折扣，传入时锁定指定渠道。"
+          ]
+        ],
+        "links": [
+          [
+            "查询 MiniMax H3 任务 (v2)",
+            "/guide/minimax-video-v2-status"
+          ],
+          [
+            "分通道能力差异",
+            "/guide/channels#channel-capabilities"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求字段",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "MiniMax H3 模型 ID：MiniMax-H3 或 MiniMax-H3-Fast。"
+          ],
+          [
+            "content",
+            "array",
+            "是",
+            "多模态输入数组，包含 text 提示词及可选的 image_url（first_frame/last_frame/reference_image）、video_url、audio_url。"
+          ],
+          [
+            "duration",
+            "integer",
+            "否",
+            "视频时长（秒），当前渠道 #5 支持 5–15 秒（不支持 4 秒；H3 Fast 选 15 秒按 14 秒计费）。"
+          ],
+          [
+            "resolution",
+            "string",
+            "否",
+            "输出分辨率，当前渠道 #5 固定支持 768P（不支持 2K，传 2K 会在扣费前返回 400）。"
+          ],
+          [
+            "ratio",
+            "string",
+            "否",
+            "画幅比例：MiniMax-H3 支持 16:9、9:16、1:1、4:3、3:4、21:9；MiniMax-H3-Fast 支持 16:9 与 9:16。"
+          ],
+          [
+            "seed",
+            "integer",
+            "否",
+            "随机种子（0–2147483647），仅 MiniMax-H3-Fast 支持。"
+          ],
+          [
+            "aigc_watermark",
+            "boolean",
+            "否",
+            "是否添加 AIGC 水印标识。"
+          ],
+          [
+            "prompt_optimizer",
+            "boolean",
+            "否",
+            "MiniMax 官方提示词优化开关（兼容 fast_pretreatment）。"
+          ],
+          [
+            "callback_url",
+            "string",
+            "否",
+            "任务终态异步回调 HTTPS 地址（完成后按 MiniMax v2 官方结构 POST 推送）。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议请求示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/v2/video_generation' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"MiniMax-H3\",\n  \"content\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"镜头从湖岸缓慢推向晨雾中的小舟，柳枝在画面左侧轻轻摆动。\"\n    }\n  ],\n  \"resolution\": \"768P\",\n  \"duration\": 5,\n  \"ratio\": \"16:9\"\n}\nJSON"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "返回结构与模型厂商官方接口保持一致。异步任务请保存返回的任务编号并按厂商官方查询路径轮询状态。"
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"task_id\": \"task_01jexample0020\"\n}"
+      },
+      {
+        "id": "troubleshoot",
+        "title": "常见状态码与排查",
+        "table": [
+          [
+            "HTTP 状态码",
+            "常见原因",
+            "处理建议"
+          ],
+          [
+            "400",
+            "参数超出模型或当前渠道支持范围（如不支持的画幅、分辨率、时长，或 callback_url 非公网 HTTPS 地址）",
+            "核对本模型页面的分渠道能力差异表，调整参数或通过 X-CXY-Channel-ID 切换支持该规格的渠道；被拒请求不会扣费。"
+          ],
+          [
+            "401 / 403",
+            "API Key 无效、已禁用或当前密钥分组无权访问该模型",
+            "核对控制台 API Keys 状态、绑定分组与模型权限。"
+          ],
+          [
+            "429 / 503",
+            "并发达到限流阈值或上游通道繁忙",
+            "按指数退避策略重试查询或稍后重新提交，避免无间隔重复创建任务。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · MiniMax",
+    "slug": "minimax-video-v2-status",
+    "title": "MiniMax H3 任务查询 (v2)",
+    "method": "GET",
+    "path": "/v2/query/video_generation/{task_id}",
+    "summary": "按 MiniMax 官方 v2 格式查询视频任务状态（queued / running / succeeded / failed），完成后从 task.content.url 直接下载视频文件。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用与提交任务同一账号下的 Bearer 项目密钥发起 GET 查询，查询请求无需携带请求体或 X-CXY-Channel-ID。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，仅可查询当前账号创建的任务。"
+          ]
+        ],
+        "links": [
+          [
+            "MiniMax H3 视频生成 (v2)",
+            "/guide/minimax-video-v2"
+          ]
+        ]
+      },
+      {
+        "id": "params",
+        "title": "路径与查询参数",
+        "table": [
+          [
+            "参数",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "task_id",
+            "string",
+            "是",
+            "POST /v2/video_generation 返回的 task_id。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议查询示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/v2/query/video_generation/task_01jexample0020' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"task\": {\n    \"id\": \"task_01jexample0020\",\n    \"model\": \"MiniMax-H3\",\n    \"status\": \"succeeded\",\n    \"resolution\": \"768P\",\n    \"created_at\": 1767225600,\n    \"updated_at\": 1767225650,\n    \"content\": {\n      \"url\": \"https://chaoxinyun.com/v1/tasks/task_01jexample0020/artifacts/video/content\"\n    }\n  }\n}"
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · MiniMax",
+    "slug": "minimax-video-v1",
+    "title": "MiniMax 海螺视频生成 (v1)",
+    "method": "POST",
+    "path": "/v1/video_generation",
+    "summary": "MiniMax 海螺经典 v1 视频生成兼容接口，支持现有海螺 v1 客户端直接调用 MiniMax-H3 与 MiniMax-H3-Fast。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用 application/json 发送与厂商官方一致的 JSON 请求体。将官方 SDK 的 base_url 指向当前站点即可免改业务代码调用。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，与厂商官方 SDK 的 api_key 鉴权头一致。"
+          ],
+          [
+            "Content-Type",
+            "是",
+            "固定使用 application/json 编码提交请求体。"
+          ],
+          [
+            "X-CXY-Channel-ID",
+            "否",
+            "可选渠道编号；省略时按优先级自动选路并套用用户组折扣，传入时锁定指定渠道。"
+          ]
+        ],
+        "links": [
+          [
+            "查询 MiniMax 任务 (v1)",
+            "/guide/minimax-video-v1-status"
+          ],
+          [
+            "获取视频下载链接 (v1)",
+            "/guide/minimax-file-retrieve"
+          ]
+        ]
+      },
+      {
+        "id": "fields",
+        "title": "请求字段",
+        "table": [
+          [
+            "字段",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "model",
+            "string",
+            "是",
+            "模型 ID：MiniMax-H3 或 MiniMax-H3-Fast。"
+          ],
+          [
+            "prompt",
+            "string",
+            "是",
+            "视频画面与镜头运动文本描述。"
+          ],
+          [
+            "first_frame_image",
+            "string",
+            "否",
+            "首帧参考图片的 HTTPS URL 或平台 img_oss_ 素材编号。"
+          ],
+          [
+            "last_frame_image",
+            "string",
+            "否",
+            "尾帧参考图片的 HTTPS URL 或平台 img_oss_ 素材编号。"
+          ],
+          [
+            "subject_reference",
+            "array",
+            "否",
+            "主体参考数组，例如 [{\"type\": \"character\", \"image\": [\"https://...\"]}]。"
+          ],
+          [
+            "duration",
+            "integer",
+            "否",
+            "输出时长（秒），当前渠道 #5 支持 5–15 秒。"
+          ],
+          [
+            "resolution",
+            "string",
+            "否",
+            "输出分辨率，当前渠道 #5 固定支持 768P。"
+          ],
+          [
+            "ratio",
+            "string",
+            "否",
+            "画幅比例，默认 16:9。"
+          ],
+          [
+            "seed",
+            "integer",
+            "否",
+            "随机种子，仅 MiniMax-H3-Fast 支持。"
+          ],
+          [
+            "prompt_optimizer",
+            "boolean",
+            "否",
+            "MiniMax 官方提示词自动优化开关（兼容 fast_pretreatment）。"
+          ],
+          [
+            "aigc_watermark",
+            "boolean",
+            "否",
+            "是否叠加 AIGC 水印标识。"
+          ],
+          [
+            "callback_url",
+            "string",
+            "否",
+            "任务终态异步回调 HTTPS 地址（完成后按 MiniMax v1 官方结构 POST 推送）。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议请求示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/v1/video_generation' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  --data-binary @- <<'JSON'\n{\n  \"model\": \"MiniMax-H3\",\n  \"prompt\": \"镜头从湖岸缓慢推向晨雾中的小舟，柳枝在画面左侧轻轻摆动。\",\n  \"resolution\": \"768P\",\n  \"duration\": 6\n}\nJSON"
+      },
+      {
+        "id": "response",
+        "title": "响应说明",
+        "body": "返回结构与模型厂商官方接口保持一致。异步任务请保存返回的任务编号并按厂商官方查询路径轮询状态。"
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"task_id\": \"task_01jexample0021\",\n  \"base_resp\": {\n    \"status_code\": 0,\n    \"status_msg\": \"success\"\n  }\n}"
+      },
+      {
+        "id": "troubleshoot",
+        "title": "常见状态码与排查",
+        "table": [
+          [
+            "HTTP 状态码",
+            "常见原因",
+            "处理建议"
+          ],
+          [
+            "400",
+            "参数超出模型或当前渠道支持范围（如不支持的画幅、分辨率、时长，或 callback_url 非公网 HTTPS 地址）",
+            "核对本模型页面的分渠道能力差异表，调整参数或通过 X-CXY-Channel-ID 切换支持该规格的渠道；被拒请求不会扣费。"
+          ],
+          [
+            "401 / 403",
+            "API Key 无效、已禁用或当前密钥分组无权访问该模型",
+            "核对控制台 API Keys 状态、绑定分组与模型权限。"
+          ],
+          [
+            "429 / 503",
+            "并发达到限流阈值或上游通道繁忙",
+            "按指数退避策略重试查询或稍后重新提交，避免无间隔重复创建任务。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · MiniMax",
+    "slug": "minimax-video-v1-status",
+    "title": "MiniMax 海螺任务查询 (v1)",
+    "method": "GET",
+    "path": "/v1/query/video_generation",
+    "summary": "按 MiniMax 海螺 v1 查询串参数 task_id 轮询任务状态（Queueing / Processing / Success / Fail），成功后返回 file_id 供 /v1/files/retrieve 换取下载链接。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用与提交任务同一账号下的 Bearer 项目密钥发起 GET 查询，查询请求无需携带请求体或 X-CXY-Channel-ID。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，仅可查询当前账号创建的任务。"
+          ]
+        ],
+        "links": [
+          [
+            "获取视频下载链接 (v1)",
+            "/guide/minimax-file-retrieve"
+          ]
+        ]
+      },
+      {
+        "id": "params",
+        "title": "路径与查询参数",
+        "table": [
+          [
+            "参数",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "task_id",
+            "string",
+            "是",
+            "查询串参数 ?task_id=...，填入创建任务返回的 task_id。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议查询示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/v1/query/video_generation?task_id=task_01jexample0021' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"task_id\": \"task_01jexample0021\",\n  \"status\": \"Success\",\n  \"file_id\": \"task_01jexample0021\",\n  \"video_width\": 1344,\n  \"video_height\": 768,\n  \"base_resp\": {\n    \"status_code\": 0,\n    \"status_msg\": \"success\"\n  }\n}"
+      }
+    ]
+  },
+  {
+    "group": "官方原生 · MiniMax",
+    "slug": "minimax-file-retrieve",
+    "title": "MiniMax 视频文件获取 (v1)",
+    "method": "GET",
+    "path": "/v1/files/retrieve",
+    "summary": "按 MiniMax 海螺 v1 查询串参数 file_id 获取生成完成视频的免鉴权 HTTPS 下载地址 file.download_url。",
+    "sections": [
+      {
+        "id": "auth",
+        "title": "鉴权与请求头",
+        "body": "使用与提交任务同一账号下的 Bearer 项目密钥发起 GET 查询，查询请求无需携带请求体或 X-CXY-Channel-ID。",
+        "table": [
+          [
+            "请求头",
+            "必填",
+            "说明"
+          ],
+          [
+            "Authorization",
+            "是",
+            "Bearer $OPENAI_API_KEY，仅可查询当前账号创建的任务。"
+          ]
+        ],
+        "links": [
+          [
+            "MiniMax 海螺视频生成 (v1)",
+            "/guide/minimax-video-v1"
+          ]
+        ]
+      },
+      {
+        "id": "params",
+        "title": "路径与查询参数",
+        "table": [
+          [
+            "参数",
+            "类型",
+            "必填",
+            "说明"
+          ],
+          [
+            "file_id",
+            "string",
+            "是",
+            "查询串参数 ?file_id=...，填入 v1 任务查询返回的 file_id。"
+          ]
+        ]
+      },
+      {
+        "id": "request",
+        "title": "官方协议查询示例",
+        "language": "bash",
+        "code": "curl -sS --fail-with-body '{{origin}}/v1/files/retrieve?file_id=task_01jexample0021' \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\""
+      },
+      {
+        "id": "result",
+        "title": "响应示例",
+        "language": "JSON",
+        "code": "{\n  \"file\": {\n    \"file_id\": \"task_01jexample0021\",\n    \"filename\": \"task_01jexample0021.mp4\",\n    \"purpose\": \"video_generation\",\n    \"download_url\": \"https://chaoxinyun.com/v1/tasks/task_01jexample0021/artifacts/video/content\",\n    \"created_at\": 1767225650\n  },\n  \"base_resp\": {\n    \"status_code\": 0,\n    \"status_msg\": \"success\"\n  }\n}"
       }
     ]
   },

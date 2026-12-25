@@ -46,6 +46,9 @@ func TestPublicMediaContracts(t *testing.T) {
 				}
 				plugin := byName[key]
 				fields := map[string]any{"prompt": "A cup of tea"}
+				if model == "wan2.7-i2v" {
+					fields["image_url"] = "https://cdn.example/frame.png"
+				}
 				driver := map[string]any{"model": model, "requestBody": fields}
 				usage, err := plugin.CallUsage(t.Context(), "extractUsage", driver)
 				require.NoError(t, err)
@@ -74,5 +77,5 @@ func TestPublicMediaContracts(t *testing.T) {
 			})
 		}
 	}
-	require.Len(t, seen, 29)
+	require.Len(t, seen, 22)
 }

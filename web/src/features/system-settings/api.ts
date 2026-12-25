@@ -172,10 +172,21 @@ export type ChannelBase = {
   output_cny?: number
   scale?: number
 }
+export type ChannelModelCapability = {
+  resolutions?: string[]
+  duration?: string
+  formats?: string[]
+  ratios?: string[]
+  note?: string
+}
 export type ChannelPricingRule = {
   default_scale?: number
   channel_id: number
   label?: string
+  allowed_groups?: string[]
+  model_allowed_groups?: Record<string, string[]>
+  group_disabled_models?: Record<string, string[]>
+  capabilities?: Record<string, ChannelModelCapability>
   bases?: Record<string, ChannelBase>
   group_ratios?: Record<string, number>
   group_model_ratios?: Record<string, Record<string, number>>
@@ -185,6 +196,7 @@ export type ChannelPricingChannel = {
   name: string
   status: number
   groups: Record<string, number>
+  model_mapping?: Record<string, string>
   models: PricingModel[] | null
 }
 export type ChannelPricingData = {

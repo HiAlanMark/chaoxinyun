@@ -17,8 +17,28 @@ export const levels = [
   '4K',
 ] as const
 
+const LEGACY_FORMAT_ALIASES: Record<string, string> = {
+  'seedance-2.0-lite': 'doubao-seedance-2.0-lite',
+  'seedance-2-0': 'doubao-seedance-2.0',
+  'tcs-seedance-2.0': 'doubao-seedance-2.0',
+  'doubao-seedance-2-0-260128': 'doubao-seedance-2.0',
+  'doubao-seedance-2-0-260128-betydance': 'doubao-seedance-2.0',
+  'doubao-seedance-2-0-fast-260128': 'doubao-seedance-2.0-fast',
+  'doubao-seedance-2-0-fast-260129-betydance': 'doubao-seedance-2.0-fast',
+  'doubao-seedance-2-0-mini-260615': 'doubao-seedance-2.0-mini',
+  'doubao-seedance-2-0-mini-260616-betydance': 'doubao-seedance-2.0-mini',
+  'seedance-2-5': 'doubao-seedance-2.5',
+  'tcs-seedance-2.5': 'doubao-seedance-2.5',
+  'tcs-seedance-2-5-bety': 'doubao-seedance-2.5',
+  'doubao-seedance-2-5-260628': 'doubao-seedance-2.5',
+  'doubao-seedance-2-5-betydance': 'doubao-seedance-2.5',
+  'doubao-seedance-2-5-flash-261115': 'doubao-seedance-2.5-flash',
+  'doubao-seedance-2-5-flash-261115-betydance': 'doubao-seedance-2.5-flash',
+}
+
 export function mediaFormat(id?: string) {
-  return formats.get(id?.toLowerCase() ?? '')
+  const key = id?.toLowerCase() ?? ''
+  return formats.get(key) ?? formats.get(LEGACY_FORMAT_ALIASES[key] ?? '')
 }
 
 export function mediaParameters(id: string, resolution?: string) {

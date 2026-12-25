@@ -34,6 +34,7 @@ export const apiKeySchema = z.object({
   created_time: z.number(),
   accessed_time: z.number(),
   group: z.string().nullish().default(''),
+  channel_id: z.number().int().nullish().default(0).optional(),
   auto_groups: z.array(z.string()).nullish().default(null),
   cross_group_retry: z
     .preprocess((v) => {
@@ -97,8 +98,34 @@ export interface ApiKeyFormData {
   allow_ips: string
   allow_user_quota_query: boolean
   group: string
+  channel_id: number
   auto_groups: string[]
   cross_group_retry: boolean
+}
+
+export interface TokenPassageCapability {
+  resolutions?: string[]
+  duration?: string
+  formats?: string[]
+  ratios?: string[]
+  note?: string
+}
+
+export interface TokenPassageModel {
+  model_name: string
+  ratio: number
+  capability?: TokenPassageCapability
+}
+
+export interface TokenPassage {
+  channel_id: number
+  label?: string
+  models: TokenPassageModel[]
+}
+
+export interface TokenPassagesData {
+  pricing_group: string
+  passages: TokenPassage[]
 }
 
 export interface TokenAutoGroupsConfig {

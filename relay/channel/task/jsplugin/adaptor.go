@@ -53,10 +53,12 @@ type TaskAdaptor struct {
 	info   *relaycommon.RelayInfo
 	submit *requestDescriptor
 	// Temporary read URLs are available only in memory to the video drivers.
-	verifiedVideos map[string]any
-	routeRequest   *pluginruntime.RouteRequestContext
-	requestHeaders map[string]string
-	files          []map[string]any
+	verifiedVideos       map[string]any
+	inlineImages         map[string]*arkmedia.ValidatedInlineImage
+	inlineImagesUploaded bool
+	routeRequest         *pluginruntime.RouteRequestContext
+	requestHeaders       map[string]string
+	files                []map[string]any
 	// hookRequestBody is hookRequestSource as hooks receive it.
 	hookRequestSource map[string]any
 	hookRequestBody   any
@@ -164,6 +166,16 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		if taskErr := relaycommon.ValidateBasicTaskRequest(c, info, "image_to_video"); taskErr != nil {
 			return taskErr
 		}
+	}
+	if err := a.validateCallbackURL(c); err != nil {
+		taskErr := service.TaskErrorWrapperLocal(err, "plugin_request_invalid", http.StatusBadRequest)
+		taskErr.NoRetry = true
+		return taskErr
+	}
+	if err := a.validateInlineImages(c); err != nil {
+		taskErr := service.TaskErrorWrapperLocal(err, "plugin_request_invalid", http.StatusBadRequest)
+		taskErr.NoRetry = true
+		return taskErr
 	}
 	if _, err := a.buildSubmit(c, info); err != nil {
 		if errors.Is(err, arkmedia.ErrUnavailable) {
@@ -297,6 +309,9 @@ func (a *TaskAdaptor) BuildRequestHeader(_ *gin.Context, req *http.Request, _ *r
 }
 
 func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayInfo) (io.Reader, error) {
+	if err := a.stageInlineImages(c, info); err != nil {
+		return nil, err
+	}
 	descriptor, err := a.buildSubmit(c, info)
 	if err != nil {
 		return nil, err
@@ -464,7 +479,7 @@ func (a *TaskAdaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, bod
 	resp, err := channel.DoTaskApiRequest(a, c, info, body)
 	// The provider can echo a signed input URL in the RPC target or error body.
 	// Keep the HTTP status for retry handling, but never surface those details.
-	if len(a.verifiedVideos) > 0 {
+	if len(a.verifiedVideos) > 0 || a.inlineImagesUploaded {
 		if err != nil {
 			err = errors.New("video submission failed")
 		}
@@ -1146,6 +1161,95 @@ func RendererArtifacts(plugin *pluginruntime.LoadedPlugin, task *model.Task, con
 	return projected, nil
 }
 
+var submitToStatusRenderer = map[string]string{
+	"dashScopeCreated": "dashScopeStatus",
+	"arkCreated":       "arkStatus",
+	"miniMaxV2Created": "miniMaxV2Status",
+	"miniMaxV1Created": "miniMaxV1Status",
+}
+
+func (a *TaskAdaptor) validateCallbackURL(c *gin.Context) error {
+	if c == nil || a.plugin == nil || (a.plugin.Meta.Key != "cxy-video" && a.plugin.Meta.Key != "yike") {
+		return nil
+	}
+	request, exists := c.Get("task_request")
+	if !exists || request == nil {
+		return nil
+	}
+	body, ok := request.(map[string]any)
+	if !ok {
+		return nil
+	}
+	rawVal, hasCallback := body["gatewayCallbackUrl"]
+	if !hasCallback || rawVal == nil {
+		return nil
+	}
+	rawStr, isStr := rawVal.(string)
+	if !isStr {
+		return errors.New("callback_url must be a string")
+	}
+	pinnedValue, pinnedOK := c.Get(pluginruntime.ContextKeyPinnedRoute)
+	pinned, validRoute := pinnedValue.(pluginruntime.PinnedRoute)
+	if !pinnedOK || !validRoute || pluginruntime.DiscardsImmediateResult(c) {
+		return errors.New("callback_url is only supported on asynchronous vendor task endpoints")
+	}
+	statusRenderer := submitToStatusRenderer[pinned.Route.Render]
+	if statusRenderer == "" {
+		return errors.New("callback_url is not supported on this endpoint")
+	}
+	validated, err := service.ValidateTaskCallbackURL(rawStr)
+	if err != nil {
+		return err
+	}
+	c.Set("task_callback_url", validated)
+	c.Set("task_callback_renderer", statusRenderer)
+	return nil
+}
+
+// RenderNativeWebhookPayload renders a terminal task using the plugin's native
+// status presenter (identical to GET status polling) for async webhook push.
+func (a *TaskAdaptor) RenderNativeWebhookPayload(task *model.Task, renderer string) ([]byte, error) {
+	if a == nil || a.plugin == nil || task == nil || strings.TrimSpace(renderer) == "" {
+		return nil, errors.New("webhook renderer is not initialized")
+	}
+	view, err := service.BuildTaskPluginView(task)
+	if err != nil {
+		return nil, err
+	}
+	encodedView, err := common.Marshal(view)
+	if err != nil {
+		return nil, err
+	}
+	artifacts, err := RendererArtifacts(a.plugin, task, service.BuildTaskArtifactContentURL)
+	if err != nil {
+		artifacts = map[string]any{}
+	}
+	presenterContext := map[string]any{
+		"path":      "",
+		"method":    http.MethodGet,
+		"params":    map[string]string{"task_id": task.TaskID},
+		"query":     map[string][]string{},
+		"headers":   map[string]string{},
+		"artifacts": artifacts,
+		"model":     task.Properties.OriginModelName,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	result, err := a.plugin.Engine.CallPath(ctx, "native", []string{renderer}, presenterContext, pluginruntime.RawJSON(encodedView))
+	if err != nil {
+		return nil, err
+	}
+	if wrapper, isMap := result.(map[string]any); isMap {
+		if _, isReplyWrapper := wrapper["__status"]; isReplyWrapper {
+			if body, hasBody := wrapper["__body"]; hasBody {
+				return common.Marshal(body)
+			}
+			return nil, errors.New("webhook presenter returned an empty reply wrapper")
+		}
+	}
+	return common.Marshal(result)
+}
+
 func (a *TaskAdaptor) BuildContentRequest(ctx context.Context, task *model.Task, artifactKey string, clientRequest channel.TaskArtifactClientRequest) (*channel.TaskContentRequest, error) {
 	if !a.hasHook(context.Background(), "buildContentRequest") {
 		return nil, nil
@@ -1561,6 +1665,195 @@ func (a *TaskAdaptor) buildSubmit(c *gin.Context, info *relaycommon.RelayInfo) (
 		time.Since(started).Milliseconds(),
 	)
 	return a.submit, nil
+}
+
+const (
+	contextKeyRawInlineTaskRequest = "cxy_raw_inline_task_request"
+	contextKeyStagedInlineMap      = "cxy_staged_inline_images"
+)
+
+func isDataURICandidate(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) < 12 || !strings.EqualFold(trimmed[:5], "data:") {
+		return false
+	}
+	rest := trimmed[5:]
+	sep := strings.IndexAny(rest, ";,")
+	if sep <= 0 || sep > 64 {
+		return false
+	}
+	mediaType := rest[:sep]
+	slash := strings.IndexByte(mediaType, '/')
+	return slash > 0 && slash < len(mediaType)-1 && !strings.ContainsAny(mediaType, " \t\r\n")
+}
+
+func rewriteInlineImageStrings(node any, parentKey string, fn func(string) (string, error)) (any, bool, error) {
+	switch typed := node.(type) {
+	case map[string]any:
+		var out map[string]any
+		changed := false
+		for k, v := range typed {
+			if k == "prompt" || k == "negative_prompt" || k == "gatewayCallbackUrl" {
+				continue
+			}
+			replaced, subChanged, err := rewriteInlineImageStrings(v, k, fn)
+			if err != nil {
+				return nil, false, err
+			}
+			if subChanged {
+				if out == nil {
+					out = make(map[string]any, len(typed))
+					maps.Copy(out, typed)
+				}
+				out[k] = replaced
+				changed = true
+			}
+		}
+		if changed {
+			return out, true, nil
+		}
+		return typed, false, nil
+	case []any:
+		var out []any
+		changed := false
+		for i, v := range typed {
+			replaced, subChanged, err := rewriteInlineImageStrings(v, parentKey, fn)
+			if err != nil {
+				return nil, false, err
+			}
+			if subChanged {
+				if out == nil {
+					out = slices.Clone(typed)
+				}
+				out[i] = replaced
+				changed = true
+			}
+		}
+		if changed {
+			return out, true, nil
+		}
+		return typed, false, nil
+	case string:
+		if !isDataURICandidate(typed) {
+			return typed, false, nil
+		}
+		replaced, err := fn(typed)
+		if err != nil {
+			return nil, false, err
+		}
+		return replaced, replaced != typed, nil
+	default:
+		return node, false, nil
+	}
+}
+
+func (a *TaskAdaptor) validateInlineImages(c *gin.Context) error {
+	if c == nil || a.plugin == nil || (a.plugin.Meta.Key != "cxy-video" && a.plugin.Meta.Key != "yike") {
+		return nil
+	}
+	request, exists := c.Get("task_request")
+	if !exists || request == nil {
+		return nil
+	}
+	source := request
+	// If an earlier attempt already replaced task_request with placeholders and
+	// this retry did not re-decode, recover the raw request with data: URIs.
+	if _, hasChanged, _ := rewriteInlineImageStrings(source, "", func(s string) (string, error) { return s + "!", nil }); !hasChanged {
+		if saved, ok := c.Get(contextKeyRawInlineTaskRequest); ok && saved != nil {
+			source = saved
+		} else {
+			return nil
+		}
+	}
+
+	parsed := make(map[string]*arkmedia.ValidatedInlineImage)
+	count := 0
+	replaced, changed, err := rewriteInlineImageStrings(source, "", func(raw string) (string, error) {
+		count++
+		if count > arkmedia.MaxInlineImagesPerRequest {
+			return "", fmt.Errorf("at most %d inline Base64 images are allowed per request", arkmedia.MaxInlineImagesPerRequest)
+		}
+		if existing, ok := parsed[raw]; ok {
+			return existing.PlaceholderURL(), nil
+		}
+		img, parseErr := arkmedia.ParseInlineImageDataURI(raw)
+		if parseErr != nil {
+			return "", parseErr
+		}
+		parsed[raw] = img
+		return img.PlaceholderURL(), nil
+	})
+	if err != nil {
+		return err
+	}
+	if !changed {
+		return nil
+	}
+	a.inlineImages = parsed
+	c.Set(contextKeyRawInlineTaskRequest, source)
+	c.Set("task_request", replaced)
+	c.Set(pluginruntime.ContextKeyRequestBodyText, nil)
+	a.hookRequestSource = nil
+	a.hookRequestBody = nil
+	a.requestBodyText = nil
+	return nil
+}
+
+func (a *TaskAdaptor) stageInlineImages(c *gin.Context, info *relaycommon.RelayInfo) error {
+	if len(a.inlineImages) == 0 || a.inlineImagesUploaded || c == nil {
+		return nil
+	}
+	source, exists := c.Get(contextKeyRawInlineTaskRequest)
+	if !exists || source == nil {
+		return nil
+	}
+	modelForStaging := info.UpstreamModelName
+	if modelForStaging == "" {
+		modelForStaging = info.OriginModelName
+	}
+	provider := arkmedia.ProviderForModel(modelForStaging)
+	var stagedCache map[string]string
+	if cached, ok := c.Get(contextKeyStagedInlineMap); ok {
+		stagedCache, _ = cached.(map[string]string)
+	}
+	if stagedCache == nil {
+		stagedCache = make(map[string]string, len(a.inlineImages))
+	}
+
+	stagedRequest, changed, err := rewriteInlineImageStrings(source, "", func(raw string) (string, error) {
+		img, ok := a.inlineImages[raw]
+		if !ok {
+			var parseErr error
+			img, parseErr = arkmedia.ParseInlineImageDataURI(raw)
+			if parseErr != nil {
+				return "", parseErr
+			}
+		}
+		cacheKey := provider + ":" + img.SHA256
+		if urlStr, found := stagedCache[cacheKey]; found {
+			return urlStr, nil
+		}
+		urlStr, stageErr := arkmedia.StageInlineImage(c.Request.Context(), modelForStaging, img)
+		if stageErr != nil {
+			return "", stageErr
+		}
+		stagedCache[cacheKey] = urlStr
+		return urlStr, nil
+	})
+	if err != nil {
+		return err
+	}
+	c.Set(contextKeyStagedInlineMap, stagedCache)
+	if changed {
+		c.Set("task_request", stagedRequest)
+		c.Set(pluginruntime.ContextKeyRequestBodyText, nil)
+		a.hookRequestSource = nil
+		a.hookRequestBody = nil
+		a.requestBodyText = nil
+		a.submit = nil
+		a.inlineImagesUploaded = true
+	}
+	return nil
 }
 
 func (a *TaskAdaptor) submitContext(c *gin.Context, info *relaycommon.RelayInfo) map[string]any {

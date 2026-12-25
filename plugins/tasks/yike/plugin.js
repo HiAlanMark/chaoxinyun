@@ -4,9 +4,13 @@
 // with the Wonder line. Forward them unchanged on Yike, never on DashScope.
 const directImages = ["qwen-image-3.0", "qwen-image-2.0-pro", "qwen-image-2.0", "wan2.7-image"];
 const wan3 = ["wan3.0-video", "wan3.0-video-prime"];
-const directVideos = wan3.concat(["happyhorse-1.1", "happyhorse-1.0", "wan2.7"]);
-const images = ["Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast", "Wonder-Image-2", "Wonder-Image-Pro"].concat(directImages);
-const videos = ["Wonder-Ultra", "Wonder-Ultra-Flash", "Wonder-Pro", "Wonder-Standard", "Wonder-Select-Standard", "Wonder-Select-Prime"].concat(directVideos);
+const wan27 = ["wan2.7", "wan2.7-t2v", "wan2.7-i2v"];
+const directVideos = wan3.concat(["happyhorse-1.1", "happyhorse-1.0"], wan27);
+const wonderImages = ["Wonder-Image-2.5-Pro", "Wonder-Image-2.5-Fast", "Wonder-Image-2", "Wonder-Image-Pro"];
+const wonderVideos = ["doubao-seedance-2.0-lite", "seedance-2.0-lite", "Wonder-Ultra", "Wonder-Ultra-Flash", "Wonder-Pro", "Wonder-Standard", "Wonder-Select-Standard", "Wonder-Select-Prime"];
+const images = wonderImages.concat(directImages);
+const asyncImages = wonderImages.concat(["wan2.7-image"]);
+const videos = wonderVideos.concat(directVideos);
 const enhance = "WonderVSR-Pro";
 const imageSizes = ["1K", "2K", "4K"];
 const videoSizes = ["480P", "720P", "1080P"];
@@ -23,7 +27,7 @@ export const meta = {
   name: { en: "Alibaba Cloud Yike", zh: "阿里云万镜一刻" },
   icon: "AlibabaCloud.Color",
   description: { en: "Alibaba Cloud Yike image generation, video generation and video enhancement", zh: "阿里云万镜一刻图片生成、视频生成与视频增强" },
-  version: "1.3.0",
+  version: "1.8.0",
   author: { name: "超信云", url: "https://chaoxinyun.com" },
   website: "https://api.aliyun.com/product/Yike",
   baseUrl: "https://yike.cn-shanghai.aliyuncs.com",
@@ -49,6 +53,110 @@ export const meta = {
   models: images.concat(videos, [enhance]),
   fetchMode: "per_task",
   upstreams: ["vendor"],
+  routes: [
+    {
+      method: "POST",
+      path: "/ali/api/v1/services/aigc/multimodal-generation/generation",
+      type: "submit",
+      models: images,
+      decode: "createDashScopeImage",
+      render: "dashScopeImageCreated",
+      retainResult: false,
+    },
+    {
+      method: "POST",
+      path: "/api/v1/services/aigc/multimodal-generation/generation",
+      type: "submit",
+      models: images,
+      decode: "createDashScopeImage",
+      render: "dashScopeImageCreated",
+      retainResult: false,
+    },
+    {
+      method: "POST",
+      path: "/ali/api/v1/services/aigc/image-generation/generation",
+      type: "submit",
+      models: asyncImages,
+      decode: "createDashScopeImage",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/services/aigc/image-generation/generation",
+      type: "submit",
+      models: asyncImages,
+      decode: "createDashScopeImage",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/ali/api/v1/services/aigc/text2image/image-synthesis",
+      type: "submit",
+      models: images,
+      decode: "createDashScopeImage",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/services/aigc/text2image/image-synthesis",
+      type: "submit",
+      models: images,
+      decode: "createDashScopeImage",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/ali/api/v1/services/aigc/image2image/image-synthesis",
+      type: "submit",
+      models: images,
+      decode: "createDashScopeImage",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/services/aigc/image2image/image-synthesis",
+      type: "submit",
+      models: images,
+      decode: "createDashScopeImage",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/ali/api/v1/services/aigc/video-generation/video-synthesis",
+      type: "submit",
+      models: directVideos,
+      decode: "createDashScopeVideo",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/services/aigc/video-generation/video-synthesis",
+      type: "submit",
+      models: directVideos,
+      decode: "createDashScopeVideo",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/ali/api/v1/services/aigc/image2video/video-synthesis",
+      type: "submit",
+      models: directVideos,
+      decode: "createDashScopeVideo",
+      render: "dashScopeCreated",
+    },
+    {
+      method: "POST",
+      path: "/api/v1/services/aigc/image2video/video-synthesis",
+      type: "submit",
+      models: directVideos,
+      decode: "createDashScopeVideo",
+      render: "dashScopeCreated",
+    },
+    { method: "GET", path: "/ali/api/v1/tasks/:task_id", type: "query", render: "dashScopeStatus" },
+    { method: "GET", path: "/api/v1/tasks/:task_id", type: "query", render: "dashScopeStatus" },
+    { method: "POST", path: "/api/v3/contents/generations/tasks", type: "submit", models: wonderVideos, decode: "createArkVideo", render: "arkCreated" },
+    { method: "GET", path: "/api/v3/contents/generations/tasks/:task_id", type: "query", render: "arkStatus" },
+  ],
   protocols: [
     { name: "openai_responses", supports: ["stream", "sync", "background"] },
     { name: "openai_image", models: images },
@@ -157,13 +265,18 @@ function mediaURL(value) {
   return typeof value === "string" && /^https:\/\/[a-z0-9.-]+(:[0-9]+)?[/?][^\s\\#]+$/i.test(value);
 }
 
+function inlineImageURL(value) {
+  return typeof value === "string" && value.length <= 14000000 && /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value);
+}
+
 function references(req) {
   const result = [];
   function add(type, url) {
     select(type, ["image", "video", "audio"], "media type");
     const prefix = { video: "vid_oss_", image: "img_oss_", audio: "aud_oss_" }[type];
     const asset = typeof url === "string" && url.startsWith(prefix) && /^(vid|aud|img)_oss_[0-9]{10}_[a-f0-9]{32}[.](mp4|mov|webm|jpg|png|webp|mp3|wav)$/.test(url);
-    requireValue(asset || mediaURL(url), "use an HTTPS media URL or a matching asset ID issued for this model family");
+    const inline = type === "image" && inlineImageURL(url);
+    requireValue(asset || inline || mediaURL(url), "use an HTTPS media URL, a data:image/<png|jpeg|webp>;base64 URI, or a matching asset ID issued for this model family");
     result.push({ Type: type, URL: url });
   }
   for (const key of ["image", "images", "image_url", "input_reference"]) {
@@ -219,6 +332,9 @@ function dimensions(req, image, adaptive, model) {
   let sizes = image ? imageSizes : videoSizes;
   if (directVideos.includes(model) && !wan3.includes(model)) sizes = ["720P", "1080P"];
   const defaultSize = image ? "1K" : "720P";
+  if (wan3.includes(model) && ratio === "21:9") {
+    throw new Error("aspect_ratio 21:9 is not supported on passage #3; bind your API key to passage #8 or #10, or choose 16:9, 9:16, 4:3, 3:4, 1:1");
+  }
   return {
     Resolution: select(text(resolution ?? defaultSize).toUpperCase(), sizes, "resolution"),
     AspectRatio: select(ratio ?? "16:9", adaptive ? aspects.concat(["adaptive"]) : aspects, "aspect_ratio"),
@@ -433,7 +549,21 @@ function maxSeconds(model) {
   return model.startsWith("Wonder-Ultra") ? 30 : 15;
 }
 
-function generate(req, model, media) {
+function generate(req, model, media, decoding = false) {
+  if (!decoding) {
+    requireValue(!req.stream, "stream is not supported for this image model on Yike");
+    if (model === "wan2.7-t2v") {
+      requireValue(!media.length, "wan2.7-t2v is a text-to-video model and does not accept media inputs; use wan2.7-i2v or wan2.7 instead");
+    } else if (model === "wan2.7-i2v") {
+      requireValue(media.length > 0, "wan2.7-i2v requires at least one input image; use wan2.7-t2v or wan2.7 for text-to-video");
+    }
+  }
+  let upstreamModel = model;
+  if (model === "doubao-seedance-2.0-lite" || model === "seedance-2.0-lite") {
+    upstreamModel = "Wonder-Standard";
+  } else if (wan27.includes(model)) {
+    upstreamModel = "wan2.7";
+  }
   const image = images.includes(model);
   const ultra = model.startsWith("Wonder-Ultra");
   const selectModel = model.startsWith("Wonder-Select-");
@@ -443,12 +573,15 @@ function generate(req, model, media) {
   const videoCount = media.filter((m) => m.Type === "video").length;
   const input = {};
   if (req.prompt !== undefined) requireValue(typeof req.prompt === "string", "prompt must be text");
+  if (req.negative_prompt !== undefined) requireValue(typeof req.negative_prompt === "string" && req.negative_prompt.length <= 2000, "invalid negative_prompt");
+  if (req.seed !== undefined) integer(req.seed, -1, 2147483647, "seed");
+  if (req.shot_type !== undefined) select(req.shot_type, ["single", "multi"], "shot_type");
   if (text(req.prompt)) input.Prompt = req.prompt;
   requireValue(input.Prompt || (selectModel && kind !== "text_to_video" && media.length), "prompt is required");
   if (media.length) input.Medias = media;
   const n = integer(req.n ?? 1, 1, 4, "n");
   const params = {
-    Model: model,
+    Model: upstreamModel,
     JobType: kind,
     Scene: "general",
     Input: JSON.stringify(input),
@@ -516,6 +649,7 @@ function prepare(ctx) {
   requireValue(req && typeof req === "object" && !Array.isArray(req), "missing request");
   if (model === enhance) return enhancement(req, ctx.config);
   const media = references(req);
+  const hasVideo = media.some((item) => item.Type === "video");
   let inputSeconds = 0;
   for (const item of media) {
     if (mediaURL(item.URL)) continue;
@@ -532,7 +666,7 @@ function prepare(ctx) {
     item.URL = clip.url;
   }
   const result = generate(req, model, media);
-  if (wan3.includes(model)) result.usage.input_seconds = inputSeconds;
+  if (wan3.includes(model)) result.usage.input_seconds = inputSeconds || (hasVideo ? 15 : 0);
   return result;
 }
 
@@ -553,7 +687,13 @@ export function parseSubmitResponse(ctx, resp) {
   const body = resp.body || {};
   requireValue(!body.Code && text(body.JobId), "Yike did not accept the job");
   const result = { taskId: body.JobId, taskData: { JobId: body.JobId } };
-  if (ctx.verifiedVideos && Object.keys(ctx.verifiedVideos).some((id) => id.startsWith("vid_"))) result.state = { verifiedInput: true };
+  const hasVerified = Boolean(ctx.verifiedVideos && Object.keys(ctx.verifiedVideos).some((id) => id.startsWith("vid_")));
+  const hasExternal = !hasVerified && Boolean(ctx.requestBody && references(ctx.requestBody).some((item) => item.Type === "video"));
+  if (hasVerified || hasExternal) {
+    result.state = {};
+    if (hasVerified) result.state.verifiedInput = true;
+    if (hasExternal) result.state.externalVideo = true;
+  }
   return result;
 }
 
@@ -647,7 +787,7 @@ export function extractUsageOnComplete(task, result, body) {
     const value = job.Usage?.InputVideoDuration ?? body.usage?.input_video_duration;
     const input = typeof value === "string" && /^\d+(\.\d+)?$/.test(value) ? Number(value) : value;
     if (Number.isFinite(input) && input >= 0 && input <= 15) facts.input_seconds = input;
-    else if (!task.state?.verifiedInput) facts.input_seconds = 0;
+    else if (!task.state?.verifiedInput && !task.state?.externalVideo) facts.input_seconds = 0;
   }
   return facts;
 }
@@ -715,6 +855,7 @@ function decode(ctx, protocol) {
   const req = { model };
   for (const key of [
     "prompt",
+    "negative_prompt",
     "n",
     "job_type",
     "image",
@@ -728,6 +869,8 @@ function decode(ctx, protocol) {
     "ratio",
     "seconds",
     "duration",
+    "seed",
+    "shot_type",
     "prompt_extend",
     "prompt_extend_mode",
     "enable_audio",
@@ -755,11 +898,11 @@ function decode(ctx, protocol) {
   }
   if (protocol === "video") requireValue(!images.includes(resolved), "video model required");
   const media = resolved === enhance ? [] : references(req);
-  const assets = media.filter((item) => !mediaURL(item.URL)).map((item) => item.URL);
+  const assets = media.filter((item) => !mediaURL(item.URL) && !inlineImageURL(item.URL)).map((item) => item.URL);
   if (assets.length) req.libraryVideos = assets;
   if (ctx.operation === "edit") requireValue(media.length, "image is required");
   // Validate again with the final channel-mapped model in prepare().
-  if (resolved !== enhance) generate(req, resolved, media);
+  if (resolved !== enhance) generate(req, resolved, media, true);
   else requireValue(text(req.input_video).startsWith("oss://"), "input_video must be an OSS URI");
   return { kind: "submit", model, action: inferJob(req, resolved, media), requestBody: req };
 }
@@ -795,6 +938,10 @@ function renderVideo(ctx, task) {
       const entry = ctx.artifacts && ctx.artifacts[key];
       return { url: entry ? entry.url : "/v1/tasks/" + encodeURIComponent(task.task_id) + "/artifacts/" + key + "/content" };
     });
+    if (video.outputs.length > 0) {
+      video.video_url = video.outputs[0].url;
+      video.url = video.outputs[0].url;
+    }
   }
   if (task.status === "FAILURE") video.error = { code: "task_failed", message: "Video task failed" };
   return video;
@@ -823,5 +970,468 @@ export const protocols = {
       const content = [{ type: "output_text", text: responseText(ctx, task), annotations: [], logprobs: [] }];
       return { output: [{ type: "message", status: "completed", role: "assistant", content }] };
     },
+  },
+};
+
+function plainObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
+function extractNativeCallbackUrl(body, params) {
+  const top = body.callback_url;
+  const nested = params && params.callback_url;
+  if (top !== undefined && top !== null && nested !== undefined && nested !== null) {
+    requireValue(top === nested, "conflicting callback_url");
+  }
+  const chosen = top !== undefined && top !== null ? top : nested;
+  if (chosen === undefined || chosen === null) return undefined;
+  requireValue(typeof chosen === "string" && text(chosen) !== "", "callback_url must be a non-empty https:// URL");
+  return text(chosen);
+}
+
+function requireNativeBody(ctx) {
+  requireValue(ctx && ctx.body && ctx.body.kind === "json", "JSON body required");
+  const body = plainObject(ctx.body.value);
+  requireValue(body, "request body must be an object");
+  const model = text(body.model);
+  requireValue(model, "model is required");
+  return { body, model };
+}
+
+function allowedAspectsForModel(model, isImage) {
+  let aspects = ratios.slice();
+  if (isImage) {
+    if (model === "qwen-image-3.0") aspects = aspects.concat(["4:5", "5:4", "2:3", "3:2"]);
+    if (model === "Wonder-Image-2" || model === "Wonder-Image-Pro") aspects = ["16:9", "9:16", "4:3", "3:4", "5:4", "4:5", "2:3", "3:2", "1:1"];
+  } else if (directVideos.includes(model)) {
+    aspects = aspects.filter((r) => r !== "21:9");
+  }
+  return aspects;
+}
+
+function tryModelName(modelOrCtx) {
+  const raw = typeof modelOrCtx === "string" ? modelOrCtx : text(modelOrCtx && (modelOrCtx.upstreamModel || modelOrCtx.model));
+  const lower = raw.toLowerCase();
+  return meta.models.find((m) => m.toLowerCase() === lower) || "";
+}
+
+function parseDashScopeSize(rawSize, isImage, resolvedModel, req) {
+  if (rawSize === undefined) return;
+  requireValue(typeof rawSize === "string", "parameters.size must be a string");
+  const upper = rawSize.trim().toUpperCase();
+  if (!upper || upper === "AUTO") return;
+  if (["1K", "2K", "4K", "480P", "720P", "1080P"].includes(upper)) {
+    requireValue(!req.resolution || text(req.resolution).toUpperCase() === upper, "conflicting resolution and size");
+    req.resolution = upper;
+    return;
+  }
+  const match = /^(\d+)[*X](\d+)$/.exec(upper);
+  requireValue(match, "unsupported size format");
+  const w = Number(match[1]),
+    h = Number(match[2]);
+  requireValue(w >= 256 && h >= 256 && w <= 4096 && h <= 4096, "size out of bounds");
+  const targetRatio = w / h;
+  const aspects = resolvedModel ? allowedAspectsForModel(resolvedModel, isImage) : ratios.concat(["4:5", "5:4", "2:3", "3:2"]);
+  let bestAspect = "";
+  let bestDiff = Infinity;
+  for (const candidate of aspects) {
+    const [a, b] = candidate.split(":").map(Number);
+    const diff = Math.abs(targetRatio - a / b) / (a / b);
+    if (diff <= 0.03 && diff < bestDiff) {
+      bestDiff = diff;
+      bestAspect = candidate;
+    }
+  }
+  requireValue(bestAspect, "unsupported size or aspect ratio for this model");
+  const existingRatio = req.aspect_ratio ?? req.ratio;
+  requireValue(!existingRatio || existingRatio === bestAspect, "conflicting ratio and size");
+  req.aspect_ratio = bestAspect;
+
+  let tier;
+  if (isImage) {
+    const area = w * h;
+    const edge = Math.max(w, h);
+    tier = area <= 2250000 && edge <= 2048 ? "1K" : area <= 4194304 && edge <= 2560 ? "2K" : "4K";
+  } else {
+    const shortEdge = Math.min(w, h);
+    tier = shortEdge <= 540 ? "480P" : shortEdge <= 840 ? "720P" : "1080P";
+  }
+  requireValue(!req.resolution || text(req.resolution).toUpperCase() === tier, "conflicting resolution and size");
+  req.resolution = tier;
+}
+
+function finalizeYikeNativeSubmit(ctx, model, req, fallbackAction) {
+  const resolved = tryModelName(ctx && ctx.upstreamModel) || tryModelName(model);
+  const media = references(req);
+  const assets = media.filter((item) => !mediaURL(item.URL) && !inlineImageURL(item.URL)).map((item) => item.URL);
+  if (assets.length) req.libraryVideos = assets;
+  if (resolved) {
+    generate(req, resolved, media, true);
+    return { kind: "submit", model, action: inferJob(req, resolved, media), requestBody: req };
+  }
+  // Mapped channel aliases (such as seedance-2.0-lite -> Wonder-Standard) are
+  // resolved by the host router and validated in prepare() before quota reserve.
+  return { kind: "submit", model, action: fallbackAction || (media.length ? "image_to_video" : "text_to_video"), requestBody: req };
+}
+
+function parseArkTextFlags(rawPrompt, req) {
+  let cleaned = String(rawPrompt || "");
+  cleaned = cleaned.replace(/(?:^|\s)--(rs|resolution|rt|ratio|dur|duration|wm|watermark|seed|cf|camerafixed|fps|framespersecond|draft)\s+(\S+)/gi, (_, rawFlag, value) => {
+    const name = rawFlag.toLowerCase();
+    if (name === "rs" || name === "resolution") {
+      if (req.resolution === undefined) req.resolution = value;
+      else requireValue(text(req.resolution).toUpperCase() === value.toUpperCase(), "conflicting resolution and --" + rawFlag);
+    } else if (name === "rt" || name === "ratio") {
+      if (req.ratio === undefined && req.aspect_ratio === undefined) req.ratio = value;
+      else requireValue((req.ratio ?? req.aspect_ratio) === value, "conflicting ratio and --" + rawFlag);
+    } else if (name === "dur" || name === "duration") {
+      if (req.duration === undefined && req.seconds === undefined) req.duration = Number(value);
+      else requireValue(String(req.duration ?? req.seconds) === value, "conflicting duration and --" + rawFlag);
+    } else if (name === "wm" || name === "watermark") {
+      const parsed = flag(value, "watermark");
+      if (req.watermark === undefined) req.watermark = parsed;
+      else requireValue(flag(req.watermark, "watermark") === parsed, "conflicting watermark and --" + rawFlag);
+    } else if (name === "seed") {
+      const parsed = integer(value, -1, 2147483647, "seed");
+      if (req.seed === undefined) req.seed = parsed;
+      else requireValue(Number(req.seed) === parsed, "conflicting seed and --seed");
+    } else if (name === "cf" || name === "camerafixed") {
+      const parsed = flag(value, "camera_fixed");
+      if (req.camera_fixed === undefined) req.camera_fixed = parsed;
+      else requireValue(flag(req.camera_fixed, "camera_fixed") === parsed, "conflicting camera_fixed and --" + rawFlag);
+    } else if (name === "fps" || name === "framespersecond") {
+      const parsed = integer(value, 12, 60, "frames_per_second");
+      if (req.frames_per_second === undefined) req.frames_per_second = parsed;
+      else requireValue(Number(req.frames_per_second) === parsed, "conflicting frames_per_second and --" + rawFlag);
+    } else if (name === "draft") {
+      const parsed = flag(value, "draft");
+      if (req.draft === undefined) req.draft = parsed;
+      else requireValue(flag(req.draft, "draft") === parsed, "conflicting draft and --draft");
+    }
+    return "";
+  });
+  return cleaned.trim();
+}
+
+function publicArtifactURLs(ctx, task) {
+  const entries = listArtifacts(task);
+  const rawURLs = outputs(task.data);
+  return entries.map(({ key }, idx) => {
+    const link = ctx && ctx.artifacts && ctx.artifacts[key];
+    return (link && link.url) || rawURLs[idx] || "/v1/tasks/" + encodeURIComponent(task.task_id) + "/artifacts/" + key + "/content";
+  });
+}
+
+const dashScopeErrors = {
+  400: "InvalidParameter",
+  401: "InvalidApiKey",
+  403: "AccessDenied",
+  404: "NotFound",
+  409: "Conflict",
+  413: "BadRequest.TooLarge",
+  429: "Throttling",
+  503: "ServiceUnavailable",
+};
+const arkErrors = {
+  400: "InvalidParameter",
+  401: "AuthenticationError",
+  403: "AccessDenied",
+  404: "NotFound",
+  408: "RequestTimeout",
+  413: "InvalidParameter",
+  429: "AccountRateLimitExceeded",
+};
+
+export const native = {
+  createDashScopeImage(ctx) {
+    const { body, model } = requireNativeBody(ctx);
+    const resolved = tryModelName(ctx && ctx.upstreamModel) || tryModelName(model);
+    if (resolved) requireValue(images.includes(resolved), "image model required");
+    const input = plainObject(body.input);
+    requireValue(input, "input must be an object");
+    const params = body.parameters === undefined ? {} : plainObject(body.parameters);
+    requireValue(params, "parameters must be an object");
+    const req = { model };
+    const callbackUrl = extractNativeCallbackUrl(body, params);
+    if (callbackUrl) req.gatewayCallbackUrl = callbackUrl;
+    if (params.stream) req.stream = true;
+    const negativePrompt = input.negative_prompt ?? params.negative_prompt;
+    if (negativePrompt !== undefined) req.negative_prompt = negativePrompt;
+    const imgs = [];
+    if (input.messages !== undefined) {
+      requireValue(
+        Array.isArray(input.messages) &&
+          input.messages.length === 1 &&
+          plainObject(input.messages[0]) &&
+          input.messages[0].role === "user" &&
+          Array.isArray(input.messages[0].content),
+        "input.messages must contain one user message with a content array"
+      );
+      const texts = [];
+      for (const part of input.messages[0].content) {
+        requireValue(plainObject(part), "invalid message content entry");
+        if (part.text !== undefined) {
+          requireValue(typeof part.text === "string" && text(part.text), "text must be a non-empty string");
+          texts.push(part.text);
+        }
+        if (part.image !== undefined) {
+          requireValue(typeof part.image === "string", "image must be a string URL, data:image Base64 URI, or img_oss_ asset ID");
+          imgs.push(part.image);
+        }
+      }
+      requireValue(texts.length >= 1, "input.messages must contain a text prompt");
+      req.prompt = texts.join("\n");
+    } else {
+      if (input.prompt !== undefined) req.prompt = input.prompt;
+      for (const key of ["image", "images", "base_image_url", "image_url", "ref_img", "sketch_image_url"]) {
+        if (input[key] !== undefined) {
+          for (const item of [].concat(input[key])) {
+            requireValue(typeof item === "string", "image must be a string URL, data:image Base64 URI, or img_oss_ asset ID");
+            imgs.push(item);
+          }
+        }
+      }
+    }
+    if (imgs.length) req.images = imgs;
+    if (params.style !== undefined) requireValue(typeof params.style === "string" && params.style.length <= 64, "invalid style");
+    for (const key of ["n", "resolution", "aspect_ratio", "ratio", "prompt_extend", "prompt_extend_mode", "watermark", "seed"]) {
+      if (params[key] !== undefined) req[key] = params[key];
+    }
+    if (req.prompt_extend === undefined && params.extend_prompt !== undefined) req.prompt_extend = params.extend_prompt;
+    parseDashScopeSize(params.size, true, resolved, req);
+    return finalizeYikeNativeSubmit(ctx, model, req, imgs.length ? "image_to_image" : "text_to_image");
+  },
+
+  dashScopeImageCreated(ctx, task) {
+    const urls = publicArtifactURLs(ctx, task);
+    return {
+      request_id: task.task_id,
+      output: {
+        choices: [
+          {
+            finish_reason: "stop",
+            message: {
+              role: "assistant",
+              content: urls.map((url) => ({ image: url })),
+            },
+          },
+        ],
+      },
+      usage: {
+        image_count: urls.length,
+      },
+    };
+  },
+
+  createDashScopeVideo(ctx) {
+    const { body, model } = requireNativeBody(ctx);
+    const resolved = tryModelName(ctx && ctx.upstreamModel) || tryModelName(model);
+    if (resolved) requireValue(!images.includes(resolved) && resolved !== enhance, "video model required");
+    const input = plainObject(body.input);
+    requireValue(input, "input must be an object");
+    const params = body.parameters === undefined ? {} : plainObject(body.parameters);
+    requireValue(params, "parameters must be an object");
+    const req = { model };
+    const callbackUrl = extractNativeCallbackUrl(body, params);
+    if (callbackUrl) req.gatewayCallbackUrl = callbackUrl;
+    if (input.prompt !== undefined) req.prompt = input.prompt;
+    const negativePrompt = input.negative_prompt ?? params.negative_prompt;
+    if (negativePrompt !== undefined) req.negative_prompt = negativePrompt;
+    const medias = [];
+    const firstFrame = input.first_frame_url ?? input.img_url ?? input.image_url ?? input.head_frame;
+    const lastFrame = input.last_frame_url ?? input.tail_frame;
+    if (firstFrame !== undefined) medias.push({ type: "image", url: firstFrame });
+    if (lastFrame !== undefined) medias.push({ type: "image", url: lastFrame });
+    if (input.video_url !== undefined) medias.push({ type: "video", url: input.video_url });
+    if (input.audio_url !== undefined) medias.push({ type: "audio", url: input.audio_url });
+    if (input.ref_images_url !== undefined) {
+      requireValue(Array.isArray(input.ref_images_url), "input.ref_images_url must be an array");
+      for (const refUrl of input.ref_images_url) medias.push({ type: "image", url: refUrl });
+    }
+    if (input.reference_url !== undefined) medias.push({ type: "image", url: input.reference_url });
+    if (input.reference_urls !== undefined) {
+      requireValue(Array.isArray(input.reference_urls), "input.reference_urls must be an array");
+      for (const refUrl of input.reference_urls) medias.push({ type: "image", url: refUrl });
+    }
+    if (input.reference_video_urls !== undefined) {
+      requireValue(Array.isArray(input.reference_video_urls), "input.reference_video_urls must be an array");
+      for (const refVideoUrl of input.reference_video_urls) medias.push({ type: "video", url: refVideoUrl });
+    }
+    if (input.media !== undefined) {
+      requireValue(Array.isArray(input.media), "input.media must be an array");
+      for (const item of input.media) {
+        requireValue(plainObject(item), "invalid media entry");
+        const rawType = text(item.type).toLowerCase();
+        const mappedType =
+          rawType === "reference_video" || rawType === "video" || rawType === "first_clip"
+            ? "video"
+            : rawType === "reference_audio" || rawType === "audio" || rawType === "driving_audio" || rawType === "reference_voice"
+              ? "audio"
+              : "image";
+        medias.push({ type: mappedType, url: item.url });
+      }
+    }
+    if (medias.length) req.medias = medias;
+    if (params.audio_setting !== undefined) select(params.audio_setting, ["auto", "origin"], "audio_setting");
+    if (params.enable_thinking !== undefined) flag(params.enable_thinking, "enable_thinking");
+    for (const key of ["duration", "resolution", "aspect_ratio", "ratio", "audio", "enable_audio", "watermark", "prompt_extend", "n", "output_format", "seed", "shot_type"]) {
+      if (params[key] !== undefined) req[key] = params[key];
+    }
+    if (req.prompt_extend === undefined) {
+      const legacyExtend = params.extend_prompt ?? input.extend_prompt;
+      if (legacyExtend !== undefined) req.prompt_extend = legacyExtend;
+    }
+    parseDashScopeSize(params.size, false, resolved, req);
+    return finalizeYikeNativeSubmit(ctx, model, req);
+  },
+
+  dashScopeCreated(_ctx, task) {
+    return {
+      request_id: task.task_id,
+      output: {
+        task_id: task.task_id,
+        task_status: "PENDING",
+      },
+    };
+  },
+
+  dashScopeStatus(ctx, task) {
+    const data = plainObject(task.data) || {};
+    const statusMap = {
+      NOT_START: "PENDING",
+      SUBMITTED: "PENDING",
+      QUEUED: "PENDING",
+      IN_PROGRESS: "RUNNING",
+      SUCCESS: "SUCCEEDED",
+      FAILURE: "FAILED",
+    };
+    const output = {
+      task_id: task.task_id,
+      task_status: statusMap[task.status] || "PENDING",
+    };
+    const response = {
+      request_id: task.task_id,
+      output,
+    };
+    if (task.status === "SUCCESS") {
+      const urls = publicArtifactURLs(ctx, task);
+      if (data.ImageGenerationJob) {
+        output.choices = [
+          {
+            finish_reason: "stop",
+            message: {
+              role: "assistant",
+              content: urls.map((url) => ({ image: url })),
+            },
+          },
+        ];
+        output.results = urls.map((url) => ({ url }));
+        response.usage = { image_count: urls.length };
+      } else {
+        if (urls.length) output.video_url = urls[0];
+        if (urls.length > 1) output.video_urls = urls;
+        const job = plainObject(data.VideoGenerationJob) || {};
+        const dur = Number(job.Duration);
+        const usage = { video_count: urls.length || 1 };
+        if (Number.isFinite(dur) && dur > 0) usage.duration = dur;
+        response.usage = usage;
+      }
+    } else if (task.status === "FAILURE") {
+      output.code = "InternalError";
+      output.message = task.fail_reason || "Task execution failed";
+    }
+    return response;
+  },
+
+  createArkVideo(ctx) {
+    const { body, model } = requireNativeBody(ctx);
+    const resolved = tryModelName(ctx && ctx.upstreamModel) || tryModelName(model);
+    if (resolved) requireValue(!images.includes(resolved) && resolved !== enhance, "video model required");
+    requireValue(Array.isArray(body.content) && body.content.length > 0, "content must be a non-empty array");
+    const req = { model };
+    const callbackUrl = extractNativeCallbackUrl(body, undefined);
+    if (callbackUrl) req.gatewayCallbackUrl = callbackUrl;
+    for (const key of ["duration", "resolution", "ratio", "watermark", "output_format", "return_last_frame", "seed"]) {
+      if (body[key] !== undefined) req[key] = body[key];
+    }
+    if (body.camera_fixed !== undefined) flag(body.camera_fixed, "camera_fixed");
+    if (body.draft !== undefined) flag(body.draft, "draft");
+    if (body.frames !== undefined) integer(body.frames, 29, 2880, "frames");
+    if (body.frames_per_second !== undefined) integer(body.frames_per_second, 12, 60, "frames_per_second");
+    if (body.service_tier !== undefined) select(body.service_tier, ["default", "flex"], "service_tier");
+    if (body.execution_expires_after !== undefined) integer(body.execution_expires_after, 3600, 259200, "execution_expires_after");
+    if (body.priority !== undefined) integer(body.priority, -100, 100, "priority");
+    if (body.safety_identifier !== undefined) {
+      requireValue(typeof body.safety_identifier === "string" && text(body.safety_identifier) !== "" && text(body.safety_identifier).length <= 128, "invalid safety_identifier");
+    }
+    if (body.omni_reference_task_type !== undefined) {
+      requireValue(typeof body.omni_reference_task_type === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(body.omni_reference_task_type), "invalid omni_reference_task_type");
+    }
+    if (body.tools !== undefined) {
+      requireValue(Array.isArray(body.tools) && body.tools.length <= 8, "invalid tools");
+      for (const tool of body.tools) {
+        requireValue(plainObject(tool) && typeof tool.type === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(tool.type), "invalid tool entry");
+      }
+    }
+    if (body.generate_audio !== undefined) req.enable_audio = body.generate_audio;
+    const texts = [];
+    const medias = [];
+    for (const part of body.content) {
+      requireValue(plainObject(part), "invalid content item");
+      requireValue(part.type !== "draft_task", "draft_task content reference is not supported via gateway proxy; submit a generation task directly");
+      if (part.type === "text") {
+        requireValue(typeof part.text === "string" && text(part.text), "text content must be a non-empty string");
+        texts.push(part.text);
+      } else {
+        const kind = select(part.type, ["image_url", "video_url", "audio_url"], "content type");
+        const rawRef = part[kind];
+        const url = plainObject(rawRef) ? rawRef.url : rawRef;
+        const mediaType = kind === "video_url" ? "video" : kind === "audio_url" ? "audio" : "image";
+        medias.push({ type: mediaType, url });
+      }
+    }
+    if (texts.length) req.prompt = parseArkTextFlags(texts.join("\n"), req);
+    if (medias.length) req.medias = medias;
+    return finalizeYikeNativeSubmit(ctx, model, req);
+  },
+
+  arkCreated(_ctx, task) {
+    return { id: task.task_id };
+  },
+
+  arkStatus(ctx, task) {
+    const statusMap = {
+      NOT_START: "queued",
+      SUBMITTED: "queued",
+      QUEUED: "queued",
+      IN_PROGRESS: "running",
+      SUCCESS: "succeeded",
+      FAILURE: "failed",
+    };
+    const response = {
+      id: task.task_id,
+      model: (task.properties || {}).origin_model_name || ctx.model || "",
+      status: statusMap[task.status] || "queued",
+      created_at: task.created_at,
+      updated_at: task.updated_at || task.created_at,
+    };
+    if (task.status === "SUCCESS") {
+      const urls = publicArtifactURLs(ctx, task);
+      if (urls.length) response.content = { video_url: urls[0] };
+    } else if (task.status === "FAILURE") {
+      response.error = { code: "InternalServiceError", message: task.fail_reason || "Video generation failed" };
+    }
+    return response;
+  },
+
+  error(ctx, error) {
+    const path = String((ctx && ctx.path) || "");
+    if (path.startsWith("/api/v3/")) {
+      return { error: { code: arkErrors[error.httpStatus] || "InternalServiceError", message: error.message } };
+    }
+    if (error.httpStatus === 404 && ctx && ctx.params && ctx.params.task_id) {
+      return { __status: 200, __body: { request_id: error.requestId || "", output: { task_id: ctx.params.task_id, task_status: "UNKNOWN" } } };
+    }
+    return { code: dashScopeErrors[error.httpStatus] || "InternalError", message: error.message, request_id: error.requestId || "" };
   },
 };

@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 import { getChannelPricing, saveChannelPricing } from '../../api'
 import { ChannelPricingCard } from '../channel-pricing-card'
@@ -15,7 +15,12 @@ vi.mock('../../api', () => ({
   getChannelPricing: vi.fn(),
   saveChannelPricing: vi.fn(),
 }))
-it('previews overrides and preserves other groups when confirming a channel', async () => {
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+it('renders side-by-side user group columns, previews overrides, and preserves other groups on save', async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -43,43 +48,62 @@ it('previews overrides and preserves other groups when confirming a channel', as
       },
     ],
   })
+  vi.mocked(saveChannelPricing).mockResolvedValue(undefined)
+
   render(
     <QueryClientProvider client={client}>
       <ChannelPricingCard />
     </QueryClientProvider>
   )
-  expect(await screen.findAllByText('¥2')).toHaveLength(3)
+
+  const sheet = await screen.findByRole('region', { name: '#1 Route A' })
+  // Official ¥2, Channel ¥2, default final ¥2, and vip final ¥1 are all visible simultaneously!
+  expect(within(sheet).getAllByText('¥2')).toHaveLength(3)
+  expect(within(sheet).getByText('¥1')).toBeVisible()
+
   const change = (name: string, value: string) =>
-    fireEvent.change(screen.getByLabelText(name), { target: { value } })
-  change('User group', 'vip')
-  expect(screen.getByText('¥1')).toBeVisible()
-  change('User group', 'default')
+    fireEvent.change(within(sheet).getByLabelText(name), {
+      target: { value },
+    })
+
   change('Channel tariff (%)', '60')
-  change('Channel rate (%)', '80')
-  expect(screen.getByText('¥0.96')).toBeVisible()
+  change('default Channel rate (%)', '80')
+  expect(within(sheet).getByText('¥0.96')).toBeVisible()
+  expect(within(sheet).getByText('¥0.6')).toBeVisible()
+
   change('sample Model tariff (%)', '120')
-  expect(screen.getByText('¥1.92')).toBeVisible()
-  change('sample Model rate (%)', '70')
-  expect(screen.getByText('¥1.68')).toBeVisible()
+  expect(within(sheet).getByText('¥1.92')).toBeVisible()
+
+  change('sample default Model rate (%)', '70')
+  expect(within(sheet).getByText('¥1.68')).toBeVisible()
+
   change('sample Model tariff (%)', '')
-  expect(screen.getByText('¥0.84')).toBeVisible()
+  expect(within(sheet).getByText('¥0.84')).toBeVisible()
+
   change('Channel tariff (%)', '')
-  change('sample Model rate (%)', '60')
-  expect(screen.getByText('¥1.2')).toBeVisible()
-  fireEvent.click(screen.getByText('Set a fixed price'))
+  change('sample default Model rate (%)', '60')
+  expect(within(sheet).getByText('¥1.2')).toBeVisible()
+
+  fireEvent.click(within(sheet).getByText('Set a fixed price'))
   change('sample ¥', '5')
-  expect(screen.getByText('¥3')).toBeVisible()
-  change('sample Model rate (%)', '0')
-  expect(screen.getByText('¥0')).toBeVisible()
-  change('sample Model rate (%)', '')
-  expect(screen.getByText('¥4')).toBeVisible()
-  change('Channel rate (%)', '101')
-  expect(screen.getByText('Save changes')).toBeDisabled()
-  change('Channel rate (%)', '80')
-  fireEvent.click(screen.getByText('Save changes'))
+  expect(within(sheet).getByText('¥3')).toBeVisible()
+
+  change('sample default Model rate (%)', '0')
+  expect(within(sheet).getByText('¥0')).toBeVisible()
+
+  change('sample default Model rate (%)', '')
+  expect(within(sheet).getByText('¥4')).toBeVisible()
+
+  change('default Channel rate (%)', '101')
+  expect(within(sheet).getByText('Save changes')).toBeDisabled()
+
+  change('default Channel rate (%)', '80')
+  fireEvent.click(within(sheet).getByText('Save changes'))
   expect(saveChannelPricing).not.toHaveBeenCalled()
+
   const dialog = within(await screen.findByRole('alertdialog'))
   fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
+
   await waitFor(() =>
     expect(saveChannelPricing).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -89,6 +113,472 @@ it('previews overrides and preserves other groups when confirming a channel', as
       }),
       'r1'
     )
+  )
+  client.clear()
+})
+
+it('displays multiple upstream sources as separate spreadsheet tables and supports batch saving', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  let revCount = 1
+  vi.mocked(getChannelPricing).mockImplementation(async () => ({
+    exchange: 1,
+    revision: `rev-${revCount}`,
+    rules: [],
+    channels: [
+      {
+        id: 3,
+        name: 'Upstream One',
+        groups: { default: 1, vip1: 1 },
+        status: 1,
+        models: [
+          {
+            id: 10,
+            model_name: 'model-a',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip1'],
+          },
+        ],
+      },
+      {
+        id: 5,
+        name: 'Upstream Two',
+        groups: { default: 1, vip1: 1 },
+        status: 1,
+        models: [
+          {
+            id: 20,
+            model_name: 'model-b',
+            model_price: 20,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip1'],
+          },
+        ],
+      },
+    ],
+  }))
+  vi.mocked(saveChannelPricing).mockImplementation(async () => {
+    revCount += 1
+  })
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  const tableOne = await screen.findByRole('region', {
+    name: '#3 Upstream One',
+  })
+  const tableTwo = await screen.findByRole('region', {
+    name: '#5 Upstream Two',
+  })
+
+  fireEvent.change(
+    within(tableOne).getByLabelText('model-a vip1 Model rate (%)'),
+    { target: { value: '55' } }
+  )
+  expect(within(tableOne).getByText('¥5.5')).toBeVisible()
+
+  fireEvent.change(
+    within(tableTwo).getByLabelText('model-b default Model rate (%)'),
+    { target: { value: '90' } }
+  )
+  expect(within(tableTwo).getByText('¥18')).toBeVisible()
+
+  fireEvent.click(screen.getByText('Save all tables (2)'))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
+
+  await waitFor(() => expect(saveChannelPricing).toHaveBeenCalledTimes(2))
+  expect(saveChannelPricing).toHaveBeenNthCalledWith(
+    1,
+    {
+      channel_id: 3,
+      group_model_ratios: { vip1: { 'model-a': 0.55 } },
+    },
+    'rev-1'
+  )
+  expect(saveChannelPricing).toHaveBeenNthCalledWith(
+    2,
+    {
+      channel_id: 5,
+      group_model_ratios: { default: { 'model-b': 0.9 } },
+    },
+    'rev-2'
+  )
+  client.clear()
+})
+
+it('configures passage visibility groups and per-model resolution capability pills in one table', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  vi.mocked(getChannelPricing).mockResolvedValue({
+    exchange: 1,
+    revision: 'rev-cap',
+    rules: [],
+    channels: [
+      {
+        id: 9,
+        name: 'Internal Supplier Remark',
+        groups: { default: 1, vip: 0.8 },
+        model_mapping: { 'doubao-seedance-2.5': 'doubao-seedance-2-5-260628' },
+        status: 1,
+        models: [
+          {
+            id: 30,
+            model_name: 'doubao-seedance-2.5',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip'],
+          },
+        ],
+      },
+    ],
+  })
+  vi.mocked(saveChannelPricing).mockResolvedValue(undefined)
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  const sheet = await screen.findByRole('region', {
+    name: '#9 Internal Supplier Remark',
+  })
+  expect(
+    within(sheet).getByText('Upstream: doubao-seedance-2-5-260628')
+  ).toBeVisible()
+
+  fireEvent.change(within(sheet).getByLabelText('Public passage name'), {
+    target: { value: 'Standard Video Passage' },
+  })
+  // Delete "default" column from passage #9 -> default disappears from columns, leaving only vip + 2 empty slots!
+  fireEvent.click(
+    within(sheet).getByLabelText('#9 default Remove group from passage')
+  )
+  expect(
+    within(sheet).queryByLabelText('default Channel rate (%)')
+  ).not.toBeInTheDocument()
+  // Candidate resolutions default to 480P/720P/1080P/4K all enabled; uncheck 1080P and 4K
+  fireEvent.click(within(sheet).getByRole('button', { name: '1080P' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: '4K' }))
+  fireEvent.change(
+    within(sheet).getByLabelText('doubao-seedance-2.5 Passage capability note'),
+    { target: { value: '480P/720P MP4 only' } }
+  )
+
+  fireEvent.click(within(sheet).getByText('Save changes'))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
+
+  await waitFor(() =>
+    expect(saveChannelPricing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel_id: 9,
+        label: 'Standard Video Passage',
+        allowed_groups: ['vip'],
+        capabilities: {
+          'doubao-seedance-2.5': {
+            resolutions: ['480P', '720P'],
+            note: '480P/720P MP4 only',
+          },
+        },
+      }),
+      'rev-cap'
+    )
+  )
+  client.clear()
+})
+
+it('caps matrix columns when there are many user groups and supports single-customer-group dedicated configuration across passages', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const manyGroups: Record<string, number> = {
+    default: 1,
+    vip1: 0.85,
+    vip2: 0.8,
+    studio_a: 1,
+    studio_b: 1,
+    studio_c: 1,
+    studio_d: 1,
+    studio_e: 1,
+    studio_f: 1,
+    studio_g: 1,
+    studio_h: 1,
+    studio_i: 1,
+    studio_z: 0.9,
+  }
+  let rev = 1
+  vi.mocked(getChannelPricing).mockImplementation(async () => ({
+    exchange: 1,
+    revision: `rev-many-${rev}`,
+    rules: [
+      {
+        channel_id: 11,
+        label: 'Official Full Passage',
+        allowed_groups: ['vip1'],
+      },
+    ],
+    channels: [
+      {
+        id: 9,
+        name: 'Standard Passage',
+        groups: manyGroups,
+        status: 1,
+        models: [
+          {
+            id: 101,
+            model_name: 'doubao-seedance-2.5',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: Object.keys(manyGroups),
+          },
+        ],
+      },
+      {
+        id: 11,
+        name: 'VIP Passage',
+        groups: manyGroups,
+        status: 1,
+        models: [
+          {
+            id: 102,
+            model_name: 'doubao-seedance-2.5',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: Object.keys(manyGroups),
+          },
+        ],
+      },
+    ],
+  }))
+  vi.mocked(saveChannelPricing).mockImplementation(async () => {
+    rev += 1
+  })
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  const sheet9 = await screen.findByRole('region', {
+    name: '#9 Standard Passage',
+  })
+  // 1. 13 added user groups paginate 3 per page (Page 1 / 5), total 4 + 3 = 7 columns (front 4 = 58%, right 3 = 42%), with 0 empty header slots on full Page 1
+  const cols = [...sheet9.querySelectorAll('colgroup col')].map((el) =>
+    el.getAttribute('class')
+  )
+  expect(cols).toEqual([
+    'w-[15.5%]',
+    'w-[18%]',
+    'w-[11.5%]',
+    'w-[13%]',
+    'w-[14%]',
+    'w-[14%]',
+    'w-[14%]',
+  ])
+  expect(
+    within(sheet9).getByText('13 user groups · Page 1 / 5')
+  ).toBeVisible()
+  expect(
+    sheet9.querySelectorAll('th[data-empty-group-slot="true"]')
+  ).toHaveLength(0)
+  expect(
+    within(sheet9).queryByLabelText('studio_i Channel rate (%)')
+  ).not.toBeInTheDocument()
+
+  // Front 4 channel columns span 2 rows (rowSpan=2) to visually separate from the 2-row user-group cells
+  const modelNameCell = within(sheet9)
+    .getByText('doubao-seedance-2.5')
+    .closest('td')
+  expect(modelNameCell).toHaveAttribute('rowspan', '2')
+
+  // 2. Flip to Page 3 / 5 and edit an unconfigured custom group discount digit-by-digit ("8" -> "80" -> ""):
+  //    column order MUST NEVER jump or shift to another page while typing!
+  fireEvent.click(within(sheet9).getByLabelText('#9 Group page 3'))
+  const readVisibleGroupHeaders = () =>
+    [...sheet9.querySelectorAll('thead tr:nth-child(2) th')]
+      .slice(4)
+      .map((th) => th.textContent?.trim() ?? '')
+  const headersBeforeEdit = readVisibleGroupHeaders()
+  expect(headersBeforeEdit).toHaveLength(3)
+  const studioFInput = within(sheet9).getByLabelText(
+    'studio_f Channel rate (%)'
+  )
+  studioFInput.focus()
+  fireEvent.change(studioFInput, { target: { value: '8' } })
+  expect(readVisibleGroupHeaders()).toEqual(headersBeforeEdit)
+  expect(document.activeElement).toBe(studioFInput)
+  fireEvent.change(studioFInput, { target: { value: '80' } })
+  expect(readVisibleGroupHeaders()).toEqual(headersBeforeEdit)
+  expect(document.activeElement).toBe(studioFInput)
+  fireEvent.change(studioFInput, { target: { value: '' } })
+  expect(readVisibleGroupHeaders()).toEqual(headersBeforeEdit)
+
+  // 3. Flip to Page 5 / 5: shows the last 1 user group + 2 empty placeholder columns (total 3 slots)
+  fireEvent.click(within(sheet9).getByLabelText('#9 Group page 5'))
+  expect(
+    within(sheet9).getByText('13 user groups · Page 5 / 5')
+  ).toBeVisible()
+  expect(
+    within(sheet9).getByLabelText('vip2 Channel rate (%)')
+  ).toBeVisible()
+  expect(
+    sheet9.querySelectorAll('th[data-empty-group-slot="true"]')
+  ).toHaveLength(2)
+
+  // 3. Real-time auto-search engine matches substrings immediately on every keystroke and pads remaining 2 slots with empty placeholders
+  const searchInput = screen.getByLabelText('Auto-search user groups')
+  fireEvent.change(searchInput, { target: { value: 'studio_h' } })
+  expect(
+    within(sheet9).getByText('1 user groups · Page 1 / 1')
+  ).toBeVisible()
+  expect(
+    within(sheet9).getByLabelText('studio_h Channel rate (%)')
+  ).toBeVisible()
+  expect(
+    sheet9.querySelectorAll('th[data-empty-group-slot="true"]')
+  ).toHaveLength(2)
+
+  // Clear search restores all 13 groups across 5 pages
+  fireEvent.click(screen.getAllByLabelText('Clear group search')[0])
+  expect(
+    within(sheet9).getByText('13 user groups · Page 1 / 5')
+  ).toBeVisible()
+
+  // 4. Passage #11 only has ['vip1'] allowed: unchecked groups are NOT displayed in columns (1 user group + 2 empty slots)!
+  const sheet11 = await screen.findByRole('region', {
+    name: '#11 VIP Passage',
+  })
+  expect(
+    within(sheet11).getByText('1 user groups · Page 1 / 1')
+  ).toBeVisible()
+  expect(
+    within(sheet11).queryByLabelText('default Channel rate (%)')
+  ).not.toBeInTheDocument()
+  expect(
+    sheet11.querySelectorAll('th[data-empty-group-slot="true"]')
+  ).toHaveLength(2)
+
+  // Click "+ Add user group" button right after pagination on #11 to add "vip2" -> column appears immediately!
+  fireEvent.click(within(sheet11).getByLabelText('#11 Add user group'))
+  const addSearch = await screen.findByLabelText('#11 Search user groups...')
+  fireEvent.change(addSearch, { target: { value: 'vip2' } })
+  fireEvent.click(await screen.findByRole('button', { name: /vip2/i }))
+  expect(
+    within(sheet11).getByText('2 user groups · Page 1 / 1')
+  ).toBeVisible()
+  expect(
+    within(sheet11).getByLabelText('vip2 Channel rate (%)')
+  ).toBeVisible()
+
+  // Per-model delete button removes model for vip2 (showing Removed + Restore), and Restore brings it back!
+  fireEvent.click(
+    within(sheet11).getByLabelText(
+      'doubao-seedance-2.5 vip2 Remove model for this group'
+    )
+  )
+  expect(within(sheet11).getByText('Removed')).toBeVisible()
+  fireEvent.click(
+    within(sheet11).getByLabelText(
+      'doubao-seedance-2.5 vip2 Restore model for this group'
+    )
+  )
+  expect(
+    within(sheet11).getByLabelText('doubao-seedance-2.5 vip2 Model rate (%)')
+  ).toBeVisible()
+  // Delete vip2 back from #11 via column delete button so single-group view test below starts clean
+  fireEvent.click(
+    within(sheet11).getByLabelText('#11 vip2 Remove group from passage')
+  )
+  expect(
+    within(sheet11).getByText('1 user groups · Page 1 / 1')
+  ).toBeVisible()
+
+  // Switch to Single Customer Group Dedicated View
+  fireEvent.click(
+    screen.getByRole('button', { name: 'By single customer group' })
+  )
+  const singleView = await screen.findByRole('region', {
+    name: 'Single customer group pricing view',
+  })
+
+  // Search and pick studio_z in ComboboxInput
+  const groupPicker = within(singleView).getByLabelText(
+    'Select customer group to configure'
+  )
+  fireEvent.focus(groupPicker)
+  fireEvent.change(groupPicker, { target: { value: 'studio_z' } })
+  fireEvent.mouseDown(await screen.findByText('studio_z'))
+
+  // Grant studio_z access to exclusive passage #11 via Switch, close #9 model for studio_z, and set single-model discount on #11
+  fireEvent.click(
+    within(singleView).getByLabelText(
+      '#11 studio_z Allow access to this passage'
+    )
+  )
+  fireEvent.click(
+    within(singleView).getByLabelText(
+      '#9 doubao-seedance-2.5 studio_z Allow model for this group'
+    )
+  )
+  expect(
+    within(singleView).getByText(
+      'Not open to this customer group on this passage'
+    )
+  ).toBeVisible()
+  fireEvent.change(
+    within(singleView).getByLabelText('#9 studio_z Channel rate (%)'),
+    { target: { value: '75' } }
+  )
+  fireEvent.change(
+    within(singleView).getByLabelText(
+      '#11 doubao-seedance-2.5 studio_z Model rate (%)'
+    ),
+    { target: { value: '60' } }
+  )
+
+  expect(within(singleView).getByText('¥6')).toBeVisible()
+
+  fireEvent.click(screen.getByText('Save all tables (2)'))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
+
+  await waitFor(() => expect(saveChannelPricing).toHaveBeenCalledTimes(2))
+  expect(saveChannelPricing).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({
+      channel_id: 9,
+      group_disabled_models: { studio_z: ['doubao-seedance-2.5'] },
+      group_ratios: { studio_z: 0.75 },
+    }),
+    'rev-many-1'
+  )
+  expect(saveChannelPricing).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({
+      channel_id: 11,
+      allowed_groups: ['studio_z', 'vip1'],
+      group_model_ratios: { studio_z: { 'doubao-seedance-2.5': 0.6 } },
+    }),
+    'rev-many-2'
   )
   client.clear()
 })

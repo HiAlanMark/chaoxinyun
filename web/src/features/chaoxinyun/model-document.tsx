@@ -16,6 +16,7 @@ import { ExampleHeader } from './guide'
 import type { Inventory } from './index'
 import { ResolutionPicker } from './media-formats'
 import {
+  channelCapabilityNotes,
   publishedModels,
   modelAPIs,
   modelExample,
@@ -120,7 +121,19 @@ function ModelReference({
   )
   const api = apis.find((item) => item.slug === selection.get('api')) ?? apis[0]
   const media =
-    api && ['responses', 'videos', 'images', 'image-edits'].includes(api.slug)
+    api &&
+    [
+      'dashscope-video',
+      'dashscope-image',
+      'dashscope-image-async',
+      'ark-video',
+      'minimax-video-v2',
+      'minimax-video-v1',
+      'responses',
+      'videos',
+      'images',
+      'image-edits',
+    ].includes(api.slug)
       ? spec
       : undefined
   const level =
@@ -334,7 +347,7 @@ function Instructions({
       </section>
       <section id='request'>
         <h2>调用示例</h2>
-        {required && (
+        {required && choices.length > 0 && (
           <ChannelChoice
             offers={choices}
             value={selected?.channel_id}
@@ -343,51 +356,97 @@ function Instructions({
         )}
         {required && !selected && (
           <p>
-            请先在<a href={modelPricingURL(id, level)}>模型定价</a>
-            核对实付价，再选择渠道。即使只有一个渠道也要选择。示例会自动加入{' '}
-            <code>X-CXY-Channel-ID</code> 请求头。
+            推荐在 <a href='/keys'>API Keys</a>{' '}
+            创建密钥时直接绑定目标通道，业务代码即可免传{' '}
+            <code>X-CXY-Channel-ID</code> 使用标准模型 ID 调用；不绑定单通道时网关按请求规格自动匹配可用通道并按
+            <a href={modelPricingURL(id, level)}>当前用户组实付价</a>
+            结算。如需在单次调试请求中临时指定通道，也可在上方选择通道。
           </p>
         )}
-        {(!required || !!selected) &&
-          (code ? (
-            <>
-              <p>
-                先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
-                <a href={modelPricingURL(id, level)}>当前模型价格</a>
-                计费。
-              </p>
-              <div className='cx-doc-code cx-mg-code'>
-                <ExampleHeader
-                  sdk={sdk}
-                  setSdk={setSdk}
-                  code={code}
-                  origin={origin}
-                  copyLabel='复制代码'
-                />
-                <Syntax code={code} />
-              </div>
-              {sdk === 'Python' && (
-                <p>
-                  使用前安装依赖 <code>python -m pip install requests</code>。
-                </p>
-              )}
-              {sdk === 'Node.js' && (
-                <p>
-                  将代码保存为 <code>request.mjs</code>，在支持 fetch 的 Node.js
-                  环境中运行。
-                </p>
-              )}
-              {api.slug === 'image-edits' && (
-                <p>请将 image 替换为自己的 HTTPS 图片地址。</p>
-              )}
-            </>
-          ) : (
+        {selected && (
+          <p>
+            可前往{' '}
+            <a href={`/keys?create=1&channel_id=${selected.channel_id}`}>
+              创建并绑定通道 #{selected.channel_id} 的 API Key
+            </a>
+            （绑定后代码无需携带 <code>X-CXY-Channel-ID</code>），或直接运行下方附带请求头的单次调试示例。
+          </p>
+        )}
+        {code ? (
+          <>
             <p>
-              <a href={requestLink}>查看{api.title}请求示例</a>
-              ，将型号替换为本页完整模型 ID。
+              先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
+              <a href={modelPricingURL(id, level)}>当前模型价格</a>
+              计费。
             </p>
-          ))}
+            <div className='cx-doc-code cx-mg-code'>
+              <ExampleHeader
+                sdk={sdk}
+                setSdk={setSdk}
+                code={code}
+                origin={origin}
+                copyLabel='复制代码'
+              />
+              <Syntax code={code} />
+            </div>
+            {sdk === 'Python' && (
+              <p>
+                使用前安装依赖 <code>python -m pip install requests</code>。
+              </p>
+            )}
+            {sdk === 'Node.js' && (
+              <p>
+                将代码保存为 <code>request.mjs</code>，在支持 fetch 的 Node.js
+                环境中运行。
+              </p>
+            )}
+            {api.slug === 'image-edits' && (
+              <p>请将 image 替换为自己的 HTTPS 图片地址。</p>
+            )}
+          </>
+        ) : (
+          <p>
+            <a href={requestLink}>查看{api.title}请求示例</a>
+            ，将型号替换为本页完整模型 ID。
+          </p>
+        )}
       </section>
+      {channelCapabilityNotes(id).length > 0 && (
+        <section id='channel-notes'>
+          <h2>通道能力与参数差异</h2>
+          <div
+            className='cx-doc-scroll cx-mg-fields'
+            role='region'
+            aria-label='通道能力与参数差异'
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  {['通道', '支持规格与限制', 'API Key 绑定与调用建议'].map(
+                    (h) => (
+                      <th key={h} scope='col'>
+                        {h}
+                      </th>
+                    )
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {channelCapabilityNotes(id).map((note) => (
+                  <tr key={note.channel}>
+                    <td data-label='通道'>{note.channel}</td>
+                    <td data-label='支持规格与限制'>{note.capability}</td>
+                    <td data-label='API Key 绑定与调用建议'>
+                      {note.recommendation}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section id='parameters'>
         <h2>常用参数</h2>
         {params.length > 0 && (

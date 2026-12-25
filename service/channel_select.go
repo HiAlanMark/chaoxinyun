@@ -315,6 +315,30 @@ type ChannelSelectError struct {
 	NoAvailableChannel bool
 }
 
+// BindSelectedChannelPrice computes and stores the selected channel's customer
+// quote for the request's user group and model, whether the channel was
+// explicitly pinned via X-CXY-Channel-ID or chosen automatically by priority.
+func BindSelectedChannelPrice(c *gin.Context, channelID int, modelName string) *ChannelSelectError {
+	if c == nil || channelID <= 0 || modelName == "" {
+		return nil
+	}
+	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	price, err := model.SelectedChannelPrice(channelID, userGroup, modelName)
+	if err != nil {
+		return &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelPriceError, MessageID: i18n.MsgDistributorChannelDisabled}
+	}
+	if !price.Configured {
+		// This channel can inherit list price while another route on the same
+		// model has an explicit rate. Both must use the same account discount.
+		price.Configured, err = RequiresCustomerChannel(userGroup, modelName)
+		if err != nil {
+			return &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelPriceError, MessageID: i18n.MsgDistributorChannelDisabled}
+		}
+	}
+	c.Set(model.SelectedPriceKey, price)
+	return nil
+}
+
 // SelectChannelForRequest resolves the channel for one attempt with the rules
 // shared by the HTTP distributor and the Responses WebSocket relay: a pinned
 // channel wins, then session affinity (first attempt only), then a random
@@ -337,12 +361,21 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		if channel.Status != common.ChannelStatusEnabled {
 			return nil, "", pinnedChannelUnavailable(pin, http.StatusForbidden, i18n.MsgDistributorChannelDisabled)
 		}
+		userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+		if book, bookErr := model.ChannelPrices(); bookErr == nil && book != nil && !book.AllowsGroupModel(channel.Id, userGroup, modelName) {
+			if pin.Source == dto.PinSourceCustomer || c.GetBool("customer_channel_confirmed") {
+				return nil, "", &ChannelSelectError{
+					StatusCode: http.StatusForbidden, Code: types.ErrorCodeModelNotFound,
+					MessageID: i18n.MsgDistributorChannelDisabled,
+				}
+			}
+		}
 		if pin.Source == dto.PinSourceCustomer || c.GetBool("customer_channel_confirmed") {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			groupAllowed := model.IsChannelEnabledForGroupModel(usingGroup, modelName, channel.Id)
 			if usingGroup == "auto" {
 				groupAllowed = false
-				for _, group := range GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup)) {
+				for _, group := range GetRequestAutoGroups(c, userGroup) {
 					if model.IsChannelEnabledForGroupModel(group, modelName, channel.Id) {
 						groupAllowed = true
 						common.SetContextKey(c, constant.ContextKeyAutoGroup, group)
@@ -356,21 +389,42 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 					MessageID: i18n.MsgDistributorChannelDisabled,
 				}
 			}
-			price, err := model.SelectedChannelPrice(channel.Id, common.GetContextKeyString(c, constant.ContextKeyUserGroup), modelName)
-			if err != nil {
-				return nil, "", &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorChannelDisabled}
-			}
-			if !price.Configured {
-				// This channel can inherit list price while another route on the same
-				// model has an explicit rate. Both must use the same account discount.
-				price.Configured, err = RequiresCustomerChannel(common.GetContextKeyString(c, constant.ContextKeyUserGroup), modelName)
-				if err != nil {
-					return nil, "", &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelPriceError, MessageID: i18n.MsgDistributorChannelDisabled}
-				}
-			}
-			c.Set(model.SelectedPriceKey, price)
+		}
+		if priceErr := BindSelectedChannelPrice(c, channel.Id, modelName); priceErr != nil {
+			return nil, "", priceErr
 		}
 		if ok, kind := model.ChannelSatisfiesFilters(channel, modelName, constraints.Filters); !ok {
+			if kind == dto.FilterPassageAccess {
+				return nil, "", &ChannelSelectError{
+					StatusCode: http.StatusForbidden, Code: types.ErrorCodeModelNotFound,
+					MessageID: i18n.MsgDistributorChannelDisabled,
+				}
+			}
+			if kind == dto.FilterPassageCapability {
+				if book, bookErr := model.ChannelPrices(); bookErr == nil && book != nil {
+					for _, f := range constraints.Filters {
+						if f.Kind != dto.FilterPassageCapability {
+							continue
+						}
+						if supportedOk, dim, reqVal, supVal := book.SupportsRequestSpec(channel.Id, modelName, f.Resolution, f.OutputFormat, f.AspectRatio); !supportedOk {
+							return nil, "", &ChannelSelectError{
+								StatusCode: http.StatusBadRequest,
+								Code:       types.ErrorCodeInvalidRequest,
+								MessageID:  i18n.MsgDistributorPassageSpecUnsupported,
+								Params: map[string]any{
+									"Passage":   fmt.Sprintf("%s (#%d)", book.PublicLabel(channel.Id), channel.Id),
+									"Model":     modelName,
+									"Dimension": dim,
+									"Requested": reqVal,
+									"Supported": supVal,
+								},
+								FilterKind: kind,
+								Channel:    channel,
+							}
+						}
+					}
+				}
+			}
 			return nil, "", &ChannelSelectError{
 				StatusCode: http.StatusBadRequest, Code: types.ErrorCode(kind), MessageID: i18n.MsgDistributorNoAvailableChannel,
 				Params:     map[string]any{"Group": common.GetContextKeyString(c, constant.ContextKeyUsingGroup), "Model": modelName},
@@ -444,6 +498,32 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		if channel == nil {
 			status, messageID := http.StatusNotFound, i18n.MsgDistributorModelNotFound
 			if configured {
+				hasCapFilter := false
+				var withoutCap []dto.ChannelFilter
+				for _, f := range constraints.Filters {
+					if f.Kind == dto.FilterPassageCapability {
+						hasCapFilter = true
+						continue
+					}
+					withoutCap = append(withoutCap, f)
+				}
+				if hasCapFilter {
+					probeGroups := []string{usingGroup}
+					if usingGroup == "auto" {
+						probeGroups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+					}
+					for _, g := range probeGroups {
+						if cand, probeErr := model.GetRandomSatisfiedChannel(g, modelName, 0, withoutCap); probeErr == nil && cand != nil {
+							return nil, selectGroup, &ChannelSelectError{
+								StatusCode: http.StatusBadRequest,
+								Code:       types.ErrorCodeInvalidRequest,
+								MessageID:  i18n.MsgDistributorNoPassageSupportsSpec,
+								Params:     map[string]any{"Model": modelName},
+								FilterKind: dto.FilterPassageCapability,
+							}
+						}
+					}
+				}
 				status, messageID = http.StatusServiceUnavailable, i18n.MsgDistributorNoAvailableChannel
 			}
 			return nil, selectGroup, &ChannelSelectError{
@@ -458,6 +538,9 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			Params:     map[string]any{"Group": common.GetContextKeyString(c, constant.ContextKeyUsingGroup), "Model": modelName},
 			FilterKind: kind, Channel: channel, NoAvailableChannel: true,
 		}
+	}
+	if priceErr := BindSelectedChannelPrice(c, channel.Id, modelName); priceErr != nil {
+		return nil, selectGroup, priceErr
 	}
 	return channel, selectGroup, nil
 }

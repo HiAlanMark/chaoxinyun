@@ -1,63 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useState } from 'react'
+import { AlertTriangle, Columns3, Plus, Search, UserCheck, X } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { StaticDataTable } from '@/components/data-table'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { FieldGroup, FieldSet, FieldLegend } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { billingKind } from '@/features/pricing/lib/estimate'
-import type { PricingModel } from '@/features/pricing/types'
-import { UsageQuote } from '@/features/pricing/usage-quote'
+import { hasOperation } from '@/lib/admin-permissions'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   getChannelPricing,
   saveChannelPricing,
-  type ChannelBase,
-  type ChannelPricingRule,
-  type ChannelPricingData,
   type ChannelPricingChannel,
+  type ChannelPricingData,
+  type ChannelPricingRule,
 } from '../api'
+import {
+  collectAllWorkbookGroups,
+  isChannelRuleInvalid,
+  sanitizeRuleForChannel,
+  summarizeChannelRuleDiffs,
+} from './channel-pricing-helpers'
+import { UpstreamPricingSheet } from './channel-pricing-sheet'
+import { QuickCreateGroupDialog } from './simple-group-manager-card'
+import { SingleGroupPricingView } from './single-group-pricing-view'
 
-const GroupPricingSection = lazy(async () => ({
-  default: (await import('@/features/pricing/components/model-details'))
-    .GroupPricingSection,
-}))
-const fmt = (n: number) => Number(n.toFixed(9)).toString()
-function RateInput({
-  label,
-  value,
-  onChange,
-  max = 100,
-  min = 0,
-  hint,
-}: {
-  label: string
-  value?: number
-  onChange: (n?: number) => void
-  max?: number
-  min?: number
-  hint?: string
-}) {
-  return (
-    <Input
-      className='w-28 tabular-nums'
-      aria-label={label}
-      type='number'
-      step='any'
-      min={min}
-      max={max}
-      placeholder={hint}
-      value={value ?? ''}
-      onChange={(e) =>
-        onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)
-      }
-    />
-  )
-}
 export function ChannelPricingCard() {
   const { t } = useTranslation()
   const query = useQuery({
@@ -66,516 +36,540 @@ export function ChannelPricingCard() {
     refetchOnWindowFocus: false,
     gcTime: 0,
   })
-  const [id, setId] = useState<number>()
-  const [selected, setGroup] = useState('default')
+
   if (query.isError) {
     return <Button onClick={() => void query.refetch()}>{t('Retry')}</Button>
   }
   if (!query.data) return <p>{t('Loading...')}</p>
-  const data = query.data
-  const groups = [
-    ...new Set(data.channels.flatMap((c) => Object.keys(c.groups))),
-  ].sort()
-  const group = groups.includes(selected) ? selected : (groups[0] ?? '')
-  const channels = data.channels.filter((c) => Object.hasOwn(c.groups, group))
-  const ch =
-    channels.find((c) => c.id === id) ??
-    channels.find((c) => c.models?.length) ??
-    channels[0]
-  if (!ch) return <p>{t('No channels')}</p>
-  return (
-    <ChannelEditor
-      key={ch.id}
-      ch={ch}
-      data={data}
-      select={setId}
-      channels={channels}
-      group={group}
-      groups={groups}
-      setGroup={setGroup}
-    />
-  )
+  if (!query.data.channels.length) return <p>{t('No channels')}</p>
+
+  return <ChannelPricingWorkbook data={query.data} />
 }
-function ChannelEditor({
-  ch,
-  data,
-  select,
-  channels,
-  group,
-  groups,
-  setGroup,
-}: {
-  ch: ChannelPricingChannel
-  data: ChannelPricingData
-  select: (id: number) => void
-  channels: ChannelPricingChannel[]
-  group: string
-  groups: string[]
-  setGroup: (group: string) => void
-}) {
+
+function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
   const { t } = useTranslation()
   const client = useQueryClient()
-  const [draft, setDraft] = useState<{
-    rule: ChannelPricingRule
-    revision: string
-  }>()
-  const [confirm, setConfirm] = useState(false)
-  const [filter, setFilter] = useState('')
-  const [manual, setManual] = useState<string>()
-  const rule: ChannelPricingRule = draft?.rule ??
-    data.rules.find((r) => r.channel_id === ch.id) ?? { channel_id: ch.id }
-  const edit = (patch: Partial<ChannelPricingRule>) =>
-    setDraft({
-      rule: { ...rule, ...patch },
-      revision: draft?.revision ?? data.revision,
-    })
-  const models = ch.models ?? []
-  const vendors = new Map(data.vendors?.map((v) => [v.id, v.name]))
-  const vendor = (m: PricingModel) =>
-    m.vendor_name || (m.vendor_id && vendors.get(m.vendor_id)) || ''
-  const { exchange } = data
-  const groupRate = rule.group_ratios?.[group]
-  const overrides = rule.group_model_ratios?.[group] ?? {}
-  const defaultRate = ch.groups[group] ?? 1
-  const inherited = groupRate ?? defaultRate
-  const defaultScale = rule.default_scale ?? 1
-  const scale = (b?: ChannelBase) => (b ? (b.scale ?? 1) : defaultScale)
-  const rate = (m: PricingModel) => overrides[m.model_name] ?? inherited
-  const save = useMutation({
-    mutationFn: () => saveChannelPricing(rule, draft?.revision ?? ''),
-    onSuccess: async () => {
-      await Promise.all(
-        ['channel-pricing', 'pricing'].map((key) =>
-          client.invalidateQueries({ queryKey: [key] })
+  const data = props.data
+
+  const [viewMode, setViewMode] = useState<'passage' | 'group'>('passage')
+  const [selectedFocusGroup, setSelectedFocusGroup] = useState('default')
+  const [selectedChannelId, setSelectedChannelId] = useState<number | 'all'>(
+    'all'
+  )
+  const [showDisabled, setShowDisabled] = useState(false)
+  const [onlyDiscountedGroups, setOnlyDiscountedGroups] = useState(false)
+  const [modelFilter, setModelFilter] = useState('')
+  const [groupFilter, setGroupFilter] = useState('')
+  const [filterVersion, setFilterVersion] = useState(0)
+  const updateGroupFilter = useCallback((val: string) => {
+    setGroupFilter(val)
+    setFilterVersion((v) => v + 1)
+  }, [])
+  const [drafts, setDrafts] = useState<Record<number, ChannelPricingRule>>({})
+  const [confirmTarget, setConfirmTarget] = useState<number | 'all' | null>(
+    null
+  )
+  const [createGroupOpen, setCreateGroupOpen] = useState(false)
+  const [createTargetChannelId, setCreateTargetChannelId] = useState<
+    number | null
+  >(null)
+  const currentUser = useAuthStore((s) => s.auth.user)
+  const canManageGroups = hasOperation(currentUser, 'groups')
+
+  const vendorMap = useMemo(
+    () => new Map(data.vendors?.map((v) => [v.id, v.name])),
+    [data.vendors]
+  )
+
+  const ruleMap = useMemo(() => {
+    const map = new Map<number, ChannelPricingRule>()
+    for (const r of data.rules) {
+      map.set(r.channel_id, r)
+    }
+    return map
+  }, [data.rules])
+
+  const effectiveRules = useMemo(
+    () =>
+      data.channels.map(
+        (ch) => drafts[ch.id] ?? ruleMap.get(ch.id) ?? { channel_id: ch.id }
+      ),
+    [data.channels, drafts, ruleMap]
+  )
+
+  const { groups: allWorkbookGroups, defaultRates: allGroupDefaultRates } =
+    useMemo(
+      () => collectAllWorkbookGroups(data.channels, effectiveRules),
+      [data.channels, effectiveRules]
+    )
+
+  const hasEnabledChannels = data.channels.some((c) => c.status === 1)
+  const disabledCount = data.channels.filter((c) => c.status !== 1).length
+
+  const tabChannels = useMemo(
+    () =>
+      data.channels.filter(
+        (c) => showDisabled || !hasEnabledChannels || c.status === 1
+      ),
+    [data.channels, showDisabled, hasEnabledChannels]
+  )
+
+  const activeChannelId =
+    selectedChannelId !== 'all' &&
+    tabChannels.some((c) => c.id === selectedChannelId)
+      ? selectedChannelId
+      : 'all'
+
+  const displayedChannels = useMemo(() => {
+    const base =
+      activeChannelId === 'all'
+        ? tabChannels
+        : tabChannels.filter((c) => c.id === activeChannelId)
+
+    const kw = modelFilter.trim().toLowerCase()
+    if (!kw || activeChannelId !== 'all') return base
+
+    return base.filter((ch) =>
+      (ch.models ?? []).some((m) => {
+        const vName =
+          m.vendor_name || (m.vendor_id ? vendorMap.get(m.vendor_id) : '') || ''
+        return (
+          m.model_name.toLowerCase().includes(kw) ||
+          vName.toLowerCase().includes(kw)
         )
-      )
-      setDraft(undefined)
-      setManual(undefined)
-      setConfirm(false)
+      })
+    )
+  }, [tabChannels, activeChannelId, modelFilter, vendorMap])
+
+  const dirtyChannelIds = Object.keys(drafts).map(Number)
+  const hasAnyInvalidDraft = dirtyChannelIds.some((id) =>
+    isChannelRuleInvalid(drafts[id])
+  )
+
+  const handleChangeRule = useCallback(
+    (channelId: number, next: ChannelPricingRule) => {
+      setDrafts((prev) => ({ ...prev, [channelId]: next }))
+    },
+    []
+  )
+
+  const handleResetChannel = useCallback((channelId: number) => {
+    setDrafts((prev) => {
+      const next = { ...prev }
+      delete next[channelId]
+      return next
+    })
+  }, [])
+
+  const handleRequestSave = useCallback((channelId: number) => {
+    setConfirmTarget(channelId)
+  }, [])
+
+  const channelById = useMemo(() => {
+    const map = new Map<number, ChannelPricingChannel>()
+    for (const ch of data.channels) map.set(ch.id, ch)
+    return map
+  }, [data.channels])
+
+  const saveMutation = useMutation({
+    mutationFn: async (target: number | 'all') => {
+      const ids = target === 'all' ? dirtyChannelIds : [target]
+      let currentRevision = data.revision
+      const savedIds: number[] = []
+      for (const id of ids) {
+        const draft = drafts[id]
+        const ch = channelById.get(id)
+        if (!draft || !ch) continue
+        const cleanRule = sanitizeRuleForChannel(draft, ch)
+        await saveChannelPricing(cleanRule, currentRevision)
+        savedIds.push(id)
+        const latest = await client.fetchQuery({
+          queryKey: ['channel-pricing'],
+          queryFn: getChannelPricing,
+          staleTime: 0,
+        })
+        currentRevision = latest.revision
+      }
+      return savedIds
+    },
+    onSuccess: async (savedIds) => {
+      await client.invalidateQueries({ queryKey: ['pricing'] })
+      setDrafts((prev) => {
+        const next = { ...prev }
+        for (const id of savedIds) delete next[id]
+        return next
+      })
+      setConfirmTarget(null)
       toast.success(t('Channel pricing saved'))
     },
     onError: () => {
-      setConfirm(false)
+      setConfirmTarget(null)
+      void client.invalidateQueries({ queryKey: ['channel-pricing'] })
       toast.error(t('Check prices or reload to get the latest changes.'))
     },
   })
-  function discount(value?: number, name?: string) {
-    const values = { ...(name ? overrides : rule.group_ratios) }
-    const key = name ?? group
-    if (value === undefined) delete values[key]
-    else values[key] = value / 100
-    if (!name) {
-      edit({ group_ratios: values })
-      return
-    }
-    const rows = { ...rule.group_model_ratios, [group]: values }
-    if (!Object.keys(values).length) delete rows[group]
-    edit({ group_model_ratios: rows })
-  }
-  function update(name: string, base?: ChannelBase) {
-    const bases = { ...rule.bases }
-    if (base) bases[name] = base
-    else delete bases[name]
-    edit({ bases })
-  }
-  function baseFields(m: PricingModel) {
-    const name = m.model_name,
-      b = rule.bases?.[name],
-      kind = billingKind(m)
-    if (
-      b?.input_cny === undefined &&
-      b?.request_cny === undefined &&
-      (manual !== name || kind === 'variable')
-    ) {
-      return (
-        <div className='grid justify-items-start gap-1'>
-          <RateInput
-            label={`${name} ${t('Model tariff (%)')}`}
-            value={
-              b?.scale === undefined ? undefined : Number(fmt(b.scale * 100))
-            }
-            max={10000}
-            hint={fmt(defaultScale * 100)}
-            onChange={(v) =>
-              update(name, v === undefined ? undefined : { scale: v / 100 })
-            }
-          />
-          {kind !== 'variable' && b?.scale === undefined && (
-            <Button
-              size='sm'
-              variant='link'
-              className='h-auto p-0 text-xs'
-              onClick={() => setManual(name)}
+
+  const confirmChannel =
+    typeof confirmTarget === 'number'
+      ? channelById.get(confirmTarget)
+      : undefined
+  const confirmTitle = confirmChannel
+    ? `${t('Save changes')} · #${confirmChannel.id} ${confirmChannel.name}`
+    : `${t('Save changes')} (${dirtyChannelIds.length})`
+
+  const confirmDiffItems = useMemo(() => {
+    if (confirmTarget === null) return []
+    const ids = confirmTarget === 'all' ? dirtyChannelIds : [confirmTarget]
+    return ids.flatMap((id) => {
+      const ch = channelById.get(id)
+      const draft = drafts[id]
+      if (!ch || !draft) return []
+      return summarizeChannelRuleDiffs(ch, ruleMap.get(id), draft)
+    })
+  }, [confirmTarget, dirtyChannelIds, channelById, drafts, ruleMap])
+
+  const hasLowPriceDiff = confirmDiffItems.some((item) => item.lowPriceWarning)
+
+  return (
+    <div className='flex max-h-full min-w-0 flex-col gap-4 overflow-y-auto pb-6 text-sm'>
+      <div className='bg-muted/30 flex flex-col gap-3 rounded-xl border p-3.5'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <div
+              role='group'
+              aria-label={t('Pricing view mode')}
+              className='bg-background inline-flex items-center rounded-lg border p-0.5'
             >
-              {t('Set a fixed price')}
+              <Button
+                type='button'
+                size='sm'
+                variant={viewMode === 'passage' ? 'default' : 'ghost'}
+                className='h-7 gap-1.5 px-2.5 text-xs'
+                onClick={() => setViewMode('passage')}
+              >
+                <Columns3 data-icon='inline-start' />
+                {t('By passage (matrix view)')}
+              </Button>
+              <Button
+                type='button'
+                size='sm'
+                variant={viewMode === 'group' ? 'default' : 'ghost'}
+                className='h-7 gap-1.5 px-2.5 text-xs'
+                onClick={() => setViewMode('group')}
+              >
+                <UserCheck data-icon='inline-start' />
+                {t('By single customer group')}
+              </Button>
+            </div>
+            <p className='text-muted-foreground text-xs leading-5'>
+              {t(
+                'Each passage is managed as one workbook: configure its customer-visible passage name, visible user groups, per-model supported specs, and group discounts (80 means 20% off, 100 means full price, 0 means free, blank inherits).'
+              )}
+            </p>
+          </div>
+          {dirtyChannelIds.length > 0 &&
+            (dirtyChannelIds.length > 1 || viewMode === 'group') && (
+              <div className='flex items-center gap-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={saveMutation.isPending}
+                  onClick={() => setDrafts({})}
+                >
+                  {t('Reset all changes')}
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  disabled={hasAnyInvalidDraft || saveMutation.isPending}
+                  onClick={() => setConfirmTarget('all')}
+                >
+                  {t('Save all tables ({{count}})', {
+                    count: dirtyChannelIds.length,
+                  })}
+                </Button>
+              </div>
+            )}
+        </div>
+
+        <div className='flex flex-wrap items-center gap-2'>
+          <Input
+            className='h-8 max-w-56 text-xs'
+            placeholder={t('Search models')}
+            value={modelFilter}
+            onChange={(e) => setModelFilter(e.target.value)}
+          />
+          {viewMode === 'passage' && (
+            <>
+              <div className='relative w-64'>
+                <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2' />
+                <Input
+                  type='search'
+                  aria-label={t('Auto-search user groups')}
+                  className='h-8 pr-7 pl-8 text-xs'
+                  placeholder={t('Type to auto-match user groups...')}
+                  value={groupFilter}
+                  onChange={(e) => updateGroupFilter(e.target.value)}
+                />
+                {groupFilter && (
+                  <button
+                    type='button'
+                    aria-label={t('Clear group search')}
+                    onClick={() => updateGroupFilter('')}
+                    className='text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2'
+                  >
+                    <X className='size-3.5' />
+                  </button>
+                )}
+              </div>
+              <Button
+                type='button'
+                size='sm'
+                variant={onlyDiscountedGroups ? 'default' : 'outline'}
+                className='h-8 text-xs'
+                onClick={() => {
+                  setOnlyDiscountedGroups((prev) => !prev)
+                  setFilterVersion((v) => v + 1)
+                }}
+              >
+                {onlyDiscountedGroups
+                  ? t('Showing discounted groups')
+                  : t('Only show discounted groups')}
+              </Button>
+            </>
+          )}
+          {canManageGroups && (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className='h-8 text-xs'
+              onClick={() => {
+                setCreateTargetChannelId(null)
+                setCreateGroupOpen(true)
+              }}
+            >
+              <Plus data-icon='inline-start' />
+              {t('Create customer user group')}
+            </Button>
+          )}
+          {hasEnabledChannels && disabledCount > 0 && (
+            <Button
+              type='button'
+              size='sm'
+              variant={showDisabled ? 'secondary' : 'ghost'}
+              className='h-8 text-xs'
+              onClick={() => setShowDisabled((prev) => !prev)}
+            >
+              {t('Show disabled channels ({{count}})', {
+                count: disabledCount,
+              })}
             </Button>
           )}
         </div>
-      )
-    }
-    if (kind === 'request') {
-      return (
-        <RateInput
-          label={`${name} ¥`}
-          max={1e8}
-          value={b?.request_cny}
-          hint={fmt((m.model_price ?? 0) * exchange)}
-          onChange={(v) =>
-            update(name, v === undefined ? undefined : { request_cny: v })
-          }
-        />
-      )
-    }
-    const input = Number(fmt(m.model_ratio * 2 * exchange)),
-      output = Number(fmt(m.model_ratio * 2 * m.completion_ratio * exchange))
-    return (
-      <div className='flex gap-2'>
-        <RateInput
-          label={`${name} ${t('Input')}`}
-          min={1e-9}
-          max={1e8}
-          value={b?.input_cny}
-          hint={String(input)}
-          onChange={(v) =>
-            update(
-              name,
-              v === undefined
-                ? undefined
-                : { input_cny: v, output_cny: b?.output_cny ?? output }
-            )
-          }
-        />
-        <RateInput
-          label={`${name} ${t('Output')}`}
-          max={1e8}
-          value={b?.output_cny}
-          hint={String(output)}
-          onChange={(v) =>
-            update(
-              name,
-              v === undefined
-                ? undefined
-                : { input_cny: b?.input_cny ?? input, output_cny: v }
-            )
-          }
-        />
-      </div>
-    )
-  }
-  function quote(m: PricingModel, stage: 'list' | 'channel' | 'final') {
-    const b = stage === 'list' ? undefined : rule.bases?.[m.model_name],
-      r = (stage === 'list' ? 1 : scale(b)) * (stage === 'final' ? rate(m) : 1),
-      kind = billingKind(m)
-    if (kind === 'variable') {
-      return (
-        <UsageQuote
-          model={{
-            ...m,
-            enable_groups: [group],
-            group_ratio: { [group]: r },
-          }}
-          options={{
-            unit: 'M',
-            group,
-            recharge: false,
-            rate: exchange,
-            exchange,
-          }}
-          fallback={
-            <details className='max-w-md whitespace-normal'>
-              <summary className='cursor-pointer'>
-                {t('Usage rules')} × {fmt(r)}
-              </summary>
-              <Suspense fallback={null}>
-                <GroupPricingSection
-                  hideTitle
-                  viewerPricing
-                  model={{ ...m, enable_groups: [group] }}
-                  groupRatio={{ [group]: r }}
-                  usableGroup={{
-                    [group]: { desc: group, ratio: r },
-                  }}
-                  autoGroups={[]}
-                  priceRate={exchange}
-                  usdExchangeRate={exchange}
-                  tokenUnit='M'
-                  showRechargePrice={false}
-                />{' '}
-              </Suspense>
-            </details>
-          }
-        />
-      )
-    }
-    if (kind === 'request') {
-      return `¥${fmt((b?.request_cny ?? (m.model_price ?? 0) * exchange) * r)}`
-    }
-    return `¥${fmt(
-      (b?.input_cny ?? m.model_ratio * 2 * exchange) * r
-    )} / ¥${fmt(
-      (b?.output_cny ?? m.model_ratio * 2 * m.completion_ratio * exchange) * r
-    )}`
-  }
-  const invalid = (v: number, max = 1) =>
-    !Number.isFinite(v) || v < 0 || v > max || (v !== 0 && v < 1e-9)
-  const bad =
-    invalid(defaultScale, 100) ||
-    Object.values(rule.group_ratios ?? {}).some((v) => invalid(v)) ||
-    Object.values(rule.group_model_ratios ?? {}).some((row) =>
-      Object.values(row).some((v) => invalid(v))
-    ) ||
-    Object.values(rule.bases ?? {}).some(
-      (b) =>
-        b.input_cny === 0 ||
-        Object.values(b).some((v) => invalid(v, 1e8)) ||
-        (b.scale !== undefined && invalid(b.scale, 100))
-    )
-  return (
-    <div className='flex max-h-full min-w-0 flex-col gap-4 overflow-y-auto pb-4 text-sm'>
-      <FieldSet className='gap-3 rounded-xl border p-4'>
-        <FieldLegend>{t('Account group discounts')}</FieldLegend>
-        <FieldGroup className='grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_2fr_1fr_1fr]'>
-          <label className='grid min-w-0 gap-2'>
-            {t('User group')}
-            <NativeSelect
-              className='w-full'
-              value={group}
-              disabled={!!draft}
-              onChange={(e) => setGroup(e.target.value)}
+
+        {tabChannels.length > 1 && (
+          <div
+            role='tablist'
+            aria-label={t('Upstream channel')}
+            className='flex flex-wrap items-center gap-1.5 pt-0.5'
+          >
+            <Button
+              type='button'
+              role='tab'
+              aria-selected={activeChannelId === 'all'}
+              size='sm'
+              variant={activeChannelId === 'all' ? 'default' : 'outline'}
+              className='h-7 px-2.5 text-xs'
+              onClick={() => setSelectedChannelId('all')}
             >
-              {groups.map((g) => (
-                <NativeSelectOption key={g} value={g}>
-                  {g}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-          <label className='grid min-w-0 gap-2'>
-            {t('Upstream channel')}
-            <NativeSelect
-              className='w-full'
-              value={ch.id}
-              disabled={!!draft}
-              onChange={(e) => select(Number(e.target.value))}
-            >
-              {channels.map((c) => (
-                <NativeSelectOption key={c.id} value={c.id}>
-                  #{c.id} · {c.name} {c.status !== 1 ? t('Disabled') : ''}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-          <div className='grid gap-2'>
-            {t('Default group rate')}
-            <b className='flex h-8 items-center tabular-nums'>
-              {fmt(defaultRate * 100)}%
-            </b>
-          </div>
-          <label className='grid gap-2'>
-            {t('Channel rate (%)')}
-            <RateInput
-              label={t('Channel rate (%)')}
-              value={
-                groupRate === undefined
-                  ? undefined
-                  : Number(fmt(groupRate * 100))
-              }
-              hint={fmt(defaultRate * 100)}
-              onChange={(v) => discount(v)}
-            />
-          </label>
-        </FieldGroup>
-        <p className='text-muted-foreground leading-6'>
-          {t(
-            'All members share one discount. Model overrides channel, then group. Blank inherits, 80 means 20% off and 0 means free.'
-          )}
-        </p>
-      </FieldSet>
-      <FieldSet className='gap-3 rounded-xl border p-4'>
-        <FieldLegend>{t('Channel tariff for all groups')}</FieldLegend>
-        <FieldGroup className='grid items-start gap-4 md:grid-cols-[1fr_auto_2fr]'>
-          <label className='grid gap-2'>
-            {t('Public channel name')}
-            <Input
-              value={rule.label ?? ''}
-              maxLength={40}
-              placeholder={`${t('Channel')} #${ch.id}`}
-              onChange={(e) => edit({ label: e.target.value })}
-            />
-          </label>
-          <label className='grid gap-2'>
-            {t('Channel tariff (%)')}
-            <RateInput
-              label={t('Channel tariff (%)')}
-              value={
-                rule.default_scale === undefined
-                  ? undefined
-                  : Number(fmt(defaultScale * 100))
-              }
-              max={10000}
-              hint='100'
-              onChange={(v) =>
-                edit({ default_scale: v === undefined ? undefined : v / 100 })
-              }
-            />
-          </label>
-          <p className='text-muted-foreground leading-6'>
-            {t(
-              'List price × tariff × group discount. Use 60 for 60% of list or 120 for a 20% markup. A model tariff or fixed price replaces the channel tariff.'
-            )}
-          </p>
-        </FieldGroup>
-      </FieldSet>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <Input
-          className='max-w-xs'
-          placeholder={t('Search models')}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        <span>
-          {group} · #{ch.id} · {t('Channel tariff (%)')}{' '}
-          {fmt(defaultScale * 100)}% × {t('Channel rate (%)')}{' '}
-          {fmt(inherited * 100)}% = {fmt(defaultScale * inherited * 100)}%
-        </span>
-      </div>
-      {group && (
-        <StaticDataTable
-          className='shrink-0 overflow-x-auto rounded-xl border'
-          tableClassName='min-w-[980px]'
-          data={models.filter((m) =>
-            [m.model_name, vendor(m)].some((field) =>
-              field.toLowerCase().includes(filter.trim().toLowerCase())
-            )
-          )}
-          getRowKey={(m) => m.model_name}
-          columns={[
-            {
-              id: 'model',
-              header: t('Model'),
-              cell: (m) => (
-                <div>
-                  <b className='block max-w-64 break-all whitespace-normal'>
-                    {m.model_name}
-                  </b>
-                  <small className='text-muted-foreground'>
-                    {vendor(m) && <>{vendor(m)} · </>}
-                    {
-                      {
-                        token: t('Input / output per 1M tokens'),
-                        request: t('Per request'),
-                        variable: t('Usage rules'),
-                      }[billingKind(m)]
-                    }
-                  </small>
-                </div>
-              ),
-            },
-            {
-              id: 'list',
-              header: t('List price (CNY)'),
-              cell: (m) => (
-                <span className='text-muted-foreground tabular-nums'>
-                  {quote(m, 'list')}
-                </span>
-              ),
-            },
-            { id: 'base', header: t('Model tariff (%)'), cell: baseFields },
-            {
-              id: 'channel',
-              header: t('Channel base price'),
-              cell: (m) => (
-                <span className='tabular-nums'>{quote(m, 'channel')}</span>
-              ),
-            },
-            {
-              id: 'rate',
-              header: t('Model rate (%)'),
-              cell: (m) => (
-                <div>
-                  <RateInput
-                    label={`${m.model_name} ${t('Model rate (%)')}`}
-                    value={
-                      overrides[m.model_name] === undefined
-                        ? undefined
-                        : Number(fmt(rate(m) * 100))
-                    }
-                    hint={fmt(inherited * 100)}
-                    onChange={(v) => discount(v, m.model_name)}
-                  />
-                  <small className='text-muted-foreground'>
-                    {overrides[m.model_name] !== undefined
-                      ? t('Override')
-                      : t('Inherited')}
-                  </small>
-                </div>
-              ),
-            },
-            {
-              id: 'final',
-              header: t('Final price (CNY)'),
-              cell: (m) => (
-                <div className='text-primary font-medium tabular-nums'>
-                  {quote(m, 'final')}
-                </div>
-              ),
-            },
-            {
-              id: 'reset',
-              header: '',
-              cell: (m) => (
+              {t('All upstream tables ({{count}})', {
+                count: tabChannels.length,
+              })}
+            </Button>
+            {tabChannels.map((ch) => {
+              const dirty = !!drafts[ch.id]
+              const selected = activeChannelId === ch.id
+              return (
                 <Button
+                  key={ch.id}
+                  type='button'
+                  role='tab'
+                  aria-selected={selected}
                   size='sm'
-                  variant='ghost'
-                  disabled={
-                    !rule.bases?.[m.model_name] && manual !== m.model_name
-                  }
-                  onClick={() => {
-                    setManual(undefined)
-                    update(m.model_name)
-                  }}
+                  variant={selected ? 'default' : 'outline'}
+                  className='h-7 gap-1.5 px-2.5 text-xs'
+                  onClick={() => setSelectedChannelId(ch.id)}
                 >
-                  {t('Reset base price')}
+                  <span>
+                    #{ch.id} · {ch.name}
+                  </span>
+                  <span className='opacity-70'>
+                    ({ch.models?.length ?? 0})
+                  </span>
+                  {dirty && (
+                    <Badge
+                      variant={selected ? 'secondary' : 'default'}
+                      className='h-4 px-1 text-[10px]'
+                    >
+                      *
+                    </Badge>
+                  )}
                 </Button>
-              ),
-            },
-          ]}
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {!displayedChannels.length && (
+        <p className='text-muted-foreground py-8 text-center text-xs'>
+          {t('No matching models in this channel.')}
+        </p>
+      )}
+      {displayedChannels.length > 0 && viewMode === 'group' && (
+        <SingleGroupPricingView
+          channels={displayedChannels}
+          allGroups={allWorkbookGroups}
+          defaultRates={allGroupDefaultRates}
+          selectedGroup={selectedFocusGroup}
+          onSelectGroup={setSelectedFocusGroup}
+          ruleMap={ruleMap}
+          drafts={drafts}
+          exchange={data.exchange}
+          vendorMap={vendorMap}
+          modelFilter={modelFilter}
+          isSaving={saveMutation.isPending}
+          onChangeRule={handleChangeRule}
+          onResetChannel={handleResetChannel}
+          onSaveChannel={handleRequestSave}
         />
       )}
-      {!models.length && <p>{t('No priced models on this channel.')}</p>}
-      <div className='bg-background sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t py-3'>
-        {bad && (
-          <p role='alert' className='text-destructive'>
-            {t('Invalid channel prices')}
-          </p>
-        )}
-        <Button
-          variant='outline'
-          disabled={save.isPending}
-          onClick={() => {
-            setDraft(undefined)
-            setManual(undefined)
-            void client.invalidateQueries({ queryKey: ['channel-pricing'] })
-          }}
-        >
-          {t('Cancel')}
-        </Button>
-        <Button
-          disabled={!draft || bad || save.isPending}
-          onClick={() => setConfirm(true)}
-        >
-          {t('Save changes')}
-        </Button>
-      </div>
+      {displayedChannels.length > 0 && viewMode !== 'group' && (
+        <div className='flex flex-col gap-5'>
+          {displayedChannels.map((ch) => {
+            const draft = drafts[ch.id]
+            const baseRule = ruleMap.get(ch.id) ?? { channel_id: ch.id }
+            const currentRule = draft ?? baseRule
+            return (
+              <UpstreamPricingSheet
+                key={ch.id}
+                channel={ch}
+                rule={currentRule}
+                savedRule={baseRule}
+                exchange={data.exchange}
+                vendorMap={vendorMap}
+                modelFilter={modelFilter}
+                groupFilter={groupFilter}
+                filterVersion={filterVersion}
+                onGroupFilterChange={updateGroupFilter}
+                onlyDiscountedGroups={onlyDiscountedGroups}
+                isDirty={!!draft}
+                isSaving={saveMutation.isPending}
+                onChangeRule={handleChangeRule}
+                onResetChannel={handleResetChannel}
+                onSaveChannel={handleRequestSave}
+                onOpenCreateGroup={
+                  canManageGroups
+                    ? (channelId) => {
+                        setCreateTargetChannelId(channelId)
+                        setCreateGroupOpen(true)
+                      }
+                    : undefined
+                }
+              />
+            )
+          })}
+        </div>
+      )}
+
       <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={`${t('Save changes')} · ${group} · #${ch.id} ${ch.name}`}
-        desc={t(
-          'Channel rates apply to all groups. Discounts apply to this group only. Affected models require a channel on every new request.'
-        )}
-        handleConfirm={() => save.mutate()}
-        isLoading={save.isPending}
+        open={confirmTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmTarget(null)
+        }}
+        title={confirmTitle}
+        desc={
+          <div className='space-y-2.5 text-xs'>
+            <p>
+              {t(
+                'Updated passage unit prices, visibility rules, supported specs, and user-group discounts take effect immediately after confirmation.'
+              )}
+            </p>
+            {hasLowPriceDiff && (
+              <div className='flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-amber-800 dark:text-amber-200'>
+                <AlertTriangle className='mt-0.5 size-4 shrink-0' />
+                <span>
+                  {t(
+                    'Low-price safety check: One or more items are set to Free (0%) or under 20% (below 2 zhe). If you meant 20% off (8 zhe), enter 80 instead of 8 or 0.8.'
+                  )}
+                </span>
+              </div>
+            )}
+            {confirmDiffItems.length > 0 && (
+              <ul className='bg-muted/40 max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2.5 tabular-nums'>
+                {confirmDiffItems.map((d) => (
+                  <li key={d.target} className='flex flex-wrap gap-1'>
+                    <b className='text-foreground'>{d.target}:</b>
+                    <span className='text-muted-foreground'>{d.before} →</span>
+                    <span
+                      className={
+                        d.lowPriceWarning
+                          ? 'font-semibold text-amber-700 dark:text-amber-300'
+                          : 'text-primary font-semibold'
+                      }
+                    >
+                      {d.after}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        }
+        handleConfirm={() => {
+          if (confirmTarget !== null) saveMutation.mutate(confirmTarget)
+        }}
+        isLoading={saveMutation.isPending}
+      />
+
+      <QuickCreateGroupDialog
+        open={createGroupOpen}
+        onOpenChange={(open) => {
+          setCreateGroupOpen(open)
+          if (!open) setCreateTargetChannelId(null)
+        }}
+        onCreated={(createdGroup) => {
+          if (createTargetChannelId !== null) {
+            const targetId = createTargetChannelId
+            setDrafts((prev) => {
+              const base =
+                prev[targetId] ??
+                ruleMap.get(targetId) ?? { channel_id: targetId }
+              if (!base.allowed_groups || base.allowed_groups.length === 0) {
+                return prev
+              }
+              if (base.allowed_groups.includes(createdGroup)) {
+                return prev
+              }
+              return {
+                ...prev,
+                [targetId]: {
+                  ...base,
+                  allowed_groups: [
+                    ...base.allowed_groups,
+                    createdGroup,
+                  ].sort(),
+                },
+              }
+            })
+          }
+          setCreateTargetChannelId(null)
+          setOnlyDiscountedGroups(false)
+          updateGroupFilter(createdGroup)
+          setSelectedFocusGroup(createdGroup)
+        }}
       />
     </div>
   )

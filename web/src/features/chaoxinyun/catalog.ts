@@ -23,7 +23,7 @@ const yikeVideos =
   /^Wonder-(?:Ultra(?:-Flash)?|Pro|Standard|Select-(?:Standard|Prime))$/i
 const yikeEnhancement = /^WonderVSR-Pro$/i
 const aliyunVideo =
-  /^(?:happywan(?:-prime)?|wan3\.0(?:-video(?:-prime)?)?|wan2\.7|happyhorse-1\.[01])$/i
+  /^(?:happywan(?:-prime)?|wan3\.0(?:-video(?:-prime)?)?|wan2\.7(?:-(?:t2v|i2v))?|happyhorse-1\.[01])$/i
 const minimaxVideo = /^minimax-h3(?:-fast)?$/i
 export function mediaTask(modelName: string) {
   const spec = mediaFormat(modelName)
