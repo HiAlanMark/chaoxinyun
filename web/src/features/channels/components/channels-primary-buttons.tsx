@@ -29,6 +29,7 @@ import {
   ListChecks,
   RefreshCw,
   ArrowUpFromLine,
+  Zap,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -176,6 +177,22 @@ export function ChannelsPrimaryButtons() {
           >
             <DollarSign data-icon='inline-start' />
             <span className='max-sm:hidden'>{t('Channel pricing')}</span>
+          </Button>
+        )}
+
+        {canEditSensitive && (
+          <Button
+            variant='secondary'
+            onClick={() => {
+              setCurrentRow(null)
+              setOpen('quick-create-channel')
+            }}
+          >
+            <Zap data-icon='inline-start' />
+            <span className='max-sm:hidden'>
+              {t('Quick add upstream')}
+            </span>
+            <span className='sm:hidden'>{t('Quick add')}</span>
           </Button>
         )}
 

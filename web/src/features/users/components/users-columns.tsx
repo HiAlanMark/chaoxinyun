@@ -21,8 +21,6 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ActivityTimeCell } from '@/components/activity-time-cell'
-import { BadgeCell } from '@/components/data-table'
-import { GroupBadge } from '@/components/group-badge'
 import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
@@ -44,6 +42,7 @@ import {
 } from '../constants'
 import type { User } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
+import { InlineUserGroupCell } from './user-group-cell'
 import { UserQuotaCell } from './user-quota-cell'
 
 export function useUsersColumns(): ColumnDef<User>[] {
@@ -197,14 +196,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
       {
         accessorKey: 'group',
         header: t('User Group'),
-        cell: ({ row }) => {
-          const group = row.getValue('group') as string
-          return (
-            <BadgeCell>
-              <GroupBadge group={group} className='font-normal' />
-            </BadgeCell>
-          )
-        },
+        cell: ({ row }) => <InlineUserGroupCell user={row.original} />,
         filterFn: (row, id, value) => {
           const group = String(
             row.getValue(id) || t('User Group')
@@ -212,7 +204,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
           const searchValue = String(value).toLowerCase()
           return group.includes(searchValue)
         },
-        size: 114,
+        size: 132,
         meta: { mobileOrder: 30 },
       },
       {

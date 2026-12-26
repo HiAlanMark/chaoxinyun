@@ -37,7 +37,11 @@ export function OperationsPage({ section }: { section: string }) {
       title={t(operationPages[section])}
     >
       <OperationScope.Provider value={section}>
-        <OperationEditor section={section} userId={user.id} />
+        <OperationEditor
+          section={section}
+          userId={user.id}
+          canEditGroups={canOpenOperation(user, 'groups')}
+        />
       </OperationScope.Provider>
     </SettingsPageFrame>
   )
@@ -46,9 +50,11 @@ export function OperationsPage({ section }: { section: string }) {
 function OperationEditor({
   section,
   userId,
+  canEditGroups,
 }: {
   section: OperationPage
   userId: number
+  canEditGroups: boolean
 }) {
   const { t } = useTranslation()
   const query = useQuery({
@@ -58,7 +64,15 @@ function OperationEditor({
     refetchOnWindowFocus: false,
     gcTime: 0,
   })
-  const options = query.data?.data
+  const pricingGroupsQuery = useQuery({
+    queryKey: ['operation-options', 'groups', userId],
+    queryFn: async () => requireServerSuccess(await getSystemOptions('groups')),
+    enabled: section === 'pricing' && canEditGroups,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+  })
+  const options =
+    section === 'pricing' ? pricingGroupsQuery.data?.data : query.data?.data
   const defaults = useMemo(() => {
     const ratios = getOptionValue(options, {
       ...defaultRatios,
@@ -105,15 +119,16 @@ function OperationEditor({
       </Tabs>
     )
   }
+  const pricingTabs: Array<
+    'channel-pricing' | 'groups' | 'models' | 'media-prices'
+  > = canEditGroups
+    ? ['channel-pricing', 'groups', 'models', 'media-prices']
+    : ['channel-pricing', 'models', 'media-prices']
   return (
     <RatioSettingsCard
       {...defaults}
       toolPricesDefault='{}'
-      visibleTabs={
-        section === 'pricing'
-          ? ['channel-pricing', 'models', 'media-prices']
-          : ['groups']
-      }
+      visibleTabs={section === 'pricing' ? pricingTabs : ['groups']}
       titleKey={operationPages[section]}
     />
   )

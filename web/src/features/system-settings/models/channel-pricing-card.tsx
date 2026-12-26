@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Columns3, Plus, Search, UserCheck, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Columns3,
+  Plus,
+  Search,
+  Table2,
+  UserCheck,
+  X,
+} from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -8,7 +18,12 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select'
 import { hasOperation } from '@/lib/admin-permissions'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -21,7 +36,9 @@ import {
 import {
   buildPassageChannels,
   collectAllWorkbookGroups,
+  fmtRate,
   isChannelRuleInvalid,
+  resolveRuleMemberIds,
   sanitizeRuleForChannel,
   summarizeChannelRuleDiffs,
 } from './channel-pricing-helpers'
@@ -58,6 +75,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
     'all'
   )
   const [showDisabled, setShowDisabled] = useState(false)
+  const [showDetailMatrices, setShowDetailMatrices] = useState(true)
   const [onlyDiscountedGroups, setOnlyDiscountedGroups] = useState(false)
   const [modelFilter, setModelFilter] = useState('')
   const [groupFilter, setGroupFilter] = useState('')
@@ -466,7 +484,29 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
         />
       )}
       {displayedChannels.length > 0 && viewMode !== 'group' && (
-        <div className='flex flex-col gap-5'>
+        <PassageQuickOverviewTable
+          passages={tabChannels}
+          allRawChannels={data.channels}
+          secondaryToPrimary={secondaryToPrimary}
+          ruleMap={ruleMap}
+          drafts={drafts}
+          activeChannelId={activeChannelId}
+          showDetailMatrices={showDetailMatrices}
+          isSaving={saveMutation.isPending}
+          onToggleDetailMatrices={() => setShowDetailMatrices((prev) => !prev)}
+          onSelectChannel={(id) => {
+            setSelectedChannelId(id)
+            if (id !== 'all') setShowDetailMatrices(true)
+          }}
+          onChangeRule={handleChangeRule}
+          onResetChannel={handleResetChannel}
+          onSaveChannel={handleRequestSave}
+        />
+      )}
+      {displayedChannels.length > 0 &&
+        viewMode !== 'group' &&
+        showDetailMatrices && (
+          <div className='flex flex-col gap-5'>
           {displayedChannels.map((ch) => {
             const draft = drafts[ch.id]
             const baseRule = ruleMap.get(ch.id) ?? { channel_id: ch.id }
@@ -502,8 +542,8 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
               />
             )
           })}
-        </div>
-      )}
+          </div>
+        )}
 
       <ConfirmDialog
         open={confirmTarget !== null}
@@ -592,6 +632,408 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
           setSelectedFocusGroup(createdGroup)
         }}
       />
+    </div>
+  )
+}
+
+function PassageQuickOverviewTable(props: {
+  passages: ChannelPricingChannel[]
+  allRawChannels: ChannelPricingChannel[]
+  secondaryToPrimary: Map<number, number>
+  ruleMap: Map<number, ChannelPricingRule>
+  drafts: Record<number, ChannelPricingRule>
+  activeChannelId: number | 'all'
+  showDetailMatrices: boolean
+  isSaving: boolean
+  onToggleDetailMatrices: () => void
+  onSelectChannel: (id: number | 'all') => void
+  onChangeRule: (channelId: number, next: ChannelPricingRule) => void
+  onResetChannel: (channelId: number) => void
+  onSaveChannel: (channelId: number) => void
+}) {
+  const { t } = useTranslation()
+  const primaryPassageIds = useMemo(
+    () => new Set(props.passages.map((p) => p.id)),
+    [props.passages]
+  )
+
+  return (
+    <div
+      data-testid='passage-quick-overview-table'
+      className='bg-card overflow-hidden rounded-xl border shadow-xs'
+    >
+      <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Table2 className='text-primary size-4' />
+          <h4 className='text-foreground text-sm font-semibold'>
+            {t('Passage quick overview table')} ({props.passages.length})
+          </h4>
+          <span className='text-muted-foreground text-xs'>
+            {t(
+              'Directly edit passage public names, bundled upstreams, and default discounts in one table.'
+            )}
+          </span>
+        </div>
+        <div className='flex items-center gap-2'>
+          {props.activeChannelId !== 'all' && (
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='h-7 px-2 text-xs'
+              onClick={() => props.onSelectChannel('all')}
+            >
+              {t('Show all passages')}
+            </Button>
+          )}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='h-7 gap-1 px-2.5 text-xs'
+            onClick={props.onToggleDetailMatrices}
+          >
+            {props.showDetailMatrices ? (
+              <ChevronUp className='size-3.5' />
+            ) : (
+              <ChevronDown className='size-3.5' />
+            )}
+            {props.showDetailMatrices
+              ? t('Collapse model detail matrices')
+              : t('Expand model detail matrices')}
+          </Button>
+        </div>
+      </div>
+
+      <div className='relative w-full overflow-x-auto'>
+        <table className='w-full border-collapse text-xs tabular-nums'>
+          <thead>
+            <tr className='bg-muted/50 border-b'>
+              <th className='w-20 border-r px-3 py-2 text-left font-semibold'>
+                {t('Passage ID')}
+              </th>
+              <th className='min-w-44 border-r px-3 py-2 text-left font-semibold'>
+                {t('Public passage name')}
+              </th>
+              <th className='min-w-56 border-r px-3 py-2 text-left font-semibold'>
+                {t('Bundled upstream providers')}
+              </th>
+              <th className='w-20 border-r px-3 py-2 text-center font-semibold'>
+                {t('Model count')}
+              </th>
+              <th className='min-w-64 border-r px-3 py-2 text-left font-semibold'>
+                {t('Default user group discount')}
+              </th>
+              <th className='min-w-40 border-r px-3 py-2 text-left font-semibold'>
+                {t('Group overrides & access')}
+              </th>
+              <th className='min-w-40 px-3 py-2 text-right font-semibold'>
+                {t('Actions')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {props.passages.map((ch) => {
+              const baseRule = props.ruleMap.get(ch.id) ?? { channel_id: ch.id }
+              const draft = props.drafts[ch.id]
+              const rule = draft ?? baseRule
+              const isDirty = Boolean(draft)
+              const isFocused = props.activeChannelId === ch.id
+              const invalid = isChannelRuleInvalid(rule)
+              const memberIds = resolveRuleMemberIds(rule, ch.id)
+              const members = ch.member_channels ?? [
+                { id: ch.id, name: ch.name, status: ch.status },
+              ]
+              const explicitDefaultRatio = rule.group_ratios?.default
+              const fallbackDefaultRatio = ch.groups.default ?? 1
+              const effectiveDefaultPct = Number(
+                (
+                  (explicitDefaultRatio ?? fallbackDefaultRatio) * 100
+                ).toFixed(4)
+              )
+              const customGroupEntries = Object.entries(
+                rule.group_ratios ?? {}
+              ).filter(([g]) => g !== 'default')
+              const allowedGroups = rule.allowed_groups ?? []
+              const availableToBundle = props.allRawChannels.filter(
+                (cand) =>
+                  cand.id !== ch.id &&
+                  !memberIds.includes(cand.id) &&
+                  !props.secondaryToPrimary.has(cand.id) &&
+                  (!primaryPassageIds.has(cand.id) ||
+                    !(props.drafts[cand.id]?.channel_ids?.length ||
+                      props.ruleMap.get(cand.id)?.channel_ids?.length))
+              )
+
+              const patchRowRule = (patch: Partial<ChannelPricingRule>) => {
+                props.onChangeRule(ch.id, {
+                  ...rule,
+                  ...patch,
+                  channel_id: ch.id,
+                })
+              }
+
+              const setDefaultPct = (pct?: number) => {
+                const next = { ...rule.group_ratios }
+                if (pct === undefined) delete next.default
+                else next.default = pct / 100
+                patchRowRule({ group_ratios: next })
+              }
+
+              const addBundledChannel = (targetId: number) => {
+                if (!targetId || memberIds.includes(targetId)) return
+                const nextExtras = [
+                  ...memberIds.filter((id) => id !== ch.id),
+                  targetId,
+                ].sort((a, b) => a - b)
+                patchRowRule({ channel_ids: [ch.id, ...nextExtras] })
+              }
+
+              const removeBundledChannel = (targetId: number) => {
+                const nextExtras = memberIds.filter(
+                  (id) => id !== ch.id && id !== targetId
+                )
+                patchRowRule({
+                  channel_ids: nextExtras.length
+                    ? [ch.id, ...nextExtras]
+                    : undefined,
+                })
+              }
+
+              return (
+                <tr
+                  key={ch.id}
+                  className={cn(
+                    'hover:bg-muted/20 border-b transition-colors last:border-b-0',
+                    isFocused && 'bg-primary/[0.04]'
+                  )}
+                >
+                  <td className='border-r px-3 py-2 align-middle'>
+                    <div className='flex items-center gap-1.5'>
+                      <b className='text-foreground'>#{ch.id}</b>
+                      {ch.status !== 1 && (
+                        <Badge variant='outline' className='px-1 text-[10px]'>
+                          {t('Disabled')}
+                        </Badge>
+                      )}
+                    </div>
+                  </td>
+
+                  <td className='border-r px-3 py-2 align-middle'>
+                    <Input
+                      aria-label={t('Passage #{{id}} public name', {
+                        id: ch.id,
+                      })}
+                      className='h-7 text-xs'
+                      placeholder={ch.name}
+                      value={rule.label ?? ''}
+                      onChange={(e) =>
+                        patchRowRule({
+                          label: e.target.value || undefined,
+                        })
+                      }
+                    />
+                  </td>
+
+                  <td className='border-r px-3 py-2 align-middle'>
+                    <div className='flex flex-wrap items-center gap-1'>
+                      {members.map((m) => (
+                        <Badge
+                          key={m.id}
+                          variant={m.id === ch.id ? 'secondary' : 'outline'}
+                          className='gap-1 px-1.5 py-0 text-[11px] font-normal'
+                        >
+                          <span>
+                            #{m.id} {m.name}
+                          </span>
+                          {m.id !== ch.id && (
+                            <button
+                              type='button'
+                              aria-label={t('Unbundle #{{id}}', { id: m.id })}
+                              className='text-muted-foreground hover:text-destructive ml-0.5'
+                              onClick={() => removeBundledChannel(m.id)}
+                            >
+                              <X className='size-3' />
+                            </button>
+                          )}
+                        </Badge>
+                      ))}
+                      {availableToBundle.length > 0 && (
+                        <NativeSelect
+                          size='sm'
+                          aria-label={t(
+                            'Bundle upstream into passage #{{id}}',
+                            { id: ch.id }
+                          )}
+                          className='w-32 text-[11px]'
+                          value=''
+                          onChange={(e) => {
+                            const val = Number(e.target.value)
+                            if (val > 0) addBundledChannel(val)
+                          }}
+                        >
+                          <NativeSelectOption value=''>
+                            + {t('Add upstream')}
+                          </NativeSelectOption>
+                          {availableToBundle.map((cand) => (
+                            <NativeSelectOption key={cand.id} value={cand.id}>
+                              #{cand.id} {cand.name}
+                            </NativeSelectOption>
+                          ))}
+                        </NativeSelect>
+                      )}
+                    </div>
+                  </td>
+
+                  <td className='border-r px-3 py-2 text-center align-middle font-medium'>
+                    {ch.models?.length ?? 0}
+                  </td>
+
+                  <td className='border-r px-3 py-2 align-middle'>
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      <Input
+                        aria-label={t(
+                          'Passage #{{id}} default group rate (%)',
+                          { id: ch.id }
+                        )}
+                        type='number'
+                        min={0}
+                        max={1000}
+                        step='any'
+                        placeholder={String(
+                          Number((fallbackDefaultRatio * 100).toFixed(4))
+                        )}
+                        value={
+                          explicitDefaultRatio === undefined
+                            ? ''
+                            : Number((explicitDefaultRatio * 100).toFixed(6))
+                        }
+                        onChange={(e) =>
+                          setDefaultPct(
+                            e.target.value === ''
+                              ? undefined
+                              : e.target.valueAsNumber
+                          )
+                        }
+                        className='h-7 w-20 px-2 text-xs tabular-nums'
+                      />
+                      <span className='text-muted-foreground'>%</span>
+                      <span className='text-muted-foreground text-[11px]'>
+                        (¥100→
+                        <b className='text-foreground'>
+                          ¥{fmtRate(effectiveDefaultPct)}
+                        </b>
+                        )
+                      </span>
+                    </div>
+                    <div className='mt-1 flex flex-wrap gap-1'>
+                      {[100, 90, 85, 80, 70].map((pct) => (
+                        <button
+                          key={pct}
+                          type='button'
+                          onClick={() => setDefaultPct(pct)}
+                          className={cn(
+                            'rounded border px-1.5 py-0.5 text-[10px] transition-colors',
+                            explicitDefaultRatio !== undefined &&
+                              Math.abs(explicitDefaultRatio * 100 - pct) <
+                                0.0001
+                              ? 'border-primary bg-primary/10 text-primary font-semibold'
+                              : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
+                          )}
+                        >
+                          {pct === 100 ? t('Original') : `${pct}%`}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+
+                  <td className='border-r px-3 py-2 align-middle'>
+                    <div className='flex flex-wrap items-center gap-1'>
+                      {allowedGroups.length > 0 ? (
+                        <>
+                          <Badge variant='warning' className='text-[10px]'>
+                            {t('Whitelist ({{count}})', {
+                              count: allowedGroups.length,
+                            })}
+                          </Badge>
+                          <button
+                            type='button'
+                            className='text-primary text-[11px] underline-offset-2 hover:underline'
+                            onClick={() =>
+                              patchRowRule({ allowed_groups: undefined })
+                            }
+                          >
+                            {t('Open to all')}
+                          </button>
+                        </>
+                      ) : (
+                        <Badge variant='outline' className='text-[10px]'>
+                          {t('Open to all groups')}
+                        </Badge>
+                      )}
+                      {customGroupEntries.slice(0, 3).map(([g, r]) => (
+                        <Badge
+                          key={g}
+                          variant='secondary'
+                          className='px-1.5 text-[10px] font-normal'
+                        >
+                          {g}: {fmtRate(r * 100)}%
+                        </Badge>
+                      ))}
+                      {customGroupEntries.length > 3 && (
+                        <span className='text-muted-foreground text-[10px]'>
+                          +{customGroupEntries.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+
+                  <td className='px-3 py-2 text-right align-middle'>
+                    <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                      <Button
+                        type='button'
+                        variant={isFocused ? 'secondary' : 'outline'}
+                        size='sm'
+                        className='h-7 px-2 text-xs'
+                        onClick={() =>
+                          props.onSelectChannel(isFocused ? 'all' : ch.id)
+                        }
+                      >
+                        {isFocused
+                          ? t('All passages')
+                          : t('Edit model details')}
+                      </Button>
+                      {isDirty && (
+                        <>
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='sm'
+                            className='h-7 px-2 text-xs'
+                            disabled={props.isSaving}
+                            onClick={() => props.onResetChannel(ch.id)}
+                          >
+                            {t('Undo')}
+                          </Button>
+                          <Button
+                            type='button'
+                            size='sm'
+                            className='h-7 px-2.5 text-xs'
+                            disabled={invalid || props.isSaving}
+                            onClick={() => props.onSaveChannel(ch.id)}
+                          >
+                            {t('Save row')}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

@@ -187,6 +187,8 @@
 644 controller/channel_multi_key_test.go
 644 controller/channel_pin_retry_test.go
 644 controller/channel_plugin_gaps_test.go
+644 controller/channel_pricing.go
+644 controller/channel_pricing_sync_test.go
 644 controller/channel_priority.go
 644 controller/channel_task_plugin_bind_test.go
 644 controller/channel_task_plugin_validation_test.go
@@ -431,6 +433,7 @@
 644 model/auth_flow.go
 644 model/auth_flow_test.go
 644 model/authz_role.go
+644 model/canonical_model.go
 644 model/casbin_rule.go
 644 model/channel.go
 644 model/channel_balance.go
@@ -439,6 +442,8 @@
 644 model/channel_constraint_test.go
 644 model/channel_plugin_credential.go
 644 model/channel_plugin_credential_test.go
+644 model/channel_pricing.go
+644 model/channel_pricing_test.go
 644 model/channel_priority.go
 644 model/channel_priority_test.go
 644 model/channel_satisfy.go
@@ -1227,6 +1232,7 @@
 644 service/arkmedia/assets.go
 644 service/arkmedia/assets_integration_test.go
 644 service/arkmedia/container.go
+644 service/arkmedia/inline_image.go
 644 service/arkmedia/library.go
 644 service/arkmedia/library_test.go
 644 service/arkmedia/log_sync.go
@@ -1345,6 +1351,7 @@
 644 service/task_plugin_view_test.go
 644 service/task_polling.go
 644 service/task_polling_test.go
+644 service/task_webhook.go
 644 service/text_quota.go
 644 service/text_quota_test.go
 644 service/tiered_settle.go
@@ -1913,6 +1920,7 @@
 644 web/src/features/channels/components/data-table-tag-row-actions.tsx
 644 web/src/features/channels/components/dialogs/__tests__/channel-credentials-dialog.test.tsx
 644 web/src/features/channels/components/dialogs/__tests__/managed-channel-dialog.test.tsx
+644 web/src/features/channels/components/dialogs/__tests__/quick-channel-dialog.test.tsx
 644 web/src/features/channels/components/dialogs/advanced-custom-editor-dialog.tsx
 644 web/src/features/channels/components/dialogs/balance-query-dialog.tsx
 644 web/src/features/channels/components/dialogs/channel-credentials-dialog.tsx
@@ -1933,6 +1941,7 @@
 644 web/src/features/channels/components/dialogs/passthrough-warning-dialog.tsx
 644 web/src/features/channels/components/dialogs/plugin-login-dialog.tsx
 644 web/src/features/channels/components/dialogs/plugin-login-steps.tsx
+644 web/src/features/channels/components/dialogs/quick-channel-dialog.tsx
 644 web/src/features/channels/components/dialogs/status-code-risk-dialog.tsx
 644 web/src/features/channels/components/dialogs/tag-batch-edit-dialog.tsx
 644 web/src/features/channels/components/dialogs/upstream-update-dialog.tsx
@@ -2042,6 +2051,7 @@
 644 web/src/features/chaoxinyun/market.tsx
 644 web/src/features/chaoxinyun/media-formats.css
 644 web/src/features/chaoxinyun/media-formats.tsx
+644 web/src/features/chaoxinyun/model-categories.ts
 644 web/src/features/chaoxinyun/model-document.css
 644 web/src/features/chaoxinyun/model-document.tsx
 644 web/src/features/chaoxinyun/model-guides.ts
@@ -2353,6 +2363,7 @@
 644 web/src/features/pricing/chaoxinyun.css
 644 web/src/features/pricing/components/__tests__/video-duration-quote.test.tsx
 644 web/src/features/pricing/components/cached-price-cell.tsx
+644 web/src/features/pricing/components/channel-choice.tsx
 644 web/src/features/pricing/components/dynamic-pricing-breakdown.tsx
 644 web/src/features/pricing/components/empty-state.tsx
 644 web/src/features/pricing/components/index.ts
@@ -2410,6 +2421,7 @@
 644 web/src/features/pricing/lib/task-matrix-display.ts
 644 web/src/features/pricing/lib/task-price-display.ts
 644 web/src/features/pricing/lib/tier-expr.ts
+644 web/src/features/pricing/price-summary.tsx
 644 web/src/features/pricing/pricing-elements.tsx
 644 web/src/features/pricing/types.ts
 644 web/src/features/pricing/usage-quote.tsx
@@ -2652,21 +2664,28 @@
 644 web/src/features/system-settings/maintenance/server-log-files.tsx
 644 web/src/features/system-settings/maintenance/sidebar-modules-section.tsx
 644 web/src/features/system-settings/maintenance/update-checker-section.tsx
+644 web/src/features/system-settings/models/__tests__/channel-pricing.test.tsx
 644 web/src/features/system-settings/models/__tests__/group-auto-limit-validation.test.ts
 644 web/src/features/system-settings/models/__tests__/group-pricing-decimals.test.tsx
 644 web/src/features/system-settings/models/__tests__/group-settings.test.tsx
+644 web/src/features/system-settings/models/__tests__/model-base-pricing.test.tsx
 644 web/src/features/system-settings/models/__tests__/model-ratio-table-selection.test.tsx
 644 web/src/features/system-settings/models/__tests__/plugin-pricing.test.tsx
 644 web/src/features/system-settings/models/__tests__/price-changes.test.tsx
 644 web/src/features/system-settings/models/__tests__/request-simulation.test.tsx
+644 web/src/features/system-settings/models/__tests__/simple-group-manager.test.tsx
 644 web/src/features/system-settings/models/__tests__/task-pricing-copy.test.tsx
 644 web/src/features/system-settings/models/__tests__/tool-price-validation.test.tsx
 644 web/src/features/system-settings/models/__tests__/visual-billing-editor.test.tsx
 644 web/src/features/system-settings/models/billing-time-fields.tsx
+644 web/src/features/system-settings/models/channel-pricing-card.tsx
+644 web/src/features/system-settings/models/channel-pricing-helpers.ts
+644 web/src/features/system-settings/models/channel-pricing-sheet.tsx
 644 web/src/features/system-settings/models/channel-selector-dialog.tsx
 644 web/src/features/system-settings/models/claude-settings-card.tsx
 644 web/src/features/system-settings/models/conflict-confirm-dialog.tsx
 644 web/src/features/system-settings/models/constants.ts
+644 web/src/features/system-settings/models/discount-reference.ts
 644 web/src/features/system-settings/models/draft-number-input.tsx
 644 web/src/features/system-settings/models/gemini-settings-card.tsx
 644 web/src/features/system-settings/models/global-settings-card.tsx
@@ -2675,6 +2694,8 @@
 644 web/src/features/system-settings/models/group-ratio-visual-editor.tsx
 644 web/src/features/system-settings/models/group-special-usable-editor.tsx
 644 web/src/features/system-settings/models/index.tsx
+644 web/src/features/system-settings/models/model-base-pricing-card.tsx
+644 web/src/features/system-settings/models/model-base-pricing-helpers.ts
 644 web/src/features/system-settings/models/model-pricing-core.ts
 644 web/src/features/system-settings/models/model-pricing-inputs.tsx
 644 web/src/features/system-settings/models/model-pricing-issue-alerts.tsx
@@ -2690,6 +2711,8 @@
 644 web/src/features/system-settings/models/ratio-settings-card.tsx
 644 web/src/features/system-settings/models/request-simulation.tsx
 644 web/src/features/system-settings/models/section-registry.tsx
+644 web/src/features/system-settings/models/simple-group-manager-card.tsx
+644 web/src/features/system-settings/models/single-group-pricing-view.tsx
 644 web/src/features/system-settings/models/task-plugin-pricing-editor.tsx
 644 web/src/features/system-settings/models/task-pricing-matrix.tsx
 644 web/src/features/system-settings/models/task-usage-pricing-editor.tsx
@@ -2942,6 +2965,7 @@
 644 web/src/features/users/components/data-table-row-actions.tsx
 644 web/src/features/users/components/dialogs/__tests__/user-binding-dialog.test.tsx
 644 web/src/features/users/components/dialogs/user-binding-dialog.tsx
+644 web/src/features/users/components/user-group-cell.tsx
 644 web/src/features/users/components/user-quota-cell.tsx
 644 web/src/features/users/components/user-quota-dialog.tsx
 644 web/src/features/users/components/users-columns.tsx

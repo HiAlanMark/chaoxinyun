@@ -16,10 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { listDeployments } from './api'
+import { getDeploymentSettings, listDeployments } from './api'
 import { DeploymentAccessGuard } from './components/deployment-access-guard'
 import { DeploymentsTable } from './components/deployments-table'
 import { CreateDeploymentDrawer } from './components/dialogs/create-deployment-drawer'
@@ -71,6 +71,24 @@ function ModelsContent() {
 
   // Deployment create dialog state
   const [createDeploymentOpen, setCreateDeploymentOpen] = useState(false)
+  const deploymentSettingsQuery = useQuery({
+    queryKey: ['model-deployment-enabled'],
+    queryFn: () => getDeploymentSettings().catch(() => null),
+    staleTime: 5 * 60 * 1000,
+  })
+  const showDeploymentsTab =
+    activeSection === 'deployments' ||
+    Boolean(
+      deploymentSettingsQuery.data?.success &&
+        deploymentSettingsQuery.data?.data?.enabled
+    )
+  const visibleSections = useMemo(
+    () =>
+      MODELS_SECTION_IDS.filter(
+        (section) => section !== 'deployments' || showDeploymentsTab
+      ),
+    [showDeploymentsTab]
+  )
 
   // keep context state in sync (for components that rely on it)
   useEffect(() => {
@@ -134,7 +152,7 @@ function ModelsContent() {
               onValueChange={handleSectionChange}
             >
               <TabsList>
-                {MODELS_SECTION_IDS.map((section) => (
+                {visibleSections.map((section) => (
                   <TabsTrigger key={section} value={section}>
                     {t(SECTION_META[section].tabKey)}
                   </TabsTrigger>

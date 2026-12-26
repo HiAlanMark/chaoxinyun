@@ -16,7 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Plus, MoreHorizontal, List, AlertCircle } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import {
+  Plus,
+  MoreHorizontal,
+  List,
+  AlertCircle,
+  DollarSign,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -27,7 +34,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { hasOperation } from '@/lib/admin-permissions'
+import { canOpenOperation, hasOperation } from '@/lib/admin-permissions'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -37,6 +44,9 @@ export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
   const { setOpen, setCurrentRow } = useModels()
   const canGroup = useAuthStore((s) => hasOperation(s.auth.user, 'groups'))
+  const canOpenPricing = useAuthStore((s) =>
+    canOpenOperation(s.auth.user, 'pricing')
+  )
   // The order is a site setting, which only the root user can save.
   const isRoot = useAuthStore(
     (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
@@ -61,6 +71,19 @@ export function ModelsPrimaryButtons() {
 
   return (
     <div className='cxc-admin-actions'>
+      {canOpenPricing && (
+        <Button
+          variant='outline'
+          size='sm'
+          render={
+            <Link to='/operations/$section' params={{ section: 'pricing' }} />
+          }
+          nativeButton={false}
+        >
+          <DollarSign data-icon='inline-start' />
+          {t('Channel pricing')}
+        </Button>
+      )}
       <Button onClick={handleSync} variant='outline' size='sm'>
         {t('Sync metadata')}
       </Button>

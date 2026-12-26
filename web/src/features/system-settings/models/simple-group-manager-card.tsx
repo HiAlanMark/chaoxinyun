@@ -785,6 +785,25 @@ export function SimpleGroupManagerCard(props: {
                           </Badge>
                         )}
                       </div>
+                      <div className='mt-1.5 flex flex-wrap gap-1'>
+                        {[100, 90, 85, 80, 70, 50].map((presetPct) => (
+                          <button
+                            key={presetPct}
+                            type='button'
+                            onClick={() => updateGroupPct(g, presetPct)}
+                            className={cn(
+                              'rounded border px-1.5 py-0.5 text-[10px] transition-colors',
+                              pctVal === presetPct
+                                ? 'border-primary bg-primary/10 text-primary font-semibold'
+                                : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
+                            )}
+                          >
+                            {presetPct === 100
+                              ? t('100% (Original)')
+                              : `${presetPct}%`}
+                          </button>
+                        ))}
+                      </div>
                       {hint?.warningText && (
                         <div className='mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300'>
                           {hint.warningText}

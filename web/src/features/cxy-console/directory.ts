@@ -45,6 +45,18 @@ export type DirectorySection = {
   items: DirectoryItem[]
 }
 
+export const CORE_ADMIN_PATHS = new Set<string>([
+  '/operations/pricing',
+  '/operations/groups',
+  '/channels',
+  '/models/metadata',
+  '/users',
+  '/media-admin',
+  '/operations/announcements',
+])
+
+const CORE_ADMIN_ORDER = [...CORE_ADMIN_PATHS]
+
 export function buildDirectory(
   { visible, admin }: ReturnType<typeof visibleRoutes>,
   t: TFunction
@@ -68,6 +80,32 @@ export function buildDirectory(
     '/request-processing': [t('Request processing'), Route],
     '/system-settings/site': [t('System Settings'), Settings],
   }
+  const rawAdminItems: DirectoryItem[] = [
+    ...(admin.length
+      ? entries([['/usage-logs/audit', t('Audit logs'), ClipboardCheck]])
+      : []),
+    ...admin.map(({ path, label }) => {
+      const [name, icon] = administration[path] ?? [label, PackageOpen]
+      return { path, label: name, icon }
+    }),
+    ...(admin.length && visible.has('/profile')
+      ? [
+          {
+            path: reminders,
+            label: t('Notification preferences'),
+            icon: SlidersHorizontal,
+          },
+        ]
+      : []),
+  ]
+  const sortedAdminItems = [...rawAdminItems].sort((a, b) => {
+    const idxA = CORE_ADMIN_ORDER.indexOf(a.path)
+    const idxB = CORE_ADMIN_ORDER.indexOf(b.path)
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB
+    if (idxA !== -1) return -1
+    if (idxB !== -1) return 1
+    return 0
+  })
   return [
     {
       id: 'personal',
@@ -87,24 +125,7 @@ export function buildDirectory(
     {
       id: 'admin',
       title: t('Platform management'),
-      items: [
-        ...(admin.length
-          ? entries([['/usage-logs/audit', t('Audit logs'), ClipboardCheck]])
-          : []),
-        ...admin.map(({ path, label }) => {
-          const [name, icon] = administration[path] ?? [label, PackageOpen]
-          return { path, label: name, icon }
-        }),
-        ...(admin.length && visible.has('/profile')
-          ? [
-              {
-                path: reminders,
-                label: t('Notification preferences'),
-                icon: SlidersHorizontal,
-              },
-            ]
-          : []),
-      ],
+      items: sortedAdminItems,
     },
   ].filter((section) => section.items.length)
 }

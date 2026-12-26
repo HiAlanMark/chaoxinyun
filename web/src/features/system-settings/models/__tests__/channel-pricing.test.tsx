@@ -718,3 +718,99 @@ it('aggregates multiple upstream channels into one passage workbook with unified
   expect(savedRuleArg.allowed_groups).toBeUndefined()
   client.clear()
 })
+
+it('supports fast inline editing, upstream bundling, and matrix collapsing from the Passage quick overview table', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  vi.mocked(getChannelPricing).mockResolvedValue({
+    exchange: 1,
+    revision: 'rev-overview-1',
+    rules: [],
+    channels: [
+      {
+        id: 21,
+        name: 'Bailian Main',
+        groups: { default: 1, vip: 0.8 },
+        status: 1,
+        models: [
+          {
+            id: 1,
+            model_name: 'qwen-max',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip'],
+          },
+        ],
+      },
+      {
+        id: 22,
+        name: 'Bailian Backup',
+        groups: { default: 1 },
+        status: 1,
+        models: [
+          {
+            id: 2,
+            model_name: 'qwen-max',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default'],
+          },
+        ],
+      },
+    ],
+  })
+  vi.mocked(saveChannelPricing).mockResolvedValue(undefined)
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  const overview = await screen.findByTestId('passage-quick-overview-table')
+  // Collapse detail matrices so operator sees only the 1-table overview
+  fireEvent.click(
+    within(overview).getByRole('button', {
+      name: 'Collapse model detail matrices',
+    })
+  )
+  expect(
+    screen.queryByRole('region', { name: '#21 Bailian Main' })
+  ).not.toBeInTheDocument()
+
+  // Edit public passage name, bundle #22 into #21, and pick 85% default preset right in the row
+  fireEvent.change(
+    within(overview).getByLabelText('Passage #21 public name'),
+    { target: { value: '阿里百炼精品通道' } }
+  )
+  fireEvent.change(
+    within(overview).getByLabelText('Bundle upstream into passage #21'),
+    { target: { value: '22' } }
+  )
+  const row21 = within(overview)
+    .getByLabelText('Passage #21 public name')
+    .closest('tr') as HTMLElement
+  fireEvent.click(within(row21).getByRole('button', { name: '85%' }))
+
+  fireEvent.click(within(row21).getByRole('button', { name: 'Save row' }))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
+
+  await waitFor(() =>
+    expect(saveChannelPricing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel_id: 21,
+        channel_ids: [21, 22],
+        label: '阿里百炼精品通道',
+        group_ratios: { default: 0.85 },
+      }),
+      'rev-overview-1'
+    )
+  )
+  client.clear()
+})

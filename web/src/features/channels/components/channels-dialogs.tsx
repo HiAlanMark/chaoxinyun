@@ -28,6 +28,7 @@ import { InferenceStatusDialog } from './dialogs/inference-status-dialog'
 import { ManagedChannelDialog } from './dialogs/managed-channel-dialog'
 import { MultiKeyManageDialog } from './dialogs/multi-key-manage-dialog'
 import { OllamaModelsDialog } from './dialogs/ollama-models-dialog'
+import { QuickChannelDialog } from './dialogs/quick-channel-dialog'
 import { TagBatchEditDialog } from './dialogs/tag-batch-edit-dialog'
 import { UpstreamUpdateDialog } from './dialogs/upstream-update-dialog'
 import { ChannelMutateDrawer } from './drawers/channel-mutate-drawer'
@@ -61,6 +62,13 @@ export function ChannelsDialogs() {
           onClose={() => setOpen(null)}
         />
       )}
+      {/* Quick 1-screen Chinese table onboarding dialog */}
+      <QuickChannelDialog
+        open={open === 'quick-create-channel'}
+        onOpenChange={(v) => !v && setOpen(null)}
+        onSwitchAdvanced={() => setOpen('create-channel')}
+      />
+
       {/* Channel Create/Update Drawer */}
       <ChannelMutateDrawer
         open={open === 'create-channel' || open === 'update-channel'}

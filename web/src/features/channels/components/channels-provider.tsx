@@ -37,6 +37,7 @@ import type { Channel } from '../types'
 // ============================================================================
 
 type DialogType =
+  | 'quick-create-channel'
   | 'create-channel'
   | 'create-managed'
   | 'delete-managed'

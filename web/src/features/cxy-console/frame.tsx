@@ -30,6 +30,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { ConsoleHeader, SidebarToggle } from './console-header'
 import {
+  CORE_ADMIN_PATHS,
   isSectionCurrent,
   selectedPath,
   type DirectorySection,
@@ -72,8 +73,13 @@ function RailLink({ item, current }: { item: DirectoryItem; current: string }) {
 
 function RailGroup(props: { group: DirectorySection; current: string }) {
   const { group, current } = props
+  const { t } = useTranslation()
   const active = group.items.some((i) => isSectionCurrent(i.path, current))
   const [choice, setChoice] = useState<{ path: string; value: boolean }>()
+  const [moreChoice, setMoreChoice] = useState<{
+    path: string
+    value: boolean
+  }>()
   const open = choice?.path === current ? choice.value : active
   if (group.id === 'personal') {
     return (
@@ -84,6 +90,22 @@ function RailGroup(props: { group: DirectorySection; current: string }) {
       </div>
     )
   }
+  const primaryItems =
+    group.id === 'admin'
+      ? group.items.filter((i) => CORE_ADMIN_PATHS.has(i.path))
+      : group.items
+  const secondaryItems =
+    group.id === 'admin'
+      ? group.items.filter((i) => !CORE_ADMIN_PATHS.has(i.path))
+      : []
+  const secondaryActive = secondaryItems.some((i) =>
+    isSectionCurrent(i.path, current)
+  )
+  const moreOpen =
+    moreChoice?.path === current ? moreChoice.value : secondaryActive
+  const shouldSplitAdmin =
+    group.id === 'admin' && primaryItems.length > 0 && secondaryItems.length > 0
+
   return (
     <Collapsible
       open={open}
@@ -99,9 +121,42 @@ function RailGroup(props: { group: DirectorySection; current: string }) {
         <ChevronDown size={14} />
       </CollapsibleTrigger>
       <CollapsibleContent className='cxc-rail-list'>
-        {group.items.map((item) => (
-          <RailLink item={item} key={item.path} current={current} />
-        ))}
+        {shouldSplitAdmin ? (
+          <>
+            {primaryItems.map((item) => (
+              <RailLink item={item} key={item.path} current={current} />
+            ))}
+            <Collapsible
+              open={moreOpen}
+              onOpenChange={(value) => setMoreChoice({ path: current, value })}
+              className='mt-1 border-t border-border/50 pt-1'
+            >
+              <CollapsibleTrigger
+                className='text-muted-foreground hover:text-foreground flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors'
+                render={<Button variant='ghost' size='sm' />}
+              >
+                <span>{t('Advanced & system tools')}</span>
+                <ChevronDown
+                  size={13}
+                  className={
+                    moreOpen
+                      ? 'rotate-180 transition-transform'
+                      : 'transition-transform'
+                  }
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className='cxc-rail-list pt-0.5'>
+                {secondaryItems.map((item) => (
+                  <RailLink item={item} key={item.path} current={current} />
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
+          </>
+        ) : (
+          group.items.map((item) => (
+            <RailLink item={item} key={item.path} current={current} />
+          ))
+        )}
       </CollapsibleContent>
     </Collapsible>
   )

@@ -176,3 +176,28 @@ it('restores the user group filter from the page URL on load', async () => {
   expect(get).not.toHaveBeenCalledWith('/api/user/', expect.anything())
   expect(getGroupFilterTrigger()).toHaveTextContent('premium')
 })
+
+it('switches a customer user group inline directly from the table cell in one click', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true, message: '' } })
+  const user = userEvent.setup()
+  await renderUsers()
+
+  await user.click(
+    screen.getByRole('button', { name: 'Switch group for premium-user' })
+  )
+  await user.click(await screen.findByRole('menuitem', { name: 'default' }))
+
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/api/user/',
+      expect.objectContaining({
+        id: 2,
+        username: 'premium-user',
+        group: 'default',
+      }),
+      {}
+    )
+  )
+})

@@ -488,7 +488,7 @@ export function RatioSettingsCard({
   const tabLabels: Record<RatioTabId, string> = {
     models: 'Model prices',
     'unset-models': 'Unset price models',
-    groups: 'Group ratios',
+    groups: operation ? 'Customer user groups' : 'Group ratios',
     'media-prices': 'Media storage and traffic',
     'tool-prices': 'Tool prices',
     'upstream-sync': 'Upstream price sync',
@@ -563,7 +563,7 @@ export function RatioSettingsCard({
       )
     }
     if (tab === 'groups') {
-      if (operation === 'groups' && !advancedGroupsView) {
+      if (!advancedGroupsView) {
         return (
           <SimpleGroupManagerCard
             groupRatioJson={groupDefaults.GroupRatio}
@@ -574,18 +574,16 @@ export function RatioSettingsCard({
       }
       return (
         <>
-          {operation === 'groups' && (
-            <div className='mb-3 flex justify-start'>
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                onClick={() => setAdvancedGroupsView(false)}
-              >
-                {t('Back to spreadsheet view')}
-              </Button>
-            </div>
-          )}
+          <div className='mb-3 flex justify-start'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => setAdvancedGroupsView(false)}
+            >
+              {t('Back to spreadsheet view')}
+            </Button>
+          </div>
           <GroupRatioForm
             form={groupForm}
             onSave={saveGroupRatios}
