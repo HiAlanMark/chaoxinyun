@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, KeyRound, Settings2, Clock3 } from 'lucide-react'
-import { useEffect, useId, useMemo, useState } from 'react'
-import { useForm, type SubmitErrorHandler } from 'react-hook-form'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useForm, useWatch, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -95,6 +95,32 @@ type ApiKeyMutateDrawerProps = {
   currentRow?: ApiKey
 }
 
+function buildBatchKeyName(baseName: string | undefined, index: number): string {
+  if (index === 0 && baseName) return baseName
+  const suffix = Math.random().toString(36).slice(2, 8)
+  return `${baseName || 'default'}-${suffix}`
+}
+
+function computeExpiryEndDate(duration: string): Date {
+  const end = new Date()
+  if (duration === 'hour') end.setHours(end.getHours() + 1)
+  if (duration === 'day' || duration === 'custom') {
+    end.setDate(end.getDate() + 1)
+  }
+  if (duration === 'month') {
+    const day = end.getDate()
+    end.setDate(1)
+    end.setMonth(end.getMonth() + 1)
+    end.setDate(
+      Math.min(
+        day,
+        new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate()
+      )
+    )
+  }
+  return end
+}
+
 export function ApiKeysMutateDrawer({
   open,
   onOpenChange,
@@ -108,11 +134,15 @@ export function ApiKeysMutateDrawer({
   const { triggerRefresh, initialChannelId, setInitialChannelId } = useApiKeys()
   const { status, loading: statusLoading } = useStatus()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [expiry, setExpiry] = useState('never')
-  const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [initializedTarget, setInitializedTarget] = useState<string | null>(
-    null
-  )
+  const [selectedExpiry, setSelectedExpiry] = useState<{
+    target: string
+    value: string
+  } | null>(null)
+  const [advancedState, setAdvancedState] = useState<{
+    target: string
+    open: boolean
+  }>({ target: '', open: false })
+  const initializedTargetRef = useRef<string | null>(null)
   const defaultUseAutoGroup = status?.default_use_auto_group === true
 
   // Fetch models
@@ -213,34 +243,46 @@ export function ApiKeysMutateDrawer({
     ),
   })
 
+  const formTarget =
+    isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
+  const activeSessionKey = open ? formTarget : ''
+  const advancedOpen =
+    open &&
+    advancedState.target === activeSessionKey &&
+    advancedState.open
+  const setAdvancedOpen = (nextOpen: boolean) => {
+    setAdvancedState({ target: activeSessionKey, open: nextOpen })
+  }
+  const setExpiry = (value: string) => {
+    setSelectedExpiry({ target: activeSessionKey, value })
+  }
+  const queriesReadyForInit =
+    open &&
+    groupsFetched &&
+    !groupsFetching &&
+    autoGroupsFetched &&
+    !autoGroupsFetching &&
+    (isUpdate
+      ? apiKeyFetched &&
+        !apiKeyFetching &&
+        Boolean(apiKeyData?.success && apiKeyData.data)
+      : !statusLoading)
+
   // Load existing data when updating
   useEffect(() => {
     if (!open) {
-      setAdvancedOpen(false)
-      setExpiry('never')
+      initializedTargetRef.current = null
       setInitialChannelId(0)
       form.reset(
         getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto, 0)
       )
-      setInitializedTarget(null)
       return
     }
-    if (
-      !groupsFetched ||
-      groupsFetching ||
-      !autoGroupsFetched ||
-      autoGroupsFetching
-    ) {
-      return
-    }
-    if (isUpdate && (!apiKeyFetched || apiKeyFetching)) return
-    if (!isUpdate && statusLoading) return
+    if (!queriesReadyForInit) return
 
-    const target = isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
-    if (initializedTarget === target) return
+    if (initializedTargetRef.current === formTarget) return
     if (isUpdate && currentRow) {
       if (apiKeyData?.success && apiKeyData.data) {
-        setExpiry(apiKeyData.data.expired_time > 0 ? 'custom' : 'never')
         form.reset(
           transformApiKeyToFormDefaults(
             apiKeyData.data,
@@ -248,7 +290,7 @@ export function ApiKeysMutateDrawer({
             maxAutoGroups
           )
         )
-        setInitializedTarget(target)
+        initializedTargetRef.current = formTarget
       }
     } else {
       form.reset(
@@ -257,34 +299,34 @@ export function ApiKeysMutateDrawer({
           initialChannelId
         )
       )
-      setInitializedTarget(target)
+      initializedTargetRef.current = formTarget
     }
   }, [
     open,
+    queriesReadyForInit,
+    formTarget,
     isUpdate,
     currentRow,
     form,
     defaultUseAutoGroup,
-    statusLoading,
     backendHasAuto,
-    groupsFetched,
-    groupsFetching,
-    autoGroupsFetched,
-    autoGroupsFetching,
     apiKeyData,
-    apiKeyFetched,
-    apiKeyFetching,
     availableAutoGroupNames,
     maxAutoGroups,
-    initializedTarget,
     initialChannelId,
     setInitialChannelId,
   ])
 
-  const formTarget =
-    isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
-  const isFormInitialized = initializedTarget === formTarget
-  const selectedGroup = form.watch('group')
+  const isFormInitialized = queriesReadyForInit
+  const selectedGroup = useWatch({ control: form.control, name: 'group' })
+  const watchedExpiredTime = useWatch({
+    control: form.control,
+    name: 'expired_time',
+  })
+  let expiry = watchedExpiredTime ? 'custom' : 'never'
+  if (selectedExpiry?.target === activeSessionKey) {
+    expiry = selectedExpiry.value
+  }
 
   // Correct group after groups load: if the form value is not in available groups, fall back
   useEffect(() => {
@@ -329,10 +371,7 @@ export function ApiKeysMutateDrawer({
         for (let i = 0; i < count; i++) {
           const result = await createApiKey({
             ...basePayload,
-            name:
-              i === 0 && data.name
-                ? data.name
-                : `${data.name || 'default'}-${Math.random().toString(36).slice(2, 8)}`,
+            name: buildBatchKeyName(data.name, i),
           })
           if (result.success) {
             successCount++
@@ -372,13 +411,20 @@ export function ApiKeysMutateDrawer({
     toast.error(t('Please fix the highlighted fields before saving'))
   }
 
-  const autoGroupsMode = form.watch('auto_groups_mode')
-  const unlimitedQuota = form.watch('unlimited_quota')
-  const selectedChannelId = form.watch('channel_id') ?? 0
+  const autoGroupsMode = useWatch({
+    control: form.control,
+    name: 'auto_groups_mode',
+  })
+  const unlimitedQuota = useWatch({
+    control: form.control,
+    name: 'unlimited_quota',
+  })
+  const selectedChannelId =
+    useWatch({ control: form.control, name: 'channel_id' }) ?? 0
   const selectedPassage = passages.find(
     (p) => p.channel_id === selectedChannelId
   )
-  const count = form.watch('tokenCount') ?? 1
+  const count = useWatch({ control: form.control, name: 'tokenCount' }) ?? 1
   let submitLabel =
     count > 1 ? t('Create {{count}} keys', { count }) : t('Create key')
   if (isUpdate) submitLabel = t('Save changes')
@@ -391,20 +437,7 @@ export function ApiKeysMutateDrawer({
     { value: 'custom', label: t('Custom') },
   ]
   const setDuration = (value: string) => {
-    const end = new Date()
-    if (value === 'hour') end.setHours(end.getHours() + 1)
-    if (value === 'day' || value === 'custom') end.setDate(end.getDate() + 1)
-    if (value === 'month') {
-      const day = end.getDate()
-      end.setDate(1)
-      end.setMonth(end.getMonth() + 1)
-      end.setDate(
-        Math.min(
-          day,
-          new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate()
-        )
-      )
-    }
+    const end = computeExpiryEndDate(value)
     setExpiry(value)
     if (value !== 'custom' || !form.getValues('expired_time')) {
       form.setValue('expired_time', value === 'never' ? null : end, {
@@ -788,28 +821,48 @@ export function ApiKeysMutateDrawer({
                   <FormField
                     control={form.control}
                     name='model_limits'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('Model Limits')}</FormLabel>
-                        <FormControl>
-                          <MultiSelect
-                            options={models.map((m) => ({
-                              label: m,
-                              value: m,
-                            }))}
-                            selected={field.value}
-                            onChange={field.onChange}
-                            placeholder={t(
-                              'Select models (empty for allow all)'
-                            )}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t('Limit which models can be used with this key')}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    render={({ field }) => {
+                      const passageModelNames =
+                        selectedPassage?.models.map((item) => item.model_name) ??
+                        []
+                      const candidateModels =
+                        passageModelNames.length > 0
+                          ? [
+                              ...new Set([
+                                ...passageModelNames,
+                                ...(field.value ?? []),
+                              ]),
+                            ]
+                          : models
+                      return (
+                        <FormItem>
+                          <FormLabel>{t('Model Limits')}</FormLabel>
+                          <FormControl>
+                            <MultiSelect
+                              options={candidateModels.map((m) => ({
+                                label: m,
+                                value: m,
+                              }))}
+                              selected={field.value}
+                              onChange={field.onChange}
+                              placeholder={t(
+                                'Select models (empty for allow all)'
+                              )}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {selectedPassage
+                              ? t(
+                                  'Options are scoped to models supported by the bound passage'
+                                )
+                              : t(
+                                  'Limit which models can be used with this key'
+                                )}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )
+                    }}
                   />
 
                   <FormField

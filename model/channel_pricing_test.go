@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/glebarez/sqlite"
@@ -56,43 +57,85 @@ func TestChannelPricingIsolationAndRevision(t *testing.T) {
 	require.False(t, q.Configured)
 }
 func TestChannelPricingValidation(t *testing.T) {
-	for _, v := range []float64{-.1, 1.01, math.Inf(1), math.NaN()} {
+	for _, v := range []float64{-.1, 10.01, math.Inf(1), math.NaN()} {
 		_, err := normalizeChannelPricingRules([]ChannelPricingRule{{ChannelID: 1, GroupRatios: map[string]*float64{"g": &v}}})
 		require.Error(t, err)
 	}
-	for _, s := range []string{`null`, `[{"channel_id":1,"group_ratios":{"g":null}}]`, `[{"channel_id":1,"bases":{"m":{"input_cny":0,"output_cny":1}}}]`, `[{"channel_id":1},{"channel_id":1}]`} {
+	for _, s := range []string{
+		`null`,
+		`[{"channel_id":1,"group_ratios":{"g":null}}]`,
+		`[{"channel_id":1,"bases":{"m":{"input_cny":0,"output_cny":1}}}]`,
+		`[{"channel_id":1},{"channel_id":1}]`,
+		`[{"channel_id":1,"channel_ids":[1,2]},{"channel_id":3,"channel_ids":[2,3]}]`,
+	} {
 		require.Error(t, validateOptionValue(channelPricingOptionKey, s))
 	}
 }
 
 func TestChannelPricingTwoLayers(t *testing.T) {
 	rate, markup, group, special, free, flat := .6, 1.2, .8, .7, 0., 5.
-	a := ChannelPricingRule{ChannelID: 1, DefaultScale: &rate, GroupRatios: map[string]*float64{"vip": &group}, GroupModelRatios: map[string]map[string]*float64{"vip": {"wan": &special}, "trial": {"wan": &free}}, Bases: map[string]ChannelBase{"deepseek": {Scale: &markup}, "manual": {Request: &flat}}}
-	b := ChannelPricingRule{ChannelID: 2, DefaultScale: &markup}
-	book := &ChannelPriceBook{byID: map[int]ChannelPricingRule{1: a, 2: b}}
-	p := Pricing{ModelName: "wan", QuotaType: 1, ModelPrice: 10 / operation_setting.USDExchangeRate, Bindings: []PricingBinding{{ID: 1, Group: "default"}, {ID: 1, Group: "vip"}, {ID: 2, Group: "default"}, {ID: 3, Group: "restricted"}}}
+	a := ChannelPricingRule{
+		ChannelID:        1,
+		ChannelIDs:       []int{1, 101},
+		Label:            "精品通道",
+		DefaultScale:     &rate,
+		GroupRatios:      map[string]*float64{"vip": &group},
+		GroupModelRatios: map[string]map[string]*float64{"vip": {"wan": &special}, "trial": {"wan": &free}},
+		Bases:            map[string]ChannelBase{"deepseek": {Scale: &markup}, "manual": {Request: &flat}},
+	}
+	b := ChannelPricingRule{ChannelID: 2, Label: "普通通道", DefaultScale: &markup}
+	book := &ChannelPriceBook{byID: map[int]ChannelPricingRule{1: a, 101: a, 2: b}}
+	// Upstream #1 and backup upstream #101 belong to the same Passage #1 ("精品通道")
+	// and deduplicate into a single unified customer offer at the exact direct discount.
+	p := Pricing{
+		ModelName:  "wan",
+		QuotaType:  1,
+		ModelPrice: 10 / operation_setting.USDExchangeRate,
+		Bindings: []PricingBinding{
+			{ID: 1, Group: "default"},
+			{ID: 101, Group: "vip"},
+			{ID: 2, Group: "default"},
+			{ID: 3, Group: "restricted"},
+		},
+	}
+	// Direct override (never multiply DefaultScale * GroupRatio):
+	// Passage #1: vip model override = 0.7 -> 10 * 0.7 = 7.0 CNY
+	// Passage #2: vip has no override on Passage #2, so vip's global accountRate = 0.9 overrides Passage #2's default 1.2 -> 10 * 0.9 = 9.0 CNY
 	rows := p.Offers(book, "vip", map[string]float64{"vip": .45, "default": .25}, .9)
 	require.Len(t, rows, 2)
-	for i, want := range []float64{4.2, 10.8} {
+	assert.Equal(t, 1, rows[0].ChannelID)
+	assert.Equal(t, "精品通道", rows[0].Label)
+	for i, want := range []float64{7.0, 9.0} {
 		assert.InDelta(t, want, rows[i].Price.ModelPrice*operation_setting.USDExchangeRate*rows[i].Ratio, 1e-9)
 		assert.Equal(t, []string{"vip"}, rows[i].Price.EnableGroup)
 	}
 	assert.Equal(t, []string{"vip", "default"}, rows[0].RoutingGroups)
+	// Default user group on Passage #1 gets DefaultScale (0.6 -> 6.0 CNY), and on Passage #2 gets 1.2 (12.0 CNY)
+	defaultRows := p.Offers(book, "default", map[string]float64{"default": 1}, 1)
+	require.Len(t, defaultRows, 2)
+	assert.InDelta(t, 6.0, defaultRows[0].Price.ModelPrice*operation_setting.USDExchangeRate*defaultRows[0].Ratio, 1e-9)
+	assert.InDelta(t, 12.0, defaultRows[1].Price.ModelPrice*operation_setting.USDExchangeRate*defaultRows[1].Ratio, 1e-9)
+
 	delete(book.byID, 2)
 	inherited := p.Offers(book, "vip", map[string]float64{"vip": .45, "default": .25}, .9)
 	require.Len(t, inherited, 2)
 	assert.True(t, inherited[1].Configured)
 	assert.Equal(t, .9, inherited[1].Ratio)
-	book.byID[1] = ChannelPricingRule{ChannelID: 1, GroupModelRatios: map[string]map[string]*float64{"other": {"wan": &free}}}
+	book.byID[1] = ChannelPricingRule{ChannelID: 1, ChannelIDs: []int{1, 101}, GroupModelRatios: map[string]map[string]*float64{"other": {"wan": &free}}}
+	book.byID[101] = book.byID[1]
 	shared := p.Offers(book, "vip", map[string]float64{"vip": .45, "default": .25}, .9)
 	require.True(t, shared[0].Configured)
 	require.Equal(t, .9, shared[0].Ratio)
 	delete(book.byID, 1)
+	delete(book.byID, 101)
 	original := p.Offers(book, "vip", map[string]float64{"vip": .45, "default": .25}, .9)
 	assert.False(t, original[1].Configured)
 	assert.Equal(t, .25, original[1].Ratio)
-	assert.InDelta(t, .48, a.Quote("vip", "ali", .9).Ratio, 1e-10)
-	assert.InDelta(t, .96, a.Quote("vip", "deepseek", .9).Ratio, 1e-10)
+
+	// Direct non-stacking Quote verification:
+	assert.InDelta(t, .8, a.Quote("vip", "ali", .9).Ratio, 1e-10)
+	assert.InDelta(t, .8, a.Quote("vip", "deepseek", .9).Ratio, 1e-10)
+	assert.InDelta(t, 1.2, a.Quote("default", "deepseek", 1).Ratio, 1e-10)
 	assert.InDelta(t, .8, a.Quote("vip", "manual", .9).Ratio, 1e-10)
 	assert.Zero(t, a.Quote("trial", "wan", 1).Ratio)
 	for _, price := range []Pricing{{QuotaType: 1}, {QuotaType: 0}, {BillingExpr: "variable"}} {
@@ -217,6 +260,39 @@ func TestPassageVisibilityIsolationAndSpecValidation(t *testing.T) {
 	assert.False(t, ok)
 	assert.Equal(t, "ratio", dim)
 	assert.Equal(t, "16:9 / 9:16", supVal)
+
+	// Duration boundary validation
+	durBook := &ChannelPriceBook{byID: map[int]ChannelPricingRule{
+		9: {
+			ChannelID: 9,
+			Capabilities: map[string]ChannelModelCapability{
+				"doubao-seedance-2.5": {Duration: "5-15s"},
+			},
+		},
+	}}
+	ok, _, _, _ = durBook.SupportsRequestSpecWithDuration(9, "doubao-seedance-2.5", "", "", "", 10)
+	assert.True(t, ok)
+	ok, dim, reqVal, supVal = durBook.SupportsRequestSpecWithDuration(9, "doubao-seedance-2.5", "", "", "", 25)
+	assert.False(t, ok)
+	assert.Equal(t, "duration", dim)
+	assert.Equal(t, "25s", reqVal)
+	assert.Equal(t, "5-15s", supVal)
+
+	// Restricted whitelist-only customer group isolation
+	prevRestricted := setting.RestrictedGroups2JSONString()
+	require.NoError(t, setting.UpdateRestrictedGroupsByJSONString(`["whitelist_only"]`))
+	t.Cleanup(func() { _ = setting.UpdateRestrictedGroupsByJSONString(prevRestricted) })
+	assert.False(t, book.AllowsGroup(9, "whitelist_only"))
+	assert.False(t, book.AllowsGroupModel(9, "whitelist_only", "doubao-seedance-2.5"))
+	wlDiscount := 0.75
+	wlBook := &ChannelPriceBook{byID: map[int]ChannelPricingRule{
+		9: {
+			ChannelID:        9,
+			GroupModelRatios: map[string]map[string]*float64{"whitelist_only": {"doubao-seedance-2.5": &wlDiscount}},
+		},
+	}}
+	assert.True(t, wlBook.AllowsGroupModel(9, "whitelist_only", "doubao-seedance-2.5"))
+	assert.False(t, wlBook.AllowsGroupModel(9, "whitelist_only", "wan3.0-video"))
 
 	// ChannelSatisfiesFilters enforcement
 	prev := common.OptionMap

@@ -39,7 +39,12 @@ export function viewerRatio(m: PricingModel, group: string) {
     return null
   }
   const ratio = m.group_ratio?.[group]
-  return valid(ratio) ? ratio : null
+  if (valid(ratio)) return ratio
+  if (group !== 'default') {
+    const fallbackDefault = m.group_ratio?.default
+    if (valid(fallbackDefault)) return fallbackDefault
+  }
+  return null
 }
 export function getRates(m: PricingModel, options: DisplayOptions) {
   const mode = billingKind(m)

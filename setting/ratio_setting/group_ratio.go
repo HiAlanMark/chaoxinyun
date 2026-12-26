@@ -1,8 +1,8 @@
 package ratio_setting
 
 import (
-	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -78,11 +78,49 @@ func UpdateGroupRatioByJSONString(jsonStr string) error {
 
 const FallbackGroupRatio = 1.0
 
+// GetDefaultGroupRatio returns the configured global discount ratio for the
+// "default" user group, or FallbackGroupRatio (1.0) when unset.
+func GetDefaultGroupRatio() float64 {
+	if ratio, ok := groupRatioMap.Get("default"); ok {
+		return ratio
+	}
+	return FallbackGroupRatio
+}
+
+// HasDedicatedGroupRatio reports whether groupName is a non-default user group
+// with an explicitly configured global ratio other than 1.0 (100%).
+func HasDedicatedGroupRatio(groupName string) (float64, bool) {
+	trimmed := strings.TrimSpace(groupName)
+	if trimmed == "" || trimmed == "default" || trimmed == "auto" {
+		return GetDefaultGroupRatio(), false
+	}
+	ratio, ok := groupRatioMap.Get(trimmed)
+	if !ok || ratio == 1 {
+		return GetDefaultGroupRatio(), false
+	}
+	return ratio, true
+}
+
+// EffectiveAccountGroupRatio resolves the effective global discount ratio for
+// an account group: dedicated groups with a custom non-100% global ratio use
+// their own ratio, while unauthenticated, "default", unconfigured, or 100%-placeholder
+// groups inherit the "default" user group's global ratio.
+func EffectiveAccountGroupRatio(groupName string) float64 {
+	if ratio, ok := HasDedicatedGroupRatio(groupName); ok {
+		return ratio
+	}
+	return GetDefaultGroupRatio()
+}
+
 func GetGroupRatio(name string) float64 {
-	ratio, ok := groupRatioMap.Get(name)
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || trimmed == "auto" {
+		return GetDefaultGroupRatio()
+	}
+	ratio, ok := groupRatioMap.Get(trimmed)
 	if !ok {
-		common.SysLog(common.LogText("group ratio not found: %s", name))
-		return FallbackGroupRatio
+		common.SysLog(common.LogText("group ratio not found: %s", trimmed))
+		return GetDefaultGroupRatio()
 	}
 	return ratio
 }
@@ -109,7 +147,7 @@ func UpdateGroupGroupRatioByJSONString(jsonStr string) error {
 
 func CheckGroupRatio(jsonStr string) error {
 	checkGroupRatio := make(map[string]float64)
-	err := json.Unmarshal([]byte(jsonStr), &checkGroupRatio)
+	err := common.Unmarshal([]byte(jsonStr), &checkGroupRatio)
 	if err != nil {
 		return err
 	}

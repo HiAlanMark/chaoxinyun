@@ -1312,6 +1312,9 @@ func GetUserGroup(id int, fromDB bool) (group string, err error) {
 	if !fromDB && common.RedisEnabled {
 		group, err := getUserGroupCache(id)
 		if err == nil {
+			if strings.TrimSpace(group) == "" {
+				group = "default"
+			}
 			return group, nil
 		}
 		// Don't return error - fall through to DB
@@ -1321,6 +1324,9 @@ func GetUserGroup(id int, fromDB bool) (group string, err error) {
 	err = DB.Model(&User{}).Where("id = ?", id).Select("Group").Find(&group).Error
 	if err != nil {
 		return "", err
+	}
+	if strings.TrimSpace(group) == "" {
+		group = "default"
 	}
 
 	return group, nil

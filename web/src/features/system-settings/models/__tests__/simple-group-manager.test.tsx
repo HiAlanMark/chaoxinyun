@@ -38,7 +38,13 @@ it('creates private customer groups, flags <20% discount typos, protects default
   vi.mocked(getChannelPricing).mockResolvedValue({
     exchange: 1,
     revision: 'r1',
-    rules: [{ channel_id: 3, group_model_ratios: { VIP2: { 'wan3.0': 0.65 } } }],
+    rules: [
+      {
+        channel_id: 3,
+        allowed_groups: ['whitelist_ref'],
+        group_model_ratios: { VIP2: { 'wan3.0': 0.65 } },
+      },
+    ],
     channels: [],
   })
   vi.mocked(updateSystemOption).mockResolvedValue({
@@ -49,8 +55,9 @@ it('creates private customer groups, flags <20% discount typos, protects default
   render(
     <QueryClientProvider client={client}>
       <SimpleGroupManagerCard
-        groupRatioJson='{"default":1,"VIP2":1,"leaked_group":0.85}'
+        groupRatioJson='{"default":1,"VIP2":1,"whitelist_ref":1,"leaked_group":0.85}'
         userUsableGroupsJson='{"default":"标准用户组","leaked_group":""}'
+        restrictedGroupsJson='[]'
       />
     </QueryClientProvider>
   )
@@ -86,6 +93,18 @@ it('creates private customer groups, flags <20% discount typos, protects default
   // Convert accidentally public group back to customer-private
   fireEvent.click(screen.getByText('Set to customer-private'))
 
+  // Enable Dedicated whitelist-only mode on JiaxingVIP, and verify whitelist_ref is protected from deletion
+  fireEvent.click(
+    screen.getByLabelText('JiaxingVIP Dedicated whitelist-only group')
+  )
+  const whitelistRow = screen.getByText('whitelist_ref').closest('tr')
+  expect(whitelistRow).not.toBeNull()
+  expect(
+    within(whitelistRow as HTMLElement).getByRole('button', {
+      name: /Clear custom channel discounts/i,
+    })
+  ).toBeDisabled()
+
   // Save and confirm
   fireEvent.click(screen.getByRole('button', { name: 'Save group settings' }))
   const dialog = within(await screen.findByRole('alertdialog'))
@@ -101,10 +120,14 @@ it('creates private customer groups, flags <20% discount typos, protects default
   const savedUsable = JSON.parse(
     callArg.updates.find((u) => u.key === 'UserUsableGroups')?.value ?? '{}'
   )
+  const savedRestricted = JSON.parse(
+    callArg.updates.find((u) => u.key === 'RestrictedGroups')?.value ?? '[]'
+  )
 
   expect(savedRatios.JiaxingVIP).toBe(0.8)
   // JiaxingVIP and leaked_group are NOT in public UserUsableGroups; only default remains public!
   expect(savedUsable).toEqual({ default: '标准用户组' })
+  expect(savedRestricted).toEqual(['JiaxingVIP'])
   client.clear()
 })
 

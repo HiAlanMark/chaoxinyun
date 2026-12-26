@@ -1,10 +1,12 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Layers,
   Plus,
   RotateCcw,
   Search,
   Trash2,
+  Unlock,
   X,
 } from 'lucide-react'
 import { Fragment, lazy, memo, Suspense, useMemo, useState } from 'react'
@@ -40,6 +42,7 @@ import {
   isGroupModelAllowedOnRule,
   paginateGroupSlots,
   resolveGroupRate,
+  resolveRuleMemberIds,
   resolveTariffScale,
   setModelExclusiveGroupsOnRule,
   sortChannelGroups,
@@ -100,12 +103,16 @@ export const ModelPricePreview = memo(function ModelPricePreview(props: {
 }) {
   const { t } = useTranslation()
   const base = props.stage === 'list' ? undefined : props.base
-  const scaleFactor = props.stage === 'list' ? 1 : (props.scale ?? 1)
-  const discountFactor = props.stage === 'final' ? (props.groupRate ?? 1) : 1
-  const multiplier = scaleFactor * discountFactor
+  // Direct single-layer discount off the official base price (never multiply scale * groupRate).
+  let multiplier = 1
+  if (props.stage === 'channel') {
+    multiplier = props.scale ?? 1
+  } else if (props.stage === 'final') {
+    multiplier = props.groupRate ?? 1
+  }
   const kind = billingKind(props.model)
 
-  if (props.stage === 'final' && discountFactor === 0) {
+  if (props.stage === 'final' && multiplier === 0) {
     return (
       <span>
         <span>¥0</span>{' '}
@@ -186,6 +193,8 @@ export const ModelPricePreview = memo(function ModelPricePreview(props: {
 
 export type UpstreamPricingSheetProps = {
   channel: ChannelPricingChannel
+  allRawChannels?: ChannelPricingChannel[]
+  secondaryToPrimary?: Map<number, number>
   rule: ChannelPricingRule
   savedRule?: ChannelPricingRule
   exchange: number
@@ -209,6 +218,9 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   const { t } = useTranslation()
   const [manualModels, setManualModels] = useState<Record<string, boolean>>({})
   const [expandedModelAccess, setExpandedModelAccess] = useState<
+    Record<string, boolean>
+  >({})
+  const [expandedModelSpecs, setExpandedModelSpecs] = useState<
     Record<string, boolean>
   >({})
   const [localGroupSearch, setLocalGroupSearch] = useState('')
@@ -418,6 +430,32 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
     return []
   }
 
+  const resolveCandidateFormats = (m: PricingModel): string[] => {
+    const fmtList = mediaFormat(m.model_name)?.formats
+    if (fmtList && fmtList.length > 0) return [...fmtList]
+    return ['MP4', 'MOV']
+  }
+
+  const currentMemberIds = useMemo(
+    () => resolveRuleMemberIds(rule, ch.id),
+    [rule, ch.id]
+  )
+
+  const selectableUpstreamOptions = useMemo(() => {
+    const rawList = props.allRawChannels ?? []
+    return rawList
+      .filter((raw) => {
+        if (raw.id === ch.id) return false
+        const owner = props.secondaryToPrimary?.get(raw.id)
+        return owner === undefined || owner === ch.id
+      })
+      .map((raw) => ({
+        value: String(raw.id),
+        label: `#${raw.id} · ${raw.name}`,
+        hint: `${raw.models?.length ?? 0} ${t('models')}`,
+      }))
+  }, [props.allRawChannels, props.secondaryToPrimary, ch.id, t])
+
   const updateCapability = (
     modelName: string,
     updater: (prev: ChannelModelCapability) => ChannelModelCapability
@@ -605,11 +643,22 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
       <div className='bg-muted/15 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
           <h4 className='text-foreground text-sm font-semibold'>
-            #{ch.id} · {ch.name}
+            #{ch.id} · {rule.label?.trim() || ch.name}
           </h4>
+          {rule.label?.trim() && rule.label.trim() !== ch.name && (
+            <span className='text-muted-foreground text-xs'>({ch.name})</span>
+          )}
           <Badge variant={ch.status === 1 ? 'secondary' : 'outline'}>
             {ch.status === 1 ? t('Enabled') : t('Disabled')}
           </Badge>
+          {(ch.member_channels?.length ?? 1) > 1 && (
+            <Badge variant='secondary' className='gap-1 text-[11px] font-normal'>
+              <Layers className='size-3' />
+              {t('{{count}} upstream channels', {
+                count: ch.member_channels?.length ?? 1,
+              })}
+            </Badge>
+          )}
           <span className='text-muted-foreground text-xs'>
             {t('{{count}} models', { count: visibleModels.length })}
           </span>
@@ -620,12 +669,79 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
               pages: totalPages,
             })}
           </Badge>
+          {(rule.allowed_groups?.length ?? 0) > 0 && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='h-6 gap-1 px-2 text-[11px]'
+              onClick={() => patchRule({ allowed_groups: undefined })}
+            >
+              <Unlock className='size-3' />
+              {t('Open to all user groups')}
+            </Button>
+          )}
           {props.isDirty && (
             <Badge variant='default'>{t('Unsaved changes')}</Badge>
           )}
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
+          {selectableUpstreamOptions.length > 0 && (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    className='h-8 gap-1.5 px-2.5 text-xs'
+                  />
+                }
+              >
+                <Layers className='size-3.5' />
+                <span>
+                  {t('Upstream channels')} ({currentMemberIds.length})
+                </span>
+              </PopoverTrigger>
+              <PopoverContent align='end' className='w-80 space-y-2 p-3 text-xs'>
+                <div className='space-y-0.5'>
+                  <div className='text-foreground font-semibold'>
+                    {t('Aggregate upstream channels into this passage')}
+                  </div>
+                  <p className='text-muted-foreground text-[11px] leading-4'>
+                    {t(
+                      'All upstream channels in this passage share the exact same customer passage name and unified user-group prices, with automatic load balancing and failover.'
+                    )}
+                  </p>
+                </div>
+                <div className='bg-muted/40 rounded-md border px-2 py-1.5 text-[11px]'>
+                  <span className='text-muted-foreground'>
+                    {t('Primary upstream')}:
+                  </span>{' '}
+                  <b className='text-foreground'>
+                    #{ch.id} · {ch.name}
+                  </b>
+                </div>
+                <MultiSelect
+                  options={selectableUpstreamOptions}
+                  selected={currentMemberIds
+                    .filter((id) => id !== ch.id)
+                    .map(String)}
+                  placeholder={t('Select additional upstream channels...')}
+                  onChange={(vals) => {
+                    const extras = vals
+                      .map((v) => Number(v))
+                      .filter((n) => Number.isInteger(n) && n > 0 && n !== ch.id)
+                    patchRule({
+                      channel_ids:
+                        extras.length > 0 ? [ch.id, ...extras] : undefined,
+                    })
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
           <label className='text-muted-foreground flex items-center gap-1.5 text-xs'>
             <span className='whitespace-nowrap'>
               {t('Public passage name')}
@@ -1145,7 +1261,12 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                               ? undefined
                               : Number(fmtRate(chGroupVal * 100))
                           }
-                          hint={gDefaultPct}
+                          max={1000}
+                          hint={
+                            isDefault
+                              ? fmtRate(defaultScale * 100)
+                              : gDefaultPct
+                          }
                           highlighted={chGroupVal !== undefined}
                           widthClass='w-14 px-1.5'
                           onChange={(v) => updateChannelGroupRate(g, v)}
@@ -1292,6 +1413,124 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                             }
                           />
                           {(() => {
+                            const hasExtraSpecs =
+                              Boolean(cap?.formats?.length) ||
+                              Boolean(cap?.ratios?.length) ||
+                              Boolean(cap?.duration?.trim())
+                            const showSpecs =
+                              hasExtraSpecs || Boolean(expandedModelSpecs[name])
+                            if (!showSpecs) {
+                              return (
+                                <button
+                                  type='button'
+                                  className='text-muted-foreground hover:text-primary w-fit truncate text-left text-[10px] underline-offset-2 hover:underline'
+                                  onClick={() =>
+                                    setExpandedModelSpecs((prev) => ({
+                                      ...prev,
+                                      [name]: true,
+                                    }))
+                                  }
+                                >
+                                  {t('Formats / ratios / duration...')}
+                                </button>
+                              )
+                            }
+                            const candidateFormats = resolveCandidateFormats(m)
+                            const selectedFormats =
+                              cap?.formats ?? candidateFormats
+                            return (
+                              <div className='bg-muted/25 space-y-1 rounded border p-1.5'>
+                                <div className='flex flex-wrap items-center gap-1'>
+                                  {candidateFormats.map((fmtItem) => {
+                                    const fmtOn = selectedFormats.some(
+                                      (f) =>
+                                        f.toUpperCase() ===
+                                        fmtItem.toUpperCase()
+                                    )
+                                    return (
+                                      <button
+                                        key={fmtItem}
+                                        type='button'
+                                        aria-pressed={fmtOn}
+                                        onClick={() => {
+                                          const baseFmts =
+                                            cap?.formats &&
+                                            cap.formats.length > 0
+                                              ? cap.formats
+                                              : candidateFormats
+                                          const nextFmts = fmtOn
+                                            ? baseFmts.filter(
+                                                (f) =>
+                                                  f.toUpperCase() !==
+                                                  fmtItem.toUpperCase()
+                                              )
+                                            : [...baseFmts, fmtItem]
+                                          if (nextFmts.length === 0) return
+                                          const allFmt =
+                                            nextFmts.length ===
+                                              candidateFormats.length &&
+                                            candidateFormats.every((cf) =>
+                                              nextFmts.some(
+                                                (nf) =>
+                                                  nf.toUpperCase() ===
+                                                  cf.toUpperCase()
+                                              )
+                                            )
+                                          updateCapability(name, (prev) => ({
+                                            ...prev,
+                                            formats: allFmt
+                                              ? undefined
+                                              : nextFmts,
+                                          }))
+                                        }}
+                                        className={cn(
+                                          'rounded border px-1 py-0.5 text-[10px] font-medium',
+                                          fmtOn
+                                            ? 'border-primary/40 bg-primary/10 text-primary'
+                                            : 'border-border bg-muted/40 text-muted-foreground line-through opacity-70'
+                                        )}
+                                      >
+                                        {fmtItem}
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                                <div className='flex items-center gap-1'>
+                                  <Input
+                                    aria-label={`${name} ${t('Supported duration range')}`}
+                                    className='h-6 min-w-0 flex-1 px-1.5 text-[10px]'
+                                    maxLength={40}
+                                    value={cap?.duration ?? ''}
+                                    placeholder={t('Duration (e.g. 5-15s)')}
+                                    onChange={(e) =>
+                                      updateCapability(name, (prev) => ({
+                                        ...prev,
+                                        duration: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <Input
+                                    aria-label={`${name} ${t('Supported aspect ratios')}`}
+                                    className='h-6 min-w-0 flex-1 px-1.5 text-[10px]'
+                                    value={cap?.ratios?.join(', ') ?? ''}
+                                    placeholder={t('Ratios (e.g. 16:9, 9:16)')}
+                                    onChange={(e) => {
+                                      const parts = e.target.value
+                                        .split(/[,/、]+/)
+                                        .map((s) => s.trim())
+                                        .filter(Boolean)
+                                      updateCapability(name, (prev) => ({
+                                        ...prev,
+                                        ratios:
+                                          parts.length > 0 ? parts : undefined,
+                                      }))
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )
+                          })()}
+                          {(() => {
                             const modelWhitelist =
                               rule.model_allowed_groups?.[name] ?? []
                             const showPicker =
@@ -1428,6 +1667,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                       ? Number(fmtRate(resolved.rate * 100))
                                       : undefined
                                   }
+                                  max={1000}
                                   hint={fmtRate(resolved.inherited * 100)}
                                   highlighted={isModelOverride}
                                   widthClass='w-14 px-1.5'

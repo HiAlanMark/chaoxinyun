@@ -347,11 +347,13 @@ export function MediaDialog(props: {
                         id={fieldId}
                         value={id}
                         disabled={!enabled}
-                        aria-label={label}
+                        aria-labelledby={`${fieldId}-title`}
                         aria-describedby={`${fieldId}-hint`}
                       />
                       <div className='min-w-0'>
-                        <span className='font-medium'>{label}</span>
+                        <span id={`${fieldId}-title`} className='font-medium'>
+                          {label}
+                        </span>
                         <FieldDescription
                           id={`${fieldId}-hint`}
                           className='mt-1 text-xs'

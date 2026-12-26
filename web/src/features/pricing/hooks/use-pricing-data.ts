@@ -108,6 +108,11 @@ export function usePricingData(enabled = true) {
     [status?.usd_exchange_rate, priceRate]
   )
 
+  const trimmedUserGroup = group.trim()
+  const activePricingGroup =
+    data?.pricing_group?.trim() ||
+    (account && trimmedUserGroup ? trimmedUserGroup : 'default')
+
   const models = useMemo(() => {
     if (!Array.isArray(data?.data)) return []
 
@@ -126,15 +131,15 @@ export function usePricingData(enabled = true) {
           vendor_description: vendor?.description,
           group_ratio: data.group_ratio,
         },
-        data.pricing_group ?? (account ? group : 'default')
+        activePricingGroup
       )
     })
-  }, [data, account, group])
+  }, [data, activePricingGroup])
 
   return {
     models,
     // Older replicas may briefly omit pricing_group during a rolling upgrade.
-    pricingGroup: data?.pricing_group ?? (account ? group : 'default'),
+    pricingGroup: activePricingGroup,
     vendors: data?.vendors ?? [],
     groupRatio: data?.group_ratio ?? {},
     usableGroup: data?.usable_group ?? {},

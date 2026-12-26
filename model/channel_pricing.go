@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"gorm.io/gorm"
@@ -43,11 +45,14 @@ func (c ChannelModelCapability) IsEmpty() bool {
 }
 
 type ChannelPricingRule struct {
-	// DefaultScale multiplies the model's configured tariff. A model-specific
-	// rate or an existing absolute base replaces it, never multiplies it again.
+	// DefaultScale sets the passage's default discount multiplier off the
+	// official original model price for the default tier. Group or model-level
+	// discounts directly override it and never stack/multiply on top of it.
 	DefaultScale        *float64                          `json:"default_scale,omitempty"`
 	ChannelID           int                               `json:"channel_id"`
+	ChannelIDs          []int                             `json:"channel_ids,omitempty"`
 	Label               string                            `json:"label,omitempty"`
+	VisibleGroups       []string                          `json:"visible_groups,omitempty"`
 	AllowedGroups       []string                          `json:"allowed_groups,omitempty"`
 	ModelAllowedGroups  map[string][]string               `json:"model_allowed_groups,omitempty"`
 	GroupDisabledModels map[string][]string               `json:"group_disabled_models,omitempty"`
@@ -55,6 +60,24 @@ type ChannelPricingRule struct {
 	Bases               map[string]ChannelBase            `json:"bases,omitempty"`
 	GroupRatios         map[string]*float64               `json:"group_ratios,omitempty"`
 	GroupModelRatios    map[string]map[string]*float64    `json:"group_model_ratios,omitempty"`
+}
+
+// MemberChannelIDs returns the deduplicated list of upstream channel IDs
+// aggregated under this passage, always starting with canonical ChannelID.
+func (r ChannelPricingRule) MemberChannelIDs() []int {
+	if r.ChannelID <= 0 {
+		return nil
+	}
+	ids := make([]int, 0, 1+len(r.ChannelIDs))
+	ids = append(ids, r.ChannelID)
+	extras := make([]int, 0, len(r.ChannelIDs))
+	for _, id := range r.ChannelIDs {
+		if id > 0 && id != r.ChannelID && !slices.Contains(extras, id) {
+			extras = append(extras, id)
+		}
+	}
+	slices.Sort(extras)
+	return append(ids, extras...)
 }
 
 type ChannelQuote struct {
@@ -76,12 +99,48 @@ func normalizeChannelPricingRules(rules []ChannelPricingRule) ([]ChannelPricingR
 		return nil, errors.New("missing channel rules")
 	}
 	slices.SortFunc(rules, func(a, b ChannelPricingRule) int { return a.ChannelID - b.ChannelID })
+	claimedChannels := make(map[int]int, len(rules))
 	for i, r := range rules {
 		if r.ChannelID <= 0 || (i > 0 && rules[i-1].ChannelID == r.ChannelID) || len([]rune(r.Label)) > 40 || strings.ContainsAny(r.Label, "\r\n<>") {
 			return nil, errors.New("invalid channel or public label")
 		}
+		if len(r.ChannelIDs) > 128 {
+			return nil, errors.New("too many passage member channels")
+		}
+		for _, cid := range r.ChannelIDs {
+			if cid <= 0 {
+				return nil, errors.New("invalid passage member channel")
+			}
+		}
+		members := r.MemberChannelIDs()
+		for _, cid := range members {
+			if owner, taken := claimedChannels[cid]; taken && owner != r.ChannelID {
+				return nil, errors.New("upstream channel already belongs to another passage")
+			}
+			claimedChannels[cid] = r.ChannelID
+		}
+		if len(members) > 1 {
+			rules[i].ChannelIDs = members
+		} else {
+			rules[i].ChannelIDs = nil
+		}
 		if r.DefaultScale != nil && !validChannelNumber(r.DefaultScale, 100) {
 			return nil, errors.New("invalid channel tariff multiplier")
+		}
+		if len(r.VisibleGroups) > 512 {
+			return nil, errors.New("too many visible groups")
+		}
+		if len(r.VisibleGroups) > 0 {
+			cleanVisible := make([]string, 0, len(r.VisibleGroups))
+			for _, g := range r.VisibleGroups {
+				if !validPriceKey(g) || g == "auto" || strings.ContainsAny(g, ",\r\n<>") {
+					return nil, errors.New("invalid visible group")
+				}
+				if !slices.Contains(cleanVisible, g) {
+					cleanVisible = append(cleanVisible, g)
+				}
+			}
+			rules[i].VisibleGroups = cleanVisible
 		}
 		if len(r.AllowedGroups) > 512 {
 			return nil, errors.New("too many allowed groups")
@@ -195,13 +254,13 @@ func normalizeChannelPricingRules(rules []ChannelPricingRule) ([]ChannelPricingR
 			}
 		}
 		for g, v := range r.GroupRatios {
-			if !validPriceKey(g) || !validChannelNumber(v, 1) {
+			if !validPriceKey(g) || !validChannelNumber(v, 10) {
 				return nil, errors.New("invalid channel discount")
 			}
 		}
 		for g, models := range r.GroupModelRatios {
 			for name, v := range models {
-				if !validPriceKey(g) || !validPriceKey(name) || !validChannelNumber(v, 1) {
+				if !validPriceKey(g) || !validPriceKey(name) || !validChannelNumber(v, 10) {
 					return nil, errors.New("invalid model discount")
 				}
 			}
@@ -210,35 +269,64 @@ func normalizeChannelPricingRules(rules []ChannelPricingRule) ([]ChannelPricingR
 	return rules, nil
 }
 
-func (r ChannelPricingRule) Quote(group, name string, legacy float64) ChannelQuote {
-	if group == "" {
+// Quote computes the single winning direct discount multiplier off the official
+// original model price (or explicit fixed-CNY base) for (group, name).
+// Higher-priority user-group discounts override the passage's default discount
+// directly and never multiply/stack two discounts together.
+func (r ChannelPricingRule) Quote(group, name string, accountRate float64) ChannelQuote {
+	if group == "" || group == "auto" {
 		group = "default"
 	}
-	q := ChannelQuote{ChannelID: r.ChannelID, Label: r.Label, Ratio: legacy, Source: "legacy"}
+	fallbackRate := accountRate
+	if group != "default" && accountRate == 1 {
+		fallbackRate = ratio_setting.GetDefaultGroupRatio()
+	}
+	q := ChannelQuote{ChannelID: r.ChannelID, Label: r.Label, Ratio: fallbackRate, Source: "legacy"}
+	var defaultScale *float64
 	if r.DefaultScale != nil {
+		defaultScale = r.DefaultScale
 		q.Base.Scale = r.DefaultScale
 		q.Configured = true
 	}
 	if b, ok := r.Bases[name]; ok {
 		q.Base = b
-		q.Configured = true
-	}
-	if v := r.GroupRatios[group]; v != nil {
-		q.Ratio = *v
-		q.Source = "channel"
-		q.Configured = true
-	}
-	if v := r.GroupModelRatios[group][name]; v != nil {
-		q.Ratio = *v
-		q.Source = "model"
+		if b.Scale != nil {
+			defaultScale = b.Scale
+		}
 		q.Configured = true
 	}
 	if capSpec, ok := r.Capabilities[name]; ok && !capSpec.IsEmpty() {
 		copied := capSpec
 		q.Capability = &copied
 	}
-	if q.Base.Scale != nil {
-		q.Ratio *= *q.Base.Scale
+
+	if v := r.GroupModelRatios[group][name]; v != nil {
+		q.Ratio = *v
+		q.Source = "model"
+		q.Configured = true
+	} else if v := r.GroupRatios[group]; v != nil {
+		q.Ratio = *v
+		q.Source = "channel"
+		q.Configured = true
+	} else if group != "default" && accountRate != 1 {
+		q.Ratio = accountRate
+		q.Source = "group"
+	} else if v := r.GroupModelRatios["default"][name]; v != nil {
+		q.Ratio = *v
+		q.Source = "default"
+		q.Configured = true
+	} else if v := r.GroupRatios["default"]; v != nil {
+		q.Ratio = *v
+		q.Source = "default"
+		q.Configured = true
+	} else if b, ok := r.Bases[name]; ok && b.Scale != nil {
+		q.Ratio = *b.Scale
+		q.Source = "default"
+		q.Configured = true
+	} else if defaultScale != nil {
+		q.Ratio = *defaultScale
+		q.Source = "default"
+		q.Configured = true
 	}
 	return q
 }
@@ -280,19 +368,83 @@ func ChannelPrices() (*ChannelPriceBook, error) {
 	if err := common.Unmarshal([]byte(raw), &book.Rules); err != nil {
 		return nil, err
 	}
-	if _, err := normalizeChannelPricingRules(book.Rules); err != nil {
+	normalized, err := normalizeChannelPricingRules(book.Rules)
+	if err != nil {
 		return nil, err
 	}
+	book.Rules = normalized
 	for _, r := range book.Rules {
-		book.byID[r.ChannelID] = r
+		for _, cid := range r.MemberChannelIDs() {
+			book.byID[cid] = r
+		}
 	}
 	cachedChannelPrices = book
 	return book, nil
 }
 func (b *ChannelPriceBook) Rule(id int) ChannelPricingRule {
-	r := b.byID[id]
-	r.ChannelID = id
-	return r
+	if b == nil {
+		return ChannelPricingRule{ChannelID: id}
+	}
+	if r, ok := b.byID[id]; ok && r.ChannelID > 0 {
+		return r
+	}
+	return ChannelPricingRule{ChannelID: id}
+}
+
+// PassageID resolves any upstream channel ID to its canonical Passage ChannelID.
+func (b *ChannelPriceBook) PassageID(channelID int) int {
+	if b == nil || channelID <= 0 {
+		return channelID
+	}
+	if r, ok := b.byID[channelID]; ok && r.ChannelID > 0 {
+		return r.ChannelID
+	}
+	return channelID
+}
+
+// PassageMemberIDs returns all upstream channel IDs aggregated under the
+// passage identified by channelOrPassageID.
+func (b *ChannelPriceBook) PassageMemberIDs(channelOrPassageID int) []int {
+	if channelOrPassageID <= 0 {
+		return nil
+	}
+	if b == nil {
+		return []int{channelOrPassageID}
+	}
+	if r, ok := b.byID[channelOrPassageID]; ok && r.ChannelID > 0 {
+		return r.MemberChannelIDs()
+	}
+	return []int{channelOrPassageID}
+}
+
+// ReferencesGroup reports whether any passage pricing or access rule currently
+// references groupName.
+func (b *ChannelPriceBook) ReferencesGroup(groupName string) bool {
+	if b == nil || groupName == "" {
+		return false
+	}
+	for _, r := range b.Rules {
+		if slices.Contains(r.AllowedGroups, groupName) {
+			return true
+		}
+		for _, allowed := range r.ModelAllowedGroups {
+			if slices.Contains(allowed, groupName) {
+				return true
+			}
+		}
+		if len(r.GroupDisabledModels[groupName]) > 0 {
+			return true
+		}
+		if r.GroupRatios[groupName] != nil {
+			return true
+		}
+		for _, v := range r.GroupModelRatios[groupName] {
+			if v != nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func normalizeChannelCapability(c ChannelModelCapability) (ChannelModelCapability, error) {
@@ -339,17 +491,42 @@ func normalizeChannelCapability(c ChannelModelCapability) (ChannelModelCapabilit
 	return c, nil
 }
 
-// AllowsGroup reports whether userGroup is permitted to see and route to
-// passage channelID. An empty AllowedGroups slice leaves visibility open to all
-// groups connected to the underlying channel.
-func (b *ChannelPriceBook) AllowsGroup(channelID int, userGroup string) bool {
-	if b == nil || channelID <= 0 {
+func ruleExplicitlyAuthorizesGroup(rule ChannelPricingRule, userGroup string) bool {
+	if slices.Contains(rule.AllowedGroups, userGroup) {
 		return true
 	}
+	if rule.GroupRatios[userGroup] != nil {
+		return true
+	}
+	for _, allowed := range rule.ModelAllowedGroups {
+		if slices.Contains(allowed, userGroup) {
+			return true
+		}
+	}
+	for _, v := range rule.GroupModelRatios[userGroup] {
+		if v != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// AllowsGroup reports whether userGroup is permitted to see and route to
+// passage channelID. An empty AllowedGroups slice leaves visibility open to all
+// normal groups connected to the underlying channel, while restricted
+// whitelist-only groups require explicit authorization on the passage.
+func (b *ChannelPriceBook) AllowsGroup(channelID int, userGroup string) bool {
 	if userGroup == "" {
 		userGroup = "default"
 	}
+	restricted := setting.IsRestrictedGroup(userGroup)
+	if b == nil || channelID <= 0 {
+		return !restricted
+	}
 	rule, exists := b.byID[channelID]
+	if restricted {
+		return exists && ruleExplicitlyAuthorizesGroup(rule, userGroup)
+	}
 	if !exists || len(rule.AllowedGroups) == 0 {
 		return true
 	}
@@ -372,7 +549,8 @@ func pricingModelCandidates(modelName string) []string {
 
 // AllowsGroupModel reports whether userGroup is permitted to see and route to
 // modelName on passage channelID, checking passage-level AllowedGroups,
-// model-level ModelAllowedGroups, and per-group GroupDisabledModels.
+// model-level ModelAllowedGroups, per-group GroupDisabledModels, and restricted
+// whitelist-only customer group isolation.
 func (b *ChannelPriceBook) AllowsGroupModel(channelID int, userGroup, modelName string) bool {
 	if !b.AllowsGroup(channelID, userGroup) {
 		return false
@@ -385,7 +563,7 @@ func (b *ChannelPriceBook) AllowsGroupModel(channelID int, userGroup, modelName 
 	}
 	rule, exists := b.byID[channelID]
 	if !exists {
-		return true
+		return !setting.IsRestrictedGroup(userGroup)
 	}
 	candidates := pricingModelCandidates(modelName)
 	if len(rule.ModelAllowedGroups) > 0 {
@@ -405,18 +583,30 @@ func (b *ChannelPriceBook) AllowsGroupModel(channelID int, userGroup, modelName 
 			}
 		}
 	}
+	if setting.IsRestrictedGroup(userGroup) {
+		if slices.Contains(rule.AllowedGroups, userGroup) || rule.GroupRatios[userGroup] != nil {
+			return true
+		}
+		for _, cand := range candidates {
+			if slices.Contains(rule.ModelAllowedGroups[cand], userGroup) || rule.GroupModelRatios[userGroup][cand] != nil {
+				return true
+			}
+		}
+		return false
+	}
 	return true
 }
 
 // PublicLabel returns the customer-safe passage label without leaking internal
 // upstream vendor remarks.
 func (b *ChannelPriceBook) PublicLabel(channelID int) string {
+	passageID := b.PassageID(channelID)
 	if b != nil {
 		if label := strings.TrimSpace(b.byID[channelID].Label); label != "" {
 			return label
 		}
 	}
-	return fmt.Sprintf("Passage #%d", channelID)
+	return fmt.Sprintf("Passage #%d", passageID)
 }
 
 func (b *ChannelPriceBook) CapabilityForModel(channelID int, modelName string) *ChannelModelCapability {
@@ -427,12 +617,8 @@ func (b *ChannelPriceBook) CapabilityForModel(channelID int, modelName string) *
 	if !exists || len(rule.Capabilities) == 0 {
 		return nil
 	}
-	if capSpec, ok := rule.Capabilities[modelName]; ok && !capSpec.IsEmpty() {
-		copied := capSpec
-		return &copied
-	}
-	if normalized := ratio_setting.RoutingMatchModelName(modelName); normalized != "" && normalized != modelName {
-		if capSpec, ok := rule.Capabilities[normalized]; ok && !capSpec.IsEmpty() {
+	for _, cand := range pricingModelCandidates(modelName) {
+		if capSpec, ok := rule.Capabilities[cand]; ok && !capSpec.IsEmpty() {
 			copied := capSpec
 			return &copied
 		}
@@ -440,10 +626,91 @@ func (b *ChannelPriceBook) CapabilityForModel(channelID int, modelName string) *
 	return nil
 }
 
+func capabilityAllowsDuration(spec string, requestedSec int) bool {
+	if requestedSec <= 0 || strings.TrimSpace(spec) == "" {
+		return true
+	}
+	normalized := strings.ToLower(strings.TrimSpace(spec))
+	for _, sep := range []string{"~", "–", "—", "至", " to "} {
+		normalized = strings.ReplaceAll(normalized, sep, "-")
+	}
+	extractInts := func(part string) []int {
+		var nums []int
+		cur := 0
+		inNum := false
+		for _, r := range part {
+			if r >= '0' && r <= '9' {
+				cur = cur*10 + int(r-'0')
+				inNum = true
+			} else if inNum {
+				if cur > 0 {
+					nums = append(nums, cur)
+				}
+				cur = 0
+				inNum = false
+			}
+		}
+		if inNum && cur > 0 {
+			nums = append(nums, cur)
+		}
+		return nums
+	}
+	hasUpperPrefix := strings.Contains(normalized, "<=") || strings.Contains(normalized, "≤") ||
+		strings.Contains(normalized, "max") || strings.Contains(normalized, "最长") || strings.Contains(normalized, "至多")
+	if strings.Contains(normalized, "-") && !strings.ContainsAny(normalized, "/,、") {
+		nums := extractInts(normalized)
+		if len(nums) == 2 && nums[0] <= nums[1] {
+			return requestedSec >= nums[0] && requestedSec <= nums[1]
+		}
+	}
+	if hasUpperPrefix {
+		nums := extractInts(normalized)
+		if len(nums) == 1 {
+			return requestedSec >= 1 && requestedSec <= nums[0]
+		}
+	}
+	parts := strings.FieldsFunc(normalized, func(r rune) bool {
+		return r == '/' || r == ',' || r == '、' || r == '|'
+	})
+	if len(parts) > 0 {
+		checkedAny := false
+		for _, part := range parts {
+			part = strings.TrimSpace(part)
+			if strings.Contains(part, "-") {
+				nums := extractInts(part)
+				if len(nums) == 2 && nums[0] <= nums[1] {
+					checkedAny = true
+					if requestedSec >= nums[0] && requestedSec <= nums[1] {
+						return true
+					}
+				}
+				continue
+			}
+			nums := extractInts(part)
+			if len(nums) == 1 {
+				checkedAny = true
+				if requestedSec == nums[0] {
+					return true
+				}
+			}
+		}
+		if checkedAny {
+			return false
+		}
+	}
+	return true
+}
+
 // SupportsRequestSpec checks whether passage channelID supports the requested
-// resolution, output format, and aspect ratio on modelName. When unsupported,
-// it returns false along with the mismatched dimension and allowed values.
+// resolution, output format, and aspect ratio on modelName.
 func (b *ChannelPriceBook) SupportsRequestSpec(channelID int, modelName, resolution, outputFormat, aspectRatio string) (ok bool, dimension string, requested string, supported string) {
+	return b.SupportsRequestSpecWithDuration(channelID, modelName, resolution, outputFormat, aspectRatio, 0)
+}
+
+// SupportsRequestSpecWithDuration checks whether passage channelID supports the
+// requested resolution, output format, aspect ratio, and positive duration (in
+// seconds) on modelName.
+func (b *ChannelPriceBook) SupportsRequestSpecWithDuration(channelID int, modelName, resolution, outputFormat, aspectRatio string, durationSec int) (ok bool, dimension string, requested string, supported string) {
 	capSpec := b.CapabilityForModel(channelID, modelName)
 	if capSpec == nil {
 		return true, "", "", ""
@@ -472,45 +739,109 @@ func (b *ChannelPriceBook) SupportsRequestSpec(channelID int, modelName, resolut
 			return false, "ratio", aspectRatio, strings.Join(capSpec.Ratios, " / ")
 		}
 	}
+	if durationSec > 0 && strings.TrimSpace(capSpec.Duration) != "" {
+		if !capabilityAllowsDuration(capSpec.Duration, durationSec) {
+			return false, "duration", strconv.Itoa(durationSec) + "s", capSpec.Duration
+		}
+	}
 	return true, "", "", ""
 }
+
 func SelectedChannelPrice(id int, group, name string) (ChannelQuote, error) {
 	book, err := ChannelPrices()
 	if err != nil {
 		return ChannelQuote{}, err
 	}
-	return book.quoteForRequest(id, group, name), nil
+	account := strings.TrimSpace(group)
+	if account == "" || account == "auto" {
+		account = "default"
+	}
+	accountRate := 1.0
+	if account == "default" {
+		accountRate = ratio_setting.GetDefaultGroupRatio()
+	} else if dedicated, ok := ratio_setting.HasDedicatedGroupRatio(account); ok {
+		accountRate = dedicated
+	}
+	return book.quoteForRequest(id, account, name, accountRate), nil
 }
 
-func (book *ChannelPriceBook) quoteForRequest(id int, group, name string) ChannelQuote {
+func (book *ChannelPriceBook) quoteForRequest(id int, group, name string, accountRate float64) ChannelQuote {
 	if group == "" {
 		group = "default"
 	}
 	rule := book.Rule(id)
-	if normalized := ratio_setting.RoutingMatchModelName(name); normalized != "" && normalized != name {
+	candidates := pricingModelCandidates(name)
+	if len(candidates) > 1 {
 		// Resolve a model alias independently at each pricing layer.
 		if _, exact := rule.Bases[name]; !exact {
-			if b, found := rule.Bases[normalized]; found {
-				rule.Bases = map[string]ChannelBase{name: b}
+			for _, cand := range candidates[1:] {
+				if b, found := rule.Bases[cand]; found {
+					mergedBases := make(map[string]ChannelBase, len(rule.Bases)+1)
+					for k, v := range rule.Bases {
+						mergedBases[k] = v
+					}
+					mergedBases[name] = b
+					rule.Bases = mergedBases
+					break
+				}
 			}
 		}
-		if rules := rule.GroupModelRatios[group]; rules[name] == nil && rules[normalized] != nil {
-			rule.GroupModelRatios = map[string]map[string]*float64{group: {name: rules[normalized]}}
+		needsGroupAlias := rule.GroupModelRatios[group][name] == nil
+		needsDefaultAlias := rule.GroupModelRatios["default"][name] == nil
+		if needsGroupAlias || needsDefaultAlias {
+			mergedGMR := make(map[string]map[string]*float64, len(rule.GroupModelRatios)+2)
+			for g, m := range rule.GroupModelRatios {
+				copied := make(map[string]*float64, len(m)+1)
+				for k, v := range m {
+					copied[k] = v
+				}
+				mergedGMR[g] = copied
+			}
+			if needsGroupAlias && len(mergedGMR[group]) > 0 {
+				for _, cand := range candidates[1:] {
+					if v := mergedGMR[group][cand]; v != nil {
+						mergedGMR[group][name] = v
+						break
+					}
+				}
+			}
+			if needsDefaultAlias && len(mergedGMR["default"]) > 0 {
+				for _, cand := range candidates[1:] {
+					if v := mergedGMR["default"][cand]; v != nil {
+						mergedGMR["default"][name] = v
+						break
+					}
+				}
+			}
+			rule.GroupModelRatios = mergedGMR
 		}
 		if _, exactCap := rule.Capabilities[name]; !exactCap {
-			if capSpec, found := rule.Capabilities[normalized]; found {
-				rule.Capabilities = map[string]ChannelModelCapability{name: capSpec}
+			for _, cand := range candidates[1:] {
+				if capSpec, found := rule.Capabilities[cand]; found {
+					mergedCaps := make(map[string]ChannelModelCapability, len(rule.Capabilities)+1)
+					for k, v := range rule.Capabilities {
+						mergedCaps[k] = v
+					}
+					mergedCaps[name] = capSpec
+					rule.Capabilities = mergedCaps
+					break
+				}
 			}
 		}
 	}
-	quote := rule.Quote(group, name, 1)
+	quote := rule.Quote(group, name, accountRate)
 	// A model on a priced channel requires an explicit choice for all viewers.
 	// Never expose another account's rate or use it to calculate this quote.
 	if !quote.Configured {
 		quote.Configured = len(rule.GroupRatios) > 0
 		for _, models := range book.Rule(id).GroupModelRatios {
-			if models[name] != nil || models[ratio_setting.RoutingMatchModelName(name)] != nil {
-				quote.Configured = true
+			for _, cand := range candidates {
+				if models[cand] != nil {
+					quote.Configured = true
+					break
+				}
+			}
+			if quote.Configured {
 				break
 			}
 		}
@@ -521,17 +852,30 @@ func (book *ChannelPriceBook) quoteForRequest(id int, group, name string) Channe
 // Selection is required for the entire model when any available route has
 // a tariff or discount. Check before random routing, including aliases.
 func (book *ChannelPriceBook) RequiresSelection(account, name string, routes []string) (bool, error) {
+	trimmed := strings.TrimSpace(account)
+	if trimmed == "" || trimmed == "auto" {
+		trimmed = "default"
+	}
+	accountRate := 1.0
+	if trimmed == "default" {
+		accountRate = ratio_setting.GetDefaultGroupRatio()
+	} else if dedicated, ok := ratio_setting.HasDedicatedGroupRatio(trimmed); ok {
+		accountRate = dedicated
+	}
 	var candidates []int
 	for _, rule := range book.Rules {
-		if !book.AllowsGroupModel(rule.ChannelID, account, name) {
+		if !book.AllowsGroupModel(rule.ChannelID, trimmed, name) {
 			continue
 		}
-		if !book.quoteForRequest(rule.ChannelID, account, name).Configured {
+		if !book.quoteForRequest(rule.ChannelID, trimmed, name, accountRate).Configured {
 			continue
 		}
+		members := rule.MemberChannelIDs()
 		if !common.MemoryCacheEnabled {
-			candidates = append(candidates, rule.ChannelID)
-		} else if IsChannelEnabledForAnyGroupModel(routes, name, rule.ChannelID) {
+			candidates = append(candidates, members...)
+		} else if slices.ContainsFunc(members, func(cid int) bool {
+			return IsChannelEnabledForAnyGroupModel(routes, name, cid)
+		}) {
 			return true, nil
 		}
 	}
@@ -539,10 +883,7 @@ func (book *ChannelPriceBook) RequiresSelection(account, name string, routes []s
 		return false, nil
 	}
 	// Check all routes at once. A lookup error must never enable automatic billing.
-	names := []string{name}
-	if normalized := ratio_setting.RoutingMatchModelName(name); normalized != "" && normalized != name {
-		names = append(names, normalized)
-	}
+	names := pricingModelCandidates(name)
 	var count int64
 	err := DB.Model(&Ability{}).Where(map[string]any{"group": routes, "model": names, "channel_id": candidates, "enabled": true}).Count(&count).Error
 	return count > 0, err
@@ -558,22 +899,34 @@ func UpdateChannelPricingRule(rule ChannelPricingRule, revision string) error {
 	if revision != book.Revision {
 		return ErrChannelPricesChanged
 	}
-	rules := make([]ChannelPricingRule, 0, len(book.Rules)+1)
-	for _, old := range book.Rules {
-		if old.ChannelID != rule.ChannelID {
-			rules = append(rules, old)
-		}
-	}
 	if rule.ChannelID <= 0 {
 		return errors.New("invalid channel")
 	}
-	if rule.DefaultScale != nil || rule.Label != "" || len(rule.AllowedGroups)+len(rule.ModelAllowedGroups)+len(rule.GroupDisabledModels)+len(rule.Capabilities)+len(rule.Bases)+len(rule.GroupRatios)+len(rule.GroupModelRatios) > 0 {
+	members := rule.MemberChannelIDs()
+	rules := make([]ChannelPricingRule, 0, len(book.Rules)+1)
+	for _, old := range book.Rules {
+		if old.ChannelID == rule.ChannelID {
+			continue
+		}
+		// Absorb a standalone single-channel rule cleanly when an admin merges
+		// that upstream channel into this multi-upstream passage.
+		if len(old.MemberChannelIDs()) == 1 && slices.Contains(members, old.ChannelID) {
+			continue
+		}
+		rules = append(rules, old)
+	}
+	hasContent := rule.DefaultScale != nil || rule.Label != "" || len(members) > 1 ||
+		len(rule.VisibleGroups)+len(rule.AllowedGroups)+len(rule.ModelAllowedGroups)+
+			len(rule.GroupDisabledModels)+len(rule.Capabilities)+len(rule.Bases)+
+			len(rule.GroupRatios)+len(rule.GroupModelRatios) > 0
+	if hasContent {
 		rules = append(rules, rule)
 	}
-	if _, err = normalizeChannelPricingRules(rules); err != nil {
+	normalized, err := normalizeChannelPricingRules(rules)
+	if err != nil {
 		return err
 	}
-	encoded, err := common.Marshal(rules)
+	encoded, err := common.Marshal(normalized)
 	if err != nil {
 		return err
 	}
@@ -629,7 +982,7 @@ func cleanRoutingGroupNames(groups []string) []string {
 // SyncChannelRoutingGroups ensures explicitGroups are present in channel.Group
 // and rebuilds abilities for channelID. When openToAllGroups is non-empty and
 // channel.Group already contains "default", openToAllGroups are also merged so
-// an open-to-all passage routes every defined customer group out of the box.
+// an open-to-all passage routes every defined normal customer group out of the box.
 func SyncChannelRoutingGroups(channelID int, explicitGroups []string, openToAllGroups []string) error {
 	if channelID <= 0 {
 		return nil
@@ -657,7 +1010,7 @@ func SyncChannelRoutingGroups(channelID int, explicitGroups []string, openToAllG
 		}
 		if len(cleanOpen) > 0 && slices.Contains(existing, "default") {
 			for _, g := range cleanOpen {
-				if !slices.Contains(merged, g) {
+				if !setting.IsRestrictedGroup(g) && !slices.Contains(merged, g) {
 					merged = append(merged, g)
 				}
 			}
@@ -685,13 +1038,18 @@ func SyncChannelRoutingGroups(channelID int, explicitGroups []string, openToAllG
 	return nil
 }
 
-// SyncPublicChannelsForGroups appends newly created customer groups onto every
-// public channel (channels whose Group contains "default" and that do not carry
-// a restrictive AllowedGroups list in ChannelPricingRules), keeping private
-// VIP passages strictly isolated.
+// SyncPublicChannelsForGroups appends newly created normal customer groups onto
+// every public channel (channels whose Group contains "default" and that do not
+// carry a restrictive AllowedGroups list in ChannelPricingRules), keeping
+// private VIP passages and restricted whitelist-only groups strictly isolated.
 func SyncPublicChannelsForGroups(groups []string) error {
-	clean := cleanRoutingGroupNames(groups)
-	if len(clean) == 0 {
+	var unrestricted []string
+	for _, g := range cleanRoutingGroupNames(groups) {
+		if !setting.IsRestrictedGroup(g) {
+			unrestricted = append(unrestricted, g)
+		}
+	}
+	if len(unrestricted) == 0 {
 		return nil
 	}
 	book, err := ChannelPrices()
@@ -714,7 +1072,7 @@ func SyncPublicChannelsForGroups(groups []string) error {
 				continue
 			}
 			merged := slices.Clone(existing)
-			for _, g := range clean {
+			for _, g := range unrestricted {
 				if !slices.Contains(merged, g) {
 					merged = append(merged, g)
 				}
@@ -743,7 +1101,7 @@ func SyncPublicChannelsForGroups(groups []string) error {
 	return nil
 }
 
-// SyncAllDefinedGroupsToPublicChannels reconciles all currently defined
+// SyncAllDefinedGroupsToPublicChannels reconciles all currently defined normal
 // customer user groups in GroupRatio onto every open-to-all public channel so
 // historical or migrated user groups can route immediately without manual
 // channel edits.
@@ -751,7 +1109,7 @@ func SyncAllDefinedGroupsToPublicChannels() error {
 	allGroups := ratio_setting.GetGroupRatioCopy()
 	names := make([]string, 0, len(allGroups))
 	for g := range allGroups {
-		if g != "" && g != "auto" {
+		if g != "" && g != "auto" && !setting.IsRestrictedGroup(g) {
 			names = append(names, g)
 		}
 	}

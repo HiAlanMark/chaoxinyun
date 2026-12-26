@@ -105,6 +105,38 @@ func publicPrice(m model.Pricing, ratios map[string]float64, rate float64) strin
 	return ""
 }
 
+func inferPublicVendorName(modelName string) string {
+	lower := strings.ToLower(strings.TrimSpace(modelName))
+	switch {
+	case strings.HasPrefix(lower, "wonder"):
+		return "阿里云万镜一刻"
+	case strings.HasPrefix(lower, "happywan"), strings.HasPrefix(lower, "happyhorse"), strings.HasPrefix(lower, "wan"):
+		return "Alibaba Cloud"
+	case strings.HasPrefix(lower, "minimax"), strings.HasPrefix(lower, "speech-"):
+		return "MiniMax"
+	case strings.Contains(lower, "seedance"), strings.Contains(lower, "doubao"):
+		return "ByteDance"
+	case strings.Contains(lower, "kling"):
+		return "Kling AI"
+	case strings.Contains(lower, "qwen"), strings.Contains(lower, "qwq"):
+		return "Qwen"
+	case strings.Contains(lower, "deepseek"):
+		return "DeepSeek"
+	case strings.Contains(lower, "claude"), strings.Contains(lower, "anthropic"):
+		return "Anthropic"
+	case strings.Contains(lower, "gemini"), strings.Contains(lower, "imagen"), strings.Contains(lower, "veo"), strings.Contains(lower, "nano-banana"):
+		return "Google"
+	case strings.Contains(lower, "kimi"), strings.Contains(lower, "moonshot"):
+		return "Moonshot AI"
+	case strings.HasPrefix(lower, "glm"), strings.HasPrefix(lower, "zai-org/glm"), strings.Contains(lower, "zhipu"):
+		return "Z.ai"
+	case strings.Contains(lower, "gpt"), strings.Contains(lower, "dall-e"), strings.Contains(lower, "whisper"), strings.HasPrefix(lower, "tts-"), strings.HasPrefix(lower, "text-embedding"), strings.HasPrefix(lower, "o1"), strings.HasPrefix(lower, "o3"), strings.HasPrefix(lower, "o4"):
+		return "OpenAI"
+	default:
+		return ""
+	}
+}
+
 func publicListings(entries []model.Pricing, path string, listed []string) map[string]modelListing {
 	vendors := map[int]string{}
 	for _, vendor := range model.GetVendors() {
@@ -129,7 +161,10 @@ func publicListings(entries []model.Pricing, path string, listed []string) map[s
 		for _, v := range m.SupportedEndpointTypes {
 			endpoints = append(endpoints, string(v))
 		}
-		vendor := vendors[m.VendorID]
+		vendor := strings.TrimSpace(vendors[m.VendorID])
+		if vendor == "" {
+			vendor = inferPublicVendorName(m.ModelName)
+		}
 		summary := m.Description
 		if len(summary) > 600 {
 			summary = string([]rune(summary)[:min(200, len([]rune(summary)))]) + "…"

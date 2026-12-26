@@ -241,8 +241,8 @@ function inferKind(
 ): Category {
   const input = [name, ...endpoints].join(' ')
   if (/embedding|rerank/i.test(input)) return 'embedding'
+  if (/video|sora|wanx|i2v|t2v|seedance|kling|veo/i.test(input)) return 'video'
   if (/image|flux|seedream|midjourney/i.test(input)) return 'image'
-  if (/video|sora|wanx|i2v|t2v/i.test(input)) return 'video'
   if (/tts|audio|asr|speech|whisper/i.test(input)) return 'audio'
   return fallback
 }

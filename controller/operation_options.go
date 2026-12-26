@@ -17,7 +17,7 @@ import (
 // The scope is fixed by the route, never selected by a client option name.
 // In particular group administrators cannot access recharge rates or payments.
 var operationKeys = map[string][]string{
-	"groups":        {"GroupRatio", "UserUsableGroups", "GroupGroupRatio", "AutoGroups", "MaxTokenAutoGroups", "DefaultUseAutoGroup", "group_ratio_setting.group_special_usable_group"},
+	"groups":        {"GroupRatio", "UserUsableGroups", "RestrictedGroups", "GroupGroupRatio", "AutoGroups", "MaxTokenAutoGroups", "DefaultUseAutoGroup", "group_ratio_setting.group_special_usable_group"},
 	"announcements": {"Notice", "console_setting.announcements", "console_setting.announcements_enabled"},
 }
 
@@ -28,6 +28,8 @@ func GetOperationOptions(scope string) gin.HandlerFunc {
 		for _, key := range operationKeys[scope] {
 			if value, ok := common.OptionMap[key]; ok {
 				rows = append(rows, model.Option{Key: key, Value: value})
+			} else if key == "RestrictedGroups" {
+				rows = append(rows, model.Option{Key: key, Value: setting.RestrictedGroups2JSONString()})
 			}
 		}
 		common.OptionMapRWMutex.RUnlock()
@@ -79,29 +81,82 @@ func UpdateOperationOption(scope string) gin.HandlerFunc {
 			keys = append(keys, option.Key)
 		}
 		var prevGroups map[string]float64
-		if _, hasGroupRatio := values["GroupRatio"]; hasGroupRatio {
+		if nextGroupRatioRaw, hasGroupRatio := values["GroupRatio"]; hasGroupRatio {
 			prevGroups = ratio_setting.GetGroupRatioCopy()
+			if guardErr := validateGroupDeletionSafety(prevGroups, nextGroupRatioRaw); guardErr != nil {
+				common.ApiErrorStatus(c, http.StatusBadRequest, guardErr)
+				return
+			}
+		}
+		var prevRestricted []string
+		if _, hasRestricted := values["RestrictedGroups"]; hasRestricted {
+			prevRestricted = setting.GetRestrictedGroupsCopy()
 		}
 		if err := model.UpdateOptionsBulk(values); err != nil {
 			common.ApiError(c, err)
 			return
 		}
-		if prevGroups != nil {
-			syncAddedPublicGroups(prevGroups)
+		if prevGroups != nil || prevRestricted != nil {
+			syncAddedPublicGroups(prevGroups, prevRestricted)
 		}
 		recordManageAudit(c, "option.update", map[string]any{"key": strings.Join(keys, ",")})
 		common.ApiSuccess(c, nil)
 	}
 }
 
-func syncAddedPublicGroups(prevGroups map[string]float64) {
+func validateGroupDeletionSafety(prevGroups map[string]float64, nextGroupRatioRaw string) error {
+	var nextGroups map[string]float64
+	if err := common.Unmarshal([]byte(nextGroupRatioRaw), &nextGroups); err != nil || nextGroups == nil {
+		return common.NewMessage("Invalid parameters")
+	}
+	if _, hasDefault := nextGroups["default"]; !hasDefault {
+		return common.NewMessage("Default user group cannot be deleted")
+	}
+	var deleted []string
+	for g := range prevGroups {
+		if g == "" || g == "auto" {
+			continue
+		}
+		if _, exists := nextGroups[g]; !exists {
+			deleted = append(deleted, g)
+		}
+	}
+	if len(deleted) == 0 {
+		return nil
+	}
+	slices.Sort(deleted)
+	book, err := model.ChannelPrices()
+	if err != nil {
+		return err
+	}
+	for _, g := range deleted {
+		if model.DB != nil && model.DB.Migrator().HasTable(&model.User{}) {
+			var userCount int64
+			if dbErr := model.DB.Model(&model.User{}).Where(map[string]any{"group": g}).Count(&userCount).Error; dbErr == nil && userCount > 0 {
+				return common.NewMessage("Cannot delete user group {{group}} while users are still assigned to it", map[string]any{"group": g})
+			}
+		}
+		if book != nil && book.ReferencesGroup(g) {
+			return common.NewMessage("Cannot delete user group {{group}} while passage pricing or access rules still reference it", map[string]any{"group": g})
+		}
+	}
+	return nil
+}
+
+func syncAddedPublicGroups(prevGroups map[string]float64, prevRestricted []string) {
 	nextGroups := ratio_setting.GetGroupRatioCopy()
 	var added []string
 	for g := range nextGroups {
-		if g == "auto" {
+		if g == "" || g == "auto" || setting.IsRestrictedGroup(g) {
 			continue
 		}
-		if _, existed := prevGroups[g]; !existed {
+		newlyAdded := prevGroups != nil
+		if newlyAdded {
+			_, existed := prevGroups[g]
+			newlyAdded = !existed
+		}
+		unrestrictedNow := slices.Contains(prevRestricted, g) && !setting.IsRestrictedGroup(g)
+		if newlyAdded || unrestrictedNow {
 			added = append(added, g)
 		}
 	}
@@ -134,6 +189,17 @@ func validOperationValue(key, value string) bool {
 		}
 		for _, name := range names {
 			if !validGroupName(name) {
+				return false
+			}
+		}
+		return true
+	case "RestrictedGroups":
+		var names []string
+		if common.Unmarshal([]byte(value), &names) != nil || names == nil {
+			return false
+		}
+		for _, name := range names {
+			if !validGroupName(name) || name == "default" || name == "auto" {
 				return false
 			}
 		}

@@ -404,20 +404,25 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 		return false
 	}
 
-	// 获取用户和组的倍率信息
-	group := task.Group
-	if group == "" {
-		user, err := model.GetUserById(task.UserId, false)
-		if err == nil {
-			group = user.Group
-		}
+	// 获取用户和组的倍率信息：锚定真实用户组，未设置专有组折扣时自动继承默认用户组折扣
+	userGroup := ""
+	if user, err := model.GetUserById(task.UserId, false); err == nil && user != nil {
+		userGroup = strings.TrimSpace(user.Group)
 	}
+	group := userGroup
 	if group == "" {
-		return false
+		group = strings.TrimSpace(task.Group)
+	}
+	if group == "" || group == "auto" {
+		group = "default"
 	}
 
-	groupRatio := ratio_setting.GetGroupRatio(group)
-	userGroupRatio, hasUserGroupRatio := ratio_setting.GetGroupGroupRatio(group, group)
+	groupRatio := ratio_setting.EffectiveAccountGroupRatio(group)
+	routingGroup := strings.TrimSpace(task.Group)
+	if routingGroup == "" {
+		routingGroup = group
+	}
+	userGroupRatio, hasUserGroupRatio := ratio_setting.GetGroupGroupRatio(group, routingGroup)
 
 	var finalGroupRatio float64
 	if hasUserGroupRatio {

@@ -1,7 +1,10 @@
+import type { PricingModel } from '@/features/pricing/types'
+
 import type {
   ChannelBase,
   ChannelModelCapability,
   ChannelPricingChannel,
+  ChannelPricingMemberSummary,
   ChannelPricingRule,
 } from '../api'
 
@@ -50,6 +53,100 @@ export function paginateGroupSlots(
 }
 
 export const fmtRate = (n: number) => Number(n.toFixed(9)).toString()
+
+export function resolveRuleMemberIds(
+  rule: ChannelPricingRule | undefined,
+  primaryId: number
+): number[] {
+  if (primaryId <= 0) return []
+  const extras = new Set<number>()
+  for (const id of rule?.channel_ids ?? []) {
+    if (Number.isInteger(id) && id > 0 && id !== primaryId) {
+      extras.add(id)
+    }
+  }
+  return [primaryId, ...[...extras].sort((a, b) => a - b)]
+}
+
+export function buildPassageChannels(
+  channels: ChannelPricingChannel[],
+  rules: ChannelPricingRule[],
+  drafts: Record<number, ChannelPricingRule>
+): {
+  passages: ChannelPricingChannel[]
+  secondaryToPrimary: Map<number, number>
+} {
+  const byId = new Map<number, ChannelPricingChannel>()
+  for (const ch of channels) byId.set(ch.id, ch)
+
+  const ruleMap = new Map<number, ChannelPricingRule>()
+  for (const r of rules) ruleMap.set(r.channel_id, r)
+
+  const secondaryToPrimary = new Map<number, number>()
+  for (const ch of channels) {
+    const activeRule = drafts[ch.id] ?? ruleMap.get(ch.id)
+    if (!activeRule) continue
+    const memberIds = resolveRuleMemberIds(activeRule, ch.id)
+    for (const memberId of memberIds) {
+      if (memberId !== ch.id && byId.has(memberId) && !secondaryToPrimary.has(memberId)) {
+        secondaryToPrimary.set(memberId, ch.id)
+      }
+    }
+  }
+
+  const passages: ChannelPricingChannel[] = []
+  for (const ch of channels) {
+    if (secondaryToPrimary.has(ch.id)) continue
+    const activeRule = drafts[ch.id] ?? ruleMap.get(ch.id)
+    const memberIds = resolveRuleMemberIds(activeRule, ch.id).filter(
+      (id) => id === ch.id || (byId.has(id) && secondaryToPrimary.get(id) === ch.id)
+    )
+    if (memberIds.length <= 1) {
+      passages.push({
+        ...ch,
+        member_channels: [{ id: ch.id, name: ch.name, status: ch.status }],
+      })
+      continue
+    }
+    const mergedGroups: Record<string, number> = {}
+    const mergedMapping: Record<string, string> = {}
+    const modelMap = new Map<string, PricingModel>()
+    const members: ChannelPricingMemberSummary[] = []
+    let anyEnabled = false
+
+    for (const memberId of memberIds) {
+      const member = byId.get(memberId)
+      if (!member) continue
+      members.push({ id: member.id, name: member.name, status: member.status })
+      if (member.status === 1) anyEnabled = true
+      Object.assign(mergedGroups, member.groups)
+      for (const [mKey, target] of Object.entries(member.model_mapping ?? {})) {
+        if (!mergedMapping[mKey]) {
+          mergedMapping[mKey] = target
+        }
+      }
+      for (const m of member.models ?? []) {
+        if (!modelMap.has(m.model_name)) {
+          modelMap.set(m.model_name, m)
+        }
+      }
+    }
+    const mergedModels = [...modelMap.values()].sort((a, b) =>
+      a.model_name.localeCompare(b.model_name)
+    )
+    passages.push({
+      ...ch,
+      status: anyEnabled ? 1 : ch.status,
+      groups: mergedGroups,
+      model_mapping:
+        Object.keys(mergedMapping).length > 0 ? mergedMapping : undefined,
+      models: mergedModels,
+      member_channels: members,
+    })
+  }
+
+  return { passages, secondaryToPrimary }
+}
 
 export function hasGroupDiscountOnChannel(
   group: string,
@@ -413,7 +510,7 @@ export function resolveTariffScale(
   rule: ChannelPricingRule,
   base?: ChannelBase
 ) {
-  if (base) return base.scale ?? 1
+  if (base?.scale !== undefined) return base.scale
   return rule.default_scale ?? 1
 }
 
@@ -422,21 +519,72 @@ export function resolveGroupRate(
   rule: ChannelPricingRule,
   group: string,
   modelName: string
-): { rate: number; inherited: number; source: 'model' | 'channel' | 'default' } {
-  const groupDefault = ch.groups[group] ?? 1
+): {
+  rate: number
+  inherited: number
+  source: 'model' | 'channel' | 'group' | 'default'
+} {
+  const base = rule.bases?.[modelName]
+  const defaultAccountRate = ch.groups.default ?? 1
+  const passageDefaultScale =
+    rule.group_model_ratios?.default?.[modelName] ??
+    rule.group_ratios?.default ??
+    base?.scale ??
+    rule.default_scale ??
+    defaultAccountRate
+
+  if (group === 'default') {
+    const modelOverride = rule.group_model_ratios?.default?.[modelName]
+    const channelOverride = rule.group_ratios?.default
+    const inherited =
+      channelOverride ?? base?.scale ?? rule.default_scale ?? defaultAccountRate
+    if (modelOverride !== undefined) {
+      return { rate: modelOverride, inherited, source: 'model' }
+    }
+    if (channelOverride !== undefined) {
+      return {
+        rate: channelOverride,
+        inherited: base?.scale ?? rule.default_scale ?? defaultAccountRate,
+        source: 'channel',
+      }
+    }
+    return {
+      rate: passageDefaultScale,
+      inherited: rule.default_scale ?? defaultAccountRate,
+      source: 'default',
+    }
+  }
+
+  const accountRate = ch.groups[group] ?? 1
+  const fallbackInherited =
+    accountRate !== 1 ? accountRate : passageDefaultScale
   const channelOverride = rule.group_ratios?.[group]
-  const inherited = channelOverride ?? groupDefault
   const modelOverride = rule.group_model_ratios?.[group]?.[modelName]
   if (modelOverride !== undefined) {
-    return { rate: modelOverride, inherited, source: 'model' }
+    return {
+      rate: modelOverride,
+      inherited: channelOverride ?? fallbackInherited,
+      source: 'model',
+    }
   }
   if (channelOverride !== undefined) {
-    return { rate: channelOverride, inherited: groupDefault, source: 'channel' }
+    return {
+      rate: channelOverride,
+      inherited: fallbackInherited,
+      source: 'channel',
+    }
   }
-  return { rate: groupDefault, inherited: groupDefault, source: 'default' }
+  if (accountRate !== 1) {
+    return { rate: accountRate, inherited: accountRate, source: 'group' }
+  }
+  return {
+    rate: passageDefaultScale,
+    inherited: passageDefaultScale,
+    source: 'default',
+  }
 }
 
-function invalidChannelNum(v: number, max = 1) {
+function invalidChannelNum(v: number, max = 10) {
   return !Number.isFinite(v) || v < 0 || v > max || (v !== 0 && v < 1e-9)
 }
 
@@ -444,6 +592,21 @@ export function isChannelRuleInvalid(rule: ChannelPricingRule) {
   const defaultScale = rule.default_scale ?? 1
   if (invalidChannelNum(defaultScale, 100)) return true
   if (rule.label && (rule.label.length > 40 || /[\r\n<>]/.test(rule.label))) {
+    return true
+  }
+  if (
+    rule.channel_ids?.some(
+      (id) => !Number.isInteger(id) || id <= 0
+    ) ||
+    (rule.channel_ids?.length ?? 0) > 128
+  ) {
+    return true
+  }
+  if (
+    rule.visible_groups?.some(
+      (g) => !g.trim() || g === '*' || g === 'auto' || /[,\r\n<>]/.test(g)
+    )
+  ) {
     return true
   }
   if (
@@ -489,13 +652,13 @@ export function isChannelRuleInvalid(rule: ChannelPricingRule) {
     return true
   }
   if (
-    Object.values(rule.group_ratios ?? {}).some((v) => invalidChannelNum(v, 1))
+    Object.values(rule.group_ratios ?? {}).some((v) => invalidChannelNum(v, 10))
   ) {
     return true
   }
   if (
     Object.values(rule.group_model_ratios ?? {}).some((row) =>
-      Object.values(row).some((v) => invalidChannelNum(v, 1))
+      Object.values(row).some((v) => invalidChannelNum(v, 10))
     )
   ) {
     return true
@@ -514,6 +677,7 @@ export function sanitizeRuleForChannel(
 ): ChannelPricingRule {
   const validModels = new Set((ch.models ?? []).map((m) => m.model_name))
   const validGroups = new Set(Object.keys(ch.groups))
+  const memberIds = resolveRuleMemberIds(rule, ch.id)
 
   const bases: Record<string, ChannelBase> = {}
   for (const [name, base] of Object.entries(rule.bases ?? {})) {
@@ -547,13 +711,27 @@ export function sanitizeRuleForChannel(
     }
   }
 
-  const allowedGroups = [
+  const visibleGroups = [
+    ...new Set(
+      (rule.visible_groups ?? [])
+        .map((g) => g.trim())
+        .filter((g) => g && validGroups.has(g))
+    ),
+  ]
+
+  const hadExplicitAllowed = (rule.allowed_groups?.length ?? 0) > 0
+  let allowedGroups = [
     ...new Set(
       (rule.allowed_groups ?? [])
         .map((g) => g.trim())
         .filter((g) => g && validGroups.has(g))
     ),
   ].sort()
+  // Safety invariant: never silently turn an explicit private passage whitelist
+  // into undefined (open to all) if referenced groups went stale.
+  if (hadExplicitAllowed && allowedGroups.length === 0) {
+    allowedGroups = [...new Set((rule.allowed_groups ?? []).map((g) => g.trim()).filter(Boolean))].sort()
+  }
 
   const modelAllowedGroups: Record<string, string[]> = {}
   for (const [name, groups] of Object.entries(
@@ -615,7 +793,9 @@ export function sanitizeRuleForChannel(
   const trimmedLabel = rule.label?.trim() ?? ''
   return {
     channel_id: ch.id,
+    ...(memberIds.length > 1 ? { channel_ids: memberIds } : {}),
     ...(trimmedLabel ? { label: trimmedLabel } : {}),
+    ...(visibleGroups.length > 0 ? { visible_groups: visibleGroups } : {}),
     ...(allowedGroups.length > 0 ? { allowed_groups: allowedGroups } : {}),
     ...(Object.keys(modelAllowedGroups).length > 0
       ? { model_allowed_groups: modelAllowedGroups }
@@ -660,6 +840,17 @@ export function summarizeChannelRuleDiffs(
       target: `${prefix} · Public Name`,
       before: prevLabel || `#${ch.id}`,
       after: nextLabel || `#${ch.id}`,
+      lowPriceWarning: false,
+    })
+  }
+
+  const prevMembers = resolveRuleMemberIds(prev, ch.id).join(', #')
+  const nextMembers = resolveRuleMemberIds(after, ch.id).join(', #')
+  if (prevMembers !== nextMembers) {
+    items.push({
+      target: `${prefix} · Upstream Channels`,
+      before: `#${prevMembers}`,
+      after: `#${nextMembers}`,
       lowPriceWarning: false,
     })
   }
@@ -753,6 +944,7 @@ export function summarizeChannelRuleDiffs(
           cap.resolutions?.join('/'),
           cap.duration,
           cap.formats?.join('/'),
+          cap.ratios?.join('/'),
           cap.note,
         ].filter(Boolean)
         return parts.join(' · ') || 'Default'

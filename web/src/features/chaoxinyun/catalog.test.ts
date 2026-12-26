@@ -131,6 +131,7 @@ describe('Connected model library', () => {
     ['whisper-1', 'audio'],
     ['text-embedding-3-small', 'embedding'],
     ['veo-3', 'video'],
+    ['custom-image-to-video-pro', 'video'],
     ['deepseek-chat', 'chat'],
   ])('classifies %s', (model_name, kind) => {
     expect(catalog([{ ...local, model_name }])[0].kind).toBe(kind)

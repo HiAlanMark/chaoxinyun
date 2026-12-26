@@ -285,6 +285,15 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		if guardErr := validateGroupDeletionSafety(ratio_setting.GetGroupRatioCopy(), option.Value.(string)); guardErr != nil {
+			common.ApiErrorStatus(c, http.StatusBadRequest, guardErr)
+			return
+		}
+	case "RestrictedGroups":
+		if !validOperationValue("RestrictedGroups", option.Value.(string)) {
+			common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
+			return
+		}
 	case "gemini.safety_settings":
 		err = model_setting.ValidateGeminiSafetySettings(option.Value.(string))
 		if err != nil {
@@ -432,6 +441,10 @@ func UpdateOption(c *gin.Context) {
 	if option.Key == "GroupRatio" {
 		prevGroups = ratio_setting.GetGroupRatioCopy()
 	}
+	var prevRestricted []string
+	if option.Key == "RestrictedGroups" {
+		prevRestricted = setting.GetRestrictedGroupsCopy()
+	}
 	err = model.UpdateOption(option.Key, option.Value.(string))
 	if err != nil {
 		if errors.Is(err, system_setting.ErrPasskeyRPIDInvalid) {
@@ -441,8 +454,8 @@ func UpdateOption(c *gin.Context) {
 		}
 		return
 	}
-	if prevGroups != nil {
-		syncAddedPublicGroups(prevGroups)
+	if prevGroups != nil || prevRestricted != nil {
+		syncAddedPublicGroups(prevGroups, prevRestricted)
 	}
 	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
 	recordManageAudit(c, "option.update", map[string]any{

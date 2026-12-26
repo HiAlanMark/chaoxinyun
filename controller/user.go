@@ -546,6 +546,10 @@ func buildSelfUserData(user *model.User) map[string]any {
 	}
 	permissions := calculateUserPermissions(user.Role)
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
+	normalizedGroup := strings.TrimSpace(user.Group)
+	if normalizedGroup == "" {
+		normalizedGroup = "default"
+	}
 	return map[string]any{
 		"id":                user.Id,
 		"username":          user.Username,
@@ -559,7 +563,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"oidc_id":           user.OidcId,
 		"wechat_id":         user.WeChatId,
 		"telegram_id":       user.TelegramId,
-		"group":             user.Group,
+		"group":             normalizedGroup,
 		"quota":             user.Quota,
 		"used_quota":        user.UsedQuota,
 		"request_count":     user.RequestCount,
@@ -691,6 +695,11 @@ func GetUserModels(c *gin.Context) {
 	default:
 		if _, ok := groups[group]; ok {
 			groupsToQuery = []string{group}
+			if group != "default" && group == strings.TrimSpace(user.Group) && !setting.IsRestrictedGroup(group) {
+				if _, defaultOk := groups["default"]; defaultOk {
+					groupsToQuery = append(groupsToQuery, "default")
+				}
+			}
 		}
 	}
 	listModels := service.GetGroupsEnabledModels

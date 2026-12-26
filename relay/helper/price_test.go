@@ -839,24 +839,77 @@ func TestChannelPricingReservation(t *testing.T) {
 func TestChannelPricingMembershipBeforeRouting(t *testing.T) {
 	prev := ratio_setting.GroupRatio2JSONString()
 	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(prev)) })
-	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"pricing_member":0.9,"pricing_route":0.25}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"pricing_member":0.9,"pricing_route":0.25}`))
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	info := &relaycommon.RelayInfo{UserGroup: "pricing_member", UsingGroup: "pricing_route"}
+
+	// Non-ChannelPricing fallback also anchors discount to UserGroup (0.9), never UsingGroup (0.25).
+	require.InDelta(t, 0.9, HandleGroupRatio(c, info).GroupRatio, 1e-10)
+
+	// Direct non-stacking discount override off official base price (never multiply DefaultScale * GroupRatio):
 	rate, channel, special, free := .6, .8, .7, 0.
 	rule := model.ChannelPricingRule{ChannelID: 42, DefaultScale: &rate}
 	check := func(expected float64) {
 		t.Helper()
-		c.Set(model.SelectedPriceKey, rule.Quote(info.UserGroup, "m", 1))
+		c.Set(model.SelectedPriceKey, rule.Quote(info.UserGroup, "m", 0.9))
 		got := HandleGroupRatio(c, info)
 		require.InDelta(t, expected, got.GroupRatio, 1e-10)
 	}
-	check(.54)
+	check(.9)
 	rule.GroupRatios = map[string]*float64{info.UserGroup: &channel}
-	check(.48)
+	check(.8)
 	rule.GroupModelRatios = map[string]map[string]*float64{info.UserGroup: {"m": &special}}
-	check(.42)
+	check(.7)
 	rule.GroupModelRatios[info.UserGroup]["m"] = &free
 	check(0)
+
+	// Default group without override uses Passage DefaultScale (0.6).
+	defaultInfo := &relaycommon.RelayInfo{UserGroup: "default", UsingGroup: "default"}
+	c.Set(model.SelectedPriceKey, rule.Quote("default", "m", 1))
+	require.InDelta(t, .6, HandleGroupRatio(c, defaultInfo).GroupRatio, 1e-10)
+
 	c.Set(model.SelectedPriceKey, model.ChannelQuote{ChannelID: 43, Configured: true, Source: "legacy", Ratio: 1})
 	require.Equal(t, .9, HandleGroupRatio(c, info).GroupRatio)
+
+	// Dedicated group without model/passage/global discount inherits "default" group discount (never double-multiplied).
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":0.85,"custom_plain":1}`))
+	plainInfo := &relaycommon.RelayInfo{UserGroup: "custom_plain", UsingGroup: "default"}
+	cNoChannel, _ := gin.CreateTestContext(httptest.NewRecorder())
+	require.InDelta(t, 0.85, HandleGroupRatio(cNoChannel, plainInfo).GroupRatio, 1e-10)
+
+	cPassageDefault, _ := gin.CreateTestContext(httptest.NewRecorder())
+	defaultPassageDiscount := 0.7
+	passageRule := model.ChannelPricingRule{
+		ChannelID:   44,
+		GroupRatios: map[string]*float64{"default": &defaultPassageDiscount},
+	}
+	cPassageDefault.Set(model.SelectedPriceKey, passageRule.Quote("custom_plain", "m", 1))
+	require.InDelta(t, 0.7, HandleGroupRatio(cPassageDefault, plainInfo).GroupRatio, 1e-10)
+
+	cLegacyDefault, _ := gin.CreateTestContext(httptest.NewRecorder())
+	emptyPassage := model.ChannelPricingRule{ChannelID: 45}
+	legacyQuote := emptyPassage.Quote("default", "m", ratio_setting.GetDefaultGroupRatio())
+	legacyQuote.Configured = true
+	cLegacyDefault.Set(model.SelectedPriceKey, legacyQuote)
+	require.InDelta(t, 0.85, HandleGroupRatio(cLegacyDefault, &relaycommon.RelayInfo{UserGroup: "default", UsingGroup: "default"}).GroupRatio, 1e-10)
+
+	// RefreshNonTieredPriceForSelectedChannel updates base price and reservation when retry switches passage.
+	prevPrices := ratio_setting.ModelPrice2JSONString()
+	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(prevPrices)) })
+	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"retry-fixed-model":1}`))
+	retryCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	retryInfo := &relaycommon.RelayInfo{OriginModelName: "retry-fixed-model", UserGroup: "default", UsingGroup: "default"}
+	c1Discount, c2Discount := 0.5, 0.9
+	r1 := model.ChannelPricingRule{ChannelID: 101, GroupRatios: map[string]*float64{"default": &c1Discount}}
+	r2 := model.ChannelPricingRule{ChannelID: 102, GroupRatios: map[string]*float64{"default": &c2Discount}}
+	retryCtx.Set(model.SelectedPriceKey, r1.Quote("default", "retry-fixed-model", 1))
+	initialPD, err := ModelPriceHelper(retryCtx, retryInfo, 0, &types.TokenCountMeta{})
+	require.NoError(t, err)
+	assert.Equal(t, common.QuotaFromFloat(0.5*common.QuotaPerUnit), initialPD.QuotaToPreConsume)
+
+	retryCtx.Set(model.SelectedPriceKey, r2.Quote("default", "retry-fixed-model", 1))
+	refreshedPD, err := RefreshNonTieredPriceForSelectedChannel(retryCtx, retryInfo)
+	require.NoError(t, err)
+	assert.Equal(t, common.QuotaFromFloat(0.9*common.QuotaPerUnit), refreshedPD.QuotaToPreConsume)
+	assert.InDelta(t, 0.9, retryInfo.PriceData.GroupRatioInfo.GroupRatio, 1e-10)
 }

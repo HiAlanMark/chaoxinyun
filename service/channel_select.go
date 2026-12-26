@@ -13,9 +13,28 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
+
+func canFallbackToDefaultRoute(c *gin.Context, requestedGroup string) bool {
+	if c == nil || requestedGroup == "" || requestedGroup == "default" || requestedGroup == "auto" {
+		return false
+	}
+	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	if userGroup != "" && userGroup != requestedGroup {
+		return false
+	}
+	tokenGroup := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
+	if tokenGroup != "" && (tokenGroup != requestedGroup || userGroup != requestedGroup) {
+		return false
+	}
+	if setting.IsRestrictedGroup(requestedGroup) {
+		return false
+	}
+	return GroupInUserUsableGroups(requestedGroup, "default")
+}
 
 // Account membership is independent of the credential's routing group. A
 // narrower key must not silently turn a quoted model back into automatic mode.
@@ -222,14 +241,38 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 		return nil, param.TokenGroup, lookupErr
 	}
 
+	priorityRetry := max(param.GetRetry()-affinityRetryOffset, 0)
 	channel, err := model.GetRandomSatisfiedChannel(
 		param.TokenGroup,
 		param.ModelName,
-		max(param.GetRetry()-affinityRetryOffset, 0),
+		priorityRetry,
 		filters,
 	)
 	if err != nil {
 		return nil, param.TokenGroup, err
+	}
+	if channel == nil && param.Ctx != nil {
+		userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
+		tokenGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyTokenGroup)
+		hasConfirmedPassage := param.Ctx.GetBool("customer_channel_confirmed")
+		for _, f := range filters {
+			if f.Kind == dto.FilterPassageMembers {
+				hasConfirmedPassage = true
+				break
+			}
+		}
+		if hasConfirmedPassage && (tokenGroup == "" || tokenGroup == "default") && userGroup != "" && userGroup != param.TokenGroup {
+			alt, altErr := model.GetRandomSatisfiedChannel(userGroup, param.ModelName, priorityRetry, filters)
+			if altErr == nil && alt != nil {
+				return alt, userGroup, nil
+			}
+		}
+		if canFallbackToDefaultRoute(param.Ctx, param.TokenGroup) {
+			alt, altErr := model.GetRandomSatisfiedChannel("default", param.ModelName, priorityRetry, filters)
+			if altErr == nil && alt != nil {
+				return alt, "default", nil
+			}
+		}
 	}
 	return channel, param.TokenGroup, nil
 }
@@ -372,6 +415,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		}
 		if pin.Source == dto.PinSourceCustomer || c.GetBool("customer_channel_confirmed") {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+			tokenGroup := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
 			groupAllowed := model.IsChannelEnabledForGroupModel(usingGroup, modelName, channel.Id)
 			if usingGroup == "auto" {
 				groupAllowed = false
@@ -382,6 +426,11 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 						break
 					}
 				}
+			} else if !groupAllowed && (tokenGroup == "" || tokenGroup == "default") && userGroup != "" && userGroup != usingGroup {
+				groupAllowed = model.IsChannelEnabledForGroupModel(userGroup, modelName, channel.Id)
+			}
+			if !groupAllowed && canFallbackToDefaultRoute(c, usingGroup) {
+				groupAllowed = model.IsChannelEnabledForGroupModel("default", modelName, channel.Id)
 			}
 			if !groupAllowed {
 				return nil, "", &ChannelSelectError{
@@ -406,13 +455,14 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 						if f.Kind != dto.FilterPassageCapability {
 							continue
 						}
-						if supportedOk, dim, reqVal, supVal := book.SupportsRequestSpec(channel.Id, modelName, f.Resolution, f.OutputFormat, f.AspectRatio); !supportedOk {
+						if supportedOk, dim, reqVal, supVal := book.SupportsRequestSpecWithDuration(channel.Id, modelName, f.Resolution, f.OutputFormat, f.AspectRatio, f.Duration); !supportedOk {
+							passageID := book.PassageID(channel.Id)
 							return nil, "", &ChannelSelectError{
 								StatusCode: http.StatusBadRequest,
 								Code:       types.ErrorCodeInvalidRequest,
 								MessageID:  i18n.MsgDistributorPassageSpecUnsupported,
 								Params: map[string]any{
-									"Passage":   fmt.Sprintf("%s (#%d)", book.PublicLabel(channel.Id), channel.Id),
+									"Passage":   fmt.Sprintf("%s (#%d)", book.PublicLabel(passageID), passageID),
 									"Model":     modelName,
 									"Dimension": dim,
 									"Requested": reqVal,
@@ -432,6 +482,23 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			}
 		}
 		return channel, "", nil
+	}
+
+	var targetPassageID int
+	for _, f := range constraints.Filters {
+		if f.Kind == dto.FilterPassageMembers && f.PassageID > 0 {
+			targetPassageID = f.PassageID
+			break
+		}
+	}
+	if targetPassageID > 0 {
+		userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+		if book, bookErr := model.ChannelPrices(); bookErr == nil && book != nil && !book.AllowsGroupModel(targetPassageID, userGroup, modelName) {
+			return nil, "", &ChannelSelectError{
+				StatusCode: http.StatusForbidden, Code: types.ErrorCodeModelNotFound,
+				MessageID: i18n.MsgDistributorChannelDisabled,
+			}
+		}
 	}
 
 	usingGroup := retry.TokenGroup
@@ -482,6 +549,8 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			groups := []string{usingGroup}
 			if usingGroup == "auto" {
 				groups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+			} else if canFallbackToDefaultRoute(c, usingGroup) {
+				groups = append(groups, "default")
 			}
 			configured, err = model.IsModelConfiguredForGroups(groups, modelName)
 		}
@@ -511,9 +580,36 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 					probeGroups := []string{usingGroup}
 					if usingGroup == "auto" {
 						probeGroups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+					} else if canFallbackToDefaultRoute(c, usingGroup) {
+						probeGroups = append(probeGroups, "default")
 					}
 					for _, g := range probeGroups {
 						if cand, probeErr := model.GetRandomSatisfiedChannel(g, modelName, 0, withoutCap); probeErr == nil && cand != nil {
+							if targetPassageID > 0 {
+								if book, bookErr := model.ChannelPrices(); bookErr == nil && book != nil {
+									for _, f := range constraints.Filters {
+										if f.Kind != dto.FilterPassageCapability {
+											continue
+										}
+										if supportedOk, dim, reqVal, supVal := book.SupportsRequestSpecWithDuration(targetPassageID, modelName, f.Resolution, f.OutputFormat, f.AspectRatio, f.Duration); !supportedOk {
+											return nil, selectGroup, &ChannelSelectError{
+												StatusCode: http.StatusBadRequest,
+												Code:       types.ErrorCodeInvalidRequest,
+												MessageID:  i18n.MsgDistributorPassageSpecUnsupported,
+												Params: map[string]any{
+													"Passage":   fmt.Sprintf("%s (#%d)", book.PublicLabel(targetPassageID), targetPassageID),
+													"Model":     modelName,
+													"Dimension": dim,
+													"Requested": reqVal,
+													"Supported": supVal,
+												},
+												FilterKind: dto.FilterPassageCapability,
+												Channel:    cand,
+											}
+										}
+									}
+								}
+							}
 							return nil, selectGroup, &ChannelSelectError{
 								StatusCode: http.StatusBadRequest,
 								Code:       types.ErrorCodeInvalidRequest,

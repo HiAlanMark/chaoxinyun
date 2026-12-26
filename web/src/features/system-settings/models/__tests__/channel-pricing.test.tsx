@@ -66,19 +66,24 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
       target: { value },
     })
 
+  // Direct single-layer discount off Official Original Price (never multiply Channel tariff * Group rate):
+  // Official = ¥2. Setting Channel tariff = 60% updates Channel preview to ¥1.2,
+  // while default Channel rate = 80% directly sets default final price to ¥1.6 (not 60%*80%=¥0.96),
+  // and vip (50%) keeps vip final price at ¥1 (not 60%*50%=¥0.6).
   change('Channel tariff (%)', '60')
   change('default Channel rate (%)', '80')
-  expect(within(sheet).getByText('¥0.96')).toBeVisible()
-  expect(within(sheet).getByText('¥0.6')).toBeVisible()
+  expect(within(sheet).getByText('¥1.2')).toBeVisible()
+  expect(within(sheet).getByText('¥1.6')).toBeVisible()
+  expect(within(sheet).getByText('¥1')).toBeVisible()
 
   change('sample Model tariff (%)', '120')
-  expect(within(sheet).getByText('¥1.92')).toBeVisible()
+  expect(within(sheet).getByText('¥2.4')).toBeVisible()
 
   change('sample default Model rate (%)', '70')
-  expect(within(sheet).getByText('¥1.68')).toBeVisible()
+  expect(within(sheet).getByText('¥1.4')).toBeVisible()
 
   change('sample Model tariff (%)', '')
-  expect(within(sheet).getByText('¥0.84')).toBeVisible()
+  expect(within(sheet).getByText('¥1.4')).toBeVisible()
 
   change('Channel tariff (%)', '')
   change('sample default Model rate (%)', '60')
@@ -94,7 +99,7 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
   change('sample default Model rate (%)', '')
   expect(within(sheet).getByText('¥4')).toBeVisible()
 
-  change('default Channel rate (%)', '101')
+  change('default Channel rate (%)', '1001')
   expect(within(sheet).getByText('Save changes')).toBeDisabled()
 
   change('default Channel rate (%)', '80')
@@ -190,7 +195,7 @@ it('displays multiple upstream sources as separate spreadsheet tables and suppor
     within(tableTwo).getByLabelText('model-b default Model rate (%)'),
     { target: { value: '90' } }
   )
-  expect(within(tableTwo).getByText('¥18')).toBeVisible()
+  expect(within(tableTwo).getAllByText('¥18')).toHaveLength(2)
 
   fireEvent.click(screen.getByText('Save all tables (2)'))
   const dialog = within(await screen.findByRole('alertdialog'))
@@ -580,5 +585,136 @@ it('caps matrix columns when there are many user groups and supports single-cust
     }),
     'rev-many-2'
   )
+  client.clear()
+})
+
+it('aggregates multiple upstream channels into one passage workbook with unified pricing, spec bounds, and one-click restore to open access', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  vi.mocked(getChannelPricing).mockResolvedValue({
+    exchange: 1,
+    revision: 'rev-agg-1',
+    rules: [
+      {
+        channel_id: 10,
+        channel_ids: [10, 12],
+        label: '精品通道',
+        default_scale: 0.9,
+        allowed_groups: ['vip'],
+        group_ratios: { vip: 0.75 },
+      },
+    ],
+    channels: [
+      {
+        id: 10,
+        name: 'Supplier A',
+        groups: { default: 1, vip: 0.8 },
+        status: 1,
+        models: [
+          {
+            id: 1,
+            model_name: 'wan3.0-video',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip'],
+          },
+        ],
+      },
+      {
+        id: 12,
+        name: 'Supplier B',
+        groups: { default: 1, vip: 0.8 },
+        status: 1,
+        models: [
+          {
+            id: 2,
+            model_name: 'doubao-seedance-2.5',
+            model_price: 20,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip'],
+          },
+        ],
+      },
+    ],
+  })
+  vi.mocked(saveChannelPricing).mockResolvedValue(undefined)
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  // Secondary upstream #12 is absorbed into Passage #10 ("精品通道") instead of rendering a separate duplicate sheet
+  const passageSheet = await screen.findByRole('region', {
+    name: '#10 Supplier A',
+  })
+  expect(
+    screen.queryByRole('region', { name: '#12 Supplier B' })
+  ).not.toBeInTheDocument()
+  expect(within(passageSheet).getByText('2 upstream channels')).toBeVisible()
+  expect(within(passageSheet).getByText('wan3.0-video')).toBeVisible()
+  expect(within(passageSheet).getByText('doubao-seedance-2.5')).toBeVisible()
+
+  // Direct discount verification: vip 75% on ¥10 = ¥7.5 (NOT 90% * 75% = ¥6.75!)
+  expect(within(passageSheet).getByText('¥7.5')).toBeVisible()
+  expect(within(passageSheet).getByText('¥15')).toBeVisible()
+
+  // One-click "Open to all user groups" restores default column alongside vip
+  fireEvent.click(
+    within(passageSheet).getByRole('button', {
+      name: 'Open to all user groups',
+    })
+  )
+  expect(
+    within(passageSheet).getByLabelText('default Channel rate (%)')
+  ).toBeVisible()
+
+  // Configure extra capability bounds (duration & aspect ratios) on wan3.0-video (second sorted model row)
+  fireEvent.click(
+    within(passageSheet).getAllByRole('button', {
+      name: 'Formats / ratios / duration...',
+    })[1]
+  )
+  fireEvent.change(
+    within(passageSheet).getByLabelText(
+      'wan3.0-video Supported duration range'
+    ),
+    { target: { value: '5-15s' } }
+  )
+  fireEvent.change(
+    within(passageSheet).getByLabelText('wan3.0-video Supported aspect ratios'),
+    { target: { value: '16:9, 9:16' } }
+  )
+
+  fireEvent.click(within(passageSheet).getByText('Save changes'))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
+
+  await waitFor(() =>
+    expect(saveChannelPricing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel_id: 10,
+        channel_ids: [10, 12],
+        label: '精品通道',
+        default_scale: 0.9,
+        group_ratios: { vip: 0.75 },
+        capabilities: {
+          'wan3.0-video': {
+            duration: '5-15s',
+            ratios: ['16:9', '9:16'],
+          },
+        },
+      }),
+      'rev-agg-1'
+    )
+  )
+  const savedRuleArg = vi.mocked(saveChannelPricing).mock.calls[0][0]
+  expect(savedRuleArg.allowed_groups).toBeUndefined()
   client.clear()
 })

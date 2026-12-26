@@ -789,3 +789,71 @@ it('dynamically filters MediaSpecs by passage capabilities, shows plain-RMB Seed
   expect(pricingRegion.getByText(/108,000 tokens/)).toBeVisible()
   expect(pricingRegion.getByText(/Billing safety:/)).toBeVisible()
 })
+
+it('defaults signed-in users with an empty group to the default user group and lets unconfigured dedicated groups inherit default discount and billing method', async () => {
+  act(() =>
+    useAuthStore
+      .getState()
+      .auth.setUser({ id: 18, username: 'newcomer', role: 1, group: '' })
+  )
+  const defaultPayload = response('default')
+  defaultPayload.group_ratio = { default: 0.8 }
+  defaultPayload.pricing_group = undefined
+  vi.mocked(getPricing).mockResolvedValueOnce(defaultPayload)
+  useSystemConfigStore
+    .getState()
+    .setConfig({ currency: { ...yuanCurrency(), usdExchangeRate: 8 } })
+  const firstView = render(
+    <QueryClientProvider client={client}>
+      <Pricing />
+    </QueryClientProvider>
+  )
+  const table = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  expect(screen.getAllByText('Default user group').length).toBeGreaterThan(0)
+  // Official input = 0.5 * 2 * 8 = ¥8; default group 80% discount = ¥6.4
+  expect(table.getByText('¥6.4')).toBeVisible()
+  firstView.unmount()
+
+  client.clear()
+  act(() =>
+    useAuthStore.getState().auth.setUser({
+      id: 19,
+      username: 'corp-member',
+      role: 1,
+      group: 'enterprise_custom',
+    })
+  )
+  const dedicatedFallbackPayload: PricingData = {
+    ...response('enterprise_custom'),
+    group_ratio: { default: 0.75 },
+    data: [
+      {
+        id: 9,
+        model_name: 'wan3.0-video',
+        quota_type: 0,
+        model_ratio: 0,
+        completion_ratio: 0,
+        billing_mode: 'tiered_expr',
+        billing_expr: 'tier("base", u("seconds") * 0.25)',
+        billing_usage_schema: {
+          seconds: {
+            type: 'number',
+            unit: 'second',
+            description: { en: 'Video generation unit price' },
+          },
+        },
+        enable_groups: ['default', 'enterprise_custom'],
+      },
+    ],
+  }
+  vi.mocked(getPricing).mockResolvedValueOnce(dedicatedFallbackPayload)
+  show(Pricing)
+  const secondTable = within(
+    await screen.findByRole('table', { name: 'Model pricing' })
+  )
+  // Official = 0.25 * 8 = ¥2/s; inheriting default 75% discount = ¥1.5/s with task-billing method
+  expect(secondTable.getByText('Task billing')).toBeVisible()
+  expect(secondTable.getByText(/¥1\.5/)).toBeVisible()
+})

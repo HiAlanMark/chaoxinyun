@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Boxes, LayoutGrid, List, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -6,13 +5,17 @@ import { useTranslation } from 'react-i18next'
 
 import { CloudSelect } from '@/components/cloud-select'
 import { CopyButton } from '@/components/copy-button'
-import { getPricing } from '@/features/pricing/api'
 import {
   getEndpointTypeLabels,
-  QUOTA_TYPE_VALUES,
+  getQuotaTypeLabels,
 } from '@/features/pricing/constants'
+import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
+import type { DisplayOptions } from '@/features/pricing/lib/estimate'
+import { getModelQuotaType } from '@/features/pricing/lib/filters'
+import { PriceSummary } from '@/features/pricing/price-summary'
+import type { PricingModel } from '@/features/pricing/types'
 import { getLobeIcon } from '@/lib/lobe-icon'
-import { useAuthStore } from '@/stores/auth-store'
+import { modelPricingURL } from '@/lib/site-pages'
 
 import { EmptyBox } from './art'
 import { useConsoleNav } from './navigation'
@@ -20,48 +23,53 @@ import { useAvailableModels } from './use-available-models'
 
 import './models.css'
 
-export function ConsoleModels({ initial }: { initial: string }) {
+export function ConsoleModels(props: { initial: string }) {
   const { t } = useTranslation()
   const endpointLabels: Record<string, string> = getEndpointTypeLabels(t)
   const endpointName = (type: string) =>
     Object.hasOwn(endpointLabels, type) ? endpointLabels[type] : type
-  const uid = useAuthStore((s) => s.auth.user?.id)
   const nav = useConsoleNav()
   const models = useAvailableModels()
-  const pricing = useQuery({
-    queryKey: ['console', 'model-info', uid],
-    queryFn: getPricing,
-    staleTime: 60000,
-    retry: false,
-  })
-  const [q, setQ] = useState(initial)
+  const pricing = usePricingData()
+  const [q, setQ] = useState(props.initial)
   const [list, setList] = useState(false)
   const [vendor, setVendor] = useState('')
   const [mode, setMode] = useState('')
   const [limit, setLimit] = useState(30)
+  const priceOptions: DisplayOptions = {
+    group: pricing.pricingGroup,
+    unit: 'M',
+    recharge: false,
+    rate: pricing.priceRate,
+    exchange: pricing.usdExchangeRate,
+  }
   const entries = useMemo(() => {
-    const data = new Map(
-      pricing.data?.data?.map((row) => [row.model_name, row])
-    )
-    const vendors = new Map(pricing.data?.vendors?.map((row) => [row.id, row]))
+    const data = new Map(pricing.models.map((row) => [row.model_name, row]))
+    const vendors = new Map(pricing.vendors.map((row) => [row.id, row]))
     return (
       models.data?.all.map((name) => {
         const meta = data.get(name)
         const company = meta?.vendor_id
           ? vendors.get(meta.vendor_id)
           : undefined
+        const multipleConfigured = Boolean(
+          meta?.channels &&
+          meta.channels.length > 1 &&
+          meta.channels.some((offer) => offer.configured)
+        )
         return {
           name,
+          meta,
           provider: meta?.vendor_name || company?.name,
           icon: meta?.icon || meta?.vendor_icon || company?.icon,
           description: meta?.description,
-          quota: meta?.quota_type,
           endpoints: meta?.supported_endpoint_types ?? [],
           priced: !!meta,
+          multipleConfigured,
         }
       }) ?? []
     )
-  }, [pricing.data, models.data])
+  }, [pricing.models, pricing.vendors, models.data])
   const term = q.trim().toLowerCase()
   const filtered = entries.filter(
     (item) =>
@@ -76,10 +84,11 @@ export function ConsoleModels({ initial }: { initial: string }) {
     ...new Set(entries.map((e) => e.provider).filter(Boolean)),
   ].sort()
   const modes = [...new Set(entries.flatMap((e) => e.endpoints))].sort()
-  const billingLabel = (quota?: number) => {
-    if (quota === QUOTA_TYPE_VALUES.TOKEN) return t('Billed by token')
-    if (quota === QUOTA_TYPE_VALUES.REQUEST) return t('Billed per request')
-    return t('Available in your billing group')
+  const costLabels = getQuotaTypeLabels(t)
+  const billingLabel = (meta?: PricingModel) => {
+    if (!meta) return t('Available in your billing group')
+    const quotaType = getModelQuotaType(meta)
+    return quotaType ? costLabels[quotaType] : t('Usage rules')
   }
   const narrowed = !!(term || mode || vendor)
   return (
@@ -189,8 +198,22 @@ export function ConsoleModels({ initial }: { initial: string }) {
                     aria-label={t('Copy model name')}
                   />
                 </div>
-                <p>{model.description || billingLabel(model.quota)}</p>
+                <p>{model.description || billingLabel(model.meta)}</p>
+                {model.meta && (
+                  <div className='text-muted-foreground text-xs'>
+                    {model.multipleConfigured ? (
+                      <span>{t('Select a channel to see your price.')}</span>
+                    ) : (
+                      <PriceSummary
+                        model={model.meta}
+                        options={priceOptions}
+                        href={modelPricingURL(model.name)}
+                      />
+                    )}
+                  </div>
+                )}
                 <div className='cxc-model-tags'>
+                  {model.meta && <span>{billingLabel(model.meta)}</span>}
                   {model.provider && <span>{model.provider}</span>}
                   {model.endpoints.slice(0, 3).map((e) => (
                     <span key={e}>{endpointName(e)}</span>

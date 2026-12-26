@@ -118,21 +118,25 @@ func Distribute() func(c *gin.Context) {
 				return
 			}
 			c.Set("customer_channel_confirmed", true)
-			constraints.AddPin(pin)
-			pinned = true
+			if applyPassageTargetConstraint(constraints, pin.ChannelId, taskdto.PinSourceCustomer) {
+				pinned = true
+			}
 		}
+		hasPassageMembers := slices.ContainsFunc(constraints.Filters, func(f taskdto.ChannelFilter) bool {
+			return f.Kind == taskdto.FilterPassageMembers
+		})
 		if !hasChoice && shouldSelectChannel && (c.Request.Method == http.MethodPost || !pinned) {
 			if _, priceErr := model.ChannelPrices(); priceErr != nil {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
 				return
 			}
 		}
-		if pinned || shouldSelectChannel {
+		if pinned || hasPassageMembers || shouldSelectChannel {
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			var selectErr *service.ChannelSelectError
 			value, _ := c.Get(contextKeyTaskPluginEndpointSelection)
 			selected, _ := value.(taskPluginEndpointSelection)
-			canReuse := !pinned && selected.Model == modelRequest.Model && selected.Channel != nil && selected.Channel.Status == common.ChannelStatusEnabled
+			canReuse := !pinned && !hasPassageMembers && selected.Model == modelRequest.Model && selected.Channel != nil && selected.Channel.Status == common.ChannelStatusEnabled
 			if canReuse {
 				if matches, _ := model.ChannelSatisfiesFilters(selected.Channel, modelRequest.Model, constraints.Filters); matches {
 					channel = selected.Channel
@@ -171,6 +175,14 @@ func Distribute() func(c *gin.Context) {
 		setupErr := SetupContextForSelectedChannel(c, channel, modelRequest.Model)
 		if pin, ok, _ := constraints.ResolvedPin(); ok && (hasChoice || isCustomerTokenPin) {
 			if setupErr != nil || channel == nil || channel.Id != pin.ChannelId || common.GetContextKeyInt(c, constant.ContextKeyChannelId) != pin.ChannelId {
+				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
+				return
+			}
+			c.Next()
+			return // Customer choices must not alter later automatic affinity.
+		}
+		if hasPassageMembers && (hasChoice || isCustomerTokenPin) {
+			if setupErr != nil || channel == nil {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
 				return
 			}
@@ -831,11 +843,31 @@ func extractModelNameFromGeminiPath(path string) string {
 
 const customerChannelHeader = "X-CXY-Channel-ID"
 
-// A request header may confirm a fixed route but must never override it.
+// A request header may confirm a fixed route or multi-upstream passage,
+// but must never override it to a different passage or channel.
 func customerPinCompatible(constraints *taskdto.ChannelConstraints, pin taskdto.ChannelPin) bool {
+	if constraints == nil {
+		return true
+	}
+	book, _ := model.ChannelPrices()
+	targetPassageID := pin.ChannelId
+	if book != nil {
+		targetPassageID = book.PassageID(pin.ChannelId)
+	}
 	for _, existing := range constraints.Pins {
-		if existing.ChannelId != pin.ChannelId {
+		existingPassageID := existing.ChannelId
+		if book != nil {
+			existingPassageID = book.PassageID(existing.ChannelId)
+		}
+		if existing.ChannelId != pin.ChannelId && existingPassageID != targetPassageID {
 			return false
+		}
+	}
+	for _, f := range constraints.Filters {
+		if f.Kind == taskdto.FilterPassageMembers && f.PassageID > 0 {
+			if f.PassageID != targetPassageID && !slices.Contains(f.AllowedChannelIDs, pin.ChannelId) {
+				return false
+			}
 		}
 	}
 	return true

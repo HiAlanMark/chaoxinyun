@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -91,19 +92,38 @@ func UpdateChannelPricing(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	idx := slices.IndexFunc(channels, func(ch pricingChannel) bool { return ch.ID == req.Rule.ChannelID })
-	if idx < 0 {
+	channelByID := make(map[int]pricingChannel, len(channels))
+	for _, ch := range channels {
+		channelByID[ch.ID] = ch
+	}
+	primaryCh, ok := channelByID[req.Rule.ChannelID]
+	if !ok {
 		invalid()
 		return
 	}
-	ch := channels[idx]
+	memberIDs := req.Rule.MemberChannelIDs()
 	prices := map[string]model.Pricing{}
-	for _, p := range ch.Models {
-		prices[p.ModelName] = p
+	for _, cid := range memberIDs {
+		memberCh, exists := channelByID[cid]
+		if !exists {
+			invalid()
+			return
+		}
+		for _, p := range memberCh.Models {
+			if _, seen := prices[p.ModelName]; !seen {
+				prices[p.ModelName] = p
+			}
+		}
 	}
 	allGroups := ratio_setting.GetGroupRatioCopy()
 	if _, ok := allGroups["default"]; !ok {
 		allGroups["default"] = 1
+	}
+	for _, g := range req.Rule.VisibleGroups {
+		if _, ok := allGroups[g]; !ok || g == "auto" {
+			invalid()
+			return
+		}
 	}
 	for _, g := range req.Rule.AllowedGroups {
 		if _, ok := allGroups[g]; !ok || g == "auto" {
@@ -124,7 +144,7 @@ func UpdateChannelPricing(c *gin.Context) {
 		}
 	}
 	for group, models := range req.Rule.GroupDisabledModels {
-		if _, ok := ch.Groups[group]; !ok {
+		if _, ok := primaryCh.Groups[group]; !ok {
 			invalid()
 			return
 		}
@@ -148,13 +168,13 @@ func UpdateChannelPricing(c *gin.Context) {
 		}
 	}
 	for group := range req.Rule.GroupRatios {
-		if _, ok := ch.Groups[group]; !ok {
+		if _, ok := primaryCh.Groups[group]; !ok {
 			invalid()
 			return
 		}
 	}
 	for group, models := range req.Rule.GroupModelRatios {
-		if _, ok := ch.Groups[group]; !ok {
+		if _, ok := primaryCh.Groups[group]; !ok {
 			invalid()
 			return
 		}
@@ -192,14 +212,16 @@ func UpdateChannelPricing(c *gin.Context) {
 	if len(req.Rule.AllowedGroups) == 0 {
 		openGroups = make([]string, 0, len(allGroups))
 		for group := range allGroups {
-			if group != "auto" {
+			if group != "auto" && !setting.IsRestrictedGroup(group) {
 				openGroups = append(openGroups, group)
 			}
 		}
 	}
-	if syncErr := model.SyncChannelRoutingGroups(ch.ID, explicitGroups, openGroups); syncErr != nil {
-		common.SysLog(common.LogText("failed to sync channel routing groups for channel %d: %v", ch.ID, syncErr))
+	for _, cid := range memberIDs {
+		if syncErr := model.SyncChannelRoutingGroups(cid, explicitGroups, openGroups); syncErr != nil {
+			common.SysLog(common.LogText("failed to sync channel routing groups for channel %d: %v", cid, syncErr))
+		}
 	}
-	recordManageAudit(c, "channel.pricing.update", map[string]any{"channel_id": ch.ID, "previous_revision": req.Revision, "rule": req.Rule})
+	recordManageAudit(c, "channel.pricing.update", map[string]any{"channel_id": primaryCh.ID, "channel_ids": memberIDs, "previous_revision": req.Revision, "rule": req.Rule})
 	common.ApiSuccess(c, nil)
 }

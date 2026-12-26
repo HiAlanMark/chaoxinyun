@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ComboboxInput } from '@/components/ui/combobox-input'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { hasOperation } from '@/lib/admin-permissions'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -66,6 +67,7 @@ export function QuickCreateGroupDialog(props: {
   const [groupName, setGroupName] = useState('')
   const [pct, setPct] = useState<number | undefined>(100)
   const [cloneFromGroup, setCloneFromGroup] = useState('')
+  const [whitelistOnly, setWhitelistOnly] = useState(false)
   const currentUser = useAuthStore((s) => s.auth.user)
   const canEditPricing = hasOperation(currentUser, 'pricing')
 
@@ -122,28 +124,36 @@ export function QuickCreateGroupDialog(props: {
         throw new Error(t('Invalid group settings'))
       }
       const latestRes = requireServerSuccess(await getSystemOptions('groups'))
-      const latestRaw = getOptionValue(latestRes.data, {
+      const latestOpts = getOptionValue(latestRes.data, {
         GroupRatio: '{"default":1}',
-      }).GroupRatio
+        RestrictedGroups: '[]',
+      })
       const targetRatio = Number((pct / 100).toPrecision(12))
       const nextMap = {
-        ...safeJsonParse<Record<string, number>>(latestRaw, {
+        ...safeJsonParse<Record<string, number>>(latestOpts.GroupRatio, {
           fallback: { default: 1 },
           silent: true,
         }),
         [trimmed]: targetRatio,
       }
       if (!Object.hasOwn(nextMap, 'default')) nextMap.default = 1
-      requireServerSuccess(
-        await updateSystemOption(
-          {
-            updates: [
-              { key: 'GroupRatio', value: JSON.stringify(nextMap, null, 2) },
-            ],
-          },
-          'groups'
+      const updates: Array<{ key: string; value: string }> = [
+        { key: 'GroupRatio', value: JSON.stringify(nextMap, null, 2) },
+      ]
+      if (whitelistOnly) {
+        const existingRestricted = safeJsonParse<string[]>(
+          latestOpts.RestrictedGroups,
+          { fallback: [], silent: true }
         )
-      )
+        const nextRestricted = [
+          ...new Set([...existingRestricted, trimmed]),
+        ].sort()
+        updates.push({
+          key: 'RestrictedGroups',
+          value: JSON.stringify(nextRestricted),
+        })
+      }
+      requireServerSuccess(await updateSystemOption({ updates }, 'groups'))
       if (cloneFromGroup && canEditPricing) {
         let pricingSnapshot = await getChannelPricing()
         const clonedRules = cloneGroupIntoChannelRules(
@@ -176,6 +186,7 @@ export function QuickCreateGroupDialog(props: {
       setGroupName('')
       setPct(100)
       setCloneFromGroup('')
+      setWhitelistOnly(false)
       props.onOpenChange(false)
       props.onCreated?.(createdName)
     },
@@ -325,6 +336,24 @@ export function QuickCreateGroupDialog(props: {
             </div>
           )}
         </div>
+
+        <div className='bg-muted/30 flex items-center justify-between gap-3 rounded-lg border p-3'>
+          <div className='space-y-0.5'>
+            <div className='text-foreground font-medium'>
+              {t('Dedicated whitelist-only group')}
+            </div>
+            <p className='text-muted-foreground text-[11px]'>
+              {t(
+                'When enabled, all passages and models are closed by default for this group until explicitly authorized.'
+              )}
+            </p>
+          </div>
+          <Switch
+            checked={whitelistOnly}
+            aria-label={t('Dedicated whitelist-only group')}
+            onCheckedChange={setWhitelistOnly}
+          />
+        </div>
       </div>
     </Dialog>
   )
@@ -333,6 +362,7 @@ export function QuickCreateGroupDialog(props: {
 export function SimpleGroupManagerCard(props: {
   groupRatioJson: string
   userUsableGroupsJson: string
+  restrictedGroupsJson?: string
   onSwitchAdvanced?: () => void
   onSaved?: () => void
 }) {
@@ -363,10 +393,26 @@ export function SimpleGroupManagerCard(props: {
   const [draftUsable, setDraftUsable] = useState<Record<string, string> | null>(
     null
   )
+  const [draftRestricted, setDraftRestricted] = useState<string[] | null>(null)
   const [search, setSearch] = useState('')
   const [newName, setNewName] = useState('')
   const [newPct, setNewPct] = useState<number | undefined>(100)
   const [confirmOpen, setConfirmOpen] = useState(false)
+
+  const groupsOptQuery = useQuery({
+    queryKey: ['operation-options', 'groups'],
+    queryFn: async () => requireServerSuccess(await getSystemOptions('groups')),
+    enabled: props.restrictedGroupsJson === undefined,
+    refetchOnWindowFocus: false,
+  })
+
+  const savedRestricted = useMemo(() => {
+    const raw =
+      props.restrictedGroupsJson ??
+      getOptionValue(groupsOptQuery.data?.data, { RestrictedGroups: '[]' })
+        .RestrictedGroups
+    return safeJsonParse<string[]>(raw, { fallback: [], silent: true })
+  }, [props.restrictedGroupsJson, groupsOptQuery.data?.data])
 
   const channelPricingQuery = useQuery({
     queryKey: ['channel-pricing'],
@@ -376,11 +422,15 @@ export function SimpleGroupManagerCard(props: {
 
   const currentRatios = draftRatios ?? savedRatios
   const currentUsable = draftUsable ?? savedUsable
+  const currentRestricted = draftRestricted ?? savedRestricted
 
   const channelRuleCounts = useMemo(() => {
     const counts = new Map<string, number>()
     for (const rule of channelPricingQuery.data?.rules ?? []) {
       const touched = new Set<string>([
+        ...(rule.allowed_groups ?? []),
+        ...Object.values(rule.model_allowed_groups ?? {}).flat(),
+        ...Object.keys(rule.group_disabled_models ?? {}),
         ...Object.keys(rule.group_ratios ?? {}),
         ...Object.keys(rule.group_model_ratios ?? {}),
       ])
@@ -405,7 +455,16 @@ export function SimpleGroupManagerCard(props: {
     ? groupNames.filter((g) => g.toLowerCase().includes(kw))
     : groupNames
 
-  const isDirty = draftRatios !== null || draftUsable !== null
+  const isDirty =
+    draftRatios !== null || draftUsable !== null || draftRestricted !== null
+
+  const toggleGroupRestricted = (group: string, restricted: boolean) => {
+    if (group === 'default') return
+    const nextSet = new Set(currentRestricted)
+    if (restricted) nextSet.add(group)
+    else nextSet.delete(group)
+    setDraftRestricted([...nextSet].sort())
+  }
 
   const updateGroupPct = (group: string, pctVal?: number) => {
     const base = { ...currentRatios }
@@ -429,6 +488,9 @@ export function SimpleGroupManagerCard(props: {
       const nextU = { ...currentUsable }
       delete nextU[group]
       setDraftUsable(nextU)
+    }
+    if (currentRestricted.includes(group)) {
+      setDraftRestricted(currentRestricted.filter((item) => item !== group))
     }
   }
 
@@ -473,6 +535,12 @@ export function SimpleGroupManagerCard(props: {
           value: JSON.stringify(currentUsable, null, 2),
         })
       }
+      if (draftRestricted !== null) {
+        updates.push({
+          key: 'RestrictedGroups',
+          value: JSON.stringify(currentRestricted),
+        })
+      }
       requireServerSuccess(await updateSystemOption({ updates }, 'groups'))
     },
     onSuccess: async () => {
@@ -484,6 +552,7 @@ export function SimpleGroupManagerCard(props: {
       ])
       setDraftRatios(null)
       setDraftUsable(null)
+      setDraftRestricted(null)
       setConfirmOpen(false)
       props.onSaved?.()
       toast.success(t('Customer user groups saved'))
@@ -531,6 +600,7 @@ export function SimpleGroupManagerCard(props: {
                 onClick={() => {
                   setDraftRatios(null)
                   setDraftUsable(null)
+                  setDraftRestricted(null)
                 }}
               >
                 {t('Reset all changes')}
@@ -765,10 +835,23 @@ export function SimpleGroupManagerCard(props: {
                         </div>
                       )}
                       {!isDefault && !isPublicSelectable && (
-                        <span className='text-muted-foreground inline-flex items-center gap-1'>
-                          <ShieldCheck className='size-3.5 text-emerald-600 dark:text-emerald-400' />
-                          {t('Customer-private (admin assigned only)')}
-                        </span>
+                        <div className='flex flex-col gap-1.5'>
+                          <span className='text-muted-foreground inline-flex items-center gap-1'>
+                            <ShieldCheck className='size-3.5 text-emerald-600 dark:text-emerald-400' />
+                            {t('Customer-private (admin assigned only)')}
+                          </span>
+                          <label className='text-muted-foreground inline-flex items-center gap-1.5 text-[11px]'>
+                            <Switch
+                              size='sm'
+                              checked={currentRestricted.includes(g)}
+                              aria-label={`${g} ${t('Dedicated whitelist-only group')}`}
+                              onCheckedChange={(checked) =>
+                                toggleGroupRestricted(g, checked)
+                              }
+                            />
+                            <span>{t('Whitelist-only mode')}</span>
+                          </label>
+                        </div>
                       )}
                     </td>
 

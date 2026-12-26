@@ -37,6 +37,7 @@ type ChannelPin struct {
 type ChannelFilterKind string
 
 const (
+	FilterPassageMembers     ChannelFilterKind = "passage_members"
 	FilterRequestPath        ChannelFilterKind = "request_path"
 	FilterTaskPluginEndpoint ChannelFilterKind = "task_plugin_endpoint"
 	FilterTaskPluginIdentity ChannelFilterKind = "task_plugin_identity"
@@ -48,12 +49,15 @@ const (
 
 type ChannelFilter struct {
 	Kind                   ChannelFilterKind
+	PassageID              int
+	AllowedChannelIDs      []int
 	RequestPath            string
 	BaseURLSuffix          string
 	UserGroup              string
 	Resolution             string
 	OutputFormat           string
 	AspectRatio            string
+	Duration               int
 	TaskPluginKey          string
 	TaskPluginKeys         []string
 	TaskPluginChannelTypes []int

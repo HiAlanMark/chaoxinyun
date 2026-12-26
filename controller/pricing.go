@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -66,9 +68,14 @@ func pricedTaskModels(rows []model.Pricing, groups []string) map[string]bool {
 // viewer only the implementations actually routed for their account. The
 // administration view keeps the complete registry via model.GetPricing.
 func customerPricing(pricing []model.Pricing, usable map[string]string, viewer string) []model.Pricing {
-	if viewer == "" {
+	viewer = strings.TrimSpace(viewer)
+	if viewer == "" || viewer == "auto" {
 		viewer = "default"
 	}
+	_, viewerUsable := usable[viewer]
+	_, defaultUsable := usable["default"]
+	canInheritDefault := viewer != "default" && viewerUsable && defaultUsable && !setting.IsRestrictedGroup(viewer)
+
 	book, _ := model.ChannelPrices()
 	rows := filterPricingByUsableGroups(pricing, usable)
 	if book != nil && len(book.Rules) > 0 {
@@ -85,6 +92,11 @@ func customerPricing(pricing []model.Pricing, usable map[string]string, viewer s
 	}
 	for i := range rows {
 		p := &rows[i]
+		if viewerUsable && !slices.Contains(p.EnableGroup, viewer) && !slices.Contains(p.EnableGroup, "all") {
+			if canInheritDefault || slices.Contains(p.EnableGroup, viewer) {
+				p.EnableGroup = append(slices.Clone(p.EnableGroup), viewer)
+			}
+		}
 		if len(p.TaskProviders) == 0 || len(p.BillingPluginVariants) == 0 {
 			continue
 		}
@@ -94,7 +106,18 @@ func customerPricing(pricing []model.Pricing, usable map[string]string, viewer s
 				active = append(active, variant)
 			}
 		}
-		p.OrdinaryPricing = p.OrdinaryPricing && (p.OrdinaryGroups[viewer] || p.OrdinaryGroups["all"])
+		inheritedDefaultRoute := false
+		if len(active) == 0 && canInheritDefault {
+			for _, variant := range p.BillingPluginVariants {
+				if servesTaskGroup(*p, variant.PluginKey, "default") {
+					active = append(active, variant)
+				}
+			}
+			inheritedDefaultRoute = len(active) > 0
+		}
+		ordinaryAllowed := p.OrdinaryGroups[viewer] || p.OrdinaryGroups["all"] ||
+			(canInheritDefault && (inheritedDefaultRoute || len(p.TaskProviders[viewer]) == 0) && p.OrdinaryGroups["default"])
+		p.OrdinaryPricing = p.OrdinaryPricing && ordinaryAllowed
 		if p.OrdinaryPricing {
 			p.BillingPluginVariants = active
 			continue
@@ -143,7 +166,12 @@ func GetPricing(c *gin.Context) {
 		for i := range source {
 			index[source[i].ModelName] = &source[i]
 		}
-		accountRate := ratio_setting.GetGroupRatio(pricingGroup)
+		accountRate := 1.0
+		if pricingGroup == "default" {
+			accountRate = ratio_setting.GetDefaultGroupRatio()
+		} else if dedicated, ok := ratio_setting.HasDedicatedGroupRatio(pricingGroup); ok {
+			accountRate = dedicated
+		}
 		for i := range pricing {
 			pricing[i].Channels = index[pricing[i].ModelName].Offers(book, pricingGroup, groupRatio, accountRate)
 		}
@@ -229,6 +257,11 @@ func ResetModelRatio(c *gin.Context) {
 // Intersect enabled routes with the current billing group's published catalog.
 // Never sort the shared pricing cache or trim the full list used by counters.
 func latestListedModels(enabled []string, prices []model.Pricing, group string) []string {
+	group = strings.TrimSpace(group)
+	if group == "" || group == "auto" {
+		group = "default"
+	}
+	canInheritDefault := group != "default" && !setting.IsRestrictedGroup(group) && service.GroupInUserUsableGroups(group, "default")
 	allowed := make(map[string]bool, len(enabled))
 	for _, name := range enabled {
 		allowed[name] = true
@@ -236,7 +269,9 @@ func latestListedModels(enabled []string, prices []model.Pricing, group string) 
 	var ranked []*model.Pricing
 	for i := range prices {
 		p := &prices[i]
-		if allowed[p.ModelName] && (slices.Contains(p.EnableGroup, group) || slices.Contains(p.EnableGroup, "all")) {
+		groupMatched := slices.Contains(p.EnableGroup, group) || slices.Contains(p.EnableGroup, "all") ||
+			(canInheritDefault && slices.Contains(p.EnableGroup, "default"))
+		if allowed[p.ModelName] && groupMatched {
 			ranked = append(ranked, p)
 			delete(allowed, p.ModelName)
 		}

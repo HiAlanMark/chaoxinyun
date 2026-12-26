@@ -10,6 +10,7 @@ import (
 )
 
 var filterEvalOrder = []dto.ChannelFilterKind{
+	dto.FilterPassageMembers,
 	dto.FilterPassageAccess,
 	dto.FilterRequestPath,
 	dto.FilterTaskPluginEndpoint,
@@ -95,6 +96,11 @@ func candidatePassesKindFilters(ch *Channel, exists bool, modelName string, kind
 
 func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter) bool {
 	switch filter.Kind {
+	case dto.FilterPassageMembers:
+		if len(filter.AllowedChannelIDs) == 0 {
+			return true
+		}
+		return slices.Contains(filter.AllowedChannelIDs, ch.Id)
 	case dto.FilterPassageAccess:
 		book, err := ChannelPrices()
 		if err != nil || book == nil {
@@ -102,14 +108,14 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		}
 		return book.AllowsGroupModel(ch.Id, filter.UserGroup, modelName)
 	case dto.FilterPassageCapability:
-		if filter.Resolution == "" && filter.OutputFormat == "" && filter.AspectRatio == "" {
+		if filter.Resolution == "" && filter.OutputFormat == "" && filter.AspectRatio == "" && filter.Duration <= 0 {
 			return true
 		}
 		book, err := ChannelPrices()
 		if err != nil || book == nil {
 			return true
 		}
-		ok, _, _, _ := book.SupportsRequestSpec(ch.Id, modelName, filter.Resolution, filter.OutputFormat, filter.AspectRatio)
+		ok, _, _, _ := book.SupportsRequestSpecWithDuration(ch.Id, modelName, filter.Resolution, filter.OutputFormat, filter.AspectRatio, filter.Duration)
 		return ok
 	case dto.FilterRequestPath:
 		if filter.RequestPath == "" {

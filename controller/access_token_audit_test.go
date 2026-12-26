@@ -321,7 +321,17 @@ func TestAccessTokenScopeDictionaryIgnoresTheViewersGrants(t *testing.T) {
 	assert.Equal(t, "Users / Edit", labels["user:write"])
 	assert.Equal(t, "System settings / Edit", labels["option:write"])
 	for _, permission := range authz.AllPermissions() {
-		assert.Contains(t, labels, service.AccessTokenScopeOf(permission))
+		scope := service.AccessTokenScopeOf(permission)
+		sessionOnly := permission.Resource == authz.ResourceOperations ||
+			(permission.Resource == authz.ResourceChannel &&
+				(permission.Action == authz.ActionCreate ||
+					permission.Action == authz.ActionDelete ||
+					permission.Action == authz.ActionCredentialsWrite))
+		if sessionOnly {
+			assert.NotContains(t, labels, scope)
+			continue
+		}
+		assert.Contains(t, labels, scope)
 	}
 
 	response = accessTokenRequest(router, "GET", "/api/user/access_tokens/catalog", browser, "", "")

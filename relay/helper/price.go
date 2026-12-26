@@ -54,29 +54,44 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		groupRatioInfo.GroupSpecialRatio = userGroupRatio
 		groupRatioInfo.GroupRatio = userGroupRatio
 		groupRatioInfo.HasSpecialRatio = true
-	} else {
-		// normal group ratio
+	} else if strings.TrimSpace(relayInfo.UserGroup) != "" {
+		// Anchor billing to the customer's account membership group rather than
+		// the token's routing group, falling back to the "default" user group's
+		// ratio when a dedicated group has no custom global discount.
+		groupRatioInfo.GroupRatio = ratio_setting.EffectiveAccountGroupRatio(relayInfo.UserGroup)
+	} else if strings.TrimSpace(relayInfo.UsingGroup) != "" {
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
+	} else {
+		groupRatioInfo.GroupRatio = ratio_setting.GetDefaultGroupRatio()
 	}
 
 	price := selectedPrice(ctx)
 	if price.ChannelID > 0 {
-		groupRatioInfo.ChannelID = price.ChannelID
-		groupRatioInfo.ChannelSource = price.Source
 		if price.Configured {
-			if price.Source == "legacy" {
-				// Billing follows membership even when a key selects a different route.
-				account := relayInfo.UserGroup
-				if account == "" {
-					account = "default"
-				}
-				price.Ratio *= ratio_setting.GetGroupRatio(account)
+			account := strings.TrimSpace(relayInfo.UserGroup)
+			if account == "" || account == "auto" {
+				account = "default"
 			}
+			dedicatedRate, hasDedicated := ratio_setting.HasDedicatedGroupRatio(account)
+			if price.Source == "legacy" {
+				// Direct single-layer fallback (never multiply twice): use dedicated
+				// group global ratio if configured, otherwise "default" group ratio.
+				price.Ratio = ratio_setting.EffectiveAccountGroupRatio(account)
+			} else if price.Source == "default" && hasDedicated {
+				// Custom account group global discount directly overrides passage default tier.
+				price.Ratio = dedicatedRate
+				price.Source = "group"
+			}
+			groupRatioInfo.ChannelID = price.ChannelID
+			groupRatioInfo.ChannelSource = price.Source
 			groupRatioInfo.HasChannelRatio = true
 			groupRatioInfo.ChannelRatio = price.Ratio
 			groupRatioInfo.GroupRatio = price.Ratio
 			groupRatioInfo.GroupSpecialRatio = -1
 			groupRatioInfo.HasSpecialRatio = false
+		} else {
+			groupRatioInfo.ChannelID = price.ChannelID
+			groupRatioInfo.ChannelSource = price.Source
 		}
 	}
 	return groupRatioInfo
@@ -86,6 +101,86 @@ func selectedPrice(c *gin.Context) model.ChannelQuote {
 	v, _ := c.Get(model.SelectedPriceKey)
 	q, _ := v.(model.ChannelQuote)
 	return q
+}
+
+// RefreshNonTieredPriceForSelectedChannel refreshes info.PriceData after
+// channel reselection on retry for standard fixed-price or token-ratio models.
+func RefreshNonTieredPriceForSelectedChannel(c *gin.Context, info *relaycommon.RelayInfo) (hosttypes.PriceData, error) {
+	if info == nil || info.TieredBillingSnapshot != nil {
+		return hosttypes.PriceData{}, nil
+	}
+	billingModelName := info.GetBillingModelName()
+	groupRatioInfo := HandleGroupRatio(c, info)
+	info.PriceData.GroupRatioInfo = groupRatioInfo
+
+	modelPrice, usePrice := ratio_setting.GetModelPrice(billingModelName, false)
+	base := selectedPrice(c).Base
+	if base.Request != nil {
+		modelPrice, usePrice = base.RequestRate(), true
+	}
+	if base.Input != nil {
+		usePrice = false
+	}
+
+	var preConsumedQuota int
+	modelRatio := info.PriceData.ModelRatio
+	completionRatio := info.PriceData.CompletionRatio
+	if !usePrice {
+		if base.Input != nil {
+			modelRatio, completionRatio = base.TokenRates()
+		} else {
+			if mr, ok, _ := ratio_setting.GetModelRatio(billingModelName); ok {
+				modelRatio = mr
+			}
+			completionRatio = ratio_setting.GetCompletionRatio(billingModelName)
+		}
+		if _, isImage := info.Request.(*dto.ImageRequest); isImage {
+			quota, err := common.QuotaFromFloatStrict(info.PriceData.ApplyOtherRatiosToFloat(info.ImageQuotaBeforeGroup * groupRatioInfo.GroupRatio))
+			if err != nil {
+				return hosttypes.PriceData{}, err
+			}
+			preConsumedQuota = quota
+		} else {
+			preConsumeMultiplier, err := operation_setting.InputPreConsumeMultiplier()
+			if err != nil {
+				return hosttypes.PriceData{}, err
+			}
+			preConsumedTokens := float64(info.GetEstimatePromptTokens()) * preConsumeMultiplier
+			quota, err := common.QuotaFromFloatStrict(preConsumedTokens * modelRatio * groupRatioInfo.GroupRatio)
+			if err != nil {
+				return hosttypes.PriceData{}, err
+			}
+			preConsumedQuota = quota
+		}
+	} else {
+		if info.Request != nil {
+			if meta := info.Request.GetTokenCountMeta(); meta != nil && meta.ImagePriceRatio != 0 {
+				modelPrice *= meta.ImagePriceRatio
+			}
+		}
+		quota, err := common.QuotaFromFloatStrict(info.PriceData.ApplyOtherRatiosToFloat(modelPrice * common.QuotaPerUnit * groupRatioInfo.GroupRatio))
+		if err != nil {
+			return hosttypes.PriceData{}, err
+		}
+		preConsumedQuota = quota
+	}
+
+	freeModel := false
+	if !operation_setting.GetQuotaSetting().EnableFreeModelPreConsume {
+		if groupRatioInfo.GroupRatio == 0 || (usePrice && modelPrice == 0) || (!usePrice && modelRatio == 0) {
+			preConsumedQuota = 0
+			freeModel = true
+		}
+	}
+	info.PriceData.UsePrice = usePrice
+	info.PriceData.ModelPrice = modelPrice
+	info.PriceData.ModelRatio = modelRatio
+	info.PriceData.CompletionRatio = completionRatio
+	info.PriceData.QuotaToPreConsume = preConsumedQuota
+	if !freeModel {
+		info.PriceData.FreeModel = false
+	}
+	return info.PriceData, nil
 }
 
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (hosttypes.PriceData, error) {

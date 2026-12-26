@@ -19,6 +19,7 @@ import {
   type ChannelPricingRule,
 } from '../api'
 import {
+  buildPassageChannels,
   collectAllWorkbookGroups,
   isChannelRuleInvalid,
   sanitizeRuleForChannel,
@@ -89,29 +90,34 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
     return map
   }, [data.rules])
 
+  const { passages: passageChannels, secondaryToPrimary } = useMemo(
+    () => buildPassageChannels(data.channels, data.rules, drafts),
+    [data.channels, data.rules, drafts]
+  )
+
   const effectiveRules = useMemo(
     () =>
-      data.channels.map(
+      passageChannels.map(
         (ch) => drafts[ch.id] ?? ruleMap.get(ch.id) ?? { channel_id: ch.id }
       ),
-    [data.channels, drafts, ruleMap]
+    [passageChannels, drafts, ruleMap]
   )
 
   const { groups: allWorkbookGroups, defaultRates: allGroupDefaultRates } =
     useMemo(
-      () => collectAllWorkbookGroups(data.channels, effectiveRules),
-      [data.channels, effectiveRules]
+      () => collectAllWorkbookGroups(passageChannels, effectiveRules),
+      [passageChannels, effectiveRules]
     )
 
-  const hasEnabledChannels = data.channels.some((c) => c.status === 1)
-  const disabledCount = data.channels.filter((c) => c.status !== 1).length
+  const hasEnabledChannels = passageChannels.some((c) => c.status === 1)
+  const disabledCount = passageChannels.filter((c) => c.status !== 1).length
 
   const tabChannels = useMemo(
     () =>
-      data.channels.filter(
+      passageChannels.filter(
         (c) => showDisabled || !hasEnabledChannels || c.status === 1
       ),
-    [data.channels, showDisabled, hasEnabledChannels]
+    [passageChannels, showDisabled, hasEnabledChannels]
   )
 
   const activeChannelId =
@@ -168,8 +174,9 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
   const channelById = useMemo(() => {
     const map = new Map<number, ChannelPricingChannel>()
     for (const ch of data.channels) map.set(ch.id, ch)
+    for (const p of passageChannels) map.set(p.id, p)
     return map
-  }, [data.channels])
+  }, [data.channels, passageChannels])
 
   const saveMutation = useMutation({
     mutationFn: async (target: number | 'all') => {
@@ -263,7 +270,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
             </div>
             <p className='text-muted-foreground text-xs leading-5'>
               {t(
-                'Each passage is managed as one workbook: configure its customer-visible passage name, visible user groups, per-model supported specs, and group discounts (80 means 20% off, 100 means full price, 0 means free, blank inherits).'
+                'Each passage can group multiple upstream channels under one unified discount price. User-group discounts directly override the default tier off the official base price (never multiplied twice).'
               )}
             </p>
           </div>
@@ -403,8 +410,20 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                   onClick={() => setSelectedChannelId(ch.id)}
                 >
                   <span>
-                    #{ch.id} · {ch.name}
+                    #{ch.id} ·{' '}
+                    {(drafts[ch.id]?.label ?? ruleMap.get(ch.id)?.label)?.trim() ||
+                      ch.name}
                   </span>
+                  {(ch.member_channels?.length ?? 1) > 1 && (
+                    <Badge
+                      variant='secondary'
+                      className='h-4 px-1 text-[10px] font-normal'
+                    >
+                      {t('{{count}} upstreams', {
+                        count: ch.member_channels?.length ?? 1,
+                      })}
+                    </Badge>
+                  )}
                   <span className='opacity-70'>
                     ({ch.models?.length ?? 0})
                   </span>
@@ -456,6 +475,8 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
               <UpstreamPricingSheet
                 key={ch.id}
                 channel={ch}
+                allRawChannels={data.channels}
+                secondaryToPrimary={secondaryToPrimary}
                 rule={currentRule}
                 savedRule={baseRule}
                 exchange={data.exchange}

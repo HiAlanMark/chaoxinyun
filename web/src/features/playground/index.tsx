@@ -85,11 +85,11 @@ function ChatWorkspace({ requestedModel }: { requestedModel?: string }) {
     required &&
     selected?.model === config.model &&
     selected.group === config.group &&
-    selected.accountGroup === catalog.pricingGroup
+    selected.accountGroup === catalog.pricingGroup &&
+    selected.id > 0
       ? choices.find((o) => o.channel_id === selected.id)?.channel_id
       : undefined
-  const blocked =
-    catalog.isLoading || !!catalog.error || (required && !channelID)
+  const blocked = catalog.isLoading || !!catalog.error
   const { sendChat, stopGeneration, isGenerating } = useChatHandler({
     channelID,
     config,
@@ -245,21 +245,28 @@ function ChatWorkspace({ requestedModel }: { requestedModel?: string }) {
               required && (
                 <div className='mb-2 flex flex-wrap items-center gap-2'>
                   <ChannelChoice
+                    allowAuto
                     offers={choices}
                     value={channelID}
                     disabled={isGenerating}
                     onChange={(id) =>
-                      setSelected({
-                        model: config.model,
-                        group: config.group,
-                        accountGroup: catalog.pricingGroup,
-                        id,
-                      })
+                      setSelected(
+                        id > 0
+                          ? {
+                              model: config.model,
+                              group: config.group,
+                              accountGroup: catalog.pricingGroup,
+                              id,
+                            }
+                          : undefined
+                      )
                     }
                   />
                   {!channelID && (
                     <small className='text-muted-foreground' role='status'>
-                      {t('Select a channel before sending a request.')}
+                      {t(
+                        'Automatically matches an available passage, or pick a specific passage above.'
+                      )}
                     </small>
                   )}
                 </div>

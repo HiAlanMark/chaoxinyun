@@ -635,7 +635,7 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			return ch, err
 		}
 		// Preselection must use the same channel as final distribution. Remove
-		// the provisional pin before model limits and origin-task conflicts run.
+		// the provisional pin/filter before model limits and origin-task conflicts run.
 		if len(c.Request.Header.Values(customerChannelHeader)) > 0 {
 			pin, valid := customerChannelPin(c)
 			if !valid || !customerPinCompatible(constraints, pin) {
@@ -644,9 +644,13 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			}
 			normalSelect := selectFor
 			selectFor = func(name string) (*model.Channel, *service.ChannelSelectError) {
-				previous := constraints.Pins
-				constraints.AddPin(pin)
-				defer func() { constraints.Pins = previous }()
+				previousPins := slices.Clone(constraints.Pins)
+				previousFilters := slices.Clone(constraints.Filters)
+				applyPassageTargetConstraint(constraints, pin.ChannelId, dto.PinSourceCustomer)
+				defer func() {
+					constraints.Pins = previousPins
+					constraints.Filters = previousFilters
+				}()
 				return normalSelect(name)
 			}
 		}

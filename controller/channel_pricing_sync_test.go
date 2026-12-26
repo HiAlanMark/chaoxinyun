@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -141,4 +142,63 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	require.NoError(t, model.DB.Model(&model.Ability{}).Where("channel_id = ? AND `group` = ?", privCh.Id, "studio_new").Count(&privStudioAbilities).Error)
 	assert.EqualValues(t, 1, pubStudioAbilities)
 	assert.EqualValues(t, 0, privStudioAbilities)
+
+	// 4. Restricted whitelist-only customer group is NOT auto-synced onto public channels
+	prevRestricted := setting.RestrictedGroups2JSONString()
+	t.Cleanup(func() { _ = setting.UpdateRestrictedGroupsByJSONString(prevRestricted) })
+	wlBody := `{"updates":[{"key":"GroupRatio","value":"{\"default\":1,\"vip1\":0.85,\"studio_new\":0.9,\"custom_wl\":0.7}"},{"key":"RestrictedGroups","value":"[\"custom_wl\"]"}]}`
+	wWL := httptest.NewRecorder()
+	cWL, _ := gin.CreateTestContext(wWL)
+	cWL.Request = httptest.NewRequest(http.MethodPut, "/api/operations/groups", strings.NewReader(wlBody))
+	UpdateOperationOption("groups")(cWL)
+	require.Equal(t, http.StatusOK, wWL.Code, wWL.Body.String())
+	require.NoError(t, model.DB.First(&reloadedPub, pubCh.Id).Error)
+	assert.NotContains(t, strings.Split(reloadedPub.Group, ","), "custom_wl")
+
+	// 5. Multi-upstream Passage aggregates backup upstream channel and syncs routing groups across all members
+	backupCh := &model.Channel{
+		Name:   "Public Backup Upstream B",
+		Type:   constant.ChannelTypeOpenAI,
+		Key:    "sk-pub-b",
+		Status: common.ChannelStatusEnabled,
+		Models: "wan3.0-video",
+		Group:  "default",
+	}
+	require.NoError(t, model.DB.Create(backupCh).Error)
+	require.NoError(t, backupCh.UpdateAbilities(nil))
+	model.InvalidatePricingCache()
+
+	book, err = model.ChannelPrices()
+	require.NoError(t, err)
+	defRate := 0.88
+	multiPayload, err := common.Marshal(map[string]any{
+		"revision": book.Revision,
+		"confirm":  true,
+		"rule": model.ChannelPricingRule{
+			ChannelID:    pubCh.Id,
+			ChannelIDs:   []int{pubCh.Id, backupCh.Id},
+			Label:        "稳定视频通道",
+			DefaultScale: &defRate,
+			GroupRatios:  map[string]*float64{"custom_wl": &rate},
+		},
+	})
+	require.NoError(t, err)
+	wMulti := httptest.NewRecorder()
+	cMulti, _ := gin.CreateTestContext(wMulti)
+	cMulti.Request = httptest.NewRequest(http.MethodPut, "/api/option/channel_pricing", bytes.NewReader(multiPayload))
+	UpdateChannelPricing(cMulti)
+	require.Equal(t, http.StatusOK, wMulti.Code, wMulti.Body.String())
+
+	var reloadedBackup model.Channel
+	require.NoError(t, model.DB.First(&reloadedBackup, backupCh.Id).Error)
+	assert.Contains(t, strings.Split(reloadedBackup.Group, ","), "custom_wl")
+	assert.Contains(t, strings.Split(reloadedBackup.Group, ","), "studio_new")
+
+	// 6. Deleting a user group still referenced by passage rules or users is rejected with HTTP 400
+	delRefBody := `{"updates":[{"key":"GroupRatio","value":"{\"default\":1,\"studio_new\":0.9,\"custom_wl\":0.7}"}]}`
+	wDel := httptest.NewRecorder()
+	cDel, _ := gin.CreateTestContext(wDel)
+	cDel.Request = httptest.NewRequest(http.MethodPut, "/api/operations/groups", strings.NewReader(delRefBody))
+	UpdateOperationOption("groups")(cDel)
+	assert.Equal(t, http.StatusBadRequest, wDel.Code)
 }

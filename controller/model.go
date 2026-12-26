@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -219,14 +220,20 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 		}, nil
 	}
 
-	group := userGroup
-	if tokenGroup != "" {
-		group = tokenGroup
+	group := strings.TrimSpace(userGroup)
+	if group == "" {
+		group = "default"
+	}
+	ownerGroups := []string{group}
+	if tokenGroup != "" && tokenGroup != group {
+		ownerGroups = []string{tokenGroup}
+	} else if group != "default" && !setting.IsRestrictedGroup(group) && service.GroupInUserUsableGroups(group, "default") {
+		ownerGroups = []string{group, "default"}
 	}
 	return modelListGroups{
 		userGroup:   userGroup,
 		tokenGroup:  tokenGroup,
-		ownerGroups: []string{group},
+		ownerGroups: ownerGroups,
 	}, nil
 }
 
@@ -275,28 +282,33 @@ func (p modelListPolicy) allows(name string) bool {
 	return p.acceptUnsetPrice || helper.HasModelBillingConfig(name) || (p.taskPrice != nil && p.taskPrice(name))
 }
 
-func ListModels(c *gin.Context, modelType int) {
-	userModelNames := make([]string, 0)
+func resolveAuthorizedUserModels(c *gin.Context) ([]string, []string, error) {
 	groups, err := getModelListGroups(c)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": "get user group failed",
-		})
-		return
+		return nil, nil, err
 	}
 	ownerGroups := groups.ownerGroups
-	models := service.GetGroupsEnabledModels(ownerGroups)
 	tokenChannelID := c.GetInt("token_channel_id")
+	effectiveGroups := ownerGroups
+	if tokenChannelID > 0 && (groups.tokenGroup == "" || groups.tokenGroup == "default") && groups.userGroup != "" && !slices.Contains(effectiveGroups, groups.userGroup) {
+		effectiveGroups = append(slices.Clone(effectiveGroups), groups.userGroup)
+	}
+	models := service.GetGroupsEnabledModels(effectiveGroups)
 	book, _ := model.ChannelPrices()
 	if tokenChannelID > 0 {
 		if book != nil && !book.AllowsGroup(tokenChannelID, groups.userGroup) {
 			models = nil
 		} else {
+			memberIDs := []int{tokenChannelID}
+			if book != nil {
+				memberIDs = book.PassageMemberIDs(tokenChannelID)
+			}
 			filtered := make([]string, 0, len(models))
 			for _, m := range models {
-				if model.IsChannelEnabledForAnyGroupModel(ownerGroups, m, tokenChannelID) &&
-					(book == nil || book.AllowsGroupModel(tokenChannelID, groups.userGroup, m)) {
+				servedByPassage := slices.ContainsFunc(memberIDs, func(cid int) bool {
+					return model.IsChannelEnabledForAnyGroupModel(effectiveGroups, m, cid)
+				})
+				if servedByPassage && (book == nil || book.AllowsGroupModel(tokenChannelID, groups.userGroup, m)) {
 					filtered = append(filtered, m)
 				}
 			}
@@ -319,12 +331,25 @@ func ListModels(c *gin.Context, modelType int) {
 		}
 		models = filtered
 	}
-	policy := requestModelListPolicy(c, ownerGroups)
+	policy := requestModelListPolicy(c, effectiveGroups)
+	userModelNames := make([]string, 0, len(models))
 	for _, modelName := range models {
 		if !policy.allows(modelName) {
 			continue
 		}
 		userModelNames = append(userModelNames, modelName)
+	}
+	return userModelNames, effectiveGroups, nil
+}
+
+func ListModels(c *gin.Context, modelType int) {
+	userModelNames, ownerGroups, err := resolveAuthorizedUserModels(c)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "get user group failed",
+		})
+		return
 	}
 
 	ownerByModel := map[string]string{}
@@ -411,28 +436,64 @@ func EnabledListModels(c *gin.Context) {
 }
 
 func RetrieveModel(c *gin.Context, modelType int) {
-	modelId := c.Param("model")
-	if aiModel, ok := openAIModelsMap[modelId]; ok {
+	modelId := strings.TrimSpace(c.Param("model"))
+	userModelNames, ownerGroups, err := resolveAuthorizedUserModels(c)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": types.OpenAIError{
+				Message: "failed to resolve authorized models",
+				Type:    "api_error",
+				Code:    "internal_error",
+			},
+		})
+		return
+	}
+	matchedName := ""
+	canonicalTarget := model.CanonicalPublicModelID(modelId, false)
+	for _, candidate := range userModelNames {
+		if candidate == modelId {
+			matchedName = candidate
+			break
+		}
+		if matchedName == "" && (strings.EqualFold(candidate, modelId) || (canonicalTarget != "" && model.CanonicalPublicModelID(candidate, false) == canonicalTarget)) {
+			matchedName = candidate
+		}
+	}
+	if matchedName != "" {
+		ownerByModel := map[string]string{}
+		if len(ownerGroups) > 0 {
+			ownerByModel = getPreferredModelOwners([]string{matchedName}, ownerGroups)
+		}
+		aiModel := buildOpenAIModel(matchedName, ownerByModel)
+		// Preserve client's canonical query ID when an alias resolved cleanly.
+		if canonicalTarget != "" && canonicalTarget == modelId {
+			aiModel.Id = modelId
+		}
 		switch modelType {
 		case constant.ChannelTypeAnthropic:
-			c.JSON(200, dto.AnthropicModel{
+			c.JSON(http.StatusOK, dto.AnthropicModel{
 				ID:          aiModel.Id,
 				CreatedAt:   time.Unix(int64(aiModel.Created), 0).UTC().Format(time.RFC3339),
 				DisplayName: aiModel.Id,
 				Type:        "model",
 			})
+		case constant.ChannelTypeGemini:
+			c.JSON(http.StatusOK, dto.GeminiModel{
+				Name:        aiModel.Id,
+				DisplayName: aiModel.Id,
+			})
 		default:
-			c.JSON(200, aiModel)
+			c.JSON(http.StatusOK, aiModel)
 		}
-	} else {
-		openAIError := types.OpenAIError{
-			Message: fmt.Sprintf("The model '%s' does not exist", modelId),
-			Type:    "invalid_request_error",
-			Param:   "model",
-			Code:    "model_not_found",
-		}
-		c.JSON(200, gin.H{
-			"error": openAIError,
-		})
+		return
 	}
+	openAIError := types.OpenAIError{
+		Message: fmt.Sprintf("The model '%s' does not exist or you do not have access to it", modelId),
+		Type:    "invalid_request_error",
+		Param:   "model",
+		Code:    "model_not_found",
+	}
+	c.JSON(http.StatusNotFound, gin.H{
+		"error": openAIError,
+	})
 }

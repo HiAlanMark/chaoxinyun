@@ -355,4 +355,22 @@ func TestGetTokenPassagesAndTokenBindingAuthorization(t *testing.T) {
 	require.True(t, decodeAPIResponse(t, recorder).Success)
 	require.NoError(t, model.DB.First(&created, created.Id).Error)
 	assert.Equal(t, 0, created.ChannelId)
+
+	// 5. GET /v1/models/:model enforces caller group & passage visibility (returns 200 when authorized, 404 when unauthorized)
+	t.Setenv("LOG_SQL_DSN", "")
+	require.NoError(t, model.InitLogDB())
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o":1,"vip-only-video":1}`))
+	require.NoError(t, model.DB.Create(&model.Ability{ChannelId: chVipOnly.Id, Group: "default", Model: "vip-only-video", Enabled: true}).Error)
+	model.InitChannelCache()
+	model.InvalidatePricingCache()
+
+	retOkCtx, retOkRec := newTokenAutoGroupsAuthenticatedContext(t, http.MethodGet, "/v1/models/gpt-4o", nil, user.Id)
+	retOkCtx.Params = gin.Params{{Key: "model", Value: "gpt-4o"}}
+	RetrieveModel(retOkCtx, constant.ChannelTypeOpenAI)
+	assert.Equal(t, http.StatusOK, retOkRec.Code)
+
+	retDenyCtx, retDenyRec := newTokenAutoGroupsAuthenticatedContext(t, http.MethodGet, "/v1/models/vip-only-video", nil, user.Id)
+	retDenyCtx.Params = gin.Params{{Key: "model", Value: "vip-only-video"}}
+	RetrieveModel(retDenyCtx, constant.ChannelTypeOpenAI)
+	assert.Equal(t, http.StatusNotFound, retDenyRec.Code)
 }

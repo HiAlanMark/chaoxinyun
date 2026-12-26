@@ -4,6 +4,10 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -109,4 +113,75 @@ func TestCustomerPricingTaskPolicyRespectsKeyLimits(t *testing.T) {
 	delete(policy.models, name)
 	policy.acceptUnsetPrice = true
 	require.False(t, policy.allows(name))
+}
+
+func TestCustomerPricingAndGroupFallbackInheritDefaultBillingAndPrice(t *testing.T) {
+	origUsable := setting.UserUsableGroups2JSONString()
+	origRestricted := setting.RestrictedGroups2JSONString()
+	origRatios := ratio_setting.GroupRatio2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(origUsable))
+		require.NoError(t, setting.UpdateRestrictedGroupsByJSONString(origRestricted))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(origRatios))
+	})
+
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default group"}`))
+	require.NoError(t, setting.UpdateRestrictedGroupsByJSONString(`["secret_whitelist"]`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":0.85,"custom_corp":1,"vip_global":0.6}`))
+
+	rows := []model.Pricing{{
+		ModelName:       "wan3.0-video",
+		EnableGroup:     []string{"default"},
+		OrdinaryPricing: true,
+		OrdinaryGroups:  map[string]bool{"default": true},
+		TaskProviders:   map[string][]string{"default": {"cxy-video"}},
+		BillingPluginVariants: []model.PricingPluginVariant{
+			{PluginKey: "cxy-video", BillingExpr: `tier("base", u("seconds") * 1.2)`, BillingMode: "tiered_expr"},
+		},
+	}}
+
+	// 1. Anonymous ("") and default ("default") viewers get default group's billing method & 0.85 discount.
+	for _, rawViewer := range []string{"", "default"} {
+		usable := service.GetUserUsableGroups(rawViewer)
+		viewer, ratios := service.PricingGroupRatios(rawViewer, usable)
+		assert.Equal(t, "default", viewer)
+		assert.InDelta(t, 0.85, ratios["default"], 1e-10)
+		got := customerPricing(rows, usable, viewer)
+		require.Len(t, got, 1)
+		assert.True(t, got[0].OrdinaryPricing)
+		assert.Equal(t, "tiered_expr", got[0].BillingPluginVariants[0].BillingMode)
+		assert.Contains(t, got[0].EnableGroup, "default")
+	}
+
+	// 2. Dedicated group "custom_corp" without its own model/passage/global discount inherits
+	// default group's billing method, EnableGroup visibility, featured listing, and 0.85 discount.
+	corpUsable := service.GetUserUsableGroups("custom_corp")
+	corpViewer, corpRatios := service.PricingGroupRatios("custom_corp", corpUsable)
+	assert.Equal(t, "custom_corp", corpViewer)
+	assert.InDelta(t, 0.85, corpRatios["custom_corp"], 1e-10)
+
+	corpPricing := customerPricing(rows, corpUsable, corpViewer)
+	require.Len(t, corpPricing, 1)
+	assert.Contains(t, corpPricing[0].EnableGroup, "custom_corp")
+	assert.True(t, corpPricing[0].OrdinaryPricing)
+	require.Len(t, corpPricing[0].BillingPluginVariants, 1)
+	assert.Equal(t, `tier("base", u("seconds") * 1.2)`, corpPricing[0].BillingPluginVariants[0].BillingExpr)
+	assert.Equal(t, []string{"wan3.0-video"}, latestListedModels([]string{"wan3.0-video"}, rows, "custom_corp"))
+
+	// 3. Dedicated group "vip_global" with explicit global 0.6 discount keeps 0.6 while still inheriting default billing method.
+	vipUsable := service.GetUserUsableGroups("vip_global")
+	vipViewer, vipRatios := service.PricingGroupRatios("vip_global", vipUsable)
+	assert.Equal(t, "vip_global", vipViewer)
+	assert.InDelta(t, 0.6, vipRatios["vip_global"], 1e-10)
+	vipPricing := customerPricing(rows, vipUsable, vipViewer)
+	require.Len(t, vipPricing, 1)
+	assert.Contains(t, vipPricing[0].EnableGroup, "vip_global")
+	require.Len(t, vipPricing[0].BillingPluginVariants, 1)
+
+	// 4. Restricted whitelist-only group does NOT inherit default task billing routes without explicit authorization.
+	secUsable := service.GetUserUsableGroups("secret_whitelist")
+	secPricing := customerPricing(rows, secUsable, "secret_whitelist")
+	require.Len(t, secPricing, 1)
+	assert.Empty(t, secPricing[0].BillingExpr)
+	assert.Empty(t, secPricing[0].BillingPluginVariants)
 }

@@ -57,9 +57,14 @@ func IsUserSelectableGroup(userGroup, groupName string) bool {
 
 // GetUserAutoGroup 根据用户分组获取自动分组设置
 func GetUserAutoGroup(userGroup string) []string {
-	autoGroups := make([]string, 0)
-	seen := make(map[string]struct{})
-	for _, group := range setting.GetAutoGroups() {
+	configured := setting.GetAutoGroups()
+	autoGroups := make([]string, 0, len(configured)+1)
+	seen := make(map[string]struct{}, len(configured)+1)
+	if userGroup != "" && !slices.Contains(configured, userGroup) && IsUserSelectableGroup(userGroup, userGroup) {
+		seen[userGroup] = struct{}{}
+		autoGroups = append(autoGroups, userGroup)
+	}
+	for _, group := range configured {
 		if !IsUserSelectableGroup(userGroup, group) {
 			continue
 		}
@@ -171,32 +176,42 @@ func GetUserGroupRatio(userGroup, group string) float64 {
 	if ok {
 		return ratio
 	}
+	if strings.TrimSpace(userGroup) != "" {
+		return ratio_setting.EffectiveAccountGroupRatio(userGroup)
+	}
 	return ratio_setting.GetGroupRatio(group)
 }
 
 // PricingGroupRatios selects the public or signed-in quote and filters the
-// catalog's ratio snapshot. Only the viewer's own usable group can inherit
-// billing's implicit rate when there is no explicit entry in GroupRatio.
+// catalog's ratio snapshot. Anonymous or default-group viewers always use the
+// "default" user group's price, and dedicated groups without an explicit global
+// discount inherit the "default" user group's ratio.
 func PricingGroupRatios(userGroup string, usable map[string]string) (string, map[string]float64) {
-	viewer := userGroup
-	if viewer == "" {
+	viewer := strings.TrimSpace(userGroup)
+	if viewer == "" || viewer == "auto" {
 		viewer = "default"
 	}
 	ratios := ratio_setting.GetGroupRatioCopy()
+	viewerRate := ratio_setting.EffectiveAccountGroupRatio(viewer)
 	if _, ok := usable[viewer]; ok {
-		if _, configured := ratios[viewer]; !configured {
-			ratios[viewer] = ratio_setting.FallbackGroupRatio
-		}
+		ratios[viewer] = viewerRate
+	}
+	if _, ok := usable["default"]; ok {
+		ratios["default"] = ratio_setting.GetDefaultGroupRatio()
 	}
 	for group := range ratios {
 		if _, ok := usable[group]; !ok {
 			delete(ratios, group)
 			continue
 		}
-		if userGroup != "" {
+		if strings.TrimSpace(userGroup) != "" {
 			if ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group); ok {
 				ratios[group] = ratio
+			} else {
+				ratios[group] = viewerRate
 			}
+		} else {
+			ratios[group] = ratio_setting.GetDefaultGroupRatio()
 		}
 	}
 	return viewer, ratios

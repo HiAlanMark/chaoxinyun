@@ -4,6 +4,7 @@ import (
 	"io"
 	"mime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/MoeForge/moego/ojson"
@@ -149,9 +150,51 @@ func inferResolutionFromSize(rawSize string) string {
 	}
 }
 
-func extractRequestMediaSpec(c *gin.Context) (resolution, outputFormat, aspectRatio string) {
+func parsePositiveDurationSeconds(raw any) int {
+	switch v := raw.(type) {
+	case int:
+		if v > 0 {
+			return v
+		}
+	case int64:
+		if v > 0 {
+			return int(v)
+		}
+	case float64:
+		if v > 0 && v <= 86400 {
+			return int(v)
+		}
+	case string:
+		trimmed := strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), "s"))
+		if trimmed == "" {
+			return 0
+		}
+		if n, err := strconv.Atoi(trimmed); err == nil && n > 0 {
+			return n
+		}
+		if f, err := strconv.ParseFloat(trimmed, 64); err == nil && f > 0 && f <= 86400 {
+			return int(f)
+		}
+	}
+	return 0
+}
+
+func normalizeMediaSpecStrings(res, dyn, sizeVal, outFmt, ratioVal string) (resolution, outputFormat, aspectRatio string) {
+	resolution = strings.ToUpper(strings.TrimSpace(res))
+	if resolution == "" && sizeVal != "" {
+		resolution = inferResolutionFromSize(sizeVal)
+	}
+	if resolution == "4K" && strings.EqualFold(strings.TrimSpace(dyn), "hdr") {
+		resolution = "4K HDR"
+	}
+	outputFormat = strings.ToUpper(strings.TrimSpace(outFmt))
+	aspectRatio = strings.TrimSpace(ratioVal)
+	return resolution, outputFormat, aspectRatio
+}
+
+func extractRequestMediaSpec(c *gin.Context) (resolution, outputFormat, aspectRatio string, durationSec int) {
 	if c == nil {
-		return "", "", ""
+		return "", "", "", 0
 	}
 	if taskReq, exists := c.Get("task_request"); exists {
 		if reqMap, ok := taskReq.(map[string]any); ok {
@@ -162,6 +205,10 @@ func extractRequestMediaSpec(c *gin.Context) (resolution, outputFormat, aspectRa
 			ratioVal, _ := reqMap["ratio"].(string)
 			if ratioVal == "" {
 				ratioVal, _ = reqMap["aspect_ratio"].(string)
+			}
+			dur := parsePositiveDurationSeconds(reqMap["duration"])
+			if dur == 0 {
+				dur = parsePositiveDurationSeconds(reqMap["seconds"])
 			}
 			if params, ok := reqMap["parameters"].(map[string]any); ok {
 				if res == "" {
@@ -179,27 +226,57 @@ func extractRequestMediaSpec(c *gin.Context) (resolution, outputFormat, aspectRa
 				if ratioVal == "" {
 					ratioVal, _ = params["ratio"].(string)
 				}
+				if ratioVal == "" {
+					ratioVal, _ = params["aspect_ratio"].(string)
+				}
+				if dur == 0 {
+					dur = parsePositiveDurationSeconds(params["duration"])
+				}
+				if dur == 0 {
+					dur = parsePositiveDurationSeconds(params["seconds"])
+				}
 			}
-			resolution = strings.ToUpper(strings.TrimSpace(res))
-			if resolution == "" && sizeVal != "" {
-				resolution = inferResolutionFromSize(sizeVal)
-			}
-			if resolution == "4K" && strings.EqualFold(strings.TrimSpace(dyn), "hdr") {
-				resolution = "4K HDR"
-			}
-			outputFormat = strings.ToUpper(strings.TrimSpace(outFmt))
-			aspectRatio = strings.TrimSpace(ratioVal)
-			if resolution != "" || outputFormat != "" || aspectRatio != "" {
-				return resolution, outputFormat, aspectRatio
+			resolution, outputFormat, aspectRatio = normalizeMediaSpecStrings(res, dyn, sizeVal, outFmt, ratioVal)
+			if resolution != "" || outputFormat != "" || aspectRatio != "" || dur > 0 {
+				return resolution, outputFormat, aspectRatio, dur
 			}
 		}
 	}
-	if c.Request == nil || !strings.HasPrefix(c.GetHeader("Content-Type"), "application/json") {
-		return "", "", ""
+	if c.Request == nil {
+		return "", "", "", 0
+	}
+	contentType := c.GetHeader("Content-Type")
+	if strings.Contains(contentType, gin.MIMEMultipartPOSTForm) || strings.Contains(contentType, gin.MIMEPOSTForm) {
+		var formSpec struct {
+			Resolution   string `form:"resolution"`
+			DynamicRange string `form:"dynamic_range"`
+			Size         string `form:"size"`
+			OutputFormat string `form:"output_format"`
+			Ratio        string `form:"ratio"`
+			AspectRatio  string `form:"aspect_ratio"`
+			Duration     string `form:"duration"`
+			Seconds      string `form:"seconds"`
+		}
+		if err := common.UnmarshalBodyReusable(c, &formSpec); err != nil {
+			return "", "", "", 0
+		}
+		ratioVal := formSpec.Ratio
+		if ratioVal == "" {
+			ratioVal = formSpec.AspectRatio
+		}
+		dur := parsePositiveDurationSeconds(formSpec.Duration)
+		if dur == 0 {
+			dur = parsePositiveDurationSeconds(formSpec.Seconds)
+		}
+		res, outFmt, aspect := normalizeMediaSpecStrings(formSpec.Resolution, formSpec.DynamicRange, formSpec.Size, formSpec.OutputFormat, ratioVal)
+		return res, outFmt, aspect, dur
+	}
+	if !strings.HasPrefix(contentType, "application/json") {
+		return "", "", "", 0
 	}
 	storage, err := common.GetBodyStorage(c)
 	if err != nil {
-		return "", "", ""
+		return "", "", "", 0
 	}
 	defer func() {
 		_, _ = storage.Seek(0, io.SeekStart)
@@ -212,9 +289,10 @@ func extractRequestMediaSpec(c *gin.Context) (resolution, outputFormat, aspectRa
 		"size", "parameters.size",
 		"output_format", "parameters.output_format",
 		"ratio", "aspect_ratio", "parameters.ratio", "parameters.aspect_ratio",
+		"duration", "seconds", "parameters.duration", "parameters.seconds",
 	)
-	if err != nil || len(results) < 12 {
-		return "", "", ""
+	if err != nil || len(results) < 16 {
+		return "", "", "", 0
 	}
 	pick := func(indices ...int) string {
 		for _, idx := range indices {
@@ -226,16 +304,61 @@ func extractRequestMediaSpec(c *gin.Context) (resolution, outputFormat, aspectRa
 		}
 		return ""
 	}
-	res := strings.ToUpper(pick(0, 1))
-	dyn := pick(2, 3)
-	sizeVal := pick(4, 5)
-	if res == "" && sizeVal != "" {
-		res = inferResolutionFromSize(sizeVal)
+	pickDuration := func(indices ...int) int {
+		for _, idx := range indices {
+			if !results[idx].Exists() || results[idx].Type == ojson.Null {
+				continue
+			}
+			switch results[idx].Type {
+			case ojson.Number:
+				if d := parsePositiveDurationSeconds(results[idx].Raw); d > 0 {
+					return d
+				}
+			case ojson.String:
+				if d := parsePositiveDurationSeconds(results[idx].String()); d > 0 {
+					return d
+				}
+			}
+		}
+		return 0
 	}
-	if res == "4K" && strings.EqualFold(dyn, "hdr") {
-		res = "4K HDR"
+	res, outFmt, aspect := normalizeMediaSpecStrings(pick(0, 1), pick(2, 3), pick(4, 5), pick(6, 7), pick(8, 9, 10, 11))
+	return res, outFmt, aspect, pickDuration(12, 13, 14, 15)
+}
+
+func applyPassageTargetConstraint(constraints *taskdto.ChannelConstraints, channelOrPassageID int, source taskdto.ChannelPinSource) bool {
+	if constraints == nil || channelOrPassageID <= 0 {
+		return false
 	}
-	return res, strings.ToUpper(pick(6, 7)), pick(8, 9, 10, 11)
+	book, _ := model.ChannelPrices()
+	members := book.PassageMemberIDs(channelOrPassageID)
+	passageID := book.PassageID(channelOrPassageID)
+	if len(members) > 1 {
+		for i := range constraints.Filters {
+			if constraints.Filters[i].Kind == taskdto.FilterPassageMembers {
+				constraints.Filters[i].PassageID = passageID
+				constraints.Filters[i].AllowedChannelIDs = members
+				return false
+			}
+		}
+		constraints.AddFilter(taskdto.ChannelFilter{
+			Kind:              taskdto.FilterPassageMembers,
+			PassageID:         passageID,
+			AllowedChannelIDs: members,
+		})
+		return false
+	}
+	if !slices.ContainsFunc(constraints.Pins, func(p taskdto.ChannelPin) bool {
+		return p.Source == source && p.ChannelId == channelOrPassageID
+	}) {
+		constraints.AddPin(taskdto.ChannelPin{
+			ChannelId: channelOrPassageID,
+			Source:    source,
+			Rank:      taskdto.PinRankToken,
+			RetryMode: taskdto.PinRetrySingleAttempt,
+		})
+	}
+	return true
 }
 
 // applyRequestPassageConstraints attaches user-group passage visibility,
@@ -256,8 +379,8 @@ func applyRequestPassageConstraints(c *gin.Context, shouldSelectChannel bool) {
 		})
 	}
 	if shouldSelectChannel {
-		res, outFmt, ratioVal := extractRequestMediaSpec(c)
-		if (res != "" || outFmt != "" || ratioVal != "") && !slices.ContainsFunc(constraints.Filters, func(f taskdto.ChannelFilter) bool {
+		res, outFmt, ratioVal, durSec := extractRequestMediaSpec(c)
+		if (res != "" || outFmt != "" || ratioVal != "" || durSec > 0) && !slices.ContainsFunc(constraints.Filters, func(f taskdto.ChannelFilter) bool {
 			return f.Kind == taskdto.FilterPassageCapability
 		}) {
 			constraints.AddFilter(taskdto.ChannelFilter{
@@ -265,20 +388,12 @@ func applyRequestPassageConstraints(c *gin.Context, shouldSelectChannel bool) {
 				Resolution:   res,
 				OutputFormat: outFmt,
 				AspectRatio:  ratioVal,
+				Duration:     durSec,
 			})
 		}
 		if tokenChannelID := c.GetInt("token_channel_id"); tokenChannelID > 0 {
 			c.Set("customer_channel_confirmed", true)
-			if !slices.ContainsFunc(constraints.Pins, func(p taskdto.ChannelPin) bool {
-				return p.Source == taskdto.PinSourceToken && p.ChannelId == tokenChannelID
-			}) {
-				constraints.AddPin(taskdto.ChannelPin{
-					ChannelId: tokenChannelID,
-					Source:    taskdto.PinSourceToken,
-					Rank:      taskdto.PinRankToken,
-					RetryMode: taskdto.PinRetrySingleAttempt,
-				})
-			}
+			applyPassageTargetConstraint(constraints, tokenChannelID, taskdto.PinSourceToken)
 		}
 	}
 }

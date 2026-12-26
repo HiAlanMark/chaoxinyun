@@ -671,7 +671,9 @@ func (p Pricing) AcceptsBase(b ChannelBase) bool {
 }
 func (p Pricing) Offers(book *ChannelPriceBook, group string, routes map[string]float64, accountRate float64) []ChannelOffer {
 	// A key's routing group limits reachability. Only the account group selects
-	// a discount. Prefer the account's own route when a channel has multiple bindings.
+	// a discount. Prefer the account's own route when a passage has multiple bindings,
+	// and merge multiple upstream channels belonging to the same Passage into one
+	// unified customer-facing Passage offer.
 	seen := map[int]bool{}
 	bindings := slices.Clone(p.Bindings)
 	slices.SortStableFunc(bindings, func(a, b PricingBinding) int {
@@ -684,38 +686,52 @@ func (p Pricing) Offers(book *ChannelPriceBook, group string, routes map[string]
 		return strings.Compare(a.Group, b.Group)
 	})
 	groups := map[int][]string{}
+	endpointsByPassage := map[int][]constant.EndpointType{}
 	required := false
 	for _, binding := range bindings {
-		if _, ok := routes[binding.Group]; !ok || binding.Group == "auto" || !book.AllowsGroupModel(binding.ID, group, p.ModelName) {
+		passageID := book.PassageID(binding.ID)
+		if _, ok := routes[binding.Group]; !ok || binding.Group == "auto" || !book.AllowsGroupModel(passageID, group, p.ModelName) {
 			continue
 		}
-		if !slices.Contains(groups[binding.ID], binding.Group) {
-			groups[binding.ID] = append(groups[binding.ID], binding.Group)
+		if !slices.Contains(groups[passageID], binding.Group) {
+			groups[passageID] = append(groups[passageID], binding.Group)
 		}
-		if !required && book.quoteForRequest(binding.ID, group, p.ModelName).Configured {
+		for _, ep := range binding.Endpoints {
+			if !slices.Contains(endpointsByPassage[passageID], ep) {
+				endpointsByPassage[passageID] = append(endpointsByPassage[passageID], ep)
+			}
+		}
+		if !required && book != nil && book.quoteForRequest(passageID, group, p.ModelName, accountRate).Configured {
 			required = true
 		}
 	}
 	var offers []ChannelOffer
 	for _, binding := range bindings {
+		passageID := book.PassageID(binding.ID)
 		legacy, allowed := routes[binding.Group]
-		if !allowed || binding.Group == "auto" || seen[binding.ID] || !book.AllowsGroupModel(binding.ID, group, p.ModelName) {
+		if !allowed || binding.Group == "auto" || seen[passageID] || !book.AllowsGroupModel(passageID, group, p.ModelName) {
 			continue
 		}
 		price, ok := p.ForBinding(binding)
 		if !ok {
 			continue
 		}
-		q := book.quoteForRequest(binding.ID, group, p.ModelName)
-		q.Configured = required
+		rate := legacy
 		if required {
-			legacy = accountRate
+			rate = accountRate
 		}
-		if q.Source == "legacy" {
-			q.Ratio *= legacy
+		var q ChannelQuote
+		if book != nil {
+			q = book.quoteForRequest(passageID, group, p.ModelName, rate)
+		} else {
+			q = ChannelQuote{ChannelID: passageID, Ratio: rate, Source: "legacy"}
 		}
-		seen[binding.ID] = true
+		q.Configured = required
+		seen[passageID] = true
 		price.EnableGroup = []string{group}
+		if len(endpointsByPassage[passageID]) > 0 {
+			price.SupportedEndpointTypes = endpointsByPassage[passageID]
+		}
 		if q.Base != (ChannelBase{}) && !price.AcceptsBase(q.Base) {
 			continue
 		}
@@ -725,7 +741,7 @@ func (p Pricing) Offers(book *ChannelPriceBook, group string, routes map[string]
 		if q.Base.Input != nil {
 			price.ModelRatio, price.CompletionRatio = q.Base.TokenRates()
 		}
-		offers = append(offers, ChannelOffer{ChannelQuote: q, Price: price, RoutingGroups: groups[binding.ID]})
+		offers = append(offers, ChannelOffer{ChannelQuote: q, Price: price, RoutingGroups: groups[passageID]})
 	}
 	slices.SortFunc(offers, func(a, b ChannelOffer) int { return a.ChannelID - b.ChannelID })
 	return offers

@@ -93,7 +93,9 @@ export function ProfileDropdown() {
                   <>
                     <span className='text-muted-foreground text-xs'>·</span>
                     <span className='text-muted-foreground truncate text-xs'>
-                      {String(user.group)}
+                      {user.group === 'default'
+                        ? t('Default group')
+                        : String(user.group)}
                     </span>
                   </>
                 )}

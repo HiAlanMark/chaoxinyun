@@ -85,6 +85,7 @@ test.each([
       'Model pricing',
       'Servers',
       'CDN',
+      'Media library',
       'API documentation',
       'About',
     ])

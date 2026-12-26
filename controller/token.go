@@ -207,9 +207,10 @@ type tokenPassageModel struct {
 }
 
 type tokenPassageSummary struct {
-	ChannelID int                 `json:"channel_id"`
-	Label     string              `json:"label,omitempty"`
-	Models    []tokenPassageModel `json:"models"`
+	ChannelID     int                 `json:"channel_id"`
+	Label         string              `json:"label,omitempty"`
+	RoutingGroups []string            `json:"-"`
+	Models        []tokenPassageModel `json:"models"`
 }
 
 func userVisiblePassages(userGroup string) ([]tokenPassageSummary, error) {
@@ -219,7 +220,12 @@ func userVisiblePassages(userGroup string) ([]tokenPassageSummary, error) {
 	}
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricingGroup, groupRatio := service.PricingGroupRatios(userGroup, usableGroup)
-	accountRate := ratio_setting.GetGroupRatio(pricingGroup)
+	accountRate := 1.0
+	if pricingGroup == "default" {
+		accountRate = ratio_setting.GetDefaultGroupRatio()
+	} else if dedicated, ok := ratio_setting.HasDedicatedGroupRatio(pricingGroup); ok {
+		accountRate = dedicated
+	}
 	byChannel := make(map[int]*tokenPassageSummary)
 	for _, p := range model.GetPricing() {
 		offers := p.Offers(book, pricingGroup, groupRatio, accountRate)
@@ -234,6 +240,11 @@ func userVisiblePassages(userGroup string) ([]tokenPassageSummary, error) {
 			}
 			if entry.Label == "" && offer.Label != "" {
 				entry.Label = offer.Label
+			}
+			for _, rg := range offer.RoutingGroups {
+				if !slices.Contains(entry.RoutingGroups, rg) {
+					entry.RoutingGroups = append(entry.RoutingGroups, rg)
+				}
 			}
 			entry.Models = append(entry.Models, tokenPassageModel{
 				ModelName:  p.ModelName,
@@ -272,44 +283,77 @@ func GetTokenPassages(c *gin.Context) {
 	})
 }
 
-func validateUserTokenPassage(c *gin.Context, channelID int) bool {
+func validateUserTokenPassage(c *gin.Context, channelID int, tokenGroup string) (int, bool) {
 	if channelID == 0 {
-		return true
+		return 0, true
 	}
 	if channelID < 0 {
 		common.ApiErrorT(c, "Invalid passage selection")
-		return false
+		return 0, false
 	}
 	userGroup, err := getTokenRequestUserGroup(c)
 	if err != nil {
 		common.ApiError(c, err)
-		return false
+		return 0, false
+	}
+	book, _ := model.ChannelPrices()
+	passageID := channelID
+	memberIDs := []int{channelID}
+	if book != nil {
+		passageID = book.PassageID(channelID)
+		memberIDs = book.PassageMemberIDs(passageID)
+	}
+	explicitGroup := strings.TrimSpace(tokenGroup)
+	requiresExplicitGroupMatch := explicitGroup != "" && explicitGroup != "auto" && explicitGroup != "default" && explicitGroup != userGroup
+	if requiresExplicitGroupMatch && !service.IsUserSelectableGroup(userGroup, explicitGroup) {
+		common.ApiErrorT(c, "Selected token group is not available on the bound passage")
+		return 0, false
 	}
 	passages, err := userVisiblePassages(userGroup)
 	if err != nil {
 		common.ApiError(c, err)
-		return false
+		return 0, false
 	}
-	if slices.ContainsFunc(passages, func(p tokenPassageSummary) bool { return p.ChannelID == channelID }) {
-		return true
+	for _, p := range passages {
+		if p.ChannelID == passageID {
+			if requiresExplicitGroupMatch && len(p.RoutingGroups) > 0 && !slices.Contains(p.RoutingGroups, explicitGroup) {
+				common.ApiErrorT(c, "Selected token group is not available on the bound passage")
+				return 0, false
+			}
+			return passageID, true
+		}
 	}
 	// Allow binding an enabled passage reachable via the user's groups even when
 	// the pricing cache has not yet been populated (e.g. minimal unit tests).
-	ch, chErr := model.CacheGetChannel(channelID)
-	if chErr == nil && ch != nil && ch.Status == common.ChannelStatusEnabled {
-		book, _ := model.ChannelPrices()
-		if book == nil || book.AllowsGroup(channelID, userGroup) {
-			usable := service.GetUserUsableGroups(userGroup)
+	if book == nil || book.AllowsGroup(passageID, userGroup) {
+		usable := service.GetUserUsableGroups(userGroup)
+		reachable := false
+		explicitReachable := !requiresExplicitGroupMatch
+		for _, cid := range memberIDs {
+			ch, chErr := model.CacheGetChannel(cid)
+			if chErr != nil || ch == nil || ch.Status != common.ChannelStatusEnabled {
+				continue
+			}
 			for g := range strings.SplitSeq(ch.Group, ",") {
 				g = strings.TrimSpace(g)
 				if _, ok := usable[g]; ok || g == userGroup {
-					return true
+					reachable = true
+				}
+				if requiresExplicitGroupMatch && g == explicitGroup {
+					explicitReachable = true
 				}
 			}
 		}
+		if reachable {
+			if !explicitReachable {
+				common.ApiErrorT(c, "Selected token group is not available on the bound passage")
+				return 0, false
+			}
+			return passageID, true
+		}
 	}
 	common.ApiErrorT(c, "Selected passage is unavailable or unauthorized for your account group")
-	return false
+	return 0, false
 }
 
 func GetTokenKey(c *gin.Context) {
@@ -388,7 +432,6 @@ func GetTokenUsage(c *gin.Context) {
 	data := gin.H{
 		"object":               "token_usage",
 		"name":                 token.Name,
-		"channel_id":           token.ChannelId,
 		"total_granted":        token.RemainQuota + token.UsedQuota,
 		"total_used":           token.UsedQuota,
 		"total_available":      token.RemainQuota,
@@ -396,6 +439,9 @@ func GetTokenUsage(c *gin.Context) {
 		"model_limits":         token.GetModelLimitsMap(),
 		"model_limits_enabled": token.ModelLimitsEnabled,
 		"expires_at":           expiredAt,
+	}
+	if token.ChannelId > 0 {
+		data["channel_id"] = token.ChannelId
 	}
 	// 用户额度只在令牌允许时返回；IP 白名单已由 TokenAuthReadOnly 检查。
 	if token.AllowUserQuotaQuery {
@@ -459,9 +505,11 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorT(c, "Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
 		return
 	}
-	if !validateUserTokenPassage(c, token.ChannelId) {
+	normalizedChannelID, ok := validateUserTokenPassage(c, token.ChannelId, token.Group)
+	if !ok {
 		return
 	}
+	token.ChannelId = normalizedChannelID
 	if token.Group == "auto" {
 		if !setTokenAutoGroups(c, &token, request.AutoGroups.Groups) {
 			return
@@ -589,8 +637,12 @@ func UpdateToken(c *gin.Context) {
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}
-		if token.ChannelId != cleanToken.ChannelId && !validateUserTokenPassage(c, token.ChannelId) {
-			return
+		if token.ChannelId != cleanToken.ChannelId || (token.ChannelId > 0 && token.Group != cleanToken.Group) || token.ChannelId < 0 {
+			normalizedChannelID, ok := validateUserTokenPassage(c, token.ChannelId, token.Group)
+			if !ok {
+				return
+			}
+			token.ChannelId = normalizedChannelID
 		}
 		cleanToken.ChannelId = token.ChannelId
 		cleanToken.Group = token.Group

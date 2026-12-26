@@ -52,7 +52,7 @@ describe('Console navigation', () => {
     ]
     const user = visibleRoutes(config, ROLE.USER)
     expect(user.admin).toEqual([])
-    expect([...user.visible]).toEqual(['/keys'])
+    expect([...user.visible]).toEqual(['/keys', '/media-library'])
     expect(visibleRoutes(config, ROLE.ADMIN).admin).toEqual([
       { path: '/models', label: 'Models' },
     ])

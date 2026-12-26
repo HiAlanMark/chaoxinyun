@@ -182,7 +182,9 @@ export type ChannelModelCapability = {
 export type ChannelPricingRule = {
   default_scale?: number
   channel_id: number
+  channel_ids?: number[]
   label?: string
+  visible_groups?: string[]
   allowed_groups?: string[]
   model_allowed_groups?: Record<string, string[]>
   group_disabled_models?: Record<string, string[]>
@@ -191,6 +193,11 @@ export type ChannelPricingRule = {
   group_ratios?: Record<string, number>
   group_model_ratios?: Record<string, Record<string, number>>
 }
+export type ChannelPricingMemberSummary = {
+  id: number
+  name: string
+  status: number
+}
 export type ChannelPricingChannel = {
   id: number
   name: string
@@ -198,6 +205,7 @@ export type ChannelPricingChannel = {
   groups: Record<string, number>
   model_mapping?: Record<string, string>
   models: PricingModel[] | null
+  member_channels?: ChannelPricingMemberSummary[]
 }
 export type ChannelPricingData = {
   vendors?: { id: number; name: string }[]

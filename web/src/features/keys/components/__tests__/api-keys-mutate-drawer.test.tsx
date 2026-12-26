@@ -514,6 +514,13 @@ describe('API keys mutate drawer user quota query switch', () => {
     expect(await screen.findByText('doubao-seedance-2.5')).toBeVisible()
     expect(screen.getByText(/480P\/720P\/1080P\/4K/)).toBeVisible()
 
+    fireEvent.click(findButton('Advanced Settings', true))
+    expect(
+      screen.getByText(
+        'Options are scoped to models supported by the bound passage'
+      )
+    ).toBeVisible()
+
     changeInput(getControlByLabel('Name'), 'seedance-passage-key')
     fireEvent.click(findButton('Create key', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))

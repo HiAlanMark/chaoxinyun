@@ -291,6 +291,16 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                               ({ch.name})
                             </span>
                           )}
+                        {(ch.member_channels?.length ?? 1) > 1 && (
+                          <Badge
+                            variant='secondary'
+                            className='text-[10px] font-normal'
+                          >
+                            {t('{{count}} upstream channels', {
+                              count: ch.member_channels?.length ?? 1,
+                            })}
+                          </Badge>
+                        )}
                         <Badge
                           variant={hasRestriction ? 'secondary' : 'outline'}
                           className='text-[10px] font-normal'
@@ -352,6 +362,7 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                                 ? undefined
                                 : Number(fmtRate(chGroupVal * 100))
                             }
+                            max={1000}
                             hint={String(groupDefaultPct)}
                             highlighted={chGroupVal !== undefined}
                             onChange={(v) =>
@@ -426,13 +437,17 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                     const specs = resolveSpecsText(m, rule)
                     const mappedUpstream = ch.model_mapping?.[name]
 
-                    let sourceLabel = t('Inherits group default ({{pct}}%)', {
+                    let sourceLabel = t('Inherits passage default ({{pct}}%)', {
                       pct: fmtRate(resolved.rate * 100),
                     })
                     if (resolved.source === 'model') {
                       sourceLabel = t('Single-model custom rate')
                     } else if (resolved.source === 'channel') {
                       sourceLabel = t('Inherits passage discount ({{pct}}%)', {
+                        pct: fmtRate(resolved.rate * 100),
+                      })
+                    } else if (resolved.source === 'group') {
+                      sourceLabel = t('Inherits group default ({{pct}}%)', {
                         pct: fmtRate(resolved.rate * 100),
                       })
                     }
@@ -574,6 +589,7 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                                         ? Number(fmtRate(resolved.rate * 100))
                                         : undefined
                                     }
+                                    max={1000}
                                     hint={fmtRate(resolved.inherited * 100)}
                                     highlighted={isModelOverride}
                                     onChange={(v) =>
