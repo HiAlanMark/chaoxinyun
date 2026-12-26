@@ -9144,6 +9144,11 @@
     "Upstream channel created and enabled": "上游渠道已建立並立即啟用",
     "Whitelist ({{count}})": "僅限白名單 ({{count}}組)",
     "e.g. Bailian-Main or YikeAI-Backup": "例如：阿里百煉-主線 或 一刻AI-備用2",
-    "{{count}} keys polling": "{{count}} 個金鑰自動輪詢"
+    "{{count}} keys polling": "{{count}} 個金鑰自動輪詢",
+    "Public passage": "所屬對外通道",
+    "Bundled -> #{{id}} · {{label}}": "歸入 #{{id}} · {{label}}",
+    "Aggregated into passage #{{id}} ({{label}}); shares its unified public passage name and user-group discount pricing.": "已合併歸入對外通道 #{{id}}（{{label}}），與主通道共享統一對外名稱與各用戶組折扣單價。",
+    "Primary · {{label}} ({{count}} upstreams)": "主通道 · {{label}} ({{count}}上游)",
+    "Aggregated upstreams: {{members}}": "已聚合上游渠道：{{members}}"
   }
 }

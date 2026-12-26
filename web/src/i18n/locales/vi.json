@@ -9144,6 +9144,11 @@
     "Upstream channel created and enabled": "Đã tạo và kích hoạt nguồn thượng lưu",
     "Whitelist ({{count}})": "Danh sách trắng ({{count}})",
     "e.g. Bailian-Main or YikeAI-Backup": "vd: Bailian-Chinh hoặc Backup-2",
-    "{{count}} keys polling": "Xoay vòng {{count}} key"
+    "{{count}} keys polling": "Xoay vòng {{count}} key",
+    "Public passage": "Kênh công khai",
+    "Bundled -> #{{id}} · {{label}}": "Gộp vào #{{id}} · {{label}}",
+    "Aggregated into passage #{{id}} ({{label}}); shares its unified public passage name and user-group discount pricing.": "Đã gộp vào kênh #{{id}} ({{label}}), dùng chung tên công khai và giá chiết khấu theo nhóm.",
+    "Primary · {{label}} ({{count}} upstreams)": "Kênh chính · {{label}} ({{count}} nguồn)",
+    "Aggregated upstreams: {{members}}": "Các nguồn đã gộp: {{members}}"
   }
 }

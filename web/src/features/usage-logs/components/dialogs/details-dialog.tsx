@@ -187,12 +187,28 @@ function isTaskSettlement(other: LogOtherData | undefined | null) {
   )
 }
 
+function formatBreakdownGroupDiscount(ratio: number, language: string): string {
+  if (!language.toLowerCase().startsWith('zh')) {
+    return `${formatRatio(ratio)}x`
+  }
+  const pct = `${Number((ratio * 100).toFixed(2))}%`
+  if (ratio === 0) return `免费 (${pct})`
+  if (ratio === 1) return `原价 (${pct})`
+  if (ratio > 0 && ratio < 1) {
+    const zhe = Number((ratio * 10).toFixed(2))
+    if (Math.abs(zhe - ratio * 10) < 1e-6) {
+      return `${zhe} 折 (${pct})`
+    }
+  }
+  return pct
+}
+
 function BillingBreakdown(props: {
   log: UsageLog
   other: LogOtherData
   isAdmin: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { log, other, isAdmin } = props
   const isPerCall = isPerCallBilling(other.model_price)
   const isClaude = other.claude === true
@@ -260,7 +276,7 @@ function BillingBreakdown(props: {
   if (effectiveGR != null && Number.isFinite(effectiveGR)) {
     rows.push({
       label: isUserGR ? t('User Exclusive Ratio') : t('Group Ratio'),
-      value: `${formatRatio(effectiveGR)}x`,
+      value: formatBreakdownGroupDiscount(effectiveGR, i18n.language),
     })
   }
 

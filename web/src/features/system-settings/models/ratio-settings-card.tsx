@@ -494,7 +494,15 @@ export function RatioSettingsCard({
     'upstream-sync': 'Upstream price sync',
     'channel-pricing': 'Channel pricing',
   }
-  const defaultTab = visibleTabs[0] ?? 'models'
+  const defaultTab = useMemo<RatioTabId>(() => {
+    if (typeof window !== 'undefined') {
+      const requested = new URLSearchParams(window.location.search).get('tab')
+      if (requested && visibleTabs.includes(requested as RatioTabId)) {
+        return requested as RatioTabId
+      }
+    }
+    return visibleTabs[0] ?? 'models'
+  }, [visibleTabs])
 
   const renderTabContent = (tab: RatioTabId) => {
     if (tab === 'models' && !advancedModelsView) {

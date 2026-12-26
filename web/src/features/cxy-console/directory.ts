@@ -84,10 +84,15 @@ export function buildDirectory(
     ...(admin.length
       ? entries([['/usage-logs/audit', t('Audit logs'), ClipboardCheck]])
       : []),
-    ...admin.map(({ path, label }) => {
-      const [name, icon] = administration[path] ?? [label, PackageOpen]
-      return { path, label: name, icon }
-    }),
+    ...admin
+      .filter(
+        ({ path }) =>
+          !(path === '/operations/groups' && visible.has('/operations/pricing'))
+      )
+      .map(({ path, label }) => {
+        const [name, icon] = administration[path] ?? [label, PackageOpen]
+        return { path, label: name, icon }
+      }),
     ...(admin.length && visible.has('/profile')
       ? [
           {
@@ -173,6 +178,9 @@ export function isSectionCurrent(path: string, current: string) {
     path === '/usage-logs/common' &&
     (current === '/usage-logs/task' || current === '/usage-logs/drawing')
   ) {
+    return true
+  }
+  if (path === '/operations/pricing' && current === '/operations/groups') {
     return true
   }
   if (path === '/system-settings/site') {

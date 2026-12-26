@@ -93,6 +93,22 @@ function formatRatioCompact(ratio: number | undefined): string {
     : ratio.toFixed(4).replace(/\.?0+$/, '')
 }
 
+function formatLogGroupDiscount(ratio: number, language: string): string {
+  if (!language.toLowerCase().startsWith('zh')) {
+    return `${formatRatioCompact(ratio)}x`
+  }
+  if (ratio === 0) return '免费'
+  if (ratio === 1) return '原价'
+  if (ratio > 0 && ratio < 1) {
+    const zhe = Number((ratio * 10).toFixed(2))
+    if (Math.abs(zhe - ratio * 10) < 1e-6) {
+      return `${zhe} 折`
+    }
+    return `${Number((ratio * 100).toFixed(2))}%`
+  }
+  return `${Number((ratio * 100).toFixed(2))}%`
+}
+
 function getGroupRatio(other: LogOtherData | null): number | null {
   const userGroupRatio = other?.user_group_ratio
   if (
@@ -333,7 +349,7 @@ function buildTypeDetailSegments(
 
       if (effectiveRatio != null && Number.isFinite(effectiveRatio)) {
         segments.push({
-          text: `${ratioLabel} ${formatRatioCompact(effectiveRatio)}x`,
+          text: `${ratioLabel} ${formatLogGroupDiscount(effectiveRatio, language)}`,
         })
       }
     }
@@ -387,7 +403,7 @@ export function useCommonLogsColumns(
           return value.includes(String(row.original.type))
         },
         enableHiding: false,
-        size: 162,
+        size: 148,
       },
     ]
 
@@ -395,7 +411,7 @@ export function useCommonLogsColumns(
       columns.push(
         {
           id: 'channel',
-          size: 98,
+          size: 88,
           header: t('Channel'),
           accessorFn: (row) => row.channel,
           cell: function ChannelCell({ row }) {
@@ -434,7 +450,7 @@ export function useCommonLogsColumns(
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <div className='flex max-w-[160px] flex-col gap-0.5' />
+                      <div className='flex max-w-[112px] flex-col gap-0.5' />
                     }
                   >
                     <div className='relative inline-flex w-fit items-center gap-1'>
@@ -556,7 +572,7 @@ export function useCommonLogsColumns(
         },
         {
           id: 'user',
-          size: 91,
+          size: 84,
           header: t('User'),
           accessorFn: (row) => row.username,
           cell: function UserCell({ row }) {
@@ -621,6 +637,7 @@ export function useCommonLogsColumns(
       accessorKey: 'token_name',
       header: t('Token'),
       cell: function TokenNameCell({ row }) {
+        const { i18n } = useTranslation()
         const { sensitiveVisible } = useUsageLogsContext()
         const log = row.original
         if (!isDisplayableLogType(log.type)) return null
@@ -635,7 +652,7 @@ export function useCommonLogsColumns(
         const groupRatio = getGroupRatio(other)
 
         return (
-          <div className='flex max-w-[200px] flex-col gap-0.5'>
+          <div className='flex max-w-[132px] flex-col gap-0.5'>
             <TooltipProvider delay={300}>
               <Tooltip>
                 <TooltipTrigger render={<div className='max-w-full' />}>
@@ -669,7 +686,7 @@ export function useCommonLogsColumns(
                 {group && groupRatio != null ? ' ' : null}
                 {groupRatio != null ? (
                   <span className='text-muted-foreground/60 relative top-px align-baseline tabular-nums'>
-                    {formatRatioCompact(groupRatio)}x
+                    {formatLogGroupDiscount(groupRatio, i18n.language)}
                   </span>
                 ) : null}
               </span>
@@ -677,12 +694,12 @@ export function useCommonLogsColumns(
           </div>
         )
       },
-      size: 119,
+      size: 108,
     })
     columns.push(
       {
         accessorKey: 'model_name',
-        size: 147,
+        size: 138,
         header: t('Model'),
         cell: function ModelCell({ row }) {
           const log = row.original
@@ -708,7 +725,7 @@ export function useCommonLogsColumns(
       },
       {
         accessorKey: 'is_stream',
-        size: 60,
+        size: 56,
         header: t('Stream'),
         cell: ({ row }) => {
           const log = row.original
@@ -735,7 +752,7 @@ export function useCommonLogsColumns(
       },
       {
         accessorKey: 'prompt_tokens',
-        size: 103,
+        size: 96,
         header: t('Tokens', { context: 'usage' }),
         cell: ({ row }) => {
           const log = row.original
@@ -783,7 +800,7 @@ export function useCommonLogsColumns(
       },
       {
         accessorKey: 'quota',
-        size: 100,
+        size: 92,
         header: t('Cost'),
         cell: ({ row }) => {
           const log = row.original
@@ -803,7 +820,7 @@ export function useCommonLogsColumns(
 
       {
         accessorKey: 'use_time',
-        size: 112,
+        size: 100,
         header: t('Timing'),
         cell: ({ row }) => {
           const log = row.original
@@ -890,7 +907,7 @@ export function useCommonLogsColumns(
             <>
               <button
                 type='button'
-                className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
+                className='group flex max-w-[225px] items-center gap-1 text-left text-xs'
                 onClick={() => setDialogOpen(true)}
                 title={t('Click to view full details')}
               >
@@ -906,8 +923,8 @@ export function useCommonLogsColumns(
             </>
           )
         },
-        size: 115,
-        maxSize: 200,
+        size: 165,
+        maxSize: 240,
       }
     )
 

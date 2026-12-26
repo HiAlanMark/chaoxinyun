@@ -9144,6 +9144,11 @@
     "Upstream channel created and enabled": "上流チャネルを作成して有効化しました",
     "Whitelist ({{count}})": "ホワイトリスト ({{count}})",
     "e.g. Bailian-Main or YikeAI-Backup": "例: Bailian-Main または Backup-2",
-    "{{count}} keys polling": "{{count}} キー自動ローテーション"
+    "{{count}} keys polling": "{{count}} キー自動ローテーション",
+    "Public passage": "公開通路",
+    "Bundled -> #{{id}} · {{label}}": "統合先 #{{id}} · {{label}}",
+    "Aggregated into passage #{{id}} ({{label}}); shares its unified public passage name and user-group discount pricing.": "公開通路 #{{id}}（{{label}}）に統合され、統一名称とグループ別割引単価を共有します。",
+    "Primary · {{label}} ({{count}} upstreams)": "主通路 · {{label}} ({{count}}上流)",
+    "Aggregated upstreams: {{members}}": "統合済み上流チャネル：{{members}}"
   }
 }

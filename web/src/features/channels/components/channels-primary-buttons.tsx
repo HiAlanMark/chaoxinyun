@@ -119,7 +119,7 @@ export function ChannelsPrimaryButtons() {
       <div className='cxc-admin-actions'>
         <NodeSyncIndicator topics={['channels']} />
         <div ref={setPriorityActionContainer} className='empty:hidden' />
-        <div className='cxc-admin-switches hidden items-center min-[1440px]:flex'>
+        <div className='cxc-admin-switches hidden items-center min-[1680px]:flex'>
           <div className='text-muted-foreground has-data-checked:text-foreground flex items-center gap-2'>
             <Label
               htmlFor='channel-batch-mode'
@@ -228,7 +228,7 @@ export function ChannelsPrimaryButtons() {
             <MoreHorizontal className='size-4' aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56'>
-            <DropdownMenuGroup className='min-[1440px]:hidden'>
+            <DropdownMenuGroup className='min-[1680px]:hidden'>
               <DropdownMenuCheckboxItem
                 checked={batchMode}
                 onCheckedChange={handleBatchModeToggle}

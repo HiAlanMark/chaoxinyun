@@ -9144,6 +9144,11 @@
     "Upstream channel created and enabled": "Fournisseur amont créé et activé",
     "Whitelist ({{count}})": "Liste blanche ({{count}})",
     "e.g. Bailian-Main or YikeAI-Backup": "ex. Bailian-Principal ou Backup-2",
-    "{{count}} keys polling": "{{count}} clés en rotation"
+    "{{count}} keys polling": "{{count}} clés en rotation",
+    "Public passage": "Passage public",
+    "Bundled -> #{{id}} · {{label}}": "Regroupé -> #{{id}} · {{label}}",
+    "Aggregated into passage #{{id}} ({{label}}); shares its unified public passage name and user-group discount pricing.": "Agrégé dans le passage #{{id}} ({{label}}) ; partage son nom public et ses remises par groupe.",
+    "Primary · {{label}} ({{count}} upstreams)": "Principal · {{label}} ({{count}} amonts)",
+    "Aggregated upstreams: {{members}}": "Sources agrégées : {{members}}"
   }
 }

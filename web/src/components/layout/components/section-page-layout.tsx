@@ -93,8 +93,8 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
             <div
               className={
                 props.stackActionsOnMobile
-                  ? 'min-w-0 flex-1 max-sm:basis-full'
-                  : 'min-w-0 flex-1'
+                  ? 'min-w-[min(100%,17rem)] flex-1 max-sm:basis-full'
+                  : 'min-w-[min(100%,17rem)] flex-1'
               }
             >
               <div className='cxc-heading-title'>

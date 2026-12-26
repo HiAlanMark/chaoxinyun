@@ -188,3 +188,40 @@ test('a pricing-only administrator can open pricing without another admin menu',
   expect(routes.visible.has('/operations/pricing')).toBe(true)
   expect(routes.visible.has('/media-admin')).toBe(false)
 })
+
+test('deduplicates /operations/groups in sidebar when /operations/pricing is visible, while preserving it for groups-only admins', () => {
+  const superUser = {
+    id: 1,
+    username: 'root',
+    role: ROLE.SUPER_ADMIN,
+  }
+  const superAdminItems =
+    buildDirectory(
+      visibleRoutes(configured, ROLE.SUPER_ADMIN, superUser),
+      t
+    ).find((s) => s.id === 'admin')?.items ?? []
+  const superPaths = superAdminItems.map((i) => i.path)
+  expect(superPaths).toContain('/operations/pricing')
+  expect(superPaths).not.toContain('/operations/groups')
+  expect(isSectionCurrent('/operations/pricing', '/operations/groups')).toBe(
+    true
+  )
+
+  const groupsOnlyUser = {
+    id: 83,
+    username: 'groups-only',
+    role: ROLE.ADMIN,
+    permissions: {
+      admin_permissions: { operations: { pricing: false, groups: true } },
+    },
+  }
+  const groupsOnlyPaths =
+    buildDirectory(
+      visibleRoutes(configured, groupsOnlyUser.role, groupsOnlyUser),
+      t
+    )
+      .find((s) => s.id === 'admin')
+      ?.items.map((i) => i.path) ?? []
+  expect(groupsOnlyPaths).toContain('/operations/groups')
+  expect(groupsOnlyPaths).not.toContain('/operations/pricing')
+})

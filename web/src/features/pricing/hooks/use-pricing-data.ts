@@ -60,12 +60,19 @@ export function channelModel(
   offer: ChannelOffer,
   group: string
 ): PricingModel {
+  const baseGroups = Array.isArray(offer.price.enable_groups)
+    ? offer.price.enable_groups
+    : []
   return {
     ...offer.price,
     key: model.key,
     vendor_name: model.vendor_name,
     vendor_icon: model.vendor_icon,
     vendor_description: model.vendor_description,
+    enable_groups:
+      group && !baseGroups.includes(group)
+        ? [...baseGroups, group]
+        : baseGroups,
     group_ratio: { [group]: offer.ratio },
   }
 }

@@ -9144,6 +9144,11 @@
     "Upstream channel created and enabled": "Источник создан и включён",
     "Whitelist ({{count}})": "Белый список ({{count}})",
     "e.g. Bailian-Main or YikeAI-Backup": "напр. Bailian-Main или Backup-2",
-    "{{count}} keys polling": "{{count}} ключей в ротации"
+    "{{count}} keys polling": "{{count}} ключей в ротации",
+    "Public passage": "Публичный канал",
+    "Bundled -> #{{id}} · {{label}}": "В составе #{{id}} · {{label}}",
+    "Aggregated into passage #{{id}} ({{label}}); shares its unified public passage name and user-group discount pricing.": "Объединено в канал #{{id}} ({{label}}); использует общее имя и скидки для групп.",
+    "Primary · {{label}} ({{count}} upstreams)": "Основной · {{label}} ({{count}} источн.)",
+    "Aggregated upstreams: {{members}}": "Объединённые источники: {{members}}"
   }
 }

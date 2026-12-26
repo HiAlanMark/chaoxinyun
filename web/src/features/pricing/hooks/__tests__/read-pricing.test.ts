@@ -18,8 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, it } from 'vitest'
 
-import type { PricingData } from '../../types'
-import { readPricing } from '../use-pricing-data'
+import { viewerRatio } from '../../lib/estimate'
+import type { ChannelOffer, PricingData, PricingModel } from '../../types'
+import { channelModel, readPricing } from '../use-pricing-data'
 
 describe('pricing responses used by public and console pages', () => {
   it('treats an empty server slice as an empty catalog', () => {
@@ -60,5 +61,36 @@ describe('pricing responses used by public and console pages', () => {
     expect(() =>
       readPricing({ success: true, ...value } as unknown as PricingData)
     ).toThrow('Invalid pricing response')
+  })
+
+  it('ensures channelModel enables the viewer group when an offer falls back from default group routing', () => {
+    const model: PricingModel = {
+      id: 1,
+      key: 'deepseek-v3',
+      model_name: 'deepseek-v3',
+      vendor_name: 'DeepSeek',
+      quota_type: 0,
+      model_ratio: 1,
+      completion_ratio: 4,
+      enable_groups: ['default', 'vip'],
+    }
+    const offer: ChannelOffer = {
+      channel_id: 2,
+      label: '阿里百炼 · 精品通道',
+      source: 'channel',
+      configured: true,
+      ratio: 0.8,
+      price: {
+        id: 1,
+        model_name: 'deepseek-v3',
+        quota_type: 0,
+        model_ratio: 1,
+        completion_ratio: 4,
+        enable_groups: ['default'],
+      },
+    }
+    const resolved = channelModel(model, offer, 'vip')
+    expect(resolved.enable_groups).toEqual(['default', 'vip'])
+    expect(viewerRatio(resolved, 'vip')).toBe(0.8)
   })
 })

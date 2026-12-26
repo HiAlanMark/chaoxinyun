@@ -203,7 +203,10 @@ function ApiKeysMobileList({
               <DataTableRowActions row={row} />
             </div>
             <div className='min-w-0 space-y-3 py-1'>
-              {keyCell(row, 'group')}
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='min-w-0 flex-1'>{keyCell(row, 'group')}</div>
+                <div className='shrink-0'>{keyCell(row, 'channel_id')}</div>
+              </div>
               <ApiKeyQuotaCell apiKey={apiKey} now={now} variant='card' />
             </div>
 
@@ -406,6 +409,7 @@ export function ApiKeysTable() {
   const optionalColumns = [
     { id: 'expired_time', label: t('Expiry time'), width: 110 },
     { id: 'activity_time', label: t('Last used'), width: 188 },
+    { id: 'channel_id', label: t('Bound passage'), width: 184 },
     { id: 'creator', label: t('Creator'), width: 110 },
     { id: 'allow_ips', label: t('IP settings'), width: 108 },
     { id: 'model_limits', label: t('Model access'), width: 122 },

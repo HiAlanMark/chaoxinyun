@@ -89,15 +89,15 @@ export function useModelsColumns(
             aria-label={t('Select {{name}}', { name: row.original.model_name })}
           />
         ),
-        size: 40,
+        size: 36,
         enableSorting: false,
         enableHiding: false,
       },
       {
         accessorKey: 'model_name',
         header: t('Model'),
-        size: 310,
-        minSize: 250,
+        size: 250,
+        minSize: 210,
         enableHiding: false,
         meta: { mobileTitle: true },
         cell: ({ row }) => {
@@ -149,7 +149,7 @@ export function useModelsColumns(
         id: 'pricing',
         header: t('Pricing'),
         meta: { label: t('Pricing') },
-        size: 225,
+        size: 195,
         enableSorting: false,
         cell: ({ row }) => {
           if (!canPrice) {
@@ -205,7 +205,7 @@ export function useModelsColumns(
       {
         accessorKey: 'square_state',
         header: t('Model square visibility'),
-        size: 115,
+        size: 108,
         enableSorting: false,
         meta: { mobileBadge: true },
         cell: ({ row }) => <ModelSquareStatus model={row.original} />,
@@ -213,7 +213,7 @@ export function useModelsColumns(
       {
         id: 'connections',
         header: t('Channels and groups'),
-        size: 180,
+        size: 146,
         enableSorting: false,
         cell: ({ row }) => {
           const state = getModelChannelState(row.original)
@@ -246,7 +246,7 @@ export function useModelsColumns(
       {
         accessorKey: 'tags',
         header: t('Tags'),
-        size: 180,
+        size: 136,
         enableSorting: false,
         meta: { mobileHidden: true },
         cell: ({ row }) => (
@@ -266,7 +266,7 @@ export function useModelsColumns(
             {t('Sync policy')}
           </TruncatedCell>
         ),
-        size: 145,
+        size: 112,
         enableSorting: false,
         meta: { mobileHidden: true, label: t('Sync policy') },
         cell: ({ row }) => (
@@ -284,7 +284,7 @@ export function useModelsColumns(
         header: t('Actions'),
         enableSorting: false,
         enableHiding: false,
-        size: canPrice ? 170 : 105,
+        size: canPrice ? 148 : 96,
         cell: ({ row }) => <DataTableRowActions row={row} />,
       },
       {

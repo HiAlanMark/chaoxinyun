@@ -67,6 +67,7 @@ function ChannelCardComponent({
   const typeCell = renderCell('type')
   const nameCell = renderCell('name')
   const statusCell = renderCell('status')
+  const passageCell = renderCell('passage')
   const actionsCell = renderCell('actions')
   const priorityCell = renderCell('priority')
   const weightCell = renderCell('weight')
@@ -144,6 +145,13 @@ function ChannelCardComponent({
           </dl>
         </StatusBadgeTypeContext.Provider>
         <footer>
+          {!isTagRow && passageCell && (
+            <>
+              <span>{t('Public passage')}</span>
+              {passageCell}
+              <span className='text-border mx-1'>·</span>
+            </>
+          )}
           <span>{t('Billing group')}</span>
           {groups.length
             ? groups.map((g) => (

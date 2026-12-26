@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /* eslint-disable react-refresh/only-export-components */
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import {
   AlertTriangle,
@@ -46,7 +46,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { getChannelPricing } from '@/features/system-settings/api'
+import { buildPassageChannels } from '@/features/system-settings/models/channel-pricing-helpers'
 import { toIntlLocale } from '@/i18n/languages'
+import { canOpenOperation } from '@/lib/admin-permissions'
 import {
   formatCurrencyFromUSD,
   formatQuotaWithCurrency,
@@ -59,6 +62,7 @@ import {
   translateServerText,
 } from '@/lib/server-error-message'
 import { truncateText } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getCodexUsage, updateChannelBalance } from '../api'
 import {
@@ -120,6 +124,76 @@ function parseIonetMeta(otherInfo: string | null | undefined): null | {
     return null
   }
   return null
+}
+
+type ChannelPassageBinding =
+  | {
+      kind: 'primary'
+      primaryId: number
+      label: string
+      memberCount: number
+      memberNames: string[]
+      hasRule: boolean
+    }
+  | {
+      kind: 'bundled'
+      primaryId: number
+      label: string
+      memberCount: number
+    }
+
+const EMPTY_PASSAGE_BINDINGS: Record<number, ChannelPassageBinding> = {}
+
+function useChannelPassageBindings(enabled: boolean) {
+  const { data } = useQuery({
+    queryKey: ['channel-pricing'],
+    queryFn: () => getChannelPricing().catch(() => null),
+    enabled,
+    staleTime: 30_000,
+  })
+
+  return useMemo<Record<number, ChannelPassageBinding>>(() => {
+    if (!data || !Array.isArray(data.channels) || !Array.isArray(data.rules)) {
+      return EMPTY_PASSAGE_BINDINGS
+    }
+    const ruleMap = new Map(data.rules.map((rule) => [rule.channel_id, rule]))
+    const { passages, secondaryToPrimary } = buildPassageChannels(
+      data.channels,
+      data.rules,
+      {}
+    )
+    const passageMap = new Map(passages.map((p) => [p.id, p]))
+    const bindings: Record<number, ChannelPassageBinding> = {}
+
+    for (const passage of passages) {
+      const rule = ruleMap.get(passage.id)
+      const label = rule?.label?.trim() || passage.name
+      const members = passage.member_channels ?? []
+      bindings[passage.id] = {
+        kind: 'primary',
+        primaryId: passage.id,
+        label,
+        memberCount: Math.max(1, members.length),
+        memberNames: members.map((m) => `#${m.id} ${m.name}`),
+        hasRule: Boolean(rule),
+      }
+    }
+
+    for (const [secondaryId, primaryId] of secondaryToPrimary.entries()) {
+      const primaryPassage = passageMap.get(primaryId)
+      const rule = ruleMap.get(primaryId)
+      const label =
+        rule?.label?.trim() || primaryPassage?.name || `#${primaryId}`
+      bindings[secondaryId] = {
+        kind: 'bundled',
+        primaryId,
+        label,
+        memberCount: Math.max(2, primaryPassage?.member_channels?.length ?? 2),
+      }
+    }
+
+    return bindings
+  }, [data])
 }
 
 /**
@@ -670,11 +744,16 @@ export function BalanceCell({ channel }: { channel: Channel }) {
 export function useChannelsColumns(
   options: {
     enableSelection?: boolean
+    onOpenPricing?: () => void
   } = {}
 ): ColumnDef<Channel>[] {
   const { t, i18n } = useTranslation()
   const { sensitiveVisible } = useChannels()
+  const currentUser = useAuthStore((state) => state.auth.user)
+  const canOpenPricing = canOpenOperation(currentUser, 'pricing')
+  const passageBindings = useChannelPassageBindings(canOpenPricing)
   const enableSelection = options.enableSelection ?? true
+  const onOpenPricing = options.onOpenPricing
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   // The column definitions only depend on the translation function, the active
   // locale, and sensitive-data visibility. Memoizing keeps the array (and every
@@ -840,8 +919,8 @@ export function useChannelsColumns(
             </div>
           )
         },
-        size: 260,
-        minSize: 200,
+        size: 210,
+        minSize: 170,
       },
 
       // Type column
@@ -983,7 +1062,7 @@ export function useChannelsColumns(
           }
           return value.includes(String(row.getValue(id)))
         },
-        size: 220,
+        size: 175,
         enableSorting: false,
       },
 
@@ -1115,7 +1194,133 @@ export function useChannelsColumns(
           }
           return false
         },
-        size: 120,
+        size: 110,
+        enableSorting: false,
+      },
+
+      // Public Passage (所属对外通道) column
+      {
+        id: 'passage',
+        header: t('Public passage'),
+        meta: { mobileHidden: true },
+        cell: ({ row }) => {
+          if (isTagAggregateRow(row.original)) {
+            return <span className='text-muted-foreground text-xs'>-</span>
+          }
+          if (!sensitiveVisible) {
+            return (
+              <StatusBadge
+                label={SENSITIVE_MASK}
+                variant='neutral'
+                size='sm'
+                copyable={false}
+              />
+            )
+          }
+          const channel = row.original
+          const binding = passageBindings[channel.id]
+          if (!binding) {
+            return (
+              <StatusBadge
+                label={channel.name}
+                variant='neutral'
+                size='sm'
+                copyable={false}
+                className={onOpenPricing ? 'cursor-pointer' : undefined}
+                onClick={
+                  onOpenPricing
+                    ? (e: React.MouseEvent) => {
+                        e.stopPropagation()
+                        onOpenPricing()
+                      }
+                    : undefined
+                }
+              />
+            )
+          }
+          if (binding.kind === 'bundled') {
+            const badgeText = t('Bundled -> #{{id}} · {{label}}', {
+              id: binding.primaryId,
+              label: binding.label,
+            })
+            return (
+              <TooltipProvider delay={150}>
+                <Tooltip>
+                  <TooltipTrigger render={<span className='inline-flex max-w-full min-w-0' />}>
+                    <StatusBadge
+                      label={badgeText}
+                      variant='purple'
+                      size='sm'
+                      copyable={false}
+                      className={
+                        onOpenPricing
+                          ? 'max-w-full cursor-pointer'
+                          : 'max-w-full'
+                      }
+                      onClick={
+                        onOpenPricing
+                          ? (e: React.MouseEvent) => {
+                              e.stopPropagation()
+                              onOpenPricing()
+                            }
+                          : undefined
+                      }
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent side='top' className='max-w-xs text-xs'>
+                    {t(
+                      'Aggregated into passage #{{id}} ({{label}}); shares its unified public passage name and user-group discount pricing.',
+                      { id: binding.primaryId, label: binding.label }
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )
+          }
+
+          const isMultiUpstream = binding.memberCount > 1
+          const badgeText = isMultiUpstream
+            ? t('Primary · {{label}} ({{count}} upstreams)', {
+                label: binding.label,
+                count: binding.memberCount,
+              })
+            : binding.label
+          return (
+            <TooltipProvider delay={150}>
+              <Tooltip>
+                <TooltipTrigger render={<span className='inline-flex max-w-full min-w-0' />}>
+                  <StatusBadge
+                    label={badgeText}
+                    variant={
+                      isMultiUpstream || binding.hasRule ? 'info' : 'neutral'
+                    }
+                    size='sm'
+                    copyable={false}
+                    className={
+                      onOpenPricing ? 'max-w-full cursor-pointer' : 'max-w-full'
+                    }
+                    onClick={
+                      onOpenPricing
+                        ? (e: React.MouseEvent) => {
+                            e.stopPropagation()
+                            onOpenPricing()
+                          }
+                        : undefined
+                    }
+                  />
+                </TooltipTrigger>
+                {isMultiUpstream && (
+                  <TooltipContent side='top' className='max-w-xs text-xs'>
+                    {t('Aggregated upstreams: {{members}}', {
+                      members: binding.memberNames.join(' / '),
+                    })}
+                  </TooltipContent>
+                )}
+              </Tooltip>
+            </TooltipProvider>
+          )
+        },
+        size: 195,
         enableSorting: false,
       },
 
@@ -1317,6 +1522,13 @@ export function useChannelsColumns(
         meta: { pinned: 'right' as const },
       },
     ],
-    [enableSelection, t, locale, sensitiveVisible]
+    [
+      enableSelection,
+      t,
+      locale,
+      sensitiveVisible,
+      passageBindings,
+      onOpenPricing,
+    ]
   )
 }

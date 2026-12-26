@@ -47,7 +47,7 @@ import {
 } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
-import { hasPermission } from '@/lib/admin-permissions'
+import { canOpenOperation, hasPermission } from '@/lib/admin-permissions'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -115,6 +115,7 @@ export function ChannelsTable() {
     priorityActionContainer,
   } = useChannels()
   const isMobile = useMediaQuery('(max-width: 640px)')
+  const navigate = route.useNavigate()
 
   const idSort = sorting[0]?.id === 'id'
 
@@ -129,7 +130,7 @@ export function ChannelsTable() {
     ensurePageInRange,
   } = useTableUrlState({
     search: route.useSearch(),
-    navigate: route.useNavigate(),
+    navigate,
     pagination: {
       defaultPage: 1,
       defaultPageSize: isMobile ? 10 : DEFAULT_PAGE_SIZE,
@@ -324,7 +325,7 @@ export function ChannelsTable() {
 
   const [viewMode, setViewMode] = useDataTableViewMode({
     storageKey: CHANNELS_VIEW_MODE_STORAGE_KEY,
-    defaultMode: 'card',
+    defaultMode: 'table',
   })
   const user = useAuthStore((state) => state.auth.user)
   const sortField = (sorting[0]?.id ??
@@ -378,8 +379,18 @@ export function ChannelsTable() {
     [dragReason, drag.start, drag.keyDown]
   )
 
+  const canOpenPricing = canOpenOperation(user, 'pricing')
   // Reuse the same handle cell in the table and channel cards.
-  const baseColumns = useChannelsColumns({ enableSelection: batchMode })
+  const baseColumns = useChannelsColumns({
+    enableSelection: batchMode,
+    onOpenPricing: canOpenPricing
+      ? () =>
+          void navigate({
+            to: '/operations/$section',
+            params: { section: 'pricing' },
+          })
+      : undefined,
+  })
   const columns = useMemo<ColumnDef<Channel>[]>(
     () =>
       reorderActive
