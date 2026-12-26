@@ -494,14 +494,6 @@ export function RatioSettingsCard({
     'upstream-sync': 'Upstream price sync',
     'channel-pricing': 'Channel pricing',
   }
-  const tabsGridClass =
-    {
-      1: 'grid-cols-1',
-      2: 'grid-cols-2',
-      3: 'grid-cols-3',
-      4: 'grid-cols-4',
-      5: 'grid-cols-5',
-    }[visibleTabs.length] ?? 'grid-cols-4'
   const defaultTab = visibleTabs[0] ?? 'models'
 
   const renderTabContent = (tab: RatioTabId) => {
@@ -605,14 +597,14 @@ export function RatioSettingsCard({
       className={
         isMobile
           ? 'flex w-full justify-start overflow-x-auto'
-          : `grid w-fit max-w-full ${tabsGridClass}`
+          : 'inline-flex w-fit max-w-full flex-wrap items-center'
       }
     >
       {visibleTabs.map((tab) => (
         <TabsTrigger
           key={tab}
           value={tab}
-          className={isMobile ? 'flex-none px-3' : undefined}
+          className='flex-none px-3.5'
         >
           {t(tabLabels[tab])}
         </TabsTrigger>
@@ -634,7 +626,7 @@ export function RatioSettingsCard({
           {renderTabContent(defaultTab)}
         </SettingsSection>
       ) : (
-        <Tabs defaultValue={defaultTab} className='h-full min-h-0 gap-6'>
+        <Tabs defaultValue={defaultTab} className='min-h-0 gap-5'>
           {/* The phone title row is too narrow for the tabs. */}
           {isMobile ? (
             renderTabSwitcher()

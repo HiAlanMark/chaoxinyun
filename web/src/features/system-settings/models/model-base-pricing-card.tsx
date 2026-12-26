@@ -107,8 +107,8 @@ function CellPriceInput(props: {
         )
       }
       className={cn(
-        'h-7 px-2 text-xs tabular-nums',
-        props.widthClass ?? 'w-20',
+        'h-8 shrink-0 px-2.5 text-[13px] tabular-nums',
+        props.widthClass ?? 'w-24',
         props.highlighted && 'border-primary/60 bg-background font-semibold'
       )}
     />
@@ -141,11 +141,11 @@ const ModelNameStickyCell = memo(function ModelNameStickyCell(props: {
           </Badge>
         )}
       </div>
-      <div className='mt-1 flex flex-wrap gap-1'>
+      <div className='mt-1.5 flex flex-wrap gap-1'>
         {liveChannels.map((c) => (
           <span
             key={c.id}
-            className='bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px]'
+            className='bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs'
           >
             #{c.id} {c.name}
           </span>
@@ -154,13 +154,13 @@ const ModelNameStickyCell = memo(function ModelNameStickyCell(props: {
           disabledChannels.map((c) => (
             <span
               key={c.id}
-              className='text-muted-foreground/70 rounded border px-1.5 py-0.5 text-[10px]'
+              className='text-muted-foreground rounded border px-1.5 py-0.5 text-xs'
             >
               #{c.id} ({t('Disabled')})
             </span>
           ))}
         {!props.channels.length && (
-          <span className='text-muted-foreground/60 text-[10px]'>
+          <span className='text-muted-foreground text-xs'>
             {t('Not bound to active channel')}
           </span>
         )}
@@ -357,16 +357,16 @@ export function ModelBasePricingCard(props: {
     activeSheet === 'all' || activeSheet === cat
 
   return (
-    <div className='flex max-h-full min-w-0 flex-col gap-4 overflow-y-auto pb-6 text-sm'>
+    <div className='flex min-w-0 flex-col gap-4 pb-8 text-[13px]'>
       {/* Top Toolbar */}
-      <div className='bg-muted/30 flex flex-col gap-3 rounded-xl border p-3.5'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <p className='text-muted-foreground text-xs leading-5'>
+      <div className='bg-muted/30 flex shrink-0 flex-col gap-3.5 rounded-xl border p-4'>
+        <div className='flex flex-wrap items-start justify-between gap-3'>
+          <p className='text-muted-foreground min-w-0 flex-1 text-[13px] leading-5'>
             {t(
               'Set each model’s official RMB base price directly in the spreadsheet cells below. Channel tariffs and user-group discounts in Channel Pricing multiply on top of these base prices.'
             )}
           </p>
-          <div className='flex flex-wrap items-center gap-2'>
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
             {props.onSwitchAdvanced && (
               <Button
                 type='button'
@@ -652,7 +652,7 @@ export function ModelBasePricingCard(props: {
       {showSection('video-second') && videoSecItems.length > 0 && (
         <section
           aria-label={t('Video · Per second (CNY/s)')}
-          className='bg-card overflow-hidden rounded-xl border shadow-xs'
+          className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
         >
           <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
             <div>
@@ -670,7 +670,7 @@ export function ModelBasePricingCard(props: {
             </Badge>
           </div>
           <div className='relative w-full overflow-x-auto'>
-            <table className='w-full border-collapse text-xs tabular-nums'>
+            <table className='w-full border-collapse text-[13px] tabular-nums'>
               <thead>
                 <tr className='bg-muted/50 border-b'>
                   <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
@@ -697,7 +697,7 @@ export function ModelBasePricingCard(props: {
                   <th className='min-w-52 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                     {t('Usage cost reference')}
                   </th>
-                  <th className='w-20 px-3 py-2.5 text-right font-semibold'>
+                  <th className='w-16 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                     {t('Actions')}
                   </th>
                 </tr>
@@ -1022,7 +1022,7 @@ export function ModelBasePricingCard(props: {
       {showSection('video-token') && videoTokItems.length > 0 && (
         <section
           aria-label={t('Video · Per 1M tokens (CNY/1M)')}
-          className='bg-card overflow-hidden rounded-xl border shadow-xs'
+          className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
         >
           <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
             <div>
@@ -1040,7 +1040,7 @@ export function ModelBasePricingCard(props: {
             </Badge>
           </div>
           <div className='relative w-full overflow-x-auto'>
-            <table className='w-full border-collapse text-xs tabular-nums'>
+            <table className='w-full border-collapse text-[13px] tabular-nums'>
               <thead>
                 <tr className='bg-muted/50 border-b'>
                   <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
@@ -1073,7 +1073,7 @@ export function ModelBasePricingCard(props: {
                   <th className='min-w-56 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                     {t('Usage cost reference')}
                   </th>
-                  <th className='w-20 px-3 py-2.5 text-right font-semibold'>
+                  <th className='w-16 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                     {t('Actions')}
                   </th>
                 </tr>
@@ -1100,7 +1100,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 480P standard`}
                             value={row.tok480Text}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) =>
                               updateRow(item, { tok480Text: v })
@@ -1110,7 +1110,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 480P video`}
                             value={row.tok480Vid}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) => updateRow(item, { tok480Vid: v })}
                           />
@@ -1121,7 +1121,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 720P standard`}
                             value={row.tok720Text}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) =>
                               updateRow(item, { tok720Text: v })
@@ -1131,7 +1131,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 720P video`}
                             value={row.tok720Vid}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) => updateRow(item, { tok720Vid: v })}
                           />
@@ -1142,7 +1142,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 1080P standard`}
                             value={row.tok1080Text}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) =>
                               updateRow(item, { tok1080Text: v })
@@ -1152,7 +1152,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 1080P video`}
                             value={row.tok1080Vid}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) =>
                               updateRow(item, { tok1080Vid: v })
@@ -1165,7 +1165,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 4K standard`}
                             value={row.tok4kText}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) => updateRow(item, { tok4kText: v })}
                           />
@@ -1173,7 +1173,7 @@ export function ModelBasePricingCard(props: {
                           <CellPriceInput
                             label={`${item.modelName} 4K video`}
                             value={row.tok4kVid}
-                            widthClass='w-18'
+                            widthClass='w-16'
                             highlighted={dirty}
                             onChange={(v) => updateRow(item, { tok4kVid: v })}
                           />
@@ -1228,7 +1228,7 @@ export function ModelBasePricingCard(props: {
       {showSection('image-request') && imageReqItems.length > 0 && (
         <section
           aria-label={t('Image / Fixed per request (CNY)')}
-          className='bg-card overflow-hidden rounded-xl border shadow-xs'
+          className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
         >
           <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
             <div>
@@ -1246,7 +1246,7 @@ export function ModelBasePricingCard(props: {
             </Badge>
           </div>
           <div className='relative w-full overflow-x-auto'>
-            <table className='w-full border-collapse text-xs tabular-nums'>
+            <table className='w-full border-collapse text-[13px] tabular-nums'>
               <thead>
                 <tr className='bg-muted/50 border-b'>
                   <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
@@ -1264,7 +1264,7 @@ export function ModelBasePricingCard(props: {
                   <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                     {t('Usage cost reference')}
                   </th>
-                  <th className='w-20 px-3 py-2.5 text-right font-semibold'>
+                  <th className='w-16 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                     {t('Actions')}
                   </th>
                 </tr>
@@ -1356,7 +1356,7 @@ export function ModelBasePricingCard(props: {
       {showSection('text-token') && textTokItems.length > 0 && (
         <section
           aria-label={t('Text · Per 1M tokens (CNY/1M)')}
-          className='bg-card overflow-hidden rounded-xl border shadow-xs'
+          className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
         >
           <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
             <div>
@@ -1374,7 +1374,7 @@ export function ModelBasePricingCard(props: {
             </Badge>
           </div>
           <div className='relative w-full overflow-x-auto'>
-            <table className='w-full border-collapse text-xs tabular-nums'>
+            <table className='w-full border-collapse text-[13px] tabular-nums'>
               <thead>
                 <tr className='bg-muted/50 border-b'>
                   <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
@@ -1392,7 +1392,7 @@ export function ModelBasePricingCard(props: {
                   <th className='min-w-48 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                     {t('Usage cost reference')}
                   </th>
-                  <th className='w-20 px-3 py-2.5 text-right font-semibold'>
+                  <th className='w-16 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                     {t('Actions')}
                   </th>
                 </tr>
@@ -1488,7 +1488,7 @@ export function ModelBasePricingCard(props: {
       {activeSheet === 'all' && customExprItems.length > 0 && (
         <section
           aria-label={t('Custom formula models')}
-          className='bg-card overflow-hidden rounded-xl border shadow-xs'
+          className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
         >
           <div className='bg-muted/30 flex items-center justify-between border-b px-4 py-3'>
             <h4 className='text-foreground text-sm font-semibold'>

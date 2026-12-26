@@ -69,6 +69,23 @@ const COMMON_CHINA_TYPES = [
   24, // Gemini
 ] as const
 
+const COMMON_PROTOCOL_LABELS: Record<number, string> = {
+  1: 'OpenAI 兼容接口（通用中转 / 聚合）',
+  17: '阿里云百炼 / 通义千问 (DashScope)',
+  45: '字节火山方舟 (VolcEngine Ark)',
+  54: '字节豆包 (Doubao)',
+  43: 'DeepSeek 官方',
+  40: '硅基流动 (SiliconFlow)',
+  25: '月之暗面 Kimi (Moonshot)',
+  26: '智谱清言 (Zhipu GLM)',
+  35: 'MiniMax 稀宇海螺',
+  50: '快手可灵视频 (Kling)',
+  51: '即梦图像视频 (Jimeng)',
+  52: '生数 Vidu 视频',
+  14: 'Anthropic Claude',
+  24: 'Google Gemini',
+}
+
 const COMMON_SET = new Set<number>(COMMON_CHINA_TYPES)
 
 function parseModelList(raw: string): string[] {
@@ -355,21 +372,19 @@ export function QuickChannelDialog(props: {
         'One-screen simplified table form: enter provider protocol, API key, models, and optionally bundle directly into an existing passage.'
       )}
       footer={
-        <div className='flex w-full flex-wrap items-center justify-between gap-2'>
-          <Button
+        <div className='flex w-full items-center justify-between gap-3'>
+          <button
             type='button'
-            variant='ghost'
-            size='sm'
-            className='text-xs'
+            className='text-muted-foreground hover:text-primary inline-flex items-center gap-1.5 text-xs font-medium transition-colors'
             onClick={() => {
               props.onOpenChange(false)
               props.onSwitchAdvanced()
             }}
           >
-            <SlidersHorizontal data-icon='inline-start' />
-            {t('Switch to full advanced configuration drawer')}
-          </Button>
-          <div className='flex items-center gap-2'>
+            <SlidersHorizontal className='size-3.5' />
+            <span>{t('Switch to full advanced configuration drawer')}</span>
+          </button>
+          <div className='flex shrink-0 items-center gap-2'>
             <Button
               type='button'
               variant='outline'
@@ -389,17 +404,17 @@ export function QuickChannelDialog(props: {
         </div>
       }
     >
-      <div className='overflow-hidden rounded-xl border text-xs'>
+      <div className='overflow-hidden rounded-xl border text-[13px]'>
         <table className='w-full border-collapse'>
           <tbody>
             <tr className='border-b'>
-              <th className='bg-muted/40 w-36 border-r px-3 py-2.5 text-left font-medium'>
+              <th className='bg-muted/40 w-36 border-r px-3.5 py-2.5 text-left font-medium'>
                 {t('Provider remark name')} *
               </th>
-              <td className='px-3 py-2'>
+              <td className='px-3.5 py-2.5'>
                 <Input
                   aria-label={t('Provider remark name')}
-                  className='h-8 text-xs'
+                  className='h-8 text-[13px]'
                   placeholder={t('e.g. Bailian-Main or YikeAI-Backup')}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -408,13 +423,13 @@ export function QuickChannelDialog(props: {
             </tr>
 
             <tr className='border-b'>
-              <th className='bg-muted/40 border-r px-3 py-2.5 text-left font-medium'>
+              <th className='bg-muted/40 border-r px-3.5 py-2.5 text-left font-medium'>
                 {t('Protocol type')} *
               </th>
-              <td className='px-3 py-2'>
+              <td className='px-3.5 py-2.5'>
                 <NativeSelect
                   aria-label={t('Protocol type')}
-                  className='w-full text-xs'
+                  className='w-full text-[13px]'
                   value={type}
                   onChange={(e) => setType(Number(e.target.value))}
                 >
@@ -423,10 +438,12 @@ export function QuickChannelDialog(props: {
                   >
                     {COMMON_CHINA_TYPES.map((typeId) => (
                       <NativeSelectOption key={typeId} value={typeId}>
-                        {t(
-                          CHANNEL_TYPES[typeId as keyof typeof CHANNEL_TYPES] ??
-                            'OpenAI'
-                        )}{' '}
+                        {COMMON_PROTOCOL_LABELS[typeId] ??
+                          t(
+                            CHANNEL_TYPES[
+                              typeId as keyof typeof CHANNEL_TYPES
+                            ] ?? 'OpenAI'
+                          )}{' '}
                         (#{typeId})
                       </NativeSelectOption>
                     ))}
@@ -626,7 +643,7 @@ export function QuickChannelDialog(props: {
                       <Input
                         aria-label={t('Priority')}
                         type='number'
-                        className='h-7 w-16 px-2 text-xs tabular-nums'
+                        className='h-8 w-20 px-2 text-[13px] tabular-nums'
                         value={priority}
                         onChange={(e) =>
                           setPriority(
@@ -643,7 +660,7 @@ export function QuickChannelDialog(props: {
                         aria-label={t('Weight')}
                         type='number'
                         min={1}
-                        className='h-7 w-16 px-2 text-xs tabular-nums'
+                        className='h-8 w-20 px-2 text-[13px] tabular-nums'
                         value={weight}
                         onChange={(e) =>
                           setWeight(

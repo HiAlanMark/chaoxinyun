@@ -256,8 +256,8 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
   const hasLowPriceDiff = confirmDiffItems.some((item) => item.lowPriceWarning)
 
   return (
-    <div className='flex max-h-full min-w-0 flex-col gap-4 overflow-y-auto pb-6 text-sm'>
-      <div className='bg-muted/30 flex flex-col gap-3 rounded-xl border p-3.5'>
+    <div className='flex min-w-0 flex-col gap-4 pb-8 text-[13px]'>
+      <div className='bg-muted/30 flex shrink-0 flex-col gap-3 rounded-xl border p-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <div
@@ -286,7 +286,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                 {t('By single customer group')}
               </Button>
             </div>
-            <p className='text-muted-foreground text-xs leading-5'>
+            <p className='text-muted-foreground text-[13px] leading-5'>
               {t(
                 'Each passage can group multiple upstream channels under one unified discount price. User-group discounts directly override the default tier off the official base price (never multiplied twice).'
               )}
@@ -435,20 +435,20 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                   {(ch.member_channels?.length ?? 1) > 1 && (
                     <Badge
                       variant='secondary'
-                      className='h-4 px-1 text-[10px] font-normal'
+                      className='h-5 px-1.5 text-xs font-normal'
                     >
                       {t('{{count}} upstreams', {
                         count: ch.member_channels?.length ?? 1,
                       })}
                     </Badge>
                   )}
-                  <span className='opacity-70'>
+                  <span className='opacity-80'>
                     ({ch.models?.length ?? 0})
                   </span>
                   {dirty && (
                     <Badge
                       variant={selected ? 'secondary' : 'default'}
-                      className='h-4 px-1 text-[10px]'
+                      className='h-5 px-1.5 text-xs'
                     >
                       *
                     </Badge>
@@ -506,7 +506,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
       {displayedChannels.length > 0 &&
         viewMode !== 'group' &&
         showDetailMatrices && (
-          <div className='flex flex-col gap-5'>
+          <div className='flex shrink-0 flex-col gap-5'>
           {displayedChannels.map((ch) => {
             const draft = drafts[ch.id]
             const baseRule = ruleMap.get(ch.id) ?? { channel_id: ch.id }
@@ -660,9 +660,9 @@ function PassageQuickOverviewTable(props: {
   return (
     <div
       data-testid='passage-quick-overview-table'
-      className='bg-card overflow-hidden rounded-xl border shadow-xs'
+      className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
     >
-      <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5'>
+      <div className='bg-muted/40 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
         <div className='flex flex-wrap items-center gap-2'>
           <Table2 className='text-primary size-4' />
           <h4 className='text-foreground text-sm font-semibold'>
@@ -680,7 +680,7 @@ function PassageQuickOverviewTable(props: {
               type='button'
               variant='ghost'
               size='sm'
-              className='h-7 px-2 text-xs'
+              className='h-8 px-2.5 text-xs'
               onClick={() => props.onSelectChannel('all')}
             >
               {t('Show all passages')}
@@ -690,7 +690,7 @@ function PassageQuickOverviewTable(props: {
             type='button'
             variant='outline'
             size='sm'
-            className='h-7 gap-1 px-2.5 text-xs'
+            className='h-8 gap-1 px-3 text-xs'
             onClick={props.onToggleDetailMatrices}
           >
             {props.showDetailMatrices ? (
@@ -706,28 +706,28 @@ function PassageQuickOverviewTable(props: {
       </div>
 
       <div className='relative w-full overflow-x-auto'>
-        <table className='w-full border-collapse text-xs tabular-nums'>
+        <table className='w-full min-w-[860px] border-collapse text-[13px] tabular-nums'>
           <thead>
-            <tr className='bg-muted/50 border-b'>
-              <th className='w-20 border-r px-3 py-2 text-left font-semibold'>
+            <tr className='bg-muted/60 text-foreground border-b'>
+              <th className='w-20 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                 {t('Passage ID')}
               </th>
-              <th className='min-w-44 border-r px-3 py-2 text-left font-semibold'>
+              <th className='min-w-40 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                 {t('Public passage name')}
               </th>
-              <th className='min-w-56 border-r px-3 py-2 text-left font-semibold'>
+              <th className='min-w-48 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                 {t('Bundled upstream providers')}
               </th>
-              <th className='w-20 border-r px-3 py-2 text-center font-semibold'>
+              <th className='w-16 border-r px-2.5 py-2.5 text-center font-semibold whitespace-nowrap'>
                 {t('Model count')}
               </th>
-              <th className='min-w-64 border-r px-3 py-2 text-left font-semibold'>
+              <th className='min-w-56 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                 {t('Default user group discount')}
               </th>
-              <th className='min-w-40 border-r px-3 py-2 text-left font-semibold'>
+              <th className='min-w-40 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                 {t('Group overrides & access')}
               </th>
-              <th className='min-w-40 px-3 py-2 text-right font-semibold'>
+              <th className='w-28 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                 {t('Actions')}
               </th>
             </tr>
@@ -808,23 +808,23 @@ function PassageQuickOverviewTable(props: {
                     isFocused && 'bg-primary/[0.04]'
                   )}
                 >
-                  <td className='border-r px-3 py-2 align-middle'>
+                  <td className='border-r px-3 py-2.5 align-middle whitespace-nowrap'>
                     <div className='flex items-center gap-1.5'>
                       <b className='text-foreground'>#{ch.id}</b>
                       {ch.status !== 1 && (
-                        <Badge variant='outline' className='px-1 text-[10px]'>
+                        <Badge variant='outline' className='px-1.5 text-xs'>
                           {t('Disabled')}
                         </Badge>
                       )}
                     </div>
                   </td>
 
-                  <td className='border-r px-3 py-2 align-middle'>
+                  <td className='border-r px-3 py-2.5 align-middle'>
                     <Input
                       aria-label={t('Passage #{{id}} public name', {
                         id: ch.id,
                       })}
-                      className='h-7 text-xs'
+                      className='h-8 w-full min-w-36 text-[13px]'
                       placeholder={ch.name}
                       value={rule.label ?? ''}
                       onChange={(e) =>
@@ -835,13 +835,13 @@ function PassageQuickOverviewTable(props: {
                     />
                   </td>
 
-                  <td className='border-r px-3 py-2 align-middle'>
-                    <div className='flex flex-wrap items-center gap-1'>
+                  <td className='border-r px-3 py-2.5 align-middle'>
+                    <div className='flex flex-wrap items-center gap-1.5'>
                       {members.map((m) => (
                         <Badge
                           key={m.id}
                           variant={m.id === ch.id ? 'secondary' : 'outline'}
-                          className='gap-1 px-1.5 py-0 text-[11px] font-normal'
+                          className='gap-1 px-2 py-0.5 text-xs font-normal'
                         >
                           <span>
                             #{m.id} {m.name}
@@ -865,7 +865,7 @@ function PassageQuickOverviewTable(props: {
                             'Bundle upstream into passage #{{id}}',
                             { id: ch.id }
                           )}
-                          className='w-32 text-[11px]'
+                          className='w-32 text-xs'
                           value=''
                           onChange={(e) => {
                             const val = Number(e.target.value)
@@ -885,11 +885,11 @@ function PassageQuickOverviewTable(props: {
                     </div>
                   </td>
 
-                  <td className='border-r px-3 py-2 text-center align-middle font-medium'>
+                  <td className='border-r px-2.5 py-2.5 text-center align-middle font-semibold whitespace-nowrap'>
                     {ch.models?.length ?? 0}
                   </td>
 
-                  <td className='border-r px-3 py-2 align-middle'>
+                  <td className='border-r px-3 py-2.5 align-middle'>
                     <div className='flex flex-wrap items-center gap-1.5'>
                       <Input
                         aria-label={t(
@@ -915,30 +915,30 @@ function PassageQuickOverviewTable(props: {
                               : e.target.valueAsNumber
                           )
                         }
-                        className='h-7 w-20 px-2 text-xs tabular-nums'
+                        className='h-8 w-16 shrink-0 px-2 text-[13px] tabular-nums'
                       />
                       <span className='text-muted-foreground'>%</span>
-                      <span className='text-muted-foreground text-[11px]'>
-                        (¥100→
+                      <span className='text-muted-foreground text-xs whitespace-nowrap'>
+                        (¥100 →{' '}
                         <b className='text-foreground'>
                           ¥{fmtRate(effectiveDefaultPct)}
                         </b>
                         )
                       </span>
                     </div>
-                    <div className='mt-1 flex flex-wrap gap-1'>
+                    <div className='mt-1.5 flex flex-wrap gap-1'>
                       {[100, 90, 85, 80, 70].map((pct) => (
                         <button
                           key={pct}
                           type='button'
                           onClick={() => setDefaultPct(pct)}
                           className={cn(
-                            'rounded border px-1.5 py-0.5 text-[10px] transition-colors',
+                            'rounded-md border px-1.5 py-0.5 text-xs whitespace-nowrap transition-colors',
                             explicitDefaultRatio !== undefined &&
                               Math.abs(explicitDefaultRatio * 100 - pct) <
                                 0.0001
-                              ? 'border-primary bg-primary/10 text-primary font-semibold'
-                              : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
+                              ? 'border-primary bg-primary/15 text-primary font-semibold'
+                              : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
                           )}
                         >
                           {pct === 100 ? t('Original') : `${pct}%`}
@@ -947,18 +947,18 @@ function PassageQuickOverviewTable(props: {
                     </div>
                   </td>
 
-                  <td className='border-r px-3 py-2 align-middle'>
-                    <div className='flex flex-wrap items-center gap-1'>
+                  <td className='border-r px-3 py-2.5 align-middle'>
+                    <div className='flex flex-wrap items-center gap-1.5'>
                       {allowedGroups.length > 0 ? (
                         <>
-                          <Badge variant='warning' className='text-[10px]'>
+                          <Badge variant='warning' className='text-xs'>
                             {t('Whitelist ({{count}})', {
                               count: allowedGroups.length,
                             })}
                           </Badge>
                           <button
                             type='button'
-                            className='text-primary text-[11px] underline-offset-2 hover:underline'
+                            className='text-primary text-xs font-medium underline-offset-2 hover:underline'
                             onClick={() =>
                               patchRowRule({ allowed_groups: undefined })
                             }
@@ -967,7 +967,7 @@ function PassageQuickOverviewTable(props: {
                           </button>
                         </>
                       ) : (
-                        <Badge variant='outline' className='text-[10px]'>
+                        <Badge variant='outline' className='text-xs'>
                           {t('Open to all groups')}
                         </Badge>
                       )}
@@ -975,21 +975,21 @@ function PassageQuickOverviewTable(props: {
                         <Badge
                           key={g}
                           variant='secondary'
-                          className='px-1.5 text-[10px] font-normal'
+                          className='px-1.5 text-xs font-normal'
                         >
                           {g}: {fmtRate(r * 100)}%
                         </Badge>
                       ))}
                       {customGroupEntries.length > 3 && (
-                        <span className='text-muted-foreground text-[10px]'>
+                        <span className='text-muted-foreground text-xs'>
                           +{customGroupEntries.length - 3}
                         </span>
                       )}
                     </div>
                   </td>
 
-                  <td className='px-3 py-2 text-right align-middle'>
-                    <div className='flex flex-wrap items-center justify-end gap-1.5'>
+                  <td className='px-3 py-2.5 text-right align-middle whitespace-nowrap'>
+                    <div className='flex items-center justify-end gap-1.5 whitespace-nowrap'>
                       <Button
                         type='button'
                         variant={isFocused ? 'secondary' : 'outline'}

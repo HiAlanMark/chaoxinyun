@@ -83,8 +83,8 @@ export function SheetRateInput(props: {
         )
       }
       className={cn(
-        'h-7 px-2 text-xs tabular-nums',
-        props.widthClass ?? 'w-20',
+        'h-8 shrink-0 px-2 text-[13px] tabular-nums',
+        props.widthClass ?? 'w-16',
         props.highlighted && 'border-primary/50 bg-background font-semibold'
       )}
     />
@@ -588,7 +588,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
             value={b?.input_cny}
             hint={String(defaultIn)}
             highlighted={b?.input_cny !== undefined}
-            widthClass='w-18'
+            widthClass='w-16'
             onChange={(v) =>
               updateBase(
                 name,
@@ -605,7 +605,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
             value={b?.output_cny}
             hint={String(defaultOut)}
             highlighted={b?.output_cny !== undefined}
-            widthClass='w-18'
+            widthClass='w-16'
             onChange={(v) =>
               updateBase(
                 name,
@@ -636,11 +636,11 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
     <section
       aria-label={`#${ch.id} ${ch.name}`}
       className={cn(
-        'bg-card overflow-hidden rounded-xl border shadow-xs transition-colors',
+        'bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs transition-colors',
         props.isDirty && 'border-primary/50 ring-primary/15 ring-2'
       )}
     >
-      <div className='bg-muted/15 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
+      <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
           <h4 className='text-foreground text-sm font-semibold'>
             #{ch.id} · {rule.label?.trim() || ch.name}
@@ -800,19 +800,19 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
         </p>
       )}
       {visibleModels.length > 0 && (
-        <div className='w-full overflow-hidden'>
-          <table className='w-full table-fixed border-collapse text-xs tabular-nums'>
+        <div className='relative w-full overflow-x-auto'>
+          <table className='w-full min-w-[960px] table-fixed border-collapse text-[13px] tabular-nums'>
             <colgroup>
-              <col className='w-[15.5%]' />
-              <col className='w-[18%]' />
-              <col className='w-[11.5%]' />
-              <col className='w-[13%]' />
+              <col className='w-[15%]' />
+              <col className='w-[16.5%]' />
+              <col className='w-[10%]' />
+              <col className='w-[12%]' />
               {pageSlotEntries.map((entry) => (
-                <col key={`col-${entry.slotKey}`} className='w-[14%]' />
+                <col key={`col-${entry.slotKey}`} className='w-[15.5%]' />
               ))}
             </colgroup>
             <thead>
-              <tr className='bg-muted/25 border-b'>
+              <tr className='bg-muted/50 border-b'>
                 <th
                   colSpan={4}
                   scope='colgroup'
@@ -834,15 +834,15 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                     </div>
 
                     <div className='flex flex-wrap items-center gap-1.5 font-normal'>
-                      <div className='relative w-44'>
-                        <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2' />
+                      <div className='relative w-56'>
+                        <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2' />
                         <Input
                           type='search'
                           aria-label={`#${ch.id} ${t('Auto-search user groups')}`}
                           value={effectiveSearch}
                           onChange={(e) => setEffectiveSearch(e.target.value)}
                           placeholder={t('Type to auto-match user groups...')}
-                          className='bg-background h-7 pr-6 pl-7 text-xs'
+                          className='bg-background h-8 pr-6 pl-8 text-xs'
                         />
                         {effectiveSearch && (
                           <button
@@ -1041,40 +1041,40 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                 </th>
               </tr>
 
-              <tr className='bg-muted/15 border-b'>
+              <tr className='bg-muted/35 border-b'>
                 <th
                   scope='col'
-                  className='overflow-hidden border-r px-3 py-2 text-left align-top font-semibold break-words'
+                  className='overflow-hidden border-r px-3 py-2.5 text-left align-top font-semibold break-words'
                 >
                   <div>{t('Model')}</div>
-                  <div className='text-muted-foreground mt-0.5 text-[10px] font-normal'>
+                  <div className='text-muted-foreground mt-0.5 text-xs font-normal'>
                     {t('Standard ID & upstream mapping')}
                   </div>
                 </th>
                 <th
                   scope='col'
-                  className='overflow-hidden border-r px-3 py-2 text-left align-top font-semibold break-words'
+                  className='overflow-hidden border-r px-3 py-2.5 text-left align-top font-semibold break-words'
                 >
                   <div>{t('Passage supported specs')}</div>
-                  <div className='text-muted-foreground mt-0.5 text-[10px] font-normal'>
+                  <div className='text-muted-foreground mt-0.5 text-xs font-normal'>
                     {t('Resolutions & capability limits')}
                   </div>
                 </th>
                 <th
                   scope='col'
-                  className='overflow-hidden border-r px-3 py-2 text-left align-top font-semibold break-words'
+                  className='overflow-hidden border-r px-3 py-2.5 text-left align-top font-semibold break-words'
                 >
                   <div>{t('List price (CNY)')}</div>
-                  <div className='text-muted-foreground mt-0.5 text-[10px] font-normal'>
+                  <div className='text-muted-foreground mt-0.5 text-xs font-normal'>
                     {t('Official base price')}
                   </div>
                 </th>
                 <th
                   scope='col'
-                  className='border-border overflow-hidden border-r-2 px-3 py-2 text-left align-top font-semibold break-words'
+                  className='border-border overflow-hidden border-r-2 px-3 py-2.5 text-left align-top font-semibold break-words'
                 >
                   <div>{t('Channel base price')}</div>
-                  <div className='text-muted-foreground mt-0.5 text-[10px] font-normal'>
+                  <div className='text-muted-foreground mt-0.5 text-xs font-normal'>
                     {t('Model tariff (%)')}
                   </div>
                 </th>
@@ -1109,7 +1109,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                           {isDefault ? `${t('Default discount')} (default)` : g}
                         </span>
                       </div>
-                      <div className='text-muted-foreground mt-0.5 truncate text-[10px] font-normal'>
+                      <div className='text-muted-foreground mt-0.5 text-[11px] leading-snug font-normal whitespace-normal'>
                         {t('Default group rate')} {gDefaultPct}%
                       </div>
                     </th>
@@ -1126,7 +1126,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                   <div className='text-foreground font-semibold'>
                     {t('Whole-passage unified discount')}
                   </div>
-                  <div className='text-muted-foreground mt-0.5 text-[10px]'>
+                  <div className='text-muted-foreground mt-0.5 text-xs'>
                     {t('Blank inherits; model cells below override this row')}
                   </div>
                 </td>
@@ -1247,7 +1247,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                     <td
                       key={`${g}-ch-rate`}
                       className={cn(
-                        'overflow-hidden border-r px-2.5 py-1.5 align-middle last:border-r-0',
+                        'overflow-hidden border-r px-2 py-1.5 align-middle last:border-r-0',
                         isDefault && 'bg-primary/[0.02]',
                         chGroupVal !== undefined && 'bg-primary/[0.08]',
                         gHint?.level === 'warning' && 'bg-amber-500/10'
@@ -1268,14 +1268,14 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                               : gDefaultPct
                           }
                           highlighted={chGroupVal !== undefined}
-                          widthClass='w-14 px-1.5'
+                          widthClass='w-14 px-2'
                           onChange={(v) => updateChannelGroupRate(g, v)}
                         />
                         <span className='text-muted-foreground'>%</span>
                         {gHint && gHint.level !== 'normal' && (
                           <span
                             className={cn(
-                              'rounded px-1 py-0.5 text-[10px] font-semibold whitespace-nowrap',
+                              'shrink-0 rounded px-1 py-0.5 text-[11px] font-semibold whitespace-nowrap',
                               gHint.level === 'warning'
                                 ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
                                 : 'bg-primary/15 text-primary'
@@ -1321,18 +1321,15 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                         <div className='text-foreground font-semibold break-words'>
                           {name}
                         </div>
-                        <div className='text-muted-foreground mt-0.5 text-[10px] break-words'>
+                        <div className='text-muted-foreground mt-0.5 text-xs break-words'>
                           {vName ? `${vName} · ${kindLabel}` : kindLabel}
                         </div>
                         {mappedUpstream && mappedUpstream !== name && (
-                          <div className='mt-1'>
-                            <Badge
-                              variant='outline'
-                              className='max-w-full truncate font-mono text-[10px] font-normal'
-                              title={mappedUpstream}
-                            >
-                              {t('Upstream')}: {mappedUpstream}
-                            </Badge>
+                          <div
+                            className='bg-muted/60 text-muted-foreground mt-1.5 max-w-full truncate rounded border px-1.5 py-0.5 text-left font-mono text-xs'
+                            title={mappedUpstream}
+                          >
+                            {t('Upstream')}: {mappedUpstream}
                           </div>
                         )}
                       </td>
@@ -1385,10 +1382,10 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                       }))
                                     }}
                                     className={cn(
-                                      'rounded border px-1 py-0.5 text-[10px] font-medium transition-colors',
+                                      'rounded border px-1.5 py-0.5 text-xs font-medium transition-colors',
                                       enabled
-                                        ? 'border-primary/40 bg-primary/10 text-primary'
-                                        : 'border-border bg-muted/30 text-muted-foreground line-through opacity-70'
+                                        ? 'border-primary/40 bg-primary/15 text-primary'
+                                        : 'border-border bg-muted/40 text-muted-foreground line-through opacity-75'
                                     )}
                                   >
                                     {lvl}
@@ -1399,7 +1396,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                           )}
                           <Input
                             aria-label={`${name} ${t('Passage capability note')}`}
-                            className='h-6 w-full min-w-0 px-1.5 text-[10px]'
+                            className='h-8 w-full min-w-0 px-2 text-xs'
                             maxLength={200}
                             value={cap?.note ?? ''}
                             placeholder={t(
@@ -1423,7 +1420,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                               return (
                                 <button
                                   type='button'
-                                  className='text-muted-foreground hover:text-primary w-fit truncate text-left text-[10px] underline-offset-2 hover:underline'
+                                  className='text-muted-foreground hover:text-primary w-fit truncate text-left text-xs underline-offset-2 hover:underline'
                                   onClick={() =>
                                     setExpandedModelSpecs((prev) => ({
                                       ...prev,
@@ -1439,7 +1436,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                             const selectedFormats =
                               cap?.formats ?? candidateFormats
                             return (
-                              <div className='bg-muted/25 space-y-1 rounded border p-1.5'>
+                              <div className='bg-muted/30 space-y-1.5 rounded-md border p-2'>
                                 <div className='flex flex-wrap items-center gap-1'>
                                   {candidateFormats.map((fmtItem) => {
                                     const fmtOn = selectedFormats.some(
@@ -1484,10 +1481,10 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                           }))
                                         }}
                                         className={cn(
-                                          'rounded border px-1 py-0.5 text-[10px] font-medium',
+                                          'rounded border px-1.5 py-0.5 text-xs font-medium',
                                           fmtOn
-                                            ? 'border-primary/40 bg-primary/10 text-primary'
-                                            : 'border-border bg-muted/40 text-muted-foreground line-through opacity-70'
+                                            ? 'border-primary/40 bg-primary/15 text-primary'
+                                            : 'border-border bg-muted/40 text-muted-foreground line-through opacity-75'
                                         )}
                                       >
                                         {fmtItem}
@@ -1495,10 +1492,10 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                     )
                                   })}
                                 </div>
-                                <div className='flex items-center gap-1'>
+                                <div className='grid grid-cols-1 gap-1.5'>
                                   <Input
                                     aria-label={`${name} ${t('Supported duration range')}`}
-                                    className='h-6 min-w-0 flex-1 px-1.5 text-[10px]'
+                                    className='h-8 min-w-0 px-2 text-xs'
                                     maxLength={40}
                                     value={cap?.duration ?? ''}
                                     placeholder={t('Duration (e.g. 5-15s)')}
@@ -1511,7 +1508,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                   />
                                   <Input
                                     aria-label={`${name} ${t('Supported aspect ratios')}`}
-                                    className='h-6 min-w-0 flex-1 px-1.5 text-[10px]'
+                                    className='h-8 min-w-0 px-2 text-xs'
                                     value={cap?.ratios?.join(', ') ?? ''}
                                     placeholder={t('Ratios (e.g. 16:9, 9:16)')}
                                     onChange={(e) => {
@@ -1540,7 +1537,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                               return (
                                 <button
                                   type='button'
-                                  className='text-muted-foreground hover:text-primary w-fit truncate text-left text-[10px] underline-offset-2 hover:underline'
+                                  className='text-muted-foreground hover:text-primary w-fit truncate text-left text-xs underline-offset-2 hover:underline'
                                   onClick={() =>
                                     setExpandedModelAccess((prev) => ({
                                       ...prev,
@@ -1670,7 +1667,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                   max={1000}
                                   hint={fmtRate(resolved.inherited * 100)}
                                   highlighted={isModelOverride}
-                                  widthClass='w-14 px-1.5'
+                                  widthClass='w-14 px-2'
                                   onChange={(v) =>
                                     updateModelGroupRate(g, name, v)
                                   }
@@ -1679,7 +1676,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                 {cellHint && cellHint.level !== 'normal' && (
                                   <span
                                     className={cn(
-                                      'truncate rounded px-1 py-0.5 text-[10px] font-semibold',
+                                      'shrink-0 rounded px-1 py-0.5 text-[11px] font-semibold whitespace-nowrap',
                                       cellHint.level === 'warning'
                                         ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
                                         : 'bg-primary/15 text-primary'
@@ -1706,7 +1703,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                     )
                                   )
                                 }
-                                className='text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-6 shrink-0 px-1.5 text-[11px]'
+                                className='text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-6 w-6 shrink-0 px-1 text-[11px]'
                               >
                                 <Trash2 className='size-3' />
                               </Button>
@@ -1756,7 +1753,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                           <td
                             key={`${g}-r1`}
                             className={cn(
-                              'overflow-hidden border-r px-2.5 py-1.5 align-middle last:border-r-0',
+                              'overflow-hidden border-r px-2 py-1.5 align-middle last:border-r-0',
                               isDefault && 'bg-primary/[0.02]',
                               !modelAllowed && 'bg-muted/25 opacity-70',
                               modelAllowed &&
@@ -1800,7 +1797,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                           <td
                             key={`${g}-r2`}
                             className={cn(
-                              'overflow-hidden border-r px-2.5 py-1.5 align-middle break-words last:border-r-0',
+                              'overflow-hidden border-r px-2 py-1.5 align-middle break-words last:border-r-0',
                               isDefault && 'bg-primary/[0.035]',
                               !modelAllowed && 'bg-muted/25 opacity-60',
                               modelAllowed &&
@@ -1813,8 +1810,8 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                                 —
                               </span>
                             ) : (
-                              <div className='flex flex-wrap items-baseline justify-between gap-1 text-xs leading-snug'>
-                                <span className='text-muted-foreground shrink-0 text-[10px]'>
+                              <div className='flex flex-wrap items-baseline justify-between gap-1 text-[13px] leading-snug'>
+                                <span className='text-muted-foreground shrink-0 text-xs'>
                                   {t('Payable')}
                                 </span>
                                 <span

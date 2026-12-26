@@ -566,21 +566,21 @@ export function SimpleGroupManagerCard(props: {
   const newHint = describeDiscountPercent(newPct, t)
 
   return (
-    <div className='flex flex-col gap-4 pb-6 text-sm'>
+    <div className='flex min-w-0 flex-col gap-4 pb-8 text-[13px]'>
       {/* 3-Step Plain Chinese Staff Guide */}
-      <div className='bg-muted/30 flex flex-col gap-3 rounded-xl border p-4'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='space-y-1'>
+      <div className='bg-muted/30 flex shrink-0 flex-col gap-3.5 rounded-xl border p-4'>
+        <div className='flex flex-wrap items-start justify-between gap-3'>
+          <div className='min-w-0 flex-1 space-y-1'>
             <div className='text-foreground text-sm font-semibold'>
               {t('Three-step customer group & discount workflow')}
             </div>
-            <p className='text-muted-foreground text-xs leading-5'>
+            <p className='text-muted-foreground text-[13px] leading-5'>
               {t(
                 'Step 1: Create the customer group and set its global default discount below → Step 2: Optionally fine-tune per-channel or per-model discounts in Edit Model Prices → Step 3: Assign the customer account to this group in Team Users.'
               )}
             </p>
           </div>
-          <div className='flex flex-wrap items-center gap-2'>
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
             {props.onSwitchAdvanced && (
               <Button
                 type='button'
@@ -646,21 +646,21 @@ export function SimpleGroupManagerCard(props: {
             />
             <span className='text-muted-foreground'>%</span>
           </div>
-          {newHint && (
+          {newHint && newPct !== 100 && (
             <Badge
               variant={newHint.level === 'warning' ? 'warning' : 'secondary'}
             >
               {newHint.badgeText}
             </Badge>
           )}
-          <div className='flex flex-wrap gap-1'>
+          <div className='flex flex-wrap gap-1.5'>
             {QUICK_DISCOUNT_PRESETS.slice(0, 5).map((preset) => (
               <Button
                 key={preset.pct}
                 type='button'
                 size='sm'
-                variant='ghost'
-                className='h-7 px-2 text-[11px]'
+                variant={newPct === preset.pct ? 'default' : 'outline'}
+                className='h-7 px-2.5 text-xs'
                 onClick={() => setNewPct(preset.pct)}
               >
                 {t(preset.labelKey)}
@@ -688,8 +688,8 @@ export function SimpleGroupManagerCard(props: {
       </div>
 
       {/* Search & Excel Group Table */}
-      <div className='bg-card overflow-hidden rounded-xl border shadow-xs'>
-        <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
+      <div className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'>
+        <div className='bg-muted/40 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
           <div className='flex items-center gap-2'>
             <h4 className='text-foreground text-sm font-semibold'>
               {t('Customer user groups')} ({visibleGroups.length})
@@ -707,25 +707,25 @@ export function SimpleGroupManagerCard(props: {
         </div>
 
         <div className='relative w-full overflow-x-auto'>
-          <table className='w-full border-collapse text-xs tabular-nums'>
+          <table className='w-full min-w-[900px] border-collapse text-[13px] tabular-nums'>
             <thead>
-              <tr className='bg-muted/50 border-b'>
-                <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold'>
+              <tr className='bg-muted/60 border-b'>
+                <th className='min-w-40 border-r px-3.5 py-2.5 text-left font-semibold whitespace-nowrap'>
                   {t('Group name')}
                 </th>
-                <th className='min-w-52 border-r px-3 py-2.5 text-left font-semibold'>
+                <th className='min-w-72 border-r px-3.5 py-2.5 text-left font-semibold whitespace-nowrap'>
                   {t('Default group rate')} (%)
                 </th>
-                <th className='min-w-48 border-r px-3 py-2.5 text-left font-semibold'>
+                <th className='min-w-48 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                   {t('Price reference')}
                 </th>
-                <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold'>
+                <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                   {t('Custom channel/model discounts')}
                 </th>
-                <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold'>
+                <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                   {t('Privacy & visibility')}
                 </th>
-                <th className='w-24 px-3 py-2.5 text-right font-semibold'>
+                <th className='w-20 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                   {t('Actions')}
                 </th>
               </tr>
@@ -759,50 +759,52 @@ export function SimpleGroupManagerCard(props: {
                       </div>
                     </td>
 
-                    <td className='border-r px-3 py-2.5 align-middle'>
-                      <div className='flex flex-wrap items-center gap-1.5'>
-                        <Input
-                          aria-label={`${g} ${t('Default group rate')} (%)`}
-                          type='number'
-                          min={0}
-                          max={1000}
-                          step='any'
-                          className='h-7 w-24 px-2 text-xs tabular-nums'
-                          value={pctVal}
-                          onChange={(e) =>
-                            updateGroupPct(
-                              g,
-                              e.target.value === ''
-                                ? undefined
-                                : e.target.valueAsNumber
-                            )
-                          }
-                        />
-                        <span className='text-muted-foreground'>%</span>
+                    <td className='border-r px-3.5 py-2.5 align-middle'>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <div className='flex items-center gap-1'>
+                          <Input
+                            aria-label={`${g} ${t('Default group rate')} (%)`}
+                            type='number'
+                            min={0}
+                            max={1000}
+                            step='any'
+                            className='h-8 w-20 px-2 text-[13px] tabular-nums'
+                            value={pctVal}
+                            onChange={(e) =>
+                              updateGroupPct(
+                                g,
+                                e.target.value === ''
+                                  ? undefined
+                                  : e.target.valueAsNumber
+                              )
+                            }
+                          />
+                          <span className='text-muted-foreground'>%</span>
+                        </div>
                         {hint && (
                           <Badge variant={badgeVariantForLevel(hint.level)}>
                             {hint.badgeText}
                           </Badge>
                         )}
-                      </div>
-                      <div className='mt-1.5 flex flex-wrap gap-1'>
-                        {[100, 90, 85, 80, 70, 50].map((presetPct) => (
-                          <button
-                            key={presetPct}
-                            type='button'
-                            onClick={() => updateGroupPct(g, presetPct)}
-                            className={cn(
-                              'rounded border px-1.5 py-0.5 text-[10px] transition-colors',
-                              pctVal === presetPct
-                                ? 'border-primary bg-primary/10 text-primary font-semibold'
-                                : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
-                            )}
-                          >
-                            {presetPct === 100
-                              ? t('100% (Original)')
-                              : `${presetPct}%`}
-                          </button>
-                        ))}
+                        <div className='flex flex-wrap items-center gap-1'>
+                          {[100, 90, 85, 80, 70, 50].map((presetPct) => (
+                            <button
+                              key={presetPct}
+                              type='button'
+                              onClick={() => updateGroupPct(g, presetPct)}
+                              className={cn(
+                                'rounded-md border px-2 py-0.5 text-xs transition-colors',
+                                pctVal === presetPct
+                                  ? 'border-primary bg-primary/15 text-primary font-semibold'
+                                  : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                              )}
+                            >
+                              {presetPct === 100
+                                ? t('Original')
+                                : `${presetPct}%`}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                       {hint?.warningText && (
                         <div className='mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300'>
@@ -812,9 +814,17 @@ export function SimpleGroupManagerCard(props: {
                     </td>
 
                     <td className='text-muted-foreground border-r px-3 py-2.5 align-middle'>
-                      ¥100 → <b className='text-foreground'>¥{fmtNum(pctVal)}</b>{' '}
-                      · ¥10 →{' '}
-                      <b className='text-foreground'>¥{fmtNum(pctVal / 10)}</b>
+                      <span className='whitespace-nowrap'>
+                        ¥100 →{' '}
+                        <b className='text-foreground'>¥{fmtNum(pctVal)}</b>
+                      </span>{' '}
+                      ·{' '}
+                      <span className='whitespace-nowrap'>
+                        ¥10 →{' '}
+                        <b className='text-foreground'>
+                          ¥{fmtNum(pctVal / 10)}
+                        </b>
+                      </span>
                     </td>
 
                     <td className='border-r px-3 py-2.5 align-middle'>

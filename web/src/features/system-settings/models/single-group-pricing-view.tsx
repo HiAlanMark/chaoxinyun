@@ -149,9 +149,9 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
   return (
     <section
       aria-label={t('Single customer group pricing view')}
-      className='bg-card overflow-hidden rounded-xl border shadow-xs'
+      className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
     >
-      <div className='bg-muted/15 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
+      <div className='bg-muted/35 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
         <div className='flex flex-wrap items-center gap-2.5'>
           <span className='text-foreground text-xs font-semibold'>
             {t('Target customer group')}:
@@ -199,18 +199,18 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
       </div>
 
       <div className='relative w-full overflow-x-auto'>
-        <table className='w-full border-collapse text-xs tabular-nums'>
+        <table className='w-full min-w-[900px] border-collapse text-[13px] tabular-nums'>
           <thead>
-            <tr className='bg-muted/20 border-b'>
+            <tr className='bg-muted/55 border-b'>
               <th
                 scope='col'
-                className='min-w-56 border-r px-3 py-2.5 text-left font-semibold'
+                className='min-w-52 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'
               >
                 {t('Passage & model')}
               </th>
               <th
                 scope='col'
-                className='min-w-44 border-r px-3 py-2.5 text-left font-semibold'
+                className='min-w-40 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'
               >
                 {t('Passage supported specs')}
               </th>
@@ -222,13 +222,13 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
               </th>
               <th
                 scope='col'
-                className='min-w-44 border-r px-3 py-2.5 text-left font-semibold'
+                className='min-w-44 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'
               >
                 {t('Effective discount source')}
               </th>
               <th
                 scope='col'
-                className='min-w-64 px-3 py-2.5 text-left font-semibold'
+                className='min-w-60 px-3 py-2.5 text-left font-semibold whitespace-nowrap'
               >
                 {t('Discount (%) & customer final price (CNY)')}
               </th>

@@ -91,6 +91,25 @@ html[data-cxy-console] [data-cxy-field='select'][data-size='sm'] {
   padding-block: 4px;
   font-size: var(--cx-caption-size);
 }
+html[data-cxy-console] :is(td, th) [data-cxy-field='input'] {
+  min-height: 32px;
+  height: 32px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+html[data-cxy-console]
+  :is(td, th)
+  input[type='number']::-webkit-inner-spin-button,
+html[data-cxy-console]
+  :is(td, th)
+  input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+html[data-cxy-console] :is(td, th) input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
 html[data-cxy-console] [data-cxy-field][data-placeholder],
 html[data-cxy-console] [data-cxy-field]::placeholder {
   color: color-mix(in srgb, var(--cxc-muted) 88%, transparent);
@@ -264,6 +283,13 @@ html[data-cxy-console]
   color: var(--primary-foreground);
 }
 html[data-cxy-console]
+  :where(button)[data-variant='default']:disabled {
+  background-color: var(--cxc-raised);
+  border-color: var(--cxc-control-line);
+  color: var(--cxc-muted);
+  opacity: 1;
+}
+html[data-cxy-console]
   :where(.cxc-inset, [role='dialog'], [role='alertdialog'])
   :where(button, a)[data-variant='outline']:where([data-size]) {
   background-color: var(--cxc-paper);
@@ -351,6 +377,8 @@ html[data-cxy-console]
   background: var(--cxc-faint);
   color: var(--cxc-blue);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--cxc-blue) 32%, transparent);
 }
 html[data-cxy-console] [data-slot='tabs-trigger']:focus-visible {
   outline-offset: -2px;

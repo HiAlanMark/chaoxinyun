@@ -386,18 +386,18 @@ it('caps matrix columns when there are many user groups and supports single-cust
   const sheet9 = await screen.findByRole('region', {
     name: '#9 Standard Passage',
   })
-  // 1. 13 added user groups paginate 3 per page (Page 1 / 5), total 4 + 3 = 7 columns (front 4 = 58%, right 3 = 42%), with 0 empty header slots on full Page 1
+  // 1. 13 added user groups paginate 3 per page (Page 1 / 5), total 4 + 3 = 7 columns (front 4 = 53.5%, right 3 = 46.5%), with 0 empty header slots on full Page 1
   const cols = [...sheet9.querySelectorAll('colgroup col')].map((el) =>
     el.getAttribute('class')
   )
   expect(cols).toEqual([
+    'w-[15%]',
+    'w-[16.5%]',
+    'w-[10%]',
+    'w-[12%]',
     'w-[15.5%]',
-    'w-[18%]',
-    'w-[11.5%]',
-    'w-[13%]',
-    'w-[14%]',
-    'w-[14%]',
-    'w-[14%]',
+    'w-[15.5%]',
+    'w-[15.5%]',
   ])
   expect(
     within(sheet9).getByText('13 user groups · Page 1 / 5')
