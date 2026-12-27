@@ -814,3 +814,79 @@ it('supports fast inline editing, upstream bundling, and matrix collapsing from 
   )
   client.clear()
 })
+
+it('renders structured per-resolution variable prices and surfaces upstream remark & duplicate passage name alerts', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  vi.mocked(getChannelPricing).mockResolvedValue({
+    exchange: 1,
+    revision: 'rev-excel-1',
+    rules: [
+      {
+        channel_id: 5,
+        label: '标准视频通道',
+        group_model_ratios: { default: { 'wan3.0-video': 0.35 } },
+      },
+      {
+        channel_id: 9,
+        label: '标准视频通道',
+      },
+    ],
+    channels: [
+      {
+        id: 5,
+        name: 'GoodPut AI',
+        priority: 10,
+        weight: 1,
+        groups: { default: 1, vip: 0.5 },
+        status: 1,
+        models: [
+          {
+            id: 1,
+            model_name: 'wan3.0-video',
+            quota_type: 0,
+            model_ratio: 0,
+            completion_ratio: 0,
+            billing_mode: 'tiered_expr',
+            billing_expr:
+              'u("resolution") == "480P" ? tier("480P", u("seconds") * 0.3 + u("input_seconds") * 0.3) : u("resolution") == "720P" ? tier("720P", u("seconds") * 0.6 + u("input_seconds") * 0.6) : tier("1080P", u("seconds") * 1.2 + u("input_seconds") * 1.2)',
+            enable_groups: ['default', 'vip'],
+          },
+        ],
+      },
+      {
+        id: 9,
+        name: 'millu Seedance',
+        priority: 20,
+        remark:
+          '验收未通过 · 4 个原始型号均返回未开通或无权使用，密钥的授权模型列表为空。',
+        groups: { default: 1 },
+        status: 1,
+        models: [],
+      },
+    ],
+  })
+
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  const banner = await screen.findByTestId('upstream-inspection-banner')
+  expect(within(banner).getByText(/#5 \/ #9 · 标准视频通道/)).toBeVisible()
+  expect(within(banner).getByText(/验收未通过/)).toBeVisible()
+
+  const sheet5 = await screen.findByRole('region', { name: '#5 GoodPut AI' })
+  // Duplicate passage name warning badge on #5
+  expect(within(sheet5).getByText('Duplicate name with #9')).toBeVisible()
+  // Structured per-resolution base prices (¥0.3 / ¥0.6 / ¥1.2) and 35% discounted prices (¥0.105 / ¥0.21 / ¥0.42)
+  expect(within(sheet5).getAllByText('¥0.3').length).toBeGreaterThanOrEqual(1)
+  expect(within(sheet5).getByText('¥0.105')).toBeVisible()
+  expect(within(sheet5).getByText('¥0.21')).toBeVisible()
+  expect(within(sheet5).getByText('¥0.42')).toBeVisible()
+  // VIP 50% inherited discount prices (¥0.15 / ¥0.3 / ¥0.6)
+  expect(within(sheet5).getByText('¥0.15')).toBeVisible()
+  client.clear()
+})

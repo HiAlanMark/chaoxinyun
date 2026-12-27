@@ -10,7 +10,7 @@ import {
 } from '@/features/model-pricing/pricing'
 import { splitPluginBillingExprKey } from '@/features/pricing/lib/plugin-pricing'
 import { tryParseVisualConfig } from '@/features/pricing/lib/tier-expr'
-import type { BillingUsageSchema } from '@/features/pricing/types'
+import type { BillingUsageSchema, PricingModel } from '@/features/pricing/types'
 
 import type { ChannelPricingChannel } from '../api'
 
@@ -795,4 +795,158 @@ export function applyBaseRowDraftsToOptions(
   return Object.fromEntries(
     PRICING_KEYS.map((key) => [key, JSON.stringify(maps[key])])
   ) as PricingOptions
+}
+
+export type SpreadsheetPriceTierItem = {
+  resolution?: string
+  priceCny: number
+  videoPriceCny?: number
+  outputPriceCny?: number
+}
+
+export type SpreadsheetVariableBreakdown = {
+  kind:
+    | 'video-second-flat'
+    | 'video-second-tiered'
+    | 'video-token'
+    | 'image'
+    | 'text-token'
+  tiers: SpreadsheetPriceTierItem[]
+  inputVideoSameRate?: boolean
+  inputVideoFlatCny?: number
+  inputImageCny?: number
+  cachePer1MCny?: number
+}
+
+export function parseSpreadsheetVariableBreakdown(
+  model: PricingModel,
+  multiplier: number,
+  exchange: number
+): SpreadsheetVariableBreakdown | null {
+  const rate = (exchange > 0 ? exchange : 1) * multiplier
+  const primaryExpr =
+    (model.billing_mode === 'tiered_expr' && model.billing_expr?.trim()) ||
+    model.billing_plugin_variants
+      ?.find((v) => v.billing_mode !== 'ratio' && v.billing_expr?.trim())
+      ?.billing_expr?.trim() ||
+    ''
+  if (!primaryExpr) return null
+
+  const vidSec = parseVideoSecondExpr(primaryExpr)
+  if (vidSec) {
+    if (vidSec.secMode === 'flat' && vidSec.flatSec !== undefined) {
+      const sameRate =
+        vidSec.flatInputSec !== undefined &&
+        Math.abs(vidSec.flatInputSec - vidSec.flatSec) < 1e-9
+      return {
+        kind: 'video-second-flat',
+        tiers: [{ priceCny: Number(fmtPriceNum(vidSec.flatSec * rate)) }],
+        inputVideoSameRate: sameRate,
+        inputVideoFlatCny:
+          !sameRate && vidSec.flatInputSec && vidSec.flatInputSec > 0
+            ? Number(fmtPriceNum(vidSec.flatInputSec * rate))
+            : undefined,
+        inputImageCny:
+          vidSec.videoInputImg && vidSec.videoInputImg > 0
+            ? Number(fmtPriceNum(vidSec.videoInputImg * rate))
+            : undefined,
+      }
+    }
+    const pairs: Array<[string, number | undefined, number | undefined]> = [
+      ['480P', vidSec.res480, vidSec.in480],
+      ['720P', vidSec.res720, vidSec.in720],
+      ['1080P', vidSec.res1080, vidSec.in1080],
+      ['4K', vidSec.res4k, vidSec.in4k],
+      ['4K HDR', vidSec.res4kHdr, vidSec.in4kHdr],
+    ]
+    const active = pairs.filter(([, out]) => out !== undefined)
+    if (active.length > 0) {
+      const anyIn = active.some(([, , inV]) => inV !== undefined && inV > 0)
+      const allSameIn =
+        anyIn &&
+        active.every(
+          ([, out, inV]) =>
+            inV !== undefined && out !== undefined && Math.abs(inV - out) < 1e-9
+        )
+      return {
+        kind: 'video-second-tiered',
+        tiers: active.map(([res, out, inV]) => ({
+          resolution: res,
+          priceCny: Number(fmtPriceNum((out ?? 0) * rate)),
+          videoPriceCny:
+            !allSameIn && inV !== undefined && inV > 0
+              ? Number(fmtPriceNum(inV * rate))
+              : undefined,
+        })),
+        inputVideoSameRate: allSameIn,
+        inputImageCny:
+          vidSec.videoInputImg && vidSec.videoInputImg > 0
+            ? Number(fmtPriceNum(vidSec.videoInputImg * rate))
+            : undefined,
+      }
+    }
+  }
+
+  const vidTok = parseVideoTokenExpr(primaryExpr)
+  if (vidTok) {
+    const groups: Array<[string, number | undefined, number | undefined]> = [
+      ['480P', vidTok.tok480Text, vidTok.tok480Vid],
+      ['720P', vidTok.tok720Text, vidTok.tok720Vid],
+      ['1080P', vidTok.tok1080Text, vidTok.tok1080Vid],
+      ['4K', vidTok.tok4kText, vidTok.tok4kVid],
+    ]
+    const active = groups.filter(
+      ([, tVal, vVal]) => tVal !== undefined || vVal !== undefined
+    )
+    if (active.length > 0) {
+      return {
+        kind: 'video-token',
+        tiers: active.map(([res, tVal, vVal]) => ({
+          resolution: res,
+          priceCny: Number(fmtPriceNum((tVal ?? vVal ?? 0) * rate)),
+          videoPriceCny:
+            vVal !== undefined && vVal !== tVal
+              ? Number(fmtPriceNum(vVal * rate))
+              : undefined,
+        })),
+      }
+    }
+  }
+
+  const img = parseImageExpr(primaryExpr)
+  if (img && img.unitPrice !== undefined) {
+    return {
+      kind: 'image',
+      tiers: [{ priceCny: Number(fmtPriceNum(img.unitPrice * rate)) }],
+      inputImageCny:
+        img.inputImagePrice && img.inputImagePrice > 0
+          ? Number(fmtPriceNum(img.inputImagePrice * rate))
+          : undefined,
+    }
+  }
+
+  const visual = tryParseVisualConfig(primaryExpr)
+  if (
+    visual &&
+    visual.tiers.length === 1 &&
+    visual.tiers[0].conditions.length === 0 &&
+    visual.tiers[0].billing_unit !== 'request'
+  ) {
+    const t0 = visual.tiers[0]
+    return {
+      kind: 'text-token',
+      tiers: [
+        {
+          priceCny: Number(fmtPriceNum(t0.input_unit_cost * rate)),
+          outputPriceCny: Number(fmtPriceNum(t0.output_unit_cost * rate)),
+        },
+      ],
+      cachePer1MCny:
+        t0.cache_read_unit_cost && t0.cache_read_unit_cost > 0
+          ? Number(fmtPriceNum(t0.cache_read_unit_cost * rate))
+          : undefined,
+    }
+  }
+
+  return null
 }

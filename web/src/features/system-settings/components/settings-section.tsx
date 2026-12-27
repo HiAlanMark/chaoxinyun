@@ -25,6 +25,7 @@ type SettingsSectionProps = {
   titleProps?: React.HTMLAttributes<HTMLHeadingElement>
   children: React.ReactNode
   className?: string
+  plain?: boolean
 }
 
 export function SettingsSection({
@@ -32,6 +33,7 @@ export function SettingsSection({
   titleProps,
   children,
   className,
+  plain = false,
 }: SettingsSectionProps) {
   const suppressHeader = useSuppressSettingsSectionHeader()
 
@@ -39,11 +41,12 @@ export function SettingsSection({
     <section
       aria-label={title}
       className={cn(
-        'cxc-settings-section flex min-w-0 flex-col gap-5',
+        !plain && 'cxc-settings-section',
+        'flex min-w-0 flex-col gap-5',
         className
       )}
     >
-      {!suppressHeader && (
+      {!suppressHeader && !plain && (
         <div className='flex flex-col gap-1'>
           <h3
             {...titleProps}

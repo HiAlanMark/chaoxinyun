@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   Columns3,
+  Info,
   Plus,
   Search,
   Table2,
@@ -35,7 +36,9 @@ import {
 } from '../api'
 import {
   buildPassageChannels,
+  classifyUpstreamRemark,
   collectAllWorkbookGroups,
+  findDuplicatePassageLabels,
   fmtRate,
   isChannelRuleInvalid,
   resolveRuleMemberIds,
@@ -112,6 +115,57 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
     () => buildPassageChannels(data.channels, data.rules, drafts),
     [data.channels, data.rules, drafts]
   )
+
+  const duplicateLabelMap = useMemo(
+    () => findDuplicatePassageLabels(passageChannels, ruleMap, drafts),
+    [passageChannels, ruleMap, drafts]
+  )
+
+  const inspectionAlerts = useMemo(() => {
+    const alerts: Array<{
+      key: string
+      channelId: number
+      level: 'critical' | 'warning' | 'notice'
+      title: string
+      detail: string
+    }> = []
+    const reportedDupPairs = new Set<string>()
+    for (const ch of passageChannels) {
+      if (ch.status !== 1) continue
+      const publicName =
+        (drafts[ch.id]?.label ?? ruleMap.get(ch.id)?.label)?.trim() || ch.name
+      const dupPeers = duplicateLabelMap.get(ch.id) ?? []
+      if (dupPeers.length > 0) {
+        const pairKey = [ch.id, ...dupPeers].sort((a, b) => a - b).join('-')
+        if (!reportedDupPairs.has(pairKey)) {
+          reportedDupPairs.add(pairKey)
+          alerts.push({
+            key: `dup-${pairKey}`,
+            channelId: ch.id,
+            level: 'warning',
+            title: `#${[ch.id, ...dupPeers].join(' / #')} · ${publicName}`,
+            detail: t(
+              'Multiple enabled passages share the exact same public passage name. Differentiate them so customers can distinguish passages when binding API keys.'
+            ),
+          })
+        }
+      }
+      for (const m of ch.member_channels ?? [ch]) {
+        if (m.status !== 1 || !m.remark?.trim()) continue
+        const remarkLevel = classifyUpstreamRemark(m.remark)
+        if (remarkLevel === 'critical' || remarkLevel === 'notice') {
+          alerts.push({
+            key: `rem-${ch.id}-${m.id}`,
+            channelId: ch.id,
+            level: remarkLevel === 'critical' ? 'critical' : 'notice',
+            title: `#${m.id} ${m.name} (${publicName})`,
+            detail: m.remark.trim(),
+          })
+        }
+      }
+    }
+    return alerts
+  }, [passageChannels, drafts, ruleMap, duplicateLabelMap, t])
 
   const effectiveRules = useMemo(
     () =>
@@ -416,6 +470,13 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
             {tabChannels.map((ch) => {
               const dirty = !!drafts[ch.id]
               const selected = activeChannelId === ch.id
+              const hasAlert =
+                (duplicateLabelMap.get(ch.id)?.length ?? 0) > 0 ||
+                (ch.member_channels ?? [ch]).some(
+                  (m) =>
+                    m.status === 1 &&
+                    classifyUpstreamRemark(m.remark) === 'critical'
+                )
               return (
                 <Button
                   key={ch.id}
@@ -427,6 +488,14 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                   className='h-7 gap-1.5 px-2.5 text-xs'
                   onClick={() => setSelectedChannelId(ch.id)}
                 >
+                  {hasAlert && (
+                    <AlertTriangle
+                      className={cn(
+                        'size-3.5 shrink-0',
+                        selected ? 'text-amber-200' : 'text-amber-500'
+                      )}
+                    />
+                  )}
                   <span>
                     #{ch.id} ·{' '}
                     {(drafts[ch.id]?.label ?? ruleMap.get(ch.id)?.label)?.trim() ||
@@ -460,6 +529,60 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
         )}
       </div>
 
+      {inspectionAlerts.length > 0 && (
+        <div
+          data-testid='upstream-inspection-banner'
+          className='bg-card flex shrink-0 flex-col gap-2 rounded-xl border border-amber-500/35 p-3.5 shadow-xs'
+        >
+          <div className='flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300'>
+            <AlertTriangle className='size-4 shrink-0' />
+            <span>
+              {t('Upstream & passage pricing inspection ({{count}})', {
+                count: inspectionAlerts.length,
+              })}
+            </span>
+          </div>
+          <div className='grid gap-1.5'>
+            {inspectionAlerts.map((alert) => (
+              <div
+                key={alert.key}
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs',
+                  alert.level === 'critical' &&
+                    'border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200',
+                  alert.level === 'warning' &&
+                    'border-amber-500/25 bg-amber-500/[0.06] text-amber-900 dark:text-amber-200',
+                  alert.level === 'notice' &&
+                    'border-blue-500/25 bg-blue-500/[0.06] text-blue-900 dark:text-blue-200'
+                )}
+              >
+                <div className='flex min-w-0 flex-1 flex-wrap items-center gap-1.5'>
+                  {alert.level === 'notice' ? (
+                    <Info className='size-3.5 shrink-0' />
+                  ) : (
+                    <AlertTriangle className='size-3.5 shrink-0' />
+                  )}
+                  <b className='shrink-0'>{alert.title}:</b>
+                  <span className='break-words'>{alert.detail}</span>
+                </div>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='bg-background h-6 shrink-0 px-2 text-[11px]'
+                  onClick={() => {
+                    setSelectedChannelId(alert.channelId)
+                    setShowDetailMatrices(true)
+                  }}
+                >
+                  {t('Locate passage')}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {!displayedChannels.length && (
         <p className='text-muted-foreground py-8 text-center text-xs'>
           {t('No matching models in this channel.')}
@@ -488,6 +611,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
           passages={tabChannels}
           allRawChannels={data.channels}
           secondaryToPrimary={secondaryToPrimary}
+          duplicateLabelMap={duplicateLabelMap}
           ruleMap={ruleMap}
           drafts={drafts}
           activeChannelId={activeChannelId}
@@ -517,6 +641,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                 channel={ch}
                 allRawChannels={data.channels}
                 secondaryToPrimary={secondaryToPrimary}
+                duplicateLabelPeerIds={duplicateLabelMap.get(ch.id)}
                 rule={currentRule}
                 savedRule={baseRule}
                 exchange={data.exchange}
@@ -640,6 +765,7 @@ function PassageQuickOverviewTable(props: {
   passages: ChannelPricingChannel[]
   allRawChannels: ChannelPricingChannel[]
   secondaryToPrimary: Map<number, number>
+  duplicateLabelMap: Map<number, number[]>
   ruleMap: Map<number, ChannelPricingRule>
   drafts: Record<number, ChannelPricingRule>
   activeChannelId: number | 'all'
@@ -705,11 +831,11 @@ function PassageQuickOverviewTable(props: {
         </div>
       </div>
 
-      <div className='relative w-full overflow-x-auto'>
-        <table className='w-full min-w-[860px] border-collapse text-[13px] tabular-nums'>
-          <thead>
-            <tr className='bg-muted/60 text-foreground border-b'>
-              <th className='w-20 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
+      <div className='relative max-h-[56vh] w-full overflow-auto'>
+        <table className='w-full min-w-[880px] border-collapse text-[13px] tabular-nums'>
+          <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_1px_0_var(--border)] dark:bg-slate-900'>
+            <tr className='text-foreground border-b bg-slate-100 dark:bg-slate-900'>
+              <th className='sticky left-0 z-30 w-24 border-r bg-slate-100 px-3 py-2.5 text-left font-semibold whitespace-nowrap dark:bg-slate-900'>
                 {t('Passage ID')}
               </th>
               <th className='min-w-40 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
@@ -808,7 +934,14 @@ function PassageQuickOverviewTable(props: {
                     isFocused && 'bg-primary/[0.04]'
                   )}
                 >
-                  <td className='border-r px-3 py-2.5 align-middle whitespace-nowrap'>
+                  <td
+                    className={cn(
+                      'sticky left-0 z-10 border-r px-3 py-2.5 align-middle whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)]',
+                      isFocused
+                        ? 'bg-blue-50 dark:bg-slate-800'
+                        : 'bg-white dark:bg-slate-950'
+                    )}
+                  >
                     <div className='flex items-center gap-1.5'>
                       <b className='text-foreground'>#{ch.id}</b>
                       {ch.status !== 1 && (
@@ -824,7 +957,11 @@ function PassageQuickOverviewTable(props: {
                       aria-label={t('Passage #{{id}} public name', {
                         id: ch.id,
                       })}
-                      className='h-8 w-full min-w-36 text-[13px]'
+                      className={cn(
+                        'h-8 w-full min-w-36 text-[13px]',
+                        (props.duplicateLabelMap.get(ch.id)?.length ?? 0) > 0 &&
+                          'border-amber-500 ring-1 ring-amber-500/30'
+                      )}
                       placeholder={ch.name}
                       value={rule.label ?? ''}
                       onChange={(e) =>
@@ -833,55 +970,96 @@ function PassageQuickOverviewTable(props: {
                         })
                       }
                     />
+                    {(props.duplicateLabelMap.get(ch.id)?.length ?? 0) > 0 && (
+                      <div className='mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300'>
+                        <AlertTriangle className='size-3 shrink-0' />
+                        <span>
+                          {t('Duplicate name with #{{ids}}', {
+                            ids: props.duplicateLabelMap
+                              .get(ch.id)
+                              ?.join(', #'),
+                          })}
+                        </span>
+                      </div>
+                    )}
                   </td>
 
                   <td className='border-r px-3 py-2.5 align-middle'>
-                    <div className='flex flex-wrap items-center gap-1.5'>
-                      {members.map((m) => (
-                        <Badge
-                          key={m.id}
-                          variant={m.id === ch.id ? 'secondary' : 'outline'}
-                          className='gap-1 px-2 py-0.5 text-xs font-normal'
-                        >
-                          <span>
-                            #{m.id} {m.name}
-                          </span>
-                          {m.id !== ch.id && (
-                            <button
-                              type='button'
-                              aria-label={t('Unbundle #{{id}}', { id: m.id })}
-                              className='text-muted-foreground hover:text-destructive ml-0.5'
-                              onClick={() => removeBundledChannel(m.id)}
-                            >
-                              <X className='size-3' />
-                            </button>
-                          )}
-                        </Badge>
-                      ))}
-                      {availableToBundle.length > 0 && (
-                        <NativeSelect
-                          size='sm'
-                          aria-label={t(
-                            'Bundle upstream into passage #{{id}}',
-                            { id: ch.id }
-                          )}
-                          className='w-32 text-xs'
-                          value=''
-                          onChange={(e) => {
-                            const val = Number(e.target.value)
-                            if (val > 0) addBundledChannel(val)
-                          }}
-                        >
-                          <NativeSelectOption value=''>
-                            + {t('Add upstream')}
-                          </NativeSelectOption>
-                          {availableToBundle.map((cand) => (
-                            <NativeSelectOption key={cand.id} value={cand.id}>
-                              #{cand.id} {cand.name}
+                    <div className='flex flex-col gap-1'>
+                      <div className='flex flex-wrap items-center gap-1.5'>
+                        {members.map((m) => (
+                          <Badge
+                            key={m.id}
+                            variant={m.id === ch.id ? 'secondary' : 'outline'}
+                            className='gap-1 px-2 py-0.5 text-xs font-normal'
+                          >
+                            <span>
+                              #{m.id} {m.name}
+                            </span>
+                            {(m.priority ?? 0) !== 0 && (
+                              <span className='text-muted-foreground font-mono text-[10px]'>
+                                P{m.priority}
+                              </span>
+                            )}
+                            {m.id !== ch.id && (
+                              <button
+                                type='button'
+                                aria-label={t('Unbundle #{{id}}', { id: m.id })}
+                                className='text-muted-foreground hover:text-destructive ml-0.5'
+                                onClick={() => removeBundledChannel(m.id)}
+                              >
+                                <X className='size-3' />
+                              </button>
+                            )}
+                          </Badge>
+                        ))}
+                        {availableToBundle.length > 0 && (
+                          <NativeSelect
+                            size='sm'
+                            aria-label={t(
+                              'Bundle upstream into passage #{{id}}',
+                              { id: ch.id }
+                            )}
+                            className='w-32 text-xs'
+                            value=''
+                            onChange={(e) => {
+                              const val = Number(e.target.value)
+                              if (val > 0) addBundledChannel(val)
+                            }}
+                          >
+                            <NativeSelectOption value=''>
+                              + {t('Add upstream')}
                             </NativeSelectOption>
-                          ))}
-                        </NativeSelect>
-                      )}
+                            {availableToBundle.map((cand) => (
+                              <NativeSelectOption key={cand.id} value={cand.id}>
+                                #{cand.id} {cand.name}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                        )}
+                      </div>
+                      {members.map((m) => {
+                        const rLevel = classifyUpstreamRemark(m.remark)
+                        if (!m.remark?.trim() || rLevel === 'info') return null
+                        return (
+                          <div
+                            key={`rem-${m.id}`}
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] leading-snug',
+                              rLevel === 'critical'
+                                ? 'bg-amber-500/15 font-medium text-amber-800 dark:text-amber-200'
+                                : 'bg-blue-500/10 text-blue-800 dark:text-blue-200'
+                            )}
+                          >
+                            {rLevel === 'critical' ? (
+                              <AlertTriangle className='size-3 shrink-0' />
+                            ) : (
+                              <Info className='size-3 shrink-0' />
+                            )}
+                            <span>{m.remark.trim()}</span>
+                          </div>
+                        )
+                      })}
                     </div>
                   </td>
 

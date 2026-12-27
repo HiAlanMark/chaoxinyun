@@ -198,13 +198,13 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
         </p>
       </div>
 
-      <div className='relative w-full overflow-x-auto'>
-        <table className='w-full min-w-[900px] border-collapse text-[13px] tabular-nums'>
-          <thead>
-            <tr className='bg-muted/55 border-b'>
+      <div className='relative max-h-[72vh] w-full overflow-auto'>
+        <table className='w-full min-w-[920px] border-collapse text-[13px] tabular-nums'>
+          <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.08)] dark:bg-slate-900'>
+            <tr className='border-b-2 border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900'>
               <th
                 scope='col'
-                className='min-w-52 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'
+                className='sticky left-0 z-30 min-w-52 border-r bg-slate-100 px-3 py-2.5 text-left font-semibold whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] dark:bg-slate-900'
               >
                 {t('Passage & model')}
               </th>
@@ -410,7 +410,7 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                     </td>
                   </tr>
 
-                  {models.map((m) => {
+                  {models.map((m, modelIdx) => {
                     const name = m.model_name
                     const modelAllowed = isGroupModelAllowedOnRule(
                       activeGroup,
@@ -432,10 +432,13 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                       name
                     )
                     const isModelOverride = resolved.source === 'model'
+                    const isInheritedDiscount =
+                      !isModelOverride && resolved.rate < 1
                     const effPct = Number(fmtRate(resolved.rate * 100))
                     const cellHint = describeDiscountPercent(effPct, t)
                     const specs = resolveSpecsText(m, rule)
                     const mappedUpstream = ch.model_mapping?.[name]
+                    const isOddRow = modelIdx % 2 === 1
 
                     let sourceLabel = t('Inherits passage default ({{pct}}%)', {
                       pct: fmtRate(resolved.rate * 100),
@@ -463,17 +466,40 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                       <tr
                         key={`${ch.id}-${name}`}
                         className={cn(
-                          'hover:bg-muted/20 border-b transition-colors',
+                          'group border-b transition-colors hover:bg-blue-50/40 dark:hover:bg-slate-800/50',
+                          isOddRow
+                            ? 'bg-slate-50/70 dark:bg-slate-900/40'
+                            : 'bg-white dark:bg-slate-950',
                           !modelAllowed && 'opacity-55',
-                          modelAllowed && isModelOverride && 'bg-primary/[0.05]',
+                          modelAllowed &&
+                            isInheritedDiscount &&
+                            'bg-emerald-50/45 dark:bg-emerald-950/20',
+                          modelAllowed &&
+                            isModelOverride &&
+                            'bg-blue-50/85 dark:bg-blue-950/35',
                           modelAllowed &&
                             cellHint?.level === 'warning' &&
-                            'bg-amber-500/10'
+                            'bg-amber-50/85 dark:bg-amber-950/35'
                         )}
                       >
-                        <td className='border-r px-3 py-2.5 align-top'>
-                          <div className='text-foreground font-semibold break-all'>
-                            {name}
+                        <td
+                          className={cn(
+                            'sticky left-0 z-10 border-r px-3 py-2.5 align-top shadow-[2px_0_4px_-2px_rgba(15,23,42,0.1)] group-hover:bg-blue-50 dark:group-hover:bg-slate-800',
+                            isOddRow
+                              ? 'bg-slate-50 dark:bg-slate-900'
+                              : 'bg-white dark:bg-slate-950',
+                            modelAllowed &&
+                              isModelOverride &&
+                              'shadow-[inset_3px_0_0_var(--primary),2px_0_4px_-2px_rgba(15,23,42,0.1)]'
+                          )}
+                        >
+                          <div className='mb-0.5 flex items-center gap-1.5'>
+                            <span className='bg-muted text-muted-foreground inline-flex h-4.5 min-w-6 items-center justify-center rounded px-1 font-mono text-[10px] font-semibold'>
+                              #{String(modelIdx + 1).padStart(2, '0')}
+                            </span>
+                            <span className='text-foreground font-semibold break-all'>
+                              {name}
+                            </span>
                           </div>
                           <div className='text-muted-foreground mt-0.5 text-[11px]'>
                             {
@@ -525,6 +551,7 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                               stage='channel'
                               group={activeGroup}
                               expandable
+                              enabledResolutions={specs.resolutions}
                             />
                           </div>
                         </td>
@@ -629,6 +656,7 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                                     exchange={props.exchange}
                                     stage='final'
                                     group={activeGroup}
+                                    enabledResolutions={specs.resolutions}
                                   />
                                 </span>
                               </div>

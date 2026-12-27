@@ -706,11 +706,11 @@ export function SimpleGroupManagerCard(props: {
           />
         </div>
 
-        <div className='relative w-full overflow-x-auto'>
+        <div className='relative max-h-[72vh] w-full overflow-auto'>
           <table className='w-full min-w-[900px] border-collapse text-[13px] tabular-nums'>
-            <thead>
-              <tr className='bg-muted/60 border-b'>
-                <th className='min-w-40 border-r px-3.5 py-2.5 text-left font-semibold whitespace-nowrap'>
+            <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_1px_0_var(--border)] dark:bg-slate-900'>
+              <tr className='border-b bg-slate-100 dark:bg-slate-900'>
+                <th className='sticky left-0 z-30 min-w-44 border-r bg-slate-100 px-3.5 py-2.5 text-left font-semibold whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] dark:bg-slate-900'>
                   {t('Group name')}
                 </th>
                 <th className='min-w-72 border-r px-3.5 py-2.5 text-left font-semibold whitespace-nowrap'>
@@ -731,24 +731,38 @@ export function SimpleGroupManagerCard(props: {
               </tr>
             </thead>
             <tbody>
-              {visibleGroups.map((g) => {
+              {visibleGroups.map((g, rowIdx) => {
                 const isDefault = g === 'default'
                 const ratio = currentRatios[g] ?? 1
                 const pctVal = Number((ratio * 100).toFixed(6))
                 const hint = describeDiscountPercent(pctVal, t)
                 const chCount = channelRuleCounts.get(g) ?? 0
                 const isPublicSelectable = Object.hasOwn(currentUsable, g)
+                const isOddRow = rowIdx % 2 === 1
 
                 return (
                   <tr
                     key={g}
                     className={cn(
-                      'hover:bg-muted/20 border-b transition-colors last:border-b-0',
-                      hint?.level === 'warning' && 'bg-amber-500/[0.06]'
+                      'group border-b transition-colors last:border-b-0 hover:bg-blue-50/35 dark:hover:bg-slate-800/50',
+                      isOddRow
+                        ? 'bg-slate-50/70 dark:bg-slate-900/40'
+                        : 'bg-white dark:bg-slate-950',
+                      hint?.level === 'warning' && 'bg-amber-50/85 dark:bg-amber-950/35'
                     )}
                   >
-                    <td className='border-r px-3 py-2.5 align-middle'>
+                    <td
+                      className={cn(
+                        'sticky left-0 z-10 border-r px-3 py-2.5 align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.1)] group-hover:bg-blue-50/80 dark:group-hover:bg-slate-800',
+                        isOddRow
+                          ? 'bg-slate-50 dark:bg-slate-900'
+                          : 'bg-white dark:bg-slate-950'
+                      )}
+                    >
                       <div className='flex items-center gap-1.5'>
+                        <span className='bg-muted text-muted-foreground inline-flex h-4.5 min-w-6 items-center justify-center rounded px-1 font-mono text-[10px] font-semibold'>
+                          #{String(rowIdx + 1).padStart(2, '0')}
+                        </span>
                         <b className='text-foreground'>{g}</b>
                         {isDefault && (
                           <Badge variant='secondary' className='gap-1'>

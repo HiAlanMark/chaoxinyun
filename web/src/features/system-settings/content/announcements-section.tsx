@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Trash2, Save } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -39,6 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -67,6 +68,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
+import { useOperationScope } from '../hooks/operation-scope'
 import { useUpdateOption } from '../hooks/use-update-option'
 
 type Announcement = {
@@ -102,46 +104,95 @@ const ANNOUNCEMENT_FORM_ID = 'announcement-form'
 const typeOptions = [
   {
     value: 'default',
-    label: 'Default',
-    color: 'bg-gray-500',
+    labelKey: 'Default',
+    color: 'bg-slate-500',
     badgeVariant: 'neutral' as const,
   },
   {
     value: 'ongoing',
-    label: 'Ongoing',
+    labelKey: 'Ongoing',
     color: 'bg-blue-500',
     badgeVariant: 'info' as const,
   },
   {
     value: 'success',
-    label: 'Success',
-    color: 'bg-green-500',
+    labelKey: 'Success',
+    color: 'bg-emerald-500',
     badgeVariant: 'success' as const,
   },
   {
     value: 'warning',
-    label: 'Warning',
-    color: 'bg-orange-500',
+    labelKey: 'Warning',
+    color: 'bg-amber-500',
     badgeVariant: 'warning' as const,
   },
   {
     value: 'error',
-    label: 'Error',
+    labelKey: 'Error',
     color: 'bg-red-500',
     badgeVariant: 'danger' as const,
   },
 ]
+
+function parseAnnouncementsJson(raw: string): Announcement[] {
+  try {
+    const parsed = JSON.parse(raw || '[]')
+    if (Array.isArray(parsed)) {
+      return parsed.map((item, idx) => ({
+        ...item,
+        id: item.id || idx + 1,
+      }))
+    }
+  } catch {
+    // fallback to empty
+  }
+  return []
+}
 
 export function AnnouncementsSection({
   enabled,
   data,
 }: AnnouncementsSectionProps) {
   const { t, i18n } = useTranslation()
+  const operation = useOperationScope()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const updateOption = useUpdateOption()
-  const [announcements, setAnnouncements] = useState<Announcement[]>([])
-  const [isEnabled, setIsEnabled] = useState(enabled)
-  const [hasChanges, setHasChanges] = useState(false)
+  const [draftState, setDraftState] = useState<{
+    sourceData: string
+    items: Announcement[]
+    hasChanges: boolean
+  }>(() => ({
+    sourceData: data,
+    items: parseAnnouncementsJson(data),
+    hasChanges: false,
+  }))
+  const announcements =
+    draftState.sourceData === data
+      ? draftState.items
+      : parseAnnouncementsJson(data)
+  const hasChanges =
+    draftState.sourceData === data ? draftState.hasChanges : false
+
+  const setAnnouncements = (
+    updater: Announcement[] | ((prev: Announcement[]) => Announcement[]),
+    dirty = true
+  ) => {
+    setDraftState((prev) => {
+      const base =
+        prev.sourceData === data ? prev.items : parseAnnouncementsJson(data)
+      const nextItems = typeof updater === 'function' ? updater(base) : updater
+      return { sourceData: data, items: nextItems, hasChanges: dirty }
+    })
+  }
+
+  const [enabledOverride, setEnabledOverride] = useState<{
+    prop: boolean
+    val: boolean
+  } | null>(null)
+  const isEnabled =
+    enabledOverride && enabledOverride.prop === enabled
+      ? enabledOverride.val
+      : enabled
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showDialog, setShowDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -153,31 +204,11 @@ export function AnnouncementsSection({
     resolver: zodResolver(announcementSchema),
     defaultValues: {
       content: '',
-      publishDate: new Date().toISOString(),
+      publishDate: '',
       type: 'default',
       extra: '',
     },
   })
-
-  useEffect(() => {
-    try {
-      const parsed = JSON.parse(data || '[]')
-      if (Array.isArray(parsed)) {
-        setAnnouncements(
-          parsed.map((item, idx) => ({
-            ...item,
-            id: item.id || idx + 1,
-          }))
-        )
-      }
-    } catch {
-      setAnnouncements([])
-    }
-  }, [data])
-
-  useEffect(() => {
-    setIsEnabled(enabled)
-  }, [enabled])
 
   const handleToggleEnabled = async (checked: boolean) => {
     try {
@@ -185,7 +216,7 @@ export function AnnouncementsSection({
         key: 'console_setting.announcements_enabled',
         value: checked,
       })
-      setIsEnabled(checked)
+      setEnabledOverride({ prop: enabled, val: checked })
       toast.success(t('Setting saved'))
     } catch (error) {
       handleServerError(error, t('Failed to update setting'))
@@ -234,14 +265,12 @@ export function AnnouncementsSection({
       setAnnouncements((prev) =>
         prev.filter((item) => item.id !== editingAnnouncement.id)
       )
-      setHasChanges(true)
       toast.success(t('Announcement deleted. Click "Save Settings" to apply.'))
     } else if (deleteTarget === 'batch') {
       setAnnouncements((prev) =>
         prev.filter((item) => !selectedIds.includes(item.id))
       )
       setSelectedIds([])
-      setHasChanges(true)
       toast.success(
         t('{{count}} announcements deleted. Click "Save Settings" to apply.', {
           count: selectedIds.length,
@@ -265,7 +294,6 @@ export function AnnouncementsSection({
       setAnnouncements((prev) => [...prev, { id: newId, ...values }])
       toast.success(t('Announcement added. Click "Save Settings" to apply.'))
     }
-    setHasChanges(true)
     setShowDialog(false)
   }
 
@@ -275,7 +303,7 @@ export function AnnouncementsSection({
         key: 'console_setting.announcements',
         value: JSON.stringify(announcements),
       })
-      setHasChanges(false)
+      setAnnouncements(announcements, false)
       toast.success(t('Announcements saved successfully'))
     } catch (error) {
       handleServerError(error, t('Failed to save announcements'))
@@ -301,43 +329,52 @@ export function AnnouncementsSection({
   }, [announcements])
 
   return (
-    <SettingsSection title={t('Announcements')}>
-      <div className='space-y-4'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
+    <SettingsSection title={t('Announcements')} plain={Boolean(operation)}>
+      <div className='flex min-w-0 flex-col gap-4'>
+        <div className='bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-xs'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
+              <Plus data-icon='inline-start' />
               {t('Add Announcement')}
             </Button>
             <Button
               onClick={handleBatchDelete}
               size='sm'
-              variant='destructive'
+              variant={selectedIds.length > 0 ? 'destructive' : 'outline'}
               disabled={selectedIds.length === 0}
             >
-              <Trash2 className='mr-2 h-4 w-4' />
+              <Trash2 data-icon='inline-start' />
               {t('Delete (')}
               {selectedIds.length})
             </Button>
             <Button
               onClick={handleSaveAll}
               size='sm'
-              variant='secondary'
+              variant={hasChanges ? 'default' : 'outline'}
               disabled={!hasChanges || updateOption.isPending}
             >
-              <Save className='mr-2 h-4 w-4' />
+              <Save data-icon='inline-start' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
+            {hasChanges && (
+              <Badge variant='warning' className='text-xs'>
+                {t('Unsaved changes')}
+              </Badge>
+            )}
           </div>
-          <SettingsSwitchField
-            checked={isEnabled}
-            onCheckedChange={handleToggleEnabled}
-            label={t('Enabled')}
-            className='py-0'
-          />
+          <div className='cxc-admin-switches flex items-center'>
+            <SettingsSwitchField
+              checked={isEnabled}
+              onCheckedChange={handleToggleEnabled}
+              label={t('Enabled')}
+              className='py-0'
+            />
+          </div>
         </div>
 
         <StaticDataTable
+          className='bg-card rounded-xl shadow-xs'
+          headerRowClassName='bg-muted/50'
           data={sortedAnnouncements}
           getRowKey={(announcement) => announcement.id}
           emptyContent={t(
@@ -368,14 +405,15 @@ export function AnnouncementsSection({
             {
               id: 'content',
               header: t('Content'),
-              cellClassName: 'max-w-xs truncate',
+              cellClassName: 'max-w-md font-medium whitespace-normal break-words',
               cell: (announcement) => announcement.content,
             },
             {
               id: 'publish-date',
               header: t('Publish Date'),
+              className: 'w-48',
               cell: (announcement) => (
-                <div className='flex flex-col gap-1'>
+                <div className='flex flex-col gap-0.5 tabular-nums'>
                   <span className='text-sm font-medium'>
                     {formatTimestampRelative(
                       new Date(announcement.publishDate).getTime(),
@@ -394,29 +432,31 @@ export function AnnouncementsSection({
             {
               id: 'type',
               header: t('Type'),
-              cell: (announcement) => (
-                <StatusBadge
-                  label={
-                    typeOptions.find((opt) => opt.value === announcement.type)
-                      ?.label
-                  }
-                  variant={
-                    typeOptions.find((opt) => opt.value === announcement.type)
-                      ?.badgeVariant ?? 'neutral'
-                  }
-                  copyable={false}
-                />
-              ),
+              className: 'w-32',
+              cell: (announcement) => {
+                const matchedType = typeOptions.find(
+                  (opt) => opt.value === announcement.type
+                )
+                return (
+                  <StatusBadge
+                    label={matchedType ? t(matchedType.labelKey) : announcement.type}
+                    variant={matchedType?.badgeVariant ?? 'neutral'}
+                    copyable={false}
+                  />
+                )
+              },
             },
             {
               id: 'extra',
               header: t('Extra'),
               cellClassName: 'text-muted-foreground max-w-xs truncate',
-              cell: (announcement) => announcement.extra || '-',
+              cell: (announcement) => announcement.extra || '—',
             },
             {
               id: 'actions',
               header: t('Actions'),
+              className: 'w-24 text-right',
+              cellClassName: 'text-right',
               cell: (announcement) => (
                 <StaticRowActions
                   editLabel={t('Edit')}
@@ -524,7 +564,7 @@ export function AnnouncementsSection({
                           <div
                             className={`h-3 w-3 rounded-full ${option.color}`}
                           />
-                          {option.label}
+                          {t(option.labelKey)}
                         </div>
                       ),
                     }))}
@@ -546,7 +586,7 @@ export function AnnouncementsSection({
                               <div
                                 className={`h-3 w-3 rounded-full ${option.color}`}
                               />
-                              {option.label}
+                              {t(option.labelKey)}
                             </div>
                           </SelectItem>
                         ))}

@@ -104,7 +104,19 @@ export function buildPassageChannels(
     if (memberIds.length <= 1) {
       passages.push({
         ...ch,
-        member_channels: [{ id: ch.id, name: ch.name, status: ch.status }],
+        member_channels: [
+          {
+            id: ch.id,
+            name: ch.name,
+            status: ch.status,
+            type: ch.type,
+            priority: ch.priority,
+            weight: ch.weight,
+            tag: ch.tag,
+            remark: ch.remark,
+            model_mapping: ch.model_mapping,
+          },
+        ],
       })
       continue
     }
@@ -117,7 +129,17 @@ export function buildPassageChannels(
     for (const memberId of memberIds) {
       const member = byId.get(memberId)
       if (!member) continue
-      members.push({ id: member.id, name: member.name, status: member.status })
+      members.push({
+        id: member.id,
+        name: member.name,
+        status: member.status,
+        type: member.type,
+        priority: member.priority,
+        weight: member.weight,
+        tag: member.tag,
+        remark: member.remark,
+        model_mapping: member.model_mapping,
+      })
       if (member.status === 1) anyEnabled = true
       Object.assign(mergedGroups, member.groups)
       for (const [mKey, target] of Object.entries(member.model_mapping ?? {})) {
@@ -146,6 +168,55 @@ export function buildPassageChannels(
   }
 
   return { passages, secondaryToPrimary }
+}
+
+const UPSTREAM_CRITICAL_REMARK_RE =
+  /验收未通过|未开通|无权使用|无可用|密钥的授权模型列表为空|欠费|余额不足|鉴权失败|unauthorized|invalid api key/i
+
+const UPSTREAM_NOTICE_REMARK_RE =
+  /待补充|待确认|暂未|限制|未启用|测试中/i
+
+export type UpstreamRemarkLevel = 'critical' | 'notice' | 'info'
+
+export function classifyUpstreamRemark(remark?: string): UpstreamRemarkLevel | null {
+  const clean = remark?.trim()
+  if (!clean) return null
+  if (UPSTREAM_CRITICAL_REMARK_RE.test(clean)) return 'critical'
+  if (UPSTREAM_NOTICE_REMARK_RE.test(clean)) return 'notice'
+  return 'info'
+}
+
+export function findDuplicatePassageLabels(
+  passages: ChannelPricingChannel[],
+  ruleMap: Map<number, ChannelPricingRule>,
+  drafts: Record<number, ChannelPricingRule>
+): Map<number, number[]> {
+  const byLabel = new Map<string, number[]>()
+  for (const ch of passages) {
+    if (ch.status !== 1) continue
+    const label = (
+      drafts[ch.id]?.label ??
+      ruleMap.get(ch.id)?.label ??
+      ''
+    )
+      .trim()
+      .toLowerCase()
+    if (!label) continue
+    const list = byLabel.get(label) ?? []
+    list.push(ch.id)
+    byLabel.set(label, list)
+  }
+  const out = new Map<number, number[]>()
+  for (const ids of byLabel.values()) {
+    if (ids.length <= 1) continue
+    for (const id of ids) {
+      out.set(
+        id,
+        ids.filter((peer) => peer !== id)
+      )
+    }
+  }
+  return out
 }
 
 export function hasGroupDiscountOnChannel(

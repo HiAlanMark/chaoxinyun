@@ -197,11 +197,22 @@ export type ChannelPricingMemberSummary = {
   id: number
   name: string
   status: number
+  type?: number
+  priority?: number
+  weight?: number
+  tag?: string
+  remark?: string
+  model_mapping?: Record<string, string>
 }
 export type ChannelPricingChannel = {
   id: number
   name: string
   status: number
+  type?: number
+  priority?: number
+  weight?: number
+  tag?: string
+  remark?: string
   groups: Record<string, number>
   model_mapping?: Record<string, string>
   models: PricingModel[] | null

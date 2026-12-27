@@ -127,8 +127,8 @@ const ModelNameStickyCell = memo(function ModelNameStickyCell(props: {
   return (
     <td
       className={cn(
-        'bg-card group-hover:bg-muted/30 sticky left-0 z-10 border-r px-3 py-2.5 align-top',
-        props.isDirty && 'bg-primary/[0.04]'
+        'sticky left-0 z-10 border-r bg-white px-3 py-2.5 align-top shadow-[2px_0_4px_-2px_rgba(15,23,42,0.1)] group-hover:bg-slate-50 dark:bg-slate-950 dark:group-hover:bg-slate-900',
+        props.isDirty && 'bg-blue-50 dark:bg-blue-950'
       )}
     >
       <div className='flex flex-wrap items-center gap-1.5'>
@@ -669,11 +669,11 @@ export function ModelBasePricingCard(props: {
               {t('{{count}} models', { count: videoSecItems.length })}
             </Badge>
           </div>
-          <div className='relative w-full overflow-x-auto'>
+          <div className='relative max-h-[70vh] w-full overflow-auto'>
             <table className='w-full border-collapse text-[13px] tabular-nums'>
-              <thead>
-                <tr className='bg-muted/50 border-b'>
-                  <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
+              <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_1px_0_var(--border)] dark:bg-slate-900'>
+                <tr className='border-b bg-slate-100 dark:bg-slate-900'>
+                  <th className='sticky left-0 z-30 min-w-56 border-r bg-slate-100 px-3 py-2.5 text-left font-semibold shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] dark:bg-slate-900'>
                     {t('Model')}
                   </th>
                   <th className='min-w-36 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
@@ -1039,11 +1039,11 @@ export function ModelBasePricingCard(props: {
               {t('{{count}} models', { count: videoTokItems.length })}
             </Badge>
           </div>
-          <div className='relative w-full overflow-x-auto'>
+          <div className='relative max-h-[70vh] w-full overflow-auto'>
             <table className='w-full border-collapse text-[13px] tabular-nums'>
-              <thead>
-                <tr className='bg-muted/50 border-b'>
-                  <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
+              <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_1px_0_var(--border)] dark:bg-slate-900'>
+                <tr className='border-b bg-slate-100 dark:bg-slate-900'>
+                  <th className='sticky left-0 z-30 min-w-56 border-r bg-slate-100 px-3 py-2.5 text-left font-semibold shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] dark:bg-slate-900'>
                     {t('Model')}
                   </th>
                   <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
@@ -1245,11 +1245,11 @@ export function ModelBasePricingCard(props: {
               {t('{{count}} models', { count: imageReqItems.length })}
             </Badge>
           </div>
-          <div className='relative w-full overflow-x-auto'>
+          <div className='relative max-h-[70vh] w-full overflow-auto'>
             <table className='w-full border-collapse text-[13px] tabular-nums'>
-              <thead>
-                <tr className='bg-muted/50 border-b'>
-                  <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
+              <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_1px_0_var(--border)] dark:bg-slate-900'>
+                <tr className='border-b bg-slate-100 dark:bg-slate-900'>
+                  <th className='sticky left-0 z-30 min-w-56 border-r bg-slate-100 px-3 py-2.5 text-left font-semibold shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] dark:bg-slate-900'>
                     {t('Model')}
                   </th>
                   <th className='min-w-36 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
@@ -1373,11 +1373,11 @@ export function ModelBasePricingCard(props: {
               {t('{{count}} models', { count: textTokItems.length })}
             </Badge>
           </div>
-          <div className='relative w-full overflow-x-auto'>
+          <div className='relative max-h-[70vh] w-full overflow-auto'>
             <table className='w-full border-collapse text-[13px] tabular-nums'>
-              <thead>
-                <tr className='bg-muted/50 border-b'>
-                  <th className='bg-muted sticky left-0 z-20 min-w-56 border-r px-3 py-2.5 text-left font-semibold'>
+              <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_1px_0_var(--border)] dark:bg-slate-900'>
+                <tr className='border-b bg-slate-100 dark:bg-slate-900'>
+                  <th className='sticky left-0 z-30 min-w-56 border-r bg-slate-100 px-3 py-2.5 text-left font-semibold shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] dark:bg-slate-900'>
                     {t('Model')}
                   </th>
                   <th className='min-w-40 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>

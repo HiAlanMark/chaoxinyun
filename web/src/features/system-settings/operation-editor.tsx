@@ -102,7 +102,7 @@ function OperationEditor({
       Notice: '',
     })
     return (
-      <Tabs defaultValue='platform' className='min-h-0 gap-4'>
+      <Tabs defaultValue='platform' className='cxc-admin-tabs min-h-0 gap-4'>
         <TabsList>
           <TabsTrigger value='platform'>{t('Announcements')}</TabsTrigger>
           <TabsTrigger value='service'>{t('Platform notices')}</TabsTrigger>

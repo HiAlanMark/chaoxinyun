@@ -21,6 +21,7 @@ import {
 import { pricingOptions } from '@/features/model-pricing/pricing'
 import { useMediaQuery } from '@/hooks'
 import { handleServerError } from '@/lib/handle-server-error'
+import { cn } from '@/lib/utils'
 
 import { SettingsPageTitleStatusPortal } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -524,9 +525,13 @@ export function RatioSettingsCard({
       }
       if (!pricingBaseline) return <LoadingState />
       return (
-        <>
+        <div
+          className={cn(
+            operation && 'bg-card rounded-xl border p-5 shadow-xs'
+          )}
+        >
           {tab === 'models' && (
-            <div className='mb-2 flex justify-start'>
+            <div className='mb-3 flex justify-start'>
               <Button
                 type='button'
                 variant='outline'
@@ -559,7 +564,7 @@ export function RatioSettingsCard({
             isResetting={resetMutation.isPending}
             variant={tab === 'unset-models' ? 'unset' : 'default'}
           />
-        </>
+        </div>
       )
     }
     if (tab === 'groups') {
@@ -573,7 +578,11 @@ export function RatioSettingsCard({
         )
       }
       return (
-        <>
+        <div
+          className={cn(
+            operation && 'bg-card rounded-xl border p-5 shadow-xs'
+          )}
+        >
           <div className='mb-3 flex justify-start'>
             <Button
               type='button'
@@ -589,7 +598,7 @@ export function RatioSettingsCard({
             onSave={saveGroupRatios}
             isSaving={updateOption.isPending}
           />
-        </>
+        </div>
       )
     }
     if (tab === 'media-prices') return <MediaPricing />
@@ -625,6 +634,7 @@ export function RatioSettingsCard({
       {visibleTabs.length === 1 ? (
         <SettingsSection
           title={t(titleKey)}
+          plain={Boolean(operation)}
           className={
             defaultTab === 'models' || defaultTab === 'unset-models'
               ? 'min-h-0 flex-1'
@@ -634,9 +644,12 @@ export function RatioSettingsCard({
           {renderTabContent(defaultTab)}
         </SettingsSection>
       ) : (
-        <Tabs defaultValue={defaultTab} className='min-h-0 gap-5'>
-          {/* The phone title row is too narrow for the tabs. */}
-          {isMobile ? (
+        <Tabs
+          defaultValue={defaultTab}
+          className={cn('min-h-0 gap-4', Boolean(operation) && 'cxc-admin-tabs')}
+        >
+          {/* Operation pages render sub-tabs in the top content pill bar matching /models/metadata. */}
+          {isMobile || Boolean(operation) ? (
             renderTabSwitcher()
           ) : (
             <SettingsPageTitleStatusPortal>
@@ -644,7 +657,11 @@ export function RatioSettingsCard({
             </SettingsPageTitleStatusPortal>
           )}
 
-          <SettingsSection title={t(titleKey)} className='min-h-0 flex-1'>
+          <SettingsSection
+            title={t(titleKey)}
+            plain={Boolean(operation)}
+            className='min-h-0 flex-1'
+          >
             {visibleTabs.map((tab) => (
               <TabsContent
                 key={tab}

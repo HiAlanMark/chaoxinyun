@@ -81,6 +81,18 @@ export function describeSection(path: string, t: TFunction) {
       return t('Track asynchronous generation jobs and review their results.')
     case '/usage-logs/audit':
       return t('Review account and platform activity by time and action.')
+    case '/operations/pricing':
+      return t(
+        'Configure public passages, upstream bundles, official base prices, and customer user-group discount sheets.'
+      )
+    case '/operations/groups':
+      return t(
+        'Manage customer user groups, global default discount rates, and whitelist access rules.'
+      )
+    case '/operations/announcements':
+      return t(
+        'Publish console dashboard announcements and platform-wide service notices.'
+      )
     default:
       return ''
   }

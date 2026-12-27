@@ -17,7 +17,12 @@ import (
 type pricingChannel struct {
 	ID           int                `json:"id"`
 	Name         string             `json:"name"`
+	Type         int                `json:"type,omitempty"`
 	Status       int                `json:"status"`
+	Priority     int64              `json:"priority,omitempty"`
+	Weight       uint               `json:"weight,omitempty"`
+	Tag          string             `json:"tag,omitempty"`
+	Remark       string             `json:"remark,omitempty"`
 	Groups       map[string]float64 `json:"groups"`
 	ModelMapping map[string]string  `json:"model_mapping,omitempty"`
 	Models       []model.Pricing    `json:"models"`
@@ -25,7 +30,7 @@ type pricingChannel struct {
 
 func pricingChannels() ([]pricingChannel, error) {
 	var rows []model.Channel
-	if err := model.DB.Select("id", "name", "status", "group", "model_mapping").Order("id").Find(&rows).Error; err != nil {
+	if err := model.DB.Select("id", "name", "type", "status", "priority", "weight", "tag", "remark", "group", "model_mapping").Order("id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	prices := map[int][]model.Pricing{}
@@ -51,7 +56,35 @@ func pricingChannels() ([]pricingChannel, error) {
 		if rawMap := strings.TrimSpace(c.GetModelMapping()); rawMap != "" && rawMap != "{}" {
 			_ = common.UnmarshalJsonStr(rawMap, &mapping)
 		}
-		channel := pricingChannel{ID: c.Id, Name: c.Name, Status: c.Status, Groups: map[string]float64{}, ModelMapping: mapping, Models: prices[c.Id]}
+		var priority int64
+		if c.Priority != nil {
+			priority = *c.Priority
+		}
+		var weight uint
+		if c.Weight != nil {
+			weight = *c.Weight
+		}
+		var tag string
+		if c.Tag != nil {
+			tag = strings.TrimSpace(*c.Tag)
+		}
+		var remark string
+		if c.Remark != nil {
+			remark = strings.TrimSpace(*c.Remark)
+		}
+		channel := pricingChannel{
+			ID:           c.Id,
+			Name:         c.Name,
+			Type:         c.Type,
+			Status:       c.Status,
+			Priority:     priority,
+			Weight:       weight,
+			Tag:          tag,
+			Remark:       remark,
+			Groups:       map[string]float64{},
+			ModelMapping: mapping,
+			Models:       prices[c.Id],
+		}
 		for g, legacy := range groups {
 			if g == "auto" {
 				continue
