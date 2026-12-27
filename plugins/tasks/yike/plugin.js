@@ -290,23 +290,65 @@ function multipartImageDataURI(file) {
 
 function references(req) {
   const result = [];
-  function add(type, url) {
+  function add(rawType, value, explicitRole = "") {
+    const url = typeof value === "object" && value ? (value.image_url ?? value.url) : value;
+    const normalized = text(rawType).toLowerCase();
+    let type = normalized;
+    let role = explicitRole;
+    if (normalized === "first_frame" || normalized === "last_frame" || normalized === "reference_image") {
+      type = "image";
+      role = role || normalized;
+    } else if (normalized === "reference_video" || normalized === "first_clip") {
+      type = "video";
+      role = role || "reference_video";
+    } else if (normalized === "reference_audio" || normalized === "driving_audio" || normalized === "reference_voice") {
+      type = "audio";
+      role = role || "reference_audio";
+    }
     select(type, ["image", "video", "audio"], "media type");
     const prefix = { video: "vid_oss_", image: "img_oss_", audio: "aud_oss_" }[type];
     const asset = typeof url === "string" && url.startsWith(prefix) && /^(vid|aud|img)_oss_[0-9]{10}_[a-f0-9]{32}[.](mp4|mov|webm|jpg|png|webp|mp3|wav)$/.test(url);
     const inline = type === "image" && inlineImageURL(url);
     requireValue(asset || inline || mediaURL(url), "use an HTTPS media URL, a data:image/<png|jpeg|webp>;base64 URI, or a matching asset ID issued for this model family");
-    result.push({ Type: type, URL: url });
+    result.push({ Type: type, URL: url, Role: role });
   }
   for (const key of ["image", "images", "image_url", "input_reference"]) {
-    if (req[key] !== undefined) for (const item of [].concat(req[key])) add("image", item);
+    if (req[key] !== undefined) {
+      for (const item of [].concat(req[key])) {
+        if (key === "input_reference" && typeof item === "object" && item) {
+          requireValue(!(item.file_id && !item.image_url && !item.url), "input_reference.file_id is not supported; pass input_reference.image_url");
+        }
+        add("image", item);
+      }
+    }
   }
   if (req.input_video !== undefined) add("video", req.input_video);
-  if (req.medias !== undefined) {
-    requireValue(Array.isArray(req.medias), "medias must be an array");
-    for (const item of req.medias) {
-      requireValue(item && typeof item === "object", "invalid media");
-      add(item.type ?? item.Type, item.url ?? item.URL);
+  for (const mediaList of [req.medias, req.media]) {
+    if (mediaList !== undefined) {
+      requireValue(Array.isArray(mediaList), "medias must be an array");
+      for (const item of mediaList) {
+        requireValue(item && typeof item === "object", "invalid media");
+        add(item.type ?? item.Type, item.url ?? item.URL, text(item.role ?? item.Role).toLowerCase());
+      }
+    }
+  }
+  if (req.content !== undefined) {
+    requireValue(Array.isArray(req.content), "content must be an array");
+    for (const part of req.content) {
+      requireValue(part && typeof part === "object", "invalid content item");
+      const kind = select(part.type, ["image_url", "video_url", "audio_url"], "content type");
+      const defaultRole = "reference_" + kind.split("_")[0];
+      const role = part.role === undefined ? defaultRole : select(part.role, ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"], "role");
+      if (role !== defaultRole) requireValue(kind === "image_url" && (role === "first_frame" || role === "last_frame"), "invalid role");
+      add(role, part[kind], role);
+    }
+  }
+  const firstCount = result.filter((m) => m.Role === "first_frame").length;
+  const lastCount = result.filter((m) => m.Role === "last_frame").length;
+  if (firstCount || lastCount) {
+    requireValue(firstCount <= 1 && lastCount <= 1 && firstCount + lastCount === result.length, "invalid frame combination");
+    if (firstCount === 1 && lastCount === 1 && result[0].Role === "last_frame") {
+      result.reverse();
     }
   }
   const clips = result.filter((m) => m.Type === "video");
@@ -323,25 +365,43 @@ function dimensions(req, image, adaptive, model) {
   if (directVideos.includes(model)) aspects = aspects.filter((ratio) => ratio !== "21:9");
   let size = text(req.size).toUpperCase();
   let ratio = req.aspect_ratio ?? req.ratio;
+  if (req.aspect_ratio !== undefined && req.ratio !== undefined) {
+    requireValue(req.aspect_ratio === req.ratio, "conflicting ratios");
+  }
   let resolution = req.resolution;
   if (size && size !== "AUTO") {
-    const pair = /^(\d+)X(\d+)$/.exec(size);
+    const pair = /^(\d+)[X*](\d+)$/.exec(size);
     if (pair) {
       const w = Number(pair[1]),
         h = Number(pair[2]);
-      const aspect = aspects.find((r) => {
-        const sides = r.split(":");
-        return w * Number(sides[1]) === h * Number(sides[0]);
-      });
-      requireValue(w && h && aspect && (!ratio || ratio === aspect), "unsupported size or aspect ratio");
+      requireValue(w >= 256 && h >= 256 && w <= 4096 && h <= 4096, "unsupported size or aspect ratio");
+      const candidateAspects = wan3.includes(model) ? aspects.concat(["21:9"]) : aspects;
+      const targetRatio = w / h;
+      let aspect = "";
+      let bestDiff = Infinity;
+      for (const candidate of candidateAspects) {
+        const sides = candidate.split(":");
+        const expected = Number(sides[0]) / Number(sides[1]);
+        const diff = Math.abs(targetRatio - expected) / expected;
+        if (diff <= 0.035 && diff < bestDiff) {
+          bestDiff = diff;
+          aspect = candidate;
+        }
+      }
+      if (wan3.includes(model) && aspect === "21:9") {
+        throw new Error("aspect_ratio 21:9 is not supported on passage #3; bind your API key to passage #8 or #10, or choose 16:9, 9:16, 4:3, 3:4, 1:1");
+      }
+      requireValue(aspect && (!ratio || ratio === aspect), "unsupported size or aspect ratio");
       ratio = aspect;
-      let pixels = Math.min(w, h) + "P";
+      let pixels;
       if (image) {
         const edge = Math.max(w, h);
-        requireValue(edge <= 4096, "unsupported size");
         pixels = "1K";
         if (edge > 1024) pixels = "2K";
         if (edge > 2048) pixels = "4K";
+      } else {
+        const area = w * h;
+        pixels = area <= 550000 ? "480P" : area <= 1350000 ? "720P" : "1080P";
       }
       size = pixels;
     }
@@ -528,7 +588,7 @@ export function signRequest(ctx, request) {
 }
 
 function videoOptions(req, params, options, advanced, selectModel) {
-  const enableAudio = req.enable_audio ?? req.audio;
+  const enableAudio = req.enable_audio ?? req.generate_audio ?? req.audio;
   if (enableAudio !== undefined) options.EnableAudio = flag(enableAudio, "enable_audio");
   if (req.watermark !== undefined) options.Watermark = flag(req.watermark, "watermark");
   if (req.return_last_frame !== undefined) options.ReturnLastFrame = flag(req.return_last_frame, "return_last_frame");
@@ -555,6 +615,11 @@ function inferJob(req, model, media) {
   if (req.job_type !== undefined) return req.job_type;
   if (images.includes(model)) return media.length ? "image_to_image" : "text_to_image";
   if (!media.length) return "text_to_video";
+  if (media.some((m) => m.Role && m.Role.startsWith("reference_"))) return "reference_to_video";
+  if (media.length === 1 && media[0].Role === "last_frame") {
+    requireValue(model.startsWith("Wonder-Select-"), "last_frame without first_frame is not supported for this model");
+    return "last_frame";
+  }
   if (media.every((m) => m.Type === "image")) {
     if (media.length === 1) return "image_to_video";
     if (media.length === 2) return "first_last_frame";
@@ -597,7 +662,7 @@ function generate(req, model, media, decoding = false) {
   if (req.shot_type !== undefined) select(req.shot_type, ["single", "multi"], "shot_type");
   if (text(req.prompt)) input.Prompt = req.prompt;
   requireValue(input.Prompt || (selectModel && kind !== "text_to_video" && media.length), "prompt is required");
-  if (media.length) input.Medias = media;
+  if (media.length) input.Medias = media.map(({ Type, URL }) => ({ Type, URL }));
   const n = integer(req.n ?? 1, 1, 4, "n");
   const params = {
     Model: upstreamModel,
@@ -866,13 +931,13 @@ function decode(ctx, protocol) {
       source[key] = values.length === 1 ? values[0] : values;
     }
     const uploadedImages = [];
-    let uploadedRef;
+    const uploadedFields = {};
     for (const file of body.files || []) {
       requireValue(file.field !== "mask", "image masks are not supported");
       if (/^(?:image|images)(?:\[\d*\])?$/.test(file.field)) {
         uploadedImages.push(multipartImageDataURI(file));
-      } else if (file.field === "input_reference" && uploadedRef === undefined) {
-        uploadedRef = multipartImageDataURI(file);
+      } else if ((file.field === "input_reference" || file.field === "image_url") && uploadedFields[file.field] === undefined) {
+        uploadedFields[file.field] = multipartImageDataURI(file);
       } else {
         throw new Error("use HTTPS media links or POST /v1/assets for non-image file uploads");
       }
@@ -881,9 +946,9 @@ function decode(ctx, protocol) {
       const existing = source.images !== undefined ? [].concat(source.images) : [];
       source.images = existing.concat(uploadedImages);
     }
-    if (uploadedRef !== undefined) {
-      requireValue(source.input_reference === undefined, "duplicate input_reference");
-      source.input_reference = uploadedRef;
+    for (const field of Object.keys(uploadedFields)) {
+      requireValue(source[field] === undefined, "duplicate " + field);
+      source[field] = uploadedFields[field];
     }
   }
   requireValue(source && typeof source === "object" && !Array.isArray(source), "invalid request body");
@@ -900,7 +965,9 @@ function decode(ctx, protocol) {
     "images",
     "input_reference",
     "image_url",
+    "media",
     "medias",
+    "content",
     "size",
     "resolution",
     "aspect_ratio",
@@ -912,6 +979,7 @@ function decode(ctx, protocol) {
     "prompt_extend",
     "prompt_extend_mode",
     "enable_audio",
+    "generate_audio",
     "audio",
     "watermark",
     "output_format",
@@ -1075,7 +1143,7 @@ function parseDashScopeSize(rawSize, isImage, resolvedModel, req) {
   for (const candidate of aspects) {
     const [a, b] = candidate.split(":").map(Number);
     const diff = Math.abs(targetRatio - a / b) / (a / b);
-    if (diff <= 0.03 && diff < bestDiff) {
+    if (diff <= 0.035 && diff < bestDiff) {
       bestDiff = diff;
       bestAspect = candidate;
     }
@@ -1091,8 +1159,8 @@ function parseDashScopeSize(rawSize, isImage, resolvedModel, req) {
     const edge = Math.max(w, h);
     tier = area <= 2250000 && edge <= 2048 ? "1K" : area <= 4194304 && edge <= 2560 ? "2K" : "4K";
   } else {
-    const shortEdge = Math.min(w, h);
-    tier = shortEdge <= 540 ? "480P" : shortEdge <= 840 ? "720P" : "1080P";
+    const area = w * h;
+    tier = area <= 550000 ? "480P" : area <= 1350000 ? "720P" : "1080P";
   }
   requireValue(!req.resolution || text(req.resolution).toUpperCase() === tier, "conflicting resolution and size");
   req.resolution = tier;
@@ -1278,22 +1346,22 @@ export const native = {
     const medias = [];
     const firstFrame = input.first_frame_url ?? input.img_url ?? input.image_url ?? input.head_frame;
     const lastFrame = input.last_frame_url ?? input.tail_frame;
-    if (firstFrame !== undefined) medias.push({ type: "image", url: firstFrame });
-    if (lastFrame !== undefined) medias.push({ type: "image", url: lastFrame });
-    if (input.video_url !== undefined) medias.push({ type: "video", url: input.video_url });
-    if (input.audio_url !== undefined) medias.push({ type: "audio", url: input.audio_url });
+    if (firstFrame !== undefined) medias.push({ type: "image", role: "first_frame", url: firstFrame });
+    if (lastFrame !== undefined) medias.push({ type: "image", role: "last_frame", url: lastFrame });
+    if (input.video_url !== undefined) medias.push({ type: "video", role: "reference_video", url: input.video_url });
+    if (input.audio_url !== undefined) medias.push({ type: "audio", role: "reference_audio", url: input.audio_url });
     if (input.ref_images_url !== undefined) {
       requireValue(Array.isArray(input.ref_images_url), "input.ref_images_url must be an array");
-      for (const refUrl of input.ref_images_url) medias.push({ type: "image", url: refUrl });
+      for (const refUrl of input.ref_images_url) medias.push({ type: "image", role: "reference_image", url: refUrl });
     }
-    if (input.reference_url !== undefined) medias.push({ type: "image", url: input.reference_url });
+    if (input.reference_url !== undefined) medias.push({ type: "image", role: "reference_image", url: input.reference_url });
     if (input.reference_urls !== undefined) {
       requireValue(Array.isArray(input.reference_urls), "input.reference_urls must be an array");
-      for (const refUrl of input.reference_urls) medias.push({ type: "image", url: refUrl });
+      for (const refUrl of input.reference_urls) medias.push({ type: "image", role: "reference_image", url: refUrl });
     }
     if (input.reference_video_urls !== undefined) {
       requireValue(Array.isArray(input.reference_video_urls), "input.reference_video_urls must be an array");
-      for (const refVideoUrl of input.reference_video_urls) medias.push({ type: "video", url: refVideoUrl });
+      for (const refVideoUrl of input.reference_video_urls) medias.push({ type: "video", role: "reference_video", url: refVideoUrl });
     }
     if (input.media !== undefined) {
       requireValue(Array.isArray(input.media), "input.media must be an array");
@@ -1306,13 +1374,21 @@ export const native = {
             : rawType === "reference_audio" || rawType === "audio" || rawType === "driving_audio" || rawType === "reference_voice"
               ? "audio"
               : "image";
-        medias.push({ type: mappedType, url: item.url });
+        const mappedRole =
+          rawType === "first_frame" || rawType === "last_frame" || rawType === "reference_image"
+            ? rawType
+            : mappedType === "video"
+              ? "reference_video"
+              : mappedType === "audio"
+                ? "reference_audio"
+                : text(item.role).toLowerCase();
+        medias.push({ type: mappedType, role: mappedRole, url: item.url });
       }
     }
     if (medias.length) req.medias = medias;
     if (params.audio_setting !== undefined) select(params.audio_setting, ["auto", "origin"], "audio_setting");
     if (params.enable_thinking !== undefined) flag(params.enable_thinking, "enable_thinking");
-    for (const key of ["duration", "resolution", "aspect_ratio", "ratio", "audio", "enable_audio", "watermark", "prompt_extend", "n", "output_format", "seed", "shot_type"]) {
+    for (const key of ["duration", "resolution", "aspect_ratio", "ratio", "audio", "enable_audio", "generate_audio", "watermark", "prompt_extend", "n", "output_format", "seed", "shot_type"]) {
       if (params[key] !== undefined) req[key] = params[key];
     }
     if (req.prompt_extend === undefined) {
@@ -1396,6 +1472,12 @@ export const native = {
     if (body.draft !== undefined) flag(body.draft, "draft");
     if (body.frames !== undefined) integer(body.frames, 29, 2880, "frames");
     if (body.frames_per_second !== undefined) integer(body.frames_per_second, 12, 60, "frames_per_second");
+    if (body.frames !== undefined && req.duration === undefined) {
+      const fps = body.frames_per_second !== undefined ? Number(body.frames_per_second) : 24;
+      const maxDur = resolved ? maxSeconds(resolved) : 15;
+      const minDur = resolved && resolved.startsWith("Wonder-Select-") ? 2 : 4;
+      req.duration = Math.min(maxDur, Math.max(minDur, Math.round(Number(body.frames) / fps)));
+    }
     if (body.service_tier !== undefined) select(body.service_tier, ["default", "flex"], "service_tier");
     if (body.execution_expires_after !== undefined) integer(body.execution_expires_after, 3600, 259200, "execution_expires_after");
     if (body.priority !== undefined) integer(body.priority, -100, 100, "priority");
@@ -1428,9 +1510,10 @@ export const native = {
         const url = plainObject(rawRef) ? rawRef.url : rawRef;
         const mediaType = kind === "video_url" ? "video" : kind === "audio_url" ? "audio" : "image";
         const role = part.role === undefined ? "" : select(part.role, ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"], "role");
+        if (role === "first_frame" || role === "last_frame") requireValue(kind === "image_url", "invalid role");
         if (role.startsWith("reference_")) hasReferenceRole = true;
         roles.push(role);
-        medias.push({ type: mediaType, url });
+        medias.push({ type: mediaType, role, url });
       }
     }
     if (medias.length === 2 && roles[0] === "last_frame" && roles[1] === "first_frame") {

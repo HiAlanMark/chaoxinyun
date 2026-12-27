@@ -473,9 +473,13 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 		service.AppendTaskPluginIdentityFilter(c, owner.Plugin.Meta.Key)
 		applyRequestPassageConstraints(c, true)
 		if reqMap, ok := resolvedContext.RequestBody.(map[string]any); ok {
-			_, hasExplicitPin, _ := service.GetChannelConstraints(c).ResolvedPin()
-			if requiresArk, _ := reqMap["requiresArkV3"].(bool); requiresArk && !hasExplicitPin && len(c.Request.Header.Values(customerChannelHeader)) == 0 {
-				service.GetChannelConstraints(c).AddFilter(dto.ChannelFilter{
+			constraints := service.GetChannelConstraints(c)
+			_, hasExplicitPin, _ := constraints.ResolvedPin()
+			hasPassageMembers := slices.ContainsFunc(constraints.Filters, func(f dto.ChannelFilter) bool {
+				return f.Kind == dto.FilterPassageMembers
+			})
+			if requiresArk, _ := reqMap["requiresArkV3"].(bool); requiresArk && !hasExplicitPin && !hasPassageMembers && c.GetInt("token_channel_id") == 0 && len(c.Request.Header.Values(customerChannelHeader)) == 0 {
+				constraints.AddFilter(dto.ChannelFilter{
 					Kind:          dto.FilterTaskBaseURLSuffix,
 					BaseURLSuffix: "/v3",
 				})
@@ -1145,6 +1149,19 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 		c.Set("task_plugin_key", pinned.Plugin.Meta.Key)
 		c.Set("platform", pinned.Plugin.Meta.Key)
 		service.AppendTaskPluginIdentityFilter(c, pinned.Plugin.Meta.Key)
+		if reqMap, ok := requestContext.RequestBody.(map[string]any); ok {
+			constraints := service.GetChannelConstraints(c)
+			_, hasExplicitPin, _ := constraints.ResolvedPin()
+			hasPassageMembers := slices.ContainsFunc(constraints.Filters, func(f dto.ChannelFilter) bool {
+				return f.Kind == dto.FilterPassageMembers
+			})
+			if requiresArk, _ := reqMap["requiresArkV3"].(bool); requiresArk && !hasExplicitPin && !hasPassageMembers && c.GetInt("token_channel_id") == 0 && len(c.Request.Header.Values(customerChannelHeader)) == 0 {
+				constraints.AddFilter(dto.ChannelFilter{
+					Kind:          dto.FilterTaskBaseURLSuffix,
+					BaseURLSuffix: "/v3",
+				})
+			}
+		}
 		c.Set("relay_mode", relayconstant.RelayModeVideoSubmit)
 		if strings.TrimSpace(action) != "" {
 			c.Set("task_action", action)

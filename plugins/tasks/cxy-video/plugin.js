@@ -224,15 +224,17 @@ function dimensions(model, req, protocol, ctx, decoding) {
   let resolution = text(req.resolution).toUpperCase();
   let ratio = req.ratio ?? req.aspect_ratio;
   if (req.ratio != null && req.aspect_ratio != null) check(req.ratio === req.aspect_ratio, "conflicting ratios");
-  const raw = text(req.size).toLowerCase();
+  const raw = text(req.size).toLowerCase().replace(/\*/g, "x");
   if (raw && raw !== "auto") {
-    const level = allowed.find((r) => r === raw.toUpperCase() || sizes(model, r).includes(raw));
+    const preset = dashScopeSizes[raw.replace(/x/g, "*")];
+    const level = allowed.find((r) => r === raw.toUpperCase() || sizes(model, r).includes(raw) || (preset && r === preset[0]));
     check(level && (!resolution || resolution === level), "unsupported size or resolution");
     resolution = level;
     const idx = sizes(model, level).indexOf(raw);
-    if (idx >= 0) {
-      check(!ratio || ratio === ratios[idx], "conflicting size and ratio");
-      ratio = ratios[idx];
+    const detectedRatio = idx >= 0 ? ratios[idx] : preset ? preset[1] : "";
+    if (detectedRatio) {
+      check(!ratio || ratio === detectedRatio, "conflicting size and ratio");
+      ratio = detectedRatio;
     }
   }
   if (!resolution) resolution = h3.includes(model) ? "768P" : "720P";
@@ -321,11 +323,13 @@ function references(model, req) {
   }
   if (req.image_url != null) add("first_frame", req.image_url);
   if (req.input_video != null) add("reference_video", req.input_video);
-  if (req.media != null) {
-    check(Array.isArray(req.media), "invalid media");
-    for (const item of req.media) {
-      check(item && typeof item === "object", "invalid media entry");
-      add(item.type, item.url);
+  for (const mediaList of [req.media, req.medias]) {
+    if (mediaList != null) {
+      check(Array.isArray(mediaList), "invalid media");
+      for (const item of mediaList) {
+        check(item && typeof item === "object", "invalid media entry");
+        add(item.type ?? item.Type, item.url ?? item.URL);
+      }
     }
   }
   if (req.content != null) {
@@ -456,7 +460,7 @@ function prepare(ctx, decoding = false) {
   }
   const audioSetting = req.audio_setting === undefined ? undefined : choose(req.audio_setting, ["auto", "origin"], "audio_setting");
   const enableThinking = req.enable_thinking === undefined ? undefined : bool(req.enable_thinking, "enable_thinking");
-  const audio = req.generate_audio ?? req.audio;
+  const audio = req.generate_audio ?? req.enable_audio ?? req.audio;
   const seedValue = req.seed === undefined ? undefined : integer(req.seed, model === "MiniMax-H3-Fast" ? 0 : -1, 2147483647, "seed");
   let body, usage;
   if (protocol === "dashscope") {
@@ -783,6 +787,7 @@ function markArkV3Requirement(known, req) {
       req.draft === true ||
       req.draft === "true" ||
       Number(req.duration ?? req.seconds) === -1 ||
+      (seed25.includes(known) && Number(req.duration ?? req.seconds) === 4) ||
       req.camera_fixed !== undefined ||
       req.frames !== undefined ||
       req.frames_per_second !== undefined ||
@@ -838,6 +843,7 @@ function decode(ctx, isResponses) {
     "aspect_ratio",
     "resolution",
     "audio",
+    "enable_audio",
     "generate_audio",
     "audio_setting",
     "enable_thinking",
@@ -849,6 +855,7 @@ function decode(ctx, isResponses) {
     "image_url",
     "input_video",
     "media",
+    "medias",
     "content",
     "reference_task_type",
     "omni_reference_task_type",
@@ -1027,6 +1034,7 @@ function finalizeNativeSubmit(ctx, model, req) {
       req.image_url != null ||
       req.input_video != null ||
       (Array.isArray(req.media) && req.media.length) ||
+      (Array.isArray(req.medias) && req.medias.length) ||
       (Array.isArray(req.content) && req.content.length)
   );
   return { kind: "submit", model, action: hasMedia ? "image_to_video" : "text_to_video", requestBody: req };
@@ -1105,7 +1113,10 @@ export const native = {
       "duration",
       "resolution",
       "ratio",
+      "aspect_ratio",
       "audio",
+      "enable_audio",
+      "generate_audio",
       "audio_setting",
       "enable_thinking",
       "watermark",
@@ -1128,9 +1139,11 @@ export const native = {
       const preset = dashScopeSizes[normalized];
       if (preset) {
         check(!req.resolution || text(req.resolution).toUpperCase() === preset[0], "conflicting resolution and size");
-        check(!req.ratio || req.ratio === preset[1], "conflicting ratio and size");
+        const existingRatio = req.ratio ?? req.aspect_ratio;
+        check(!existingRatio || existingRatio === preset[1], "conflicting ratio and size");
         req.resolution = preset[0];
         req.ratio = preset[1];
+        if (req.aspect_ratio !== undefined) req.aspect_ratio = preset[1];
       } else {
         req.size = normalized.replace(/\*/g, "x");
       }

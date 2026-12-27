@@ -3,14 +3,18 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/dto"
 	appI18n "github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
+	builtinplugins "github.com/QuantumNous/new-api/plugins"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -144,4 +148,136 @@ export function buildContentRequest() { return {url: "https://vendor.example/v1/
 		assert.Contains(t, rec.Body.String(), "invalid duration")
 		assert.NotContains(t, rec.Body.String(), "unbound-lazy")
 	})
+}
+
+func TestPrepareTaskPluginEndpointAppliesRequiresArkV3FilterOnSharedVideoAndResponses(t *testing.T) {
+	require.NoError(t, appI18n.Init())
+	setupTaskPluginRouteDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}))
+
+	cxySetting := `{"task_plugin_key":"cxy-video"}`
+	tcsBase := "https://yspire.cn/v1"
+	tcsMapping := `{"doubao-seedance-2.5":"tcs-seedance-2.5"}`
+	arkBase := "https://101.37.65.64/jhApi/api/v3"
+	arkMapping := `{"doubao-seedance-2.5":"doubao-seedance-2-5-260628"}`
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Name:         "tcsToken #6",
+		Type:         constant.ChannelTypeTaskPlugin,
+		Status:       common.ChannelStatusEnabled,
+		Key:          "sk-tcs",
+		BaseURL:      &tcsBase,
+		Group:        "default",
+		Models:       "doubao-seedance-2.5",
+		ModelMapping: &tcsMapping,
+		Setting:      &cxySetting,
+	}).Error)
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Name:         "Hangzhou Telecom Ark #11",
+		Type:         constant.ChannelTypeTaskPlugin,
+		Status:       common.ChannelStatusEnabled,
+		Key:          "sk-ark",
+		BaseURL:      &arkBase,
+		Group:        "default",
+		Models:       "doubao-seedance-2.5",
+		ModelMapping: &arkMapping,
+		Setting:      &cxySetting,
+	}).Error)
+	model.InitChannelCache()
+	t.Cleanup(model.InitChannelCache)
+
+	cxySource, err := builtinplugins.Source("cxy-video")
+	require.NoError(t, err)
+	reg := jsplugin.NewRegistry()
+	_, err = reg.Register(cxySource, jsplugin.Options{Key: "cxy-video"})
+	require.NoError(t, err)
+	gen := reg.Generation()
+	require.NotNil(t, gen)
+
+	runEndpoint := func(t *testing.T, path, body string, tokenChannelID int) []dto.ChannelFilter {
+		t.Helper()
+		candidates := gen.LookupEndpointCandidates(http.MethodPost, path, "doubao-seedance-2.5")
+		require.Len(t, candidates, 1)
+		var captured []dto.ChannelFilter
+		router := gin.New()
+		router.POST(path, func(c *gin.Context) {
+			if tokenChannelID > 0 {
+				c.Set("token_channel_id", tokenChannelID)
+			}
+			c.Set(jsplugin.ContextKeyPinnedEndpoint, jsplugin.PinnedEndpoint{
+				Generation: gen,
+				Plugin:     candidates[0].Plugin,
+				Protocol:   candidates[0].Protocol,
+				Operation:  candidates[0].Operation,
+				Model:      "doubao-seedance-2.5",
+				Candidates: candidates,
+			})
+			c.Next()
+		}, PrepareTaskPluginEndpoint(), func(c *gin.Context) {
+			captured = slices.Clone(service.GetChannelConstraints(c).Filters)
+			c.Status(http.StatusAccepted)
+		})
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
+		return captured
+	}
+
+	hasV3SuffixFilter := func(filters []dto.ChannelFilter) bool {
+		return slices.ContainsFunc(filters, func(f dto.ChannelFilter) bool {
+			return f.Kind == dto.FilterTaskBaseURLSuffix && f.BaseURLSuffix == "/v3"
+		})
+	}
+
+	for _, tc := range []struct {
+		name     string
+		path     string
+		body     string
+		pinnedID int
+		wantV3   bool
+	}{
+		{
+			name:   "videos 4s duration requires Ark v3 channel #11",
+			path:   "/v1/videos",
+			body:   `{"model":"doubao-seedance-2.5","prompt":"ocean waves","seconds":4,"resolution":"720P","ratio":"16:9"}`,
+			wantV3: true,
+		},
+		{
+			name:   "videos adaptive ratio requires Ark v3 channel #11",
+			path:   "/v1/videos",
+			body:   `{"model":"doubao-seedance-2.5","prompt":"ocean waves","seconds":5,"ratio":"adaptive","image_url":"https://cdn.example/frame.png"}`,
+			wantV3: true,
+		},
+		{
+			name:   "videos mov output requires Ark v3 channel #11",
+			path:   "/v1/videos",
+			body:   `{"model":"doubao-seedance-2.5","prompt":"ocean waves","seconds":5,"output_format":"mov"}`,
+			wantV3: true,
+		},
+		{
+			name:   "responses return_last_frame requires Ark v3 channel #11",
+			path:   "/v1/responses",
+			body:   `{"model":"doubao-seedance-2.5","input":"ocean waves","seconds":6,"return_last_frame":true}`,
+			wantV3: true,
+		},
+		{
+			name:   "standard 5s 16:9 mp4 stays eligible for both #6 and #11",
+			path:   "/v1/videos",
+			body:   `{"model":"doubao-seedance-2.5","prompt":"ocean waves","seconds":5,"resolution":"720P","ratio":"16:9"}`,
+			wantV3: false,
+		},
+		{
+			name:     "token bound to specific passage skips automatic /v3 filter",
+			path:     "/v1/videos",
+			body:     `{"model":"doubao-seedance-2.5","prompt":"ocean waves","seconds":4,"output_format":"mov"}`,
+			pinnedID: 6,
+			wantV3:   false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			filters := runEndpoint(t, tc.path, tc.body, tc.pinnedID)
+			assert.Equal(t, tc.wantV3, hasV3SuffixFilter(filters))
+		})
+	}
 }
