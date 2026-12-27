@@ -46,7 +46,6 @@ import {
   paginateGroupSlots,
   resolveGroupRate,
   resolveRuleMemberIds,
-  resolveTariffScale,
   setModelExclusiveGroupsOnRule,
   sortChannelGroups,
   toggleGroupModelAccessOnRule,
@@ -396,7 +395,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   props: UpstreamPricingSheetProps
 ) {
   const { t } = useTranslation()
-  const [manualModels, setManualModels] = useState<Record<string, boolean>>({})
   const [expandedModelAccess, setExpandedModelAccess] = useState<
     Record<string, boolean>
   >({})
@@ -536,11 +534,18 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   )
 
   const defaultScale = rule.default_scale ?? 1
+  const hasLegacyBaseOverride =
+    rule.default_scale !== undefined ||
+    Object.keys(rule.bases ?? {}).length > 0
   const invalid = isChannelRuleInvalid(rule)
   const primaryGroup = activeGroups[0] ?? orderedGroups[0] ?? 'default'
 
   const patchRule = (patch: Partial<ChannelPricingRule>) => {
     props.onChangeRule(ch.id, { ...rule, ...patch, channel_id: ch.id })
+  }
+
+  const handleResetToOfficialBase = () => {
+    patchRule({ default_scale: undefined, bases: undefined })
   }
 
   const handleAddGroupToPassage = (group: string) => {
@@ -569,13 +574,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
     patchRule({ allowed_groups: [...orderedGroups].sort() })
     setAddGroupQuery('')
     setAddGroupOpen(false)
-  }
-
-  const updateBase = (modelName: string, base?: ChannelBase) => {
-    const nextBases = { ...rule.bases }
-    if (base) nextBases[modelName] = base
-    else delete nextBases[modelName]
-    patchRule({ bases: nextBases })
   }
 
   const updateChannelGroupRate = (group: string, pct?: number) => {
@@ -657,159 +655,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
     patchRule({
       capabilities: Object.keys(nextAll).length > 0 ? nextAll : undefined,
     })
-  }
-
-  const renderChannelPriceEditor = (m: PricingModel) => {
-    const name = m.model_name
-    const b = rule.bases?.[name]
-    const kind = billingKind(m)
-    const isManual = !!manualModels[name]
-
-    if (
-      b?.input_cny === undefined &&
-      b?.request_cny === undefined &&
-      (!isManual || kind === 'variable')
-    ) {
-      return (
-        <div className='flex flex-wrap items-center gap-1.5'>
-          <div className='flex items-center gap-1'>
-            <SheetRateInput
-              label={`${name} ${t('Model tariff (%)')}`}
-              value={
-                b?.scale === undefined
-                  ? undefined
-                  : Number(fmtRate(b.scale * 100))
-              }
-              max={10000}
-              hint={fmtRate(defaultScale * 100)}
-              highlighted={b?.scale !== undefined}
-              widthClass='w-16 px-2'
-              onChange={(v) =>
-                updateBase(name, v === undefined ? undefined : { scale: v / 100 })
-              }
-            />
-            <span className='text-muted-foreground'>%</span>
-          </div>
-          {kind !== 'variable' && b?.scale === undefined && (
-            <Button
-              type='button'
-              size='sm'
-              variant='link'
-              className='h-auto p-0 text-[11px]'
-              onClick={() =>
-                setManualModels((prev) => ({ ...prev, [name]: true }))
-              }
-            >
-              {t('Set a fixed price')}
-            </Button>
-          )}
-          {b?.scale !== undefined && (
-            <Button
-              type='button'
-              size='sm'
-              variant='ghost'
-              className='h-6 px-1.5 text-[11px]'
-              onClick={() => updateBase(name, undefined)}
-            >
-              {t('Reset base price')}
-            </Button>
-          )}
-        </div>
-      )
-    }
-
-    if (kind === 'request') {
-      return (
-        <div className='flex flex-wrap items-center gap-1.5'>
-          <div className='flex items-center gap-1'>
-            <span className='text-muted-foreground'>¥</span>
-            <SheetRateInput
-              label={`${name} ¥`}
-              max={1e8}
-              value={b?.request_cny}
-              hint={fmtRate((m.model_price ?? 0) * props.exchange)}
-              highlighted={b?.request_cny !== undefined}
-              widthClass='w-16 px-2'
-              onChange={(v) =>
-                updateBase(
-                  name,
-                  v === undefined ? undefined : { request_cny: v }
-                )
-              }
-            />
-          </div>
-          <Button
-            type='button'
-            size='sm'
-            variant='ghost'
-            className='h-6 px-1.5 text-[11px]'
-            onClick={() => {
-              setManualModels((prev) => ({ ...prev, [name]: false }))
-              updateBase(name, undefined)
-            }}
-          >
-            {t('Reset base price')}
-          </Button>
-        </div>
-      )
-    }
-
-    const defaultIn = Number(fmtRate(m.model_ratio * 2 * props.exchange))
-    const defaultOut = Number(
-      fmtRate(m.model_ratio * 2 * m.completion_ratio * props.exchange)
-    )
-    return (
-      <div className='flex flex-col gap-1'>
-        <div className='flex items-center gap-1'>
-          <SheetRateInput
-            label={`${name} ${t('Input')}`}
-            min={1e-9}
-            max={1e8}
-            value={b?.input_cny}
-            hint={String(defaultIn)}
-            highlighted={b?.input_cny !== undefined}
-            widthClass='w-16'
-            onChange={(v) =>
-              updateBase(
-                name,
-                v === undefined
-                  ? undefined
-                  : { input_cny: v, output_cny: b?.output_cny ?? defaultOut }
-              )
-            }
-          />
-          <span className='text-muted-foreground'>/</span>
-          <SheetRateInput
-            label={`${name} ${t('Output')}`}
-            max={1e8}
-            value={b?.output_cny}
-            hint={String(defaultOut)}
-            highlighted={b?.output_cny !== undefined}
-            widthClass='w-16'
-            onChange={(v) =>
-              updateBase(
-                name,
-                v === undefined
-                  ? undefined
-                  : { input_cny: b?.input_cny ?? defaultIn, output_cny: v }
-              )
-            }
-          />
-        </div>
-        <Button
-          type='button'
-          size='sm'
-          variant='ghost'
-          className='h-6 w-fit px-1.5 text-[11px]'
-          onClick={() => {
-            setManualModels((prev) => ({ ...prev, [name]: false }))
-            updateBase(name, undefined)
-          }}
-        >
-          {t('Reset base price')}
-        </Button>
-      </div>
-    )
   }
 
   return (
@@ -953,10 +798,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
               variant='outline'
               size='sm'
               disabled={props.isSaving}
-              onClick={() => {
-                setManualModels({})
-                props.onResetChannel(ch.id)
-              }}
+              onClick={() => props.onResetChannel(ch.id)}
             >
               {t('Cancel')}
             </Button>
@@ -1084,18 +926,17 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
         <div className='relative max-h-[72vh] w-full overflow-auto'>
           <table className='w-full min-w-[980px] table-fixed border-collapse text-[13px] tabular-nums'>
             <colgroup>
-              <col className='w-[15%]' />
-              <col className='w-[16.5%]' />
-              <col className='w-[10%]' />
-              <col className='w-[12%]' />
+              <col className='w-[17%]' />
+              <col className='w-[19%]' />
+              <col className='w-[14.5%]' />
               {pageSlotEntries.map((entry) => (
-                <col key={`col-${entry.slotKey}`} className='w-[15.5%]' />
+                <col key={`col-${entry.slotKey}`} className='w-[16.5%]' />
               ))}
             </colgroup>
             <thead className='sticky top-0 z-20 bg-slate-100 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.08)] dark:bg-slate-900'>
               <tr className='border-b border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-800'>
                 <th
-                  colSpan={4}
+                  colSpan={3}
                   scope='colgroup'
                   className='border-r-2 border-slate-300 px-3 py-2 text-left align-middle font-semibold dark:border-slate-700'
                 >
@@ -1351,20 +1192,11 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                 </th>
                 <th
                   scope='col'
-                  className='overflow-hidden border-r px-3 py-2.5 text-left align-top font-semibold break-words'
-                >
-                  <div>{t('List price (CNY)')}</div>
-                  <div className='text-muted-foreground mt-0.5 text-xs font-normal'>
-                    {t('Official base price')}
-                  </div>
-                </th>
-                <th
-                  scope='col'
                   className='overflow-hidden border-r-2 border-slate-300 px-3 py-2.5 text-left align-top font-semibold break-words dark:border-slate-700'
                 >
-                  <div>{t('Channel base price')}</div>
+                  <div>{t('Passage base price (official)')}</div>
                   <div className='text-muted-foreground mt-0.5 text-xs font-normal'>
-                    {t('Model tariff (%)')}
+                    {t('100% official list price')}
                   </div>
                 </th>
                 {pageSlotEntries.map((entry) => {
@@ -1432,33 +1264,27 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                 </td>
                 <td
                   rowSpan={2}
-                  className='text-muted-foreground border-r border-b-2 border-b-slate-300 px-3 py-2.5 align-middle dark:border-b-slate-700'
-                >
-                  —
-                </td>
-                <td
-                  rowSpan={2}
                   className='overflow-hidden border-r-2 border-b-2 border-r-slate-300 border-b-slate-300 px-3 py-2.5 align-middle dark:border-r-slate-700 dark:border-b-slate-700'
                 >
-                  <div className='flex items-center gap-1'>
-                    <SheetRateInput
-                      label={t('Channel tariff (%)')}
-                      value={
-                        rule.default_scale === undefined
-                          ? undefined
-                          : Number(fmtRate(defaultScale * 100))
-                      }
-                      max={10000}
-                      hint='100'
-                      highlighted={rule.default_scale !== undefined}
-                      widthClass='w-16 px-2'
-                      onChange={(v) =>
-                        patchRule({
-                          default_scale: v === undefined ? undefined : v / 100,
-                        })
-                      }
-                    />
-                    <span className='text-muted-foreground'>%</span>
+                  <div className='flex flex-wrap items-center gap-1.5'>
+                    <Badge
+                      variant='outline'
+                      className='bg-background px-1.5 py-0.5 text-[11px] font-medium'
+                    >
+                      {t('100% official list price')}
+                    </Badge>
+                    {hasLegacyBaseOverride && (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        className='h-6 gap-1 px-1.5 text-[11px]'
+                        onClick={handleResetToOfficialBase}
+                      >
+                        <RotateCcw className='size-3' />
+                        <span>{t('Reset to official list price')}</span>
+                      </Button>
+                    )}
                   </div>
                 </td>
                 {pageSlotEntries.map((entry) => {
@@ -1593,8 +1419,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
 
               {visibleModels.map((m, modelIdx) => {
                 const name = m.model_name
-                const b = rule.bases?.[name]
-                const modelScale = resolveTariffScale(rule, b)
                 const vName = vendorName(m)
                 const kind = billingKind(m)
                 const kindLabel = {
@@ -1920,7 +1744,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
 
                       <td
                         rowSpan={2}
-                        className='text-muted-foreground overflow-hidden border-r border-b-2 border-b-slate-200 px-2.5 py-2.5 align-middle break-words dark:border-b-slate-800'
+                        className='text-foreground overflow-hidden border-r-2 border-b-2 border-r-slate-300 border-b-slate-200 px-2.5 py-2.5 align-middle break-words dark:border-r-slate-700 dark:border-b-slate-800'
                       >
                         <ModelPricePreview
                           model={m}
@@ -1931,25 +1755,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                           enabledResolutions={selectedLevels}
                           showSurcharges
                         />
-                      </td>
-
-                      <td
-                        rowSpan={2}
-                        className='overflow-hidden border-r-2 border-b-2 border-r-slate-300 border-b-slate-200 px-2.5 py-2.5 align-middle break-words dark:border-r-slate-700 dark:border-b-slate-800'
-                      >
-                        <div className='text-foreground mb-1.5 font-semibold'>
-                          <ModelPricePreview
-                            model={m}
-                            base={b}
-                            scale={modelScale}
-                            exchange={props.exchange}
-                            stage='channel'
-                            group={primaryGroup}
-                            expandable
-                            enabledResolutions={selectedLevels}
-                          />
-                        </div>
-                        {renderChannelPriceEditor(m)}
                       </td>
 
                       {pageSlotEntries.map((entry) => {
@@ -2168,8 +1973,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                             >
                               <ModelPricePreview
                                 model={m}
-                                base={b}
-                                scale={modelScale}
                                 groupRate={resolved.rate}
                                 exchange={props.exchange}
                                 stage='final'
@@ -2196,8 +1999,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                               >
                                 <ModelPricePreview
                                   model={m}
-                                  base={b}
-                                  scale={modelScale}
                                   groupRate={resolved.rate}
                                   exchange={props.exchange}
                                   stage='final'

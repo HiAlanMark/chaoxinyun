@@ -9171,6 +9171,9 @@
     "Vid": "含视频",
     "Std / Video · CNY/1M": "常规/含视频 · 元/百万",
     "CNY / 1M tokens": "元 / 百万Token",
-    "In / Out": "输入 / 输出"
+    "In / Out": "输入 / 输出",
+    "Passage base price (official)": "通道基准价（官方官价）",
+    "100% official list price": "100% 官方标准官价",
+    "Reset to official list price": "恢复官方官价"
   }
 }

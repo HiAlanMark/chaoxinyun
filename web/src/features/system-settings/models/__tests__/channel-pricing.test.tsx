@@ -57,8 +57,8 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
   )
 
   const sheet = await screen.findByRole('region', { name: '#1 Route A' })
-  // Official ¥2, Channel ¥2, default final ¥2, and vip final ¥1 are all visible simultaneously!
-  expect(within(sheet).getAllByText('¥2')).toHaveLength(3)
+  // Official passage base price ¥2, default final ¥2, and vip final ¥1 are all visible simultaneously!
+  expect(within(sheet).getAllByText('¥2')).toHaveLength(2)
   expect(within(sheet).getByText('¥1')).toBeVisible()
 
   const change = (name: string, value: string) =>
@@ -66,38 +66,25 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
       target: { value },
     })
 
-  // Direct single-layer discount off Official Original Price (never multiply Channel tariff * Group rate):
-  // Official = ¥2. Setting Channel tariff = 60% updates Channel preview to ¥1.2,
-  // while default Channel rate = 80% directly sets default final price to ¥1.6 (not 60%*80%=¥0.96),
-  // and vip (50%) keeps vip final price at ¥1 (not 60%*50%=¥0.6).
-  change('Channel tariff (%)', '60')
+  // Direct single-layer discount off Official Base Price (¥2):
+  // default Channel rate = 80% directly sets default final price to ¥1.6,
+  // while vip (50%) keeps vip final price at ¥1, and passage benchmark stays locked to official ¥2.
   change('default Channel rate (%)', '80')
-  expect(within(sheet).getByText('¥1.2')).toBeVisible()
+  expect(within(sheet).getByText('¥2')).toBeVisible()
   expect(within(sheet).getByText('¥1.6')).toBeVisible()
   expect(within(sheet).getByText('¥1')).toBeVisible()
-
-  change('sample Model tariff (%)', '120')
-  expect(within(sheet).getByText('¥2.4')).toBeVisible()
 
   change('sample default Model rate (%)', '70')
   expect(within(sheet).getByText('¥1.4')).toBeVisible()
 
-  change('sample Model tariff (%)', '')
-  expect(within(sheet).getByText('¥1.4')).toBeVisible()
-
-  change('Channel tariff (%)', '')
   change('sample default Model rate (%)', '60')
   expect(within(sheet).getByText('¥1.2')).toBeVisible()
-
-  fireEvent.click(within(sheet).getByText('Set a fixed price'))
-  change('sample ¥', '5')
-  expect(within(sheet).getByText('¥3')).toBeVisible()
 
   change('sample default Model rate (%)', '0')
   expect(within(sheet).getByText('¥0')).toBeVisible()
 
   change('sample default Model rate (%)', '')
-  expect(within(sheet).getByText('¥4')).toBeVisible()
+  expect(within(sheet).getByText('¥1.6')).toBeVisible()
 
   change('default Channel rate (%)', '1001')
   expect(within(sheet).getByText('Save changes')).toBeDisabled()
@@ -114,7 +101,6 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
       expect.objectContaining({
         channel_id: 1,
         group_ratios: { vip: 0.5, default: 0.8 },
-        bases: { sample: { request_cny: 5 } },
       }),
       'r1'
     )
@@ -195,6 +181,7 @@ it('displays multiple upstream sources as separate spreadsheet tables and suppor
     within(tableTwo).getByLabelText('model-b default Model rate (%)'),
     { target: { value: '90' } }
   )
+  expect(within(tableTwo).getByText('¥20')).toBeVisible()
   expect(within(tableTwo).getAllByText('¥18')).toHaveLength(2)
 
   fireEvent.click(screen.getByText('Save all tables (2)'))
@@ -386,18 +373,17 @@ it('caps matrix columns when there are many user groups and supports single-cust
   const sheet9 = await screen.findByRole('region', {
     name: '#9 Standard Passage',
   })
-  // 1. 13 added user groups paginate 3 per page (Page 1 / 5), total 4 + 3 = 7 columns (front 4 = 53.5%, right 3 = 46.5%), with 0 empty header slots on full Page 1
+  // 1. 13 added user groups paginate 3 per page (Page 1 / 5), total 3 + 3 = 6 columns (front 3 = 50.5%, right 3 = 49.5%), with 0 empty header slots on full Page 1
   const cols = [...sheet9.querySelectorAll('colgroup col')].map((el) =>
     el.getAttribute('class')
   )
   expect(cols).toEqual([
-    'w-[15%]',
+    'w-[17%]',
+    'w-[19%]',
+    'w-[14.5%]',
     'w-[16.5%]',
-    'w-[10%]',
-    'w-[12%]',
-    'w-[15.5%]',
-    'w-[15.5%]',
-    'w-[15.5%]',
+    'w-[16.5%]',
+    'w-[16.5%]',
   ])
   expect(
     within(sheet9).getByText('13 user groups · Page 1 / 5')
@@ -420,7 +406,7 @@ it('caps matrix columns when there are many user groups and supports single-cust
   fireEvent.click(within(sheet9).getByLabelText('#9 Group page 3'))
   const readVisibleGroupHeaders = () =>
     [...sheet9.querySelectorAll('thead tr:nth-child(2) th')]
-      .slice(4)
+      .slice(3)
       .map((th) => th.textContent?.trim() ?? '')
   const headersBeforeEdit = readVisibleGroupHeaders()
   expect(headersBeforeEdit).toHaveLength(3)

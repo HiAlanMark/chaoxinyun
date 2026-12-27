@@ -17,7 +17,6 @@ import {
   isGroupAllowedOnRule,
   isGroupModelAllowedOnRule,
   resolveGroupRate,
-  resolveTariffScale,
   toggleGroupModelAccessOnRule,
   toggleSingleGroupVisibilityOnRule,
 } from './channel-pricing-helpers'
@@ -218,7 +217,7 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                 scope='col'
                 className='min-w-36 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'
               >
-                {t('Channel base price')}
+                {t('Passage base price (official)')}
               </th>
               <th
                 scope='col'
@@ -417,8 +416,6 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                       name,
                       rule
                     )
-                    const b = rule.bases?.[name]
-                    const modelScale = resolveTariffScale(rule, b)
                     const resolved = resolveGroupRate(
                       {
                         ...ch,
@@ -545,13 +542,12 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                           <div className='text-foreground font-medium'>
                             <ModelPricePreview
                               model={m}
-                              base={b}
-                              scale={modelScale}
                               exchange={props.exchange}
-                              stage='channel'
+                              stage='list'
                               group={activeGroup}
                               expandable
                               enabledResolutions={specs.resolutions}
+                              showSurcharges
                             />
                           </div>
                         </td>
@@ -650,8 +646,6 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                                 >
                                   <ModelPricePreview
                                     model={m}
-                                    base={b}
-                                    scale={modelScale}
                                     groupRate={resolved.rate}
                                     exchange={props.exchange}
                                     stage='final'

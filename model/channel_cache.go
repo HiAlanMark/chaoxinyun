@@ -324,3 +324,82 @@ func CacheUpdateChannel(channel *Channel) {
 	channelSyncLock.Unlock()
 	InvalidatePricingCache()
 }
+
+// ActiveChannelBindsTaskPlugin reports whether at least one enabled channel
+// satisfies the task-plugin identity of (pluginKey, channelTypes) and, when
+// modelName is non-empty, serves modelName (or its routing/mapped alias).
+func ActiveChannelBindsTaskPlugin(pluginKey string, channelTypes []int, modelName string) bool {
+	if pluginKey == "" {
+		return false
+	}
+	var channels []*Channel
+	if common.MemoryCacheEnabled {
+		channelSyncLock.RLock()
+		if len(channelsIDM) > 0 {
+			channels = make([]*Channel, 0, len(channelsIDM))
+			for _, ch := range channelsIDM {
+				if ch != nil && ch.Status == common.ChannelStatusEnabled {
+					channels = append(channels, ch)
+				}
+			}
+		}
+		channelSyncLock.RUnlock()
+	} else if DB != nil {
+		_ = DB.Where("status = ?", common.ChannelStatusEnabled).Find(&channels).Error
+	}
+	if len(channels) == 0 {
+		return false
+	}
+	filter := dto.ChannelFilter{
+		Kind:                   dto.FilterTaskPluginIdentity,
+		TaskPluginKey:          pluginKey,
+		TaskPluginChannelTypes: channelTypes,
+	}
+	target := strings.TrimSpace(modelName)
+	normalized := ""
+	canonical := ""
+	if target != "" {
+		normalized = ratio_setting.RoutingMatchModelName(target)
+		canonical = CanonicalPublicModelID(target, false)
+	}
+	matchesModel := func(cand string) bool {
+		cand = strings.TrimSpace(cand)
+		if cand == "" {
+			return false
+		}
+		if strings.EqualFold(cand, target) {
+			return true
+		}
+		if normalized != "" && strings.EqualFold(ratio_setting.RoutingMatchModelName(cand), normalized) {
+			return true
+		}
+		if canonical != "" && strings.EqualFold(CanonicalPublicModelID(cand, false), canonical) {
+			return true
+		}
+		return false
+	}
+	for _, ch := range channels {
+		if !channelMatchesFilter(ch, target, filter) {
+			continue
+		}
+		if target == "" {
+			return true
+		}
+		for _, m := range ch.GetModels() {
+			if matchesModel(m) {
+				return true
+			}
+		}
+		if rawMap := strings.TrimSpace(ch.GetModelMapping()); rawMap != "" && rawMap != "{}" {
+			var mapping map[string]string
+			if err := common.UnmarshalJsonStr(rawMap, &mapping); err == nil {
+				for k, v := range mapping {
+					if matchesModel(k) || matchesModel(v) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}

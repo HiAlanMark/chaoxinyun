@@ -64,6 +64,54 @@ func rememberEndpointRejection(c *gin.Context, candidate pluginruntime.ProtocolB
 	}
 }
 
+func filterChannelBackedRouteBindings(candidates []pluginruntime.RouteBinding, claimedModel string) []pluginruntime.RouteBinding {
+	if len(candidates) <= 1 || candidates[0].Route.Type == pluginruntime.RouteTypeQuery {
+		return candidates
+	}
+	if claimedModel != "" {
+		var modelBacked []pluginruntime.RouteBinding
+		for _, cand := range candidates {
+			if cand.Plugin != nil && model.ActiveChannelBindsTaskPlugin(cand.Plugin.Meta.Key, cand.Plugin.Meta.ChannelTypes, claimedModel) {
+				modelBacked = append(modelBacked, cand)
+			}
+		}
+		if len(modelBacked) > 0 {
+			return modelBacked
+		}
+	}
+	var pluginBacked []pluginruntime.RouteBinding
+	for _, cand := range candidates {
+		if cand.Plugin != nil && model.ActiveChannelBindsTaskPlugin(cand.Plugin.Meta.Key, cand.Plugin.Meta.ChannelTypes, "") {
+			pluginBacked = append(pluginBacked, cand)
+		}
+	}
+	if len(pluginBacked) > 0 {
+		return pluginBacked
+	}
+	return candidates
+}
+
+func filterChannelBackedProtocolBindings(candidates []pluginruntime.ProtocolBinding, modelName, mappedModel string) []pluginruntime.ProtocolBinding {
+	if len(candidates) <= 1 {
+		return candidates
+	}
+	for _, target := range []string{modelName, mappedModel, ""} {
+		if target == "" && (modelName != "" || mappedModel != "") {
+			// Fall back to any enabled channel binding this plugin before leaving all candidates unfiltered.
+		}
+		var backed []pluginruntime.ProtocolBinding
+		for _, cand := range candidates {
+			if cand.Plugin != nil && model.ActiveChannelBindsTaskPlugin(cand.Plugin.Meta.Key, cand.Plugin.Meta.ChannelTypes, target) {
+				backed = append(backed, cand)
+			}
+		}
+		if len(backed) > 0 {
+			return backed
+		}
+	}
+	return candidates
+}
+
 var errTaskPluginUnsupportedMediaType = errors.New("unsupported task plugin media type")
 
 const taskPluginInvalidRouteResult = "plugin returned an invalid route result"
@@ -263,16 +311,19 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 				_ = rewriteTaskPluginJSONModel(c, normalized)
 			}
 		}
+		eligible = filterChannelBackedRouteBindings(eligible, claimedModel)
 		hookStarted := time.Now()
 		var (
-			accepted         []pluginruntime.RouteBinding
-			resolved         map[string]any
-			resolvedIntent   taskPluginRouteIntent
-			resolvedContext  pluginruntime.RouteRequestContext
-			resolvedBodyText json.RawMessage
-			queries          []taskPluginQuery
-			collectQuery     bool
-			failures         []string
+			accepted            []pluginruntime.RouteBinding
+			resolved            map[string]any
+			resolvedIntent      taskPluginRouteIntent
+			resolvedContext     pluginruntime.RouteRequestContext
+			resolvedBodyText    json.RawMessage
+			queries             []taskPluginQuery
+			collectQuery        bool
+			failures            []string
+			decodeFailures      []string
+			decodeRejectedByKey = make(map[string][]string)
 		)
 		rejectedPlugins := make(map[string][]string)
 		for _, candidate := range eligible {
@@ -342,6 +393,12 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 					failures = append(failures, detail)
 				}
 				rejectedPlugins[detail] = append(rejectedPlugins[detail], candidate.Plugin.Meta.Key)
+				if reason != "model_not_allowed" && reason != "model_not_owned" && reason != "resolved_model_not_allowed" {
+					if _, seen := decodeRejectedByKey[detail]; !seen {
+						decodeFailures = append(decodeFailures, detail)
+					}
+					decodeRejectedByKey[detail] = append(decodeRejectedByKey[detail], candidate.Plugin.Meta.Key)
+				}
 				continue
 			}
 			accepted = append(accepted, candidate)
@@ -383,6 +440,10 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 			return
 		}
 		if len(accepted) == 0 {
+			if len(decodeFailures) > 0 {
+				failures = decodeFailures
+				rejectedPlugins = decodeRejectedByKey
+			}
 			if len(eligible) > 1 {
 				for index, detail := range failures {
 					failures[index] = strings.Join(rejectedPlugins[detail], ", ") + ": " + detail
@@ -662,8 +723,12 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			selectionName = endpoint.Model
 			channel, _ = selectFor(selectionName)
 		}
+		selectedChannel := channel
+		if selectedChannel == nil && selectErr != nil && selectErr.Channel != nil {
+			selectedChannel = selectErr.Channel
+		}
 		c.Set(contextKeyTaskPluginEndpointSelection, taskPluginEndpointSelection{
-			Generation: generation, Channel: channel, Model: selectionName,
+			Generation: generation, Channel: selectedChannel, Model: selectionName,
 		})
 		if selectErr != nil {
 			// Keep the existing plugin diagnostics and canonical-model lookup
@@ -975,6 +1040,7 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 		if len(candidates) == 0 {
 			candidates = []pluginruntime.ProtocolBinding{{Plugin: pinned.Plugin, Protocol: pinned.Protocol, Operation: pinned.Operation, Model: pinned.Model}}
 		}
+		candidates = filterChannelBackedProtocolBindings(candidates, pinned.Model, pinned.MappedModel)
 		accepted := make([]pluginruntime.ProtocolBinding, 0, len(candidates))
 		var resolved map[string]any
 		var resolvedBodyText json.RawMessage

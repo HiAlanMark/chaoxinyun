@@ -156,14 +156,18 @@ func Distribute() func(c *gin.Context) {
 					logTaskPluginChannelDecision(c, selectErr.Channel, modelRequest.Model, "channel_rejected", "identity_mismatch")
 				}
 				message := selectErr.Message
-				if selectErr.NoAvailableChannel {
+				if selectErr.NoAvailableChannel || selectErr.FilterKind == taskdto.FilterTaskPluginIdentity {
 					// Only use the selected channel's validation error after trying
 					// all other decoders that accepted the same request.
-					if canReuse && selected.Rejection != "" {
+					if selected.Model == modelRequest.Model && selected.Rejection != "" {
 						abortWithOpenAiMessage(c, http.StatusBadRequest, selected.Rejection)
 						return
 					}
-					message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model, selectErr.MessageID)
+					if selectErr.NoAvailableChannel {
+						message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model, selectErr.MessageID)
+					} else if selectErr.MessageID != "" {
+						message = i18n.T(c, selectErr.MessageID, selectErr.Params)
+					}
 				} else if selectErr.MessageID != "" {
 					message = i18n.T(c, selectErr.MessageID, selectErr.Params)
 				}

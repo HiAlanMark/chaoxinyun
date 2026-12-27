@@ -9171,6 +9171,9 @@
     "Vid": "Vid",
     "Std / Video · CNY/1M": "Std / Video · CNY/1M",
     "CNY / 1M tokens": "CNY / 1M tokens",
-    "In / Out": "In / Out"
+    "In / Out": "In / Out",
+    "Passage base price (official)": "Prix de base du canal (tarif officiel)",
+    "100% official list price": "100 % tarif officiel standard",
+    "Reset to official list price": "Rétablir le tarif officiel"
   }
 }

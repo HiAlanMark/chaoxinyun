@@ -12,11 +12,11 @@ import (
 var filterEvalOrder = []dto.ChannelFilterKind{
 	dto.FilterPassageMembers,
 	dto.FilterPassageAccess,
+	dto.FilterPassageCapability,
 	dto.FilterRequestPath,
 	dto.FilterTaskPluginEndpoint,
 	dto.FilterTaskPluginIdentity,
 	dto.FilterTaskBaseURLSuffix,
-	dto.FilterPassageCapability,
 	dto.FilterResponsesWebSocket,
 }
 
