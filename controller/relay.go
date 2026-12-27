@@ -621,9 +621,13 @@ func executeTaskSubmissionWith(
 	defer func() {
 		// The client of a relayed event stream already holds the vendor's
 		// work, so the submission is billed instead of refunded.
-		if !durable && relayInfo.Billing != nil && !c.Writer.Written() {
-			diagnostics.refund(stage)
-			relayInfo.Billing.Refund(c)
+		if !durable && !c.Writer.Written() {
+			stagedRefs, _ := common.GetContextKeyType[[]string](c, constant.ContextKeyTaskStagedInlineObjects)
+			service.ReleaseStagedInlineObjectsAsync(stagedRefs)
+			if relayInfo.Billing != nil {
+				diagnostics.refund(stage)
+				relayInfo.Billing.Refund(c)
+			}
 		}
 	}()
 	stage = "before_attempt"
@@ -825,6 +829,12 @@ func executeTaskSubmissionWith(
 	task.PrivateData.RequestPlugins = requestplugin.TaskReport(c, relayInfo)
 	task.PrivateData.CallbackURL = c.GetString("task_callback_url")
 	task.PrivateData.CallbackRenderer = c.GetString("task_callback_renderer")
+	if tempAssetIDs, ok := common.GetContextKeyType[[]string](c, constant.ContextKeyTaskTemporaryAssetIDs); ok && len(tempAssetIDs) > 0 {
+		task.PrivateData.TemporaryAssetIDs = tempAssetIDs
+	}
+	if stagedRefs, ok := common.GetContextKeyType[[]string](c, constant.ContextKeyTaskStagedInlineObjects); ok && len(stagedRefs) > 0 {
+		task.PrivateData.StagedInlineObjects = stagedRefs
+	}
 	task.Action = relayInfo.Action
 	if immediate := result.Immediate; immediate != nil {
 		task.Status = model.TaskStatus(immediate.Status)
@@ -866,6 +876,9 @@ func executeTaskSubmissionWith(
 				return nil, taskErr
 			}
 			service.LogTaskConsumption(c, relayInfo, task)
+			if immediateTerminal {
+				service.ReleaseTaskTemporaryMedia(task)
+			}
 		}
 		return nil, taskErr
 	}
@@ -892,8 +905,11 @@ func executeTaskSubmissionWith(
 		policy.AddEvent(service.PolicyEvent{Decision: service.PolicyDecision{Action: "stop", Reason: "task_failed", Source: "upstream"}})
 	}
 	service.LogTaskConsumption(c, relayInfo, task)
-	if immediateTerminal && !task.PrivateData.ResultDiscarded {
-		service.DeliverTaskWebhookCallback(task, nil)
+	if immediateTerminal {
+		service.ReleaseTaskTemporaryMedia(task)
+		if !task.PrivateData.ResultDiscarded {
+			service.DeliverTaskWebhookCallback(task, nil)
+		}
 	}
 	diagnostics.complete(task, result.Quota)
 

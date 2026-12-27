@@ -352,7 +352,7 @@ export function MediaLibrary({ admin }: { admin: boolean }) {
               {!admin && (
                 <p>
                   {t(
-                    'Temporary files expire after 24 hours. Model reads, downloads and previews are billed by bytes sent.'
+                    'Temporary files are automatically cleaned up once the task returns its generation result (or after 24 hours if unused). Model reads, downloads and previews are billed by bytes sent.'
                   )}{' '}
                   <a href='/storage'>{t('View pricing')}</a> ·{' '}
                   <a href='/guide/assets'>{t('API documentation')}</a>

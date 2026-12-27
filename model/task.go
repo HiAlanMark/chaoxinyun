@@ -148,6 +148,14 @@ type TaskPrivateData struct {
 	// terminal task state.
 	CallbackURL      string `json:"callback_url,omitempty"`
 	CallbackRenderer string `json:"callback_renderer,omitempty"`
+	// TemporaryAssetIDs records MediaAsset IDs referenced by this task so free
+	// temporary pool assets (grant_id == 0) are immediately retired and deleted
+	// once upstream returns the generation result.
+	TemporaryAssetIDs []string `json:"temporary_asset_ids,omitempty"`
+	// StagedInlineObjects records ephemeral OSS/TOS objects ("oss:<key>" or
+	// "tos:<key>") uploaded for inline Base64 or multipart inputs so they can be
+	// deleted immediately upon task completion.
+	StagedInlineObjects []string `json:"staged_inline_objects,omitempty"`
 }
 
 // TaskRequestPlugins is what the report of a task needs from its
@@ -284,7 +292,9 @@ func (p TaskPrivateData) Value() (driver.Value, error) {
 		p.Execution == nil && p.BillingSource == "" && p.SubscriptionId == 0 &&
 		p.TokenId == 0 && p.NodeName == "" && p.BillingContext == nil &&
 		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 &&
-		!p.ResultDiscarded && p.RequestPlugins == nil {
+		!p.ResultDiscarded && p.RequestPlugins == nil &&
+		p.CredentialAccount == "" && p.CallbackURL == "" && p.CallbackRenderer == "" &&
+		len(p.TemporaryAssetIDs) == 0 && len(p.StagedInlineObjects) == 0 {
 		return nil, nil
 	}
 	// 同 Properties.Value:string 避免 PG simple protocol 的 bytea 编码。

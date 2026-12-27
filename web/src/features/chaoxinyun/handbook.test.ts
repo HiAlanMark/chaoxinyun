@@ -61,7 +61,8 @@ describe('customer-facing API contracts', () => {
     const limits = assets?.sections.find((section) => section.id === 'limits')
     expect(JSON.stringify(limits)).toContain('0.25 元/GB')
     expect(JSON.stringify(limits)).toContain('申请上传、直传和平台校验免费')
-    expect(JSON.stringify(limits)).toContain('每个文件从申请起保留 24 小时')
+    expect(JSON.stringify(limits)).toContain('上游生成完成并返回结果后')
+    expect(JSON.stringify(limits)).toContain('24 小时')
     expect(JSON.stringify(limits)).toContain('1 GB 限制当前占用量')
     expect(
       JSON.stringify(handbook.find((p) => p.slug === 'video-assets'))

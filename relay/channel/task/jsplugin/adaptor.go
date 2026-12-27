@@ -1585,6 +1585,14 @@ func (a *TaskAdaptor) buildSubmit(c *gin.Context, info *relaycommon.RelayInfo) (
 				return nil, err
 			}
 			a.verifiedVideos = verified
+			assetIDs := make([]string, 0, len(verified))
+			for id := range verified {
+				if id != "" {
+					assetIDs = append(assetIDs, id)
+				}
+			}
+			slices.Sort(assetIDs)
+			common.SetContextKey(c, constant.ContextKeyTaskTemporaryAssetIDs, assetIDs)
 		}
 	}
 	started := time.Now()
@@ -1882,6 +1890,7 @@ func (a *TaskAdaptor) stageInlineImages(c *gin.Context, info *relaycommon.RelayI
 		stagedCache = make(map[string]string, len(a.inlineImages))
 	}
 
+	stagedRefs, _ := common.GetContextKeyType[[]string](c, constant.ContextKeyTaskStagedInlineObjects)
 	stagedRequest, changed, err := rewriteInlineImageStrings(source, "", func(raw string) (string, error) {
 		img, ok := a.inlineImages[raw]
 		if !ok {
@@ -1895,13 +1904,19 @@ func (a *TaskAdaptor) stageInlineImages(c *gin.Context, info *relaycommon.RelayI
 		if urlStr, found := stagedCache[cacheKey]; found {
 			return urlStr, nil
 		}
-		urlStr, stageErr := arkmedia.StageInlineImage(c.Request.Context(), modelForStaging, img)
+		staged, stageErr := arkmedia.StageInlineImageWithRef(c.Request.Context(), modelForStaging, img)
 		if stageErr != nil {
 			return "", stageErr
 		}
-		stagedCache[cacheKey] = urlStr
-		return urlStr, nil
+		stagedCache[cacheKey] = staged.URL
+		if staged.Ref != "" && !slices.Contains(stagedRefs, staged.Ref) {
+			stagedRefs = append(stagedRefs, staged.Ref)
+		}
+		return staged.URL, nil
 	})
+	if len(stagedRefs) > 0 {
+		common.SetContextKey(c, constant.ContextKeyTaskStagedInlineObjects, stagedRefs)
+	}
 	if err != nil {
 		return err
 	}

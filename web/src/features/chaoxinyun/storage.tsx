@@ -50,7 +50,7 @@ function Storage() {
       title: t('Temporary storage'),
       rate: t('1 GB included'),
       body: t(
-        'Each account shares 1 GB across API keys. Assets expire 24 hours after the upload ticket is issued and are cleaned up asynchronously.'
+        'Each account shares 1 GB across API keys for per-task transit. Temporary assets are cleaned up immediately once upstream returns the generation result (or after 24 hours if unused).'
       ),
     },
     {

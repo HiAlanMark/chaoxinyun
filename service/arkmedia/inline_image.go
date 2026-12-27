@@ -3,6 +3,7 @@ package arkmedia
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -34,11 +35,21 @@ func (img *ValidatedInlineImage) PlaceholderURL() string {
 	return "https://inline-media.chaoxinyun.com/" + img.SHA256 + "." + img.Ext
 }
 
+// StagedInlineObject holds the presigned read URL and the provider-prefixed
+// object reference ("oss:<key>" or "tos:<key>") for immediate cleanup once the
+// consuming task finishes.
+type StagedInlineObject struct {
+	URL string
+	Ref string
+}
+
 var (
-	inlineStageHookMu sync.RWMutex
-	inlineStageHook   func(ctx context.Context, modelName string, img *ValidatedInlineImage) (string, error)
-	inlineCleanupMu   sync.Mutex
-	lastInlineCleanup time.Time
+	inlineStageHookMu  sync.RWMutex
+	inlineStageHook    func(ctx context.Context, modelName string, img *ValidatedInlineImage) (string, error)
+	inlineDeleteHookMu sync.RWMutex
+	inlineDeleteHook   func(ctx context.Context, ref string) error
+	inlineCleanupMu    sync.Mutex
+	lastInlineCleanup  time.Time
 )
 
 // SetInlineImageStagerForTest overrides StageInlineImage in unit tests and
@@ -52,6 +63,20 @@ func SetInlineImageStagerForTest(fn func(ctx context.Context, modelName string, 
 		inlineStageHookMu.Lock()
 		inlineStageHook = prev
 		inlineStageHookMu.Unlock()
+	}
+}
+
+// SetInlineImageDeleterForTest overrides DeleteStagedInlineObject in unit tests
+// and returns a restore function.
+func SetInlineImageDeleterForTest(fn func(ctx context.Context, ref string) error) func() {
+	inlineDeleteHookMu.Lock()
+	prev := inlineDeleteHook
+	inlineDeleteHook = fn
+	inlineDeleteHookMu.Unlock()
+	return func() {
+		inlineDeleteHookMu.Lock()
+		inlineDeleteHook = prev
+		inlineDeleteHookMu.Unlock()
 	}
 }
 
@@ -141,14 +166,39 @@ func ParseInlineImageDataURI(raw string) (*ValidatedInlineImage, error) {
 // a short-lived presigned HTTPS GET URL. Must only be called after quota
 // pre-consumption succeeds.
 func StageInlineImage(ctx context.Context, modelName string, img *ValidatedInlineImage) (string, error) {
-	if img == nil || len(img.Data) == 0 {
-		return "", ErrInvalid
+	staged, err := StageInlineImageWithRef(ctx, modelName, img)
+	if err != nil {
+		return "", err
 	}
+	return staged.URL, nil
+}
+
+// StageInlineImageWithRef uploads an already-validated inline image to a
+// per-request ephemeral object key and returns both the presigned HTTPS GET URL
+// and the provider-qualified object reference ("oss:<key>" or "tos:<key>") so
+// the staged object can be deleted immediately once the task finishes.
+func StageInlineImageWithRef(ctx context.Context, modelName string, img *ValidatedInlineImage) (StagedInlineObject, error) {
+	if img == nil || len(img.Data) == 0 {
+		return StagedInlineObject{}, ErrInvalid
+	}
+	var nonce [8]byte
+	_, _ = rand.Read(nonce[:])
+	now := time.Now().UTC()
+	key := fmt.Sprintf("%s%s/%x_%s.%s", inlinePrefix, now.Format("2006-01-02"), nonce, img.SHA256, img.Ext)
+
 	inlineStageHookMu.RLock()
 	hook := inlineStageHook
 	inlineStageHookMu.RUnlock()
 	if hook != nil {
-		return hook(ctx, modelName, img)
+		urlStr, err := hook(ctx, modelName, img)
+		if err != nil {
+			return StagedInlineObject{}, err
+		}
+		provider := ProviderForModel(modelName)
+		if provider != "tos" {
+			provider = "oss"
+		}
+		return StagedInlineObject{URL: urlStr, Ref: provider + ":" + key}, nil
 	}
 
 	lib := ForModel(modelName)
@@ -159,13 +209,11 @@ func StageInlineImage(ctx context.Context, modelName string, img *ValidatedInlin
 		lib = Default()
 	}
 	if lib == nil {
-		return "", ErrUnavailable
+		return StagedInlineObject{}, ErrUnavailable
 	}
 
 	stageCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	now := time.Now().UTC()
-	key := fmt.Sprintf("%s%s/%s.%s", inlinePrefix, now.Format("2006-01-02"), img.SHA256, img.Ext)
 	contentLength := int64(len(img.Data))
 
 	if lib.ali != nil {
@@ -177,9 +225,13 @@ func StageInlineImage(ctx context.Context, modelName string, img *ValidatedInlin
 			ContentType:   &img.MIME,
 		})
 		if err != nil {
-			return "", ErrUnavailable
+			return StagedInlineObject{}, ErrUnavailable
 		}
-		return lib.ali.readURL(stageCtx, key, now.Add(readTTL))
+		urlStr, err := lib.ali.readURL(stageCtx, key, now.Add(readTTL))
+		if err != nil {
+			return StagedInlineObject{}, err
+		}
+		return StagedInlineObject{URL: urlStr, Ref: "oss:" + key}, nil
 	}
 
 	_, err := lib.client.PutObjectV2(stageCtx, &tos.PutObjectV2Input{
@@ -192,7 +244,7 @@ func StageInlineImage(ctx context.Context, modelName string, img *ValidatedInlin
 		Content: bytes.NewReader(img.Data),
 	})
 	if err != nil {
-		return "", ErrUnavailable
+		return StagedInlineObject{}, ErrUnavailable
 	}
 	res, err := lib.client.PreSignedURL(&tos.PreSignedURLInput{
 		Bucket:     bucket,
@@ -201,9 +253,47 @@ func StageInlineImage(ctx context.Context, modelName string, img *ValidatedInlin
 		Expires:    int64(readTTL / time.Second),
 	})
 	if err != nil {
-		return "", ErrUnavailable
+		return StagedInlineObject{}, ErrUnavailable
 	}
-	return res.SignedUrl, nil
+	return StagedInlineObject{URL: res.SignedUrl, Ref: "tos:" + key}, nil
+}
+
+// DeleteStagedInlineObject deletes a staged inline-ref-v1 object identified by
+// "oss:<key>" or "tos:<key>". Any key outside inlinePrefix is rejected.
+func DeleteStagedInlineObject(ctx context.Context, ref string) error {
+	provider, key, ok := strings.Cut(strings.TrimSpace(ref), ":")
+	if !ok || (provider != "oss" && provider != "tos") || !strings.HasPrefix(key, inlinePrefix) || strings.Contains(key, "..") {
+		return ErrInvalid
+	}
+	inlineDeleteHookMu.RLock()
+	hook := inlineDeleteHook
+	inlineDeleteHookMu.RUnlock()
+	if hook != nil {
+		return hook(ctx, provider+":"+key)
+	}
+
+	cleanCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if provider == "oss" {
+		aliLib := aliyun()
+		if aliLib == nil || aliLib.ali == nil {
+			return ErrUnavailable
+		}
+		_, err := aliLib.ali.plain.DeleteObject(cleanCtx, &oss.DeleteObjectRequest{
+			Bucket: oss.Ptr(ossBucket),
+			Key:    &key,
+		})
+		return err
+	}
+	tosLib := Default()
+	if tosLib == nil || tosLib.client == nil {
+		return ErrUnavailable
+	}
+	_, err := tosLib.client.DeleteObjectV2(cleanCtx, &tos.DeleteObjectV2Input{
+		Bucket: bucket,
+		Key:    key,
+	})
+	return err
 }
 
 // CleanupExpiredInlineImages deletes staged inline-ref-v1 objects from UTC

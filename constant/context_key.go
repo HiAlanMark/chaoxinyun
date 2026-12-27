@@ -91,4 +91,11 @@ const (
 	ContextKeyTokenAuditParams ContextKey = "token_audit_params"
 	// ContextKeyTokenAuditSucceeded disambiguates token responses that exceed the audit buffer.
 	ContextKeyTokenAuditSucceeded ContextKey = "token_audit_succeeded"
+
+	// ContextKeyTaskTemporaryAssetIDs tracks MediaAsset IDs referenced by a task submission
+	// so free temporary pool assets (grant_id == 0) are cleaned up once upstream returns results.
+	ContextKeyTaskTemporaryAssetIDs ContextKey = "task_temporary_asset_ids"
+	// ContextKeyTaskStagedInlineObjects tracks ephemeral OSS/TOS objects ("oss:<key>" / "tos:<key>")
+	// staged for inline Base64 or multipart uploads during task submission.
+	ContextKeyTaskStagedInlineObjects ContextKey = "task_staged_inline_objects"
 )

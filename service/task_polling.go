@@ -89,7 +89,8 @@ func reportFailedTasks(tasks []*model.Task, reason string) {
 		}
 		hasReport := task.PrivateData.RequestPlugins != nil
 		hasWebhook := task.PrivateData.CallbackURL != "" && task.PrivateData.CallbackRenderer != ""
-		if !hasReport && !hasWebhook {
+		hasTempMedia := len(task.PrivateData.StagedInlineObjects) > 0
+		if !hasReport && !hasWebhook && !hasTempMedia {
 			continue
 		}
 		task.Status, task.Progress, task.FailReason = model.TaskStatusFailure, "100%", reason
@@ -98,6 +99,9 @@ func reportFailedTasks(tasks []*model.Task, reason string) {
 		}
 		if hasReport {
 			reportFinalTask(task)
+		}
+		if hasTempMedia {
+			ReleaseTaskTemporaryMedia(task)
 		}
 		if hasWebhook {
 			DeliverTaskWebhookCallback(task, nil)
@@ -153,6 +157,7 @@ func sweepTimedOutTasks(ctx context.Context) {
 			RefundTaskQuota(ctx, task, reason)
 		}
 		reportFinalTask(task)
+		ReleaseTaskTemporaryMedia(task)
 	}
 
 	if timedOutCount > 0 {
@@ -725,6 +730,7 @@ func finalizeTerminalTask(ctx context.Context, adaptor TaskPollingAdaptor, task 
 		RefundTaskQuota(ctx, task, task.FailReason)
 	}
 	reportFinalTask(task)
+	ReleaseTaskTemporaryMedia(task)
 	DeliverTaskWebhookCallback(task, adaptor)
 }
 
