@@ -49,8 +49,13 @@ type Library struct {
 
 // Existing vid_<epoch> IDs always belong to TOS. Storage is fixed by the
 // model for uploads and selected independently from the ID for inspection.
+// Note: doubao-seedance-2.0-lite / seedance-2.0-lite run exclusively on Alibaba
+// Cloud Yike (passage #3, Wonder-Standard), which requires OSS (vid_oss_/img_oss_/aud_oss_).
 func IsSeedance(name string) bool {
-	name = strings.ToLower(name)
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "doubao-seedance-2.0-lite" || name == "seedance-2.0-lite" {
+		return false
+	}
 	return strings.HasPrefix(name, "doubao-seedance-") || strings.HasPrefix(name, "tcs-seedance-") || strings.HasPrefix(name, "seedance-")
 }
 

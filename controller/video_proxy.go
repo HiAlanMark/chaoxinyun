@@ -281,6 +281,21 @@ func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.T
 	clientWithoutBodyTimeout := *client
 	clientWithoutBodyTimeout.Timeout = 0
 	resp, err := doTaskMediaRequest(&clientWithoutBodyTimeout, req, taskMediaResponseHeaderTimeout)
+	if err == nil && resp != nil &&
+		c.Request.Method == http.MethodHead && method == http.MethodHead && descriptor.Credentialless &&
+		(resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusMethodNotAllowed) {
+		// Presigned OSS/TOS/S3 result URLs bind their signature to GET and reject
+		// HEAD with 403/405. Fall back to GET and close the stream after reading
+		// response headers so HEAD probes receive accurate metadata without body I/O.
+		_ = resp.Body.Close()
+		getReq, getReqErr := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, parsedURL.String(), nil)
+		if getReqErr == nil {
+			for name, value := range clientHeaders {
+				getReq.Header.Set(name, value)
+			}
+			resp, err = doTaskMediaRequest(&clientWithoutBodyTimeout, getReq, taskMediaResponseHeaderTimeout)
+		}
+	}
 	if err != nil {
 		if errors.Is(err, errTaskMediaRequestRejected) {
 			return &taskMediaProxyError{

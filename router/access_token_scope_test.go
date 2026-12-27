@@ -83,9 +83,10 @@ var accessTokenExemptRoutes = []string{
 	"GET /api/subscription/epay/return",
 	"POST /api/subscription/epay/return",
 
-	// API key authentication (TokenAuthReadOnly).
+	// API key authentication (TokenAuth / TokenAuthReadOnly).
 	"GET /api/usage/token/",
 	"GET /api/log/token",
+	"GET /api/v3/contents/generations/tasks",
 }
 
 // accessTokenHelperRoutes are declared through handlePermissionRoute outside

@@ -87,6 +87,7 @@ func mediaModelNames(c *gin.Context) []string {
 	}
 	policy := requestModelListPolicy(c, groups.ownerGroups)
 	generation := jsplugin.DefaultRegistry.Generation()
+	endpoints := []string{"/v1/videos", "/v1/images/edits", "/v1/images/generations"}
 	for _, name := range service.GetGroupsEnabledModels(groups.ownerGroups) {
 		if !policy.allows(name) {
 			continue
@@ -95,8 +96,15 @@ func mediaModelNames(c *gin.Context) []string {
 		if !ok || canonical == "WonderVSR-Pro" {
 			continue
 		}
-		for _, binding := range generation.LookupEndpointCandidates(http.MethodPost, "/v1/videos", canonical) {
-			if binding.Plugin.Meta.Key == "cxy-video" || binding.Plugin.Meta.Key == "yike" {
+		matched := false
+		for _, endpoint := range endpoints {
+			for _, binding := range generation.LookupEndpointCandidates(http.MethodPost, endpoint, canonical) {
+				if binding.Plugin.Meta.Key == "cxy-video" || binding.Plugin.Meta.Key == "yike" {
+					matched = true
+					break
+				}
+			}
+			if matched {
 				names = append(names, name)
 				break
 			}

@@ -3,6 +3,7 @@ package jsplugin
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1670,7 +1671,63 @@ func (a *TaskAdaptor) buildSubmit(c *gin.Context, info *relaycommon.RelayInfo) (
 const (
 	contextKeyRawInlineTaskRequest = "cxy_raw_inline_task_request"
 	contextKeyStagedInlineMap      = "cxy_staged_inline_images"
+	multipartInlineFileMarker      = ";base64,__CXY_FILE_REF__:"
 )
+
+func resolveMultipartInlineFileRefs(c *gin.Context, source any) (any, bool, error) {
+	hasMarker := false
+	_, _, _ = rewriteInlineImageStrings(source, "", func(raw string) (string, error) {
+		if strings.Contains(raw, multipartInlineFileMarker) {
+			hasMarker = true
+		}
+		return raw, nil
+	})
+	if !hasMarker {
+		return source, false, nil
+	}
+	if c == nil || c.Request == nil {
+		return nil, false, fmt.Errorf("missing request context for multipart image upload")
+	}
+	form, err := common.ParseMultipartFormReusable(c)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to parse multipart form: %w", err)
+	}
+	defer form.RemoveAll()
+
+	return rewriteInlineImageStrings(source, "", func(raw string) (string, error) {
+		idx := strings.Index(raw, multipartInlineFileMarker)
+		if idx <= 0 {
+			return raw, nil
+		}
+		prefix := raw[:idx+len(";base64,")]
+		ref := strings.TrimSpace(raw[idx+len(multipartInlineFileMarker):])
+		field, fileIdx, ok := pluginkit.ParseFileReference(ref)
+		if !ok {
+			return "", fmt.Errorf("invalid multipart file reference %q", ref)
+		}
+		headers := form.File[field]
+		if fileIdx < 0 || fileIdx >= len(headers) || headers[fileIdx] == nil {
+			return "", fmt.Errorf("multipart file %q not found", ref)
+		}
+		fh := headers[fileIdx]
+		if fh.Size <= 0 || fh.Size > arkmedia.MaxInlineImageBytes {
+			return "", fmt.Errorf("multipart image exceeds maximum size of 10 MiB")
+		}
+		f, openErr := fh.Open()
+		if openErr != nil {
+			return "", fmt.Errorf("failed to read multipart image: %w", openErr)
+		}
+		data, readErr := io.ReadAll(io.LimitReader(f, arkmedia.MaxInlineImageBytes+1))
+		_ = f.Close()
+		if readErr != nil {
+			return "", fmt.Errorf("failed to read multipart image: %w", readErr)
+		}
+		if len(data) == 0 || len(data) > arkmedia.MaxInlineImageBytes {
+			return "", fmt.Errorf("multipart image exceeds maximum size of 10 MiB")
+		}
+		return prefix + base64.StdEncoding.EncodeToString(data), nil
+	})
+}
 
 func isDataURICandidate(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
@@ -1764,6 +1821,11 @@ func (a *TaskAdaptor) validateInlineImages(c *gin.Context) error {
 		} else {
 			return nil
 		}
+	}
+	if resolvedMultipart, resolvedChanged, resolveErr := resolveMultipartInlineFileRefs(c, source); resolveErr != nil {
+		return resolveErr
+	} else if resolvedChanged {
+		source = resolvedMultipart
 	}
 
 	parsed := make(map[string]*arkmedia.ValidatedInlineImage)

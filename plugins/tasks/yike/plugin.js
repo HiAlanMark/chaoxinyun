@@ -266,7 +266,26 @@ function mediaURL(value) {
 }
 
 function inlineImageURL(value) {
-  return typeof value === "string" && value.length <= 14000000 && /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(value);
+  return (
+    typeof value === "string" &&
+    value.length <= 14000000 &&
+    /^data:image\/(?:png|jpeg|jpg|webp);base64,(?:[A-Za-z0-9+/=\s]+|__CXY_FILE_REF__:request_file:[^\s]+)$/i.test(value)
+  );
+}
+
+function multipartImageDataURI(file) {
+  requireValue(file && typeof file.ref === "string" && file.ref.startsWith("request_file:"), "invalid multipart file reference");
+  requireValue(Number.isInteger(file.size) && file.size > 0 && file.size <= 10485760, "multipart image size must be between 1 byte and 10 MiB");
+  let mime = text(file.mimeType).split(";")[0].trim().toLowerCase();
+  if (!mime || mime === "application/octet-stream") {
+    const lowerName = text(file.filename).toLowerCase();
+    if (lowerName.endsWith(".png")) mime = "image/png";
+    else if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) mime = "image/jpeg";
+    else if (lowerName.endsWith(".webp")) mime = "image/webp";
+  }
+  if (mime === "image/jpg") mime = "image/jpeg";
+  requireValue(["image/png", "image/jpeg", "image/webp"].includes(mime), "unsupported multipart image type (allowed: image/png, image/jpeg, image/webp)");
+  return "data:" + mime + ";base64,__CXY_FILE_REF__:" + file.ref;
 }
 
 function references(req) {
@@ -840,12 +859,31 @@ function decode(ctx, protocol) {
   let source;
   if (body.kind === "json") source = body.value;
   else if (body.kind === "multipart" && protocol !== "responses") {
-    requireValue(!(body.files || []).length, "use HTTPS media links instead of file uploads");
     source = {};
     for (const key of Object.keys(body.fields || {})) {
       const values = body.fields[key];
       requireValue(values.length === 1 || key === "image" || key === "images", "duplicate field");
       source[key] = values.length === 1 ? values[0] : values;
+    }
+    const uploadedImages = [];
+    let uploadedRef;
+    for (const file of body.files || []) {
+      requireValue(file.field !== "mask", "image masks are not supported");
+      if (/^(?:image|images)(?:\[\d*\])?$/.test(file.field)) {
+        uploadedImages.push(multipartImageDataURI(file));
+      } else if (file.field === "input_reference" && uploadedRef === undefined) {
+        uploadedRef = multipartImageDataURI(file);
+      } else {
+        throw new Error("use HTTPS media links or POST /v1/assets for non-image file uploads");
+      }
+    }
+    if (uploadedImages.length) {
+      const existing = source.images !== undefined ? [].concat(source.images) : [];
+      source.images = existing.concat(uploadedImages);
+    }
+    if (uploadedRef !== undefined) {
+      requireValue(source.input_reference === undefined, "duplicate input_reference");
+      source.input_reference = uploadedRef;
     }
   }
   requireValue(source && typeof source === "object" && !Array.isArray(source), "invalid request body");
@@ -1376,6 +1414,8 @@ export const native = {
     if (body.generate_audio !== undefined) req.enable_audio = body.generate_audio;
     const texts = [];
     const medias = [];
+    const roles = [];
+    let hasReferenceRole = false;
     for (const part of body.content) {
       requireValue(plainObject(part), "invalid content item");
       requireValue(part.type !== "draft_task", "draft_task content reference is not supported via gateway proxy; submit a generation task directly");
@@ -1387,8 +1427,17 @@ export const native = {
         const rawRef = part[kind];
         const url = plainObject(rawRef) ? rawRef.url : rawRef;
         const mediaType = kind === "video_url" ? "video" : kind === "audio_url" ? "audio" : "image";
+        const role = part.role === undefined ? "" : select(part.role, ["first_frame", "last_frame", "reference_image", "reference_video", "reference_audio"], "role");
+        if (role.startsWith("reference_")) hasReferenceRole = true;
+        roles.push(role);
         medias.push({ type: mediaType, url });
       }
+    }
+    if (medias.length === 2 && roles[0] === "last_frame" && roles[1] === "first_frame") {
+      medias.reverse();
+    }
+    if (hasReferenceRole && req.job_type === undefined) {
+      req.job_type = "reference_to_video";
     }
     if (texts.length) req.prompt = parseArkTextFlags(texts.join("\n"), req);
     if (medias.length) req.medias = medias;

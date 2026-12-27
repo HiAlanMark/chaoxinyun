@@ -27,6 +27,14 @@ func SetVideoRouter(router *gin.Engine) {
 	assets.DELETE("/:id", middleware.UserCriticalRateLimit("media-change"), controller.MediaAction)
 	assetRoutes.POST("/video-assets", controller.CreateArkUpload)
 	assetRoutes.GET("/video-assets/:id", middleware.UserCriticalRateLimit("ark-info"), controller.GetArkVideoInfo)
+	videoSharedRouter.GET("/videos", middleware.DisableCache(), controller.ListOpenAIVideos)
+	videoSharedRouter.GET("/files/retrieve_content", middleware.DisableCache(), controller.MiniMaxRetrieveFileContent)
+
+	arkV3Router := router.Group("/api/v3")
+	arkV3Router.Use(middleware.RouteTag("relay"), middleware.TokenAuth(), middleware.SystemPerformanceCheck(), middleware.DisableCache())
+	{
+		arkV3Router.GET("/contents/generations/tasks", controller.ListArkContentGenerationTasks)
+	}
 	videoSharedRouter.POST(
 		"/video/generations",
 		middleware.PinTaskPluginEndpoint(),

@@ -273,7 +273,25 @@ function safeLink(url) {
   return typeof url === "string" && /^https:\/\/[a-z0-9.-]+(?::[0-9]+)?\/[^\s\\#]+$/i.test(url);
 }
 function inlineImage(url) {
-  return typeof url === "string" && url.length <= 14000000 && /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(url);
+  return (
+    typeof url === "string" &&
+    url.length <= 14000000 &&
+    /^data:image\/(?:png|jpeg|jpg|webp);base64,(?:[A-Za-z0-9+/=\s]+|__CXY_FILE_REF__:request_file:[^\s]+)$/i.test(url)
+  );
+}
+function multipartImageDataURI(file) {
+  check(file && typeof file.ref === "string" && file.ref.startsWith("request_file:"), "invalid multipart file reference");
+  check(Number.isSafeInteger(file.size) && file.size > 0 && file.size <= 10485760, "multipart image size must be between 1 byte and 10 MiB");
+  let mime = text(file.mimeType).split(";")[0].trim().toLowerCase();
+  if (!mime || mime === "application/octet-stream") {
+    const lowerName = text(file.filename).toLowerCase();
+    if (lowerName.endsWith(".png")) mime = "image/png";
+    else if (lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) mime = "image/jpeg";
+    else if (lowerName.endsWith(".webp")) mime = "image/webp";
+  }
+  if (mime === "image/jpg") mime = "image/jpeg";
+  check(["image/png", "image/jpeg", "image/webp"].includes(mime), "unsupported multipart image type (allowed: image/png, image/jpeg, image/webp)");
+  return "data:" + mime + ";base64,__CXY_FILE_REF__:" + file.ref;
 }
 function references(model, req) {
   const media = [];
@@ -783,11 +801,25 @@ function decode(ctx, isResponses) {
   let source;
   if (body.kind === "json") source = body.value;
   if (body.kind === "multipart" && !isResponses) {
-    check(!(body.files || []).length, "use HTTPS media links or video asset IDs");
     source = {};
     for (const [field, values] of Object.entries(body.fields || {})) {
       check(values.length === 1, "duplicate field");
       source[field] = values[0];
+    }
+    const extraMedia = [];
+    for (const file of body.files || []) {
+      if (file.field === "input_reference" || file.field === "image_url") {
+        check(source[file.field] === undefined, "duplicate " + file.field);
+        source[file.field] = multipartImageDataURI(file);
+      } else if (/^(?:image|images)(?:\[\d*\])?$/.test(file.field)) {
+        extraMedia.push({ type: "reference_image", url: multipartImageDataURI(file) });
+      } else {
+        throw new Error("use HTTPS media links or video asset IDs");
+      }
+    }
+    if (extraMedia.length) {
+      check(source.media === undefined, "cannot combine media field with multipart image files");
+      source.media = extraMedia;
     }
   }
   check(source && typeof source === "object" && !Array.isArray(source), "expected JSON object");
