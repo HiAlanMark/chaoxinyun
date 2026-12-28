@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
@@ -34,6 +35,8 @@ func taskProgressPercent(raw string, status model.TaskStatus) int {
 // `client.videos.list(limit=..., order=..., after=...)` compatibility.
 func ListOpenAIVideos(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
+	common.SetAdminUpstreamSkipBody(c, true)
+	isAdminToken := common.IsAdminTokenRequest(c)
 	userID := c.GetInt("id")
 	if userID <= 0 {
 		videoProxyError(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
@@ -130,6 +133,11 @@ func ListOpenAIVideos(c *gin.Context) {
 			}
 			entry["error"] = gin.H{"code": "task_failed", "message": reason}
 		}
+		if isAdminToken {
+			if upstreamInfo := service.BuildAdminTaskUpstreamInfo(t); upstreamInfo != nil {
+				entry["cxy_upstream"] = upstreamInfo
+			}
+		}
 		items = append(items, entry)
 	}
 
@@ -162,6 +170,8 @@ func toArkVideoTaskStatus(status model.TaskStatus) string {
 // for official Volcengine Ark SDK `client.content_generation.tasks.list(...)`.
 func ListArkContentGenerationTasks(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
+	common.SetAdminUpstreamSkipBody(c, true)
+	isAdminToken := common.IsAdminTokenRequest(c)
 	userID := c.GetInt("id")
 	if userID <= 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": gin.H{"code": "AuthenticationError", "message": "Invalid API key"}})
@@ -284,6 +294,11 @@ func ListArkContentGenerationTasks(c *gin.Context) {
 					reason = "Video generation failed"
 				}
 				entry["error"] = gin.H{"code": "InternalServiceError", "message": reason}
+			}
+			if isAdminToken {
+				if upstreamInfo := service.BuildAdminTaskUpstreamInfo(t); upstreamInfo != nil {
+					entry["cxy_upstream"] = upstreamInfo
+				}
 			}
 			items = append(items, entry)
 		}

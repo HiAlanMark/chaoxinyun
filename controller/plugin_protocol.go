@@ -317,6 +317,11 @@ func serveTaskPluginProtocol(
 	}
 
 	if taskErr != nil {
+		rawMsg := taskErr.Message
+		if taskErr.Error != nil && taskErr.Error.Error() != "" {
+			rawMsg = taskErr.Error.Error()
+		}
+		common.RecordAdminUpstreamError(c, taskErr.StatusCode, rawMsg)
 		logger.LogDebug(
 			c,
 			"task_plugin subsystem=protocol event=submission_failed generation=%d plugin=%q code=%q status=%d local=%t",
@@ -328,6 +333,9 @@ func serveTaskPluginProtocol(
 		)
 		respondPluginProtocolSubmissionError(c, taskErr)
 		return
+	}
+	if outcome != nil && outcome.Task != nil {
+		service.RecordAdminTaskUpstream(c, outcome.Task)
 	}
 	if outcome == nil || outcome.Task == nil || outcome.RelayInfo == nil ||
 		outcome.Task.UserId != relayInfo.UserId ||
@@ -753,6 +761,7 @@ func waitTaskPluginProtocol(
 			)
 		}
 		if !loadOverloaded && (task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure) {
+			service.RecordAdminTaskUpstream(c, task)
 			if task.Status == model.TaskStatusFailure {
 				writeTaskPluginProtocolFailureResponse(c, machine, string(task.Status))
 				return
@@ -949,6 +958,7 @@ func RetrieveTaskPluginResponse(c *gin.Context) {
 
 func retrieveTaskPluginResponse(c *gin.Context, deps pluginProtocolBridgeDeps) {
 	deps = deps.withDefaults()
+	common.MarkAdminUpstreamInvolved(c, "", "")
 	responseID := strings.TrimSpace(c.Param("response_id"))
 	if !strings.HasPrefix(responseID, "resp_") {
 		writeTaskPluginResponseNotFound(c, responseID, "bad_prefix")
@@ -973,6 +983,7 @@ func retrieveTaskPluginResponse(c *gin.Context, deps pluginProtocolBridgeDeps) {
 		writeTaskPluginResponseNotFound(c, responseID, "result_discarded")
 		return
 	}
+	service.RecordAdminTaskUpstream(c, task)
 
 	plugin, generation, ok := deps.resolvePlugin(task.Platform)
 	if !ok || plugin == nil {

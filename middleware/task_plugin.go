@@ -220,6 +220,7 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 			abortTaskPluginRouteErrorDetail(c, http.StatusInternalServerError, "")
 			return
 		}
+		common.MarkAdminUpstreamInvolved(c, "", pinned.Plugin.Meta.Key)
 		c.Set(pluginruntime.ContextKeyPinnedPlugin, pluginruntime.PinnedPlugin{
 			Generation: pinned.Generation,
 			Plugin:     pinned.Plugin,
@@ -956,6 +957,7 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			abortWithOpenAiMessage(c, http.StatusInternalServerError, "Task protocol request failed")
 			return
 		}
+		common.MarkAdminUpstreamInvolved(c, pinned.Model, pinned.Plugin.Meta.Key)
 		logger.LogDebug(
 			c,
 			"task_plugin subsystem=endpoint event=prepare_start generation=%d plugin=%q protocol=%q claimed_model=%q",
@@ -1672,6 +1674,7 @@ func renderTaskPluginQuery(c *gin.Context, pinned pluginruntime.PinnedRoute, req
 			}
 			continue
 		}
+		service.RecordAdminTaskUpstream(c, task)
 		view, viewErr := service.BuildTaskPluginView(task)
 		if viewErr != nil {
 			abortTaskPluginRouteError(c, http.StatusInternalServerError)
@@ -2077,6 +2080,7 @@ func logTaskPluginChannelDecision(c *gin.Context, channel *model.Channel, modelN
 func PrepareTaskPluginSubmit() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		pluginKey := strings.TrimSpace(c.Param("key"))
+		common.MarkAdminUpstreamInvolved(c, "", pluginKey)
 		generation := pluginruntime.DefaultRegistry.Generation()
 		plugin, ok := generation.Get(pluginKey)
 		if !ok {

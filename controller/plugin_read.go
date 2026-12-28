@@ -225,6 +225,9 @@ func readPluginUpstream(ctx context.Context, c *gin.Context, plugin *jsplugin.Lo
 			index := slices.Index(remaining, channel)
 			remaining = slices.Delete(remaining, index, index+1)
 			attempts++
+			if common.IsAdminTokenRequest(c) {
+				common.RecordAdminUpstreamChannel(c, service.BuildAdminChannelUpstreamInfo(channel, "", plugin.Meta.Key))
+			}
 			status, raw, err := fetchPluginResource(ctx, plugin, channel, path)
 			if err == nil {
 				var body any

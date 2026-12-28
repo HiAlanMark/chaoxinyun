@@ -102,6 +102,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 
 	defer func() {
 		if newAPIError != nil {
+			common.RecordAdminUpstreamError(c, newAPIError.StatusCode, newAPIError.Error())
 			service.RecordRequestPolicyTermination(c, newAPIError)
 			logger.LogError(c, common.LogText("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
 			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
@@ -559,6 +560,9 @@ func RelayTask(c *gin.Context) {
 		respondTaskSubmissionError(c, taskErr)
 		return
 	}
+	if outcome != nil && outcome.Task != nil {
+		service.RecordAdminTaskUpstream(c, outcome.Task)
+	}
 	if pluginruntime.DiscardsImmediateResult(c) && outcome != nil && outcome.Task != nil &&
 		outcome.Task.Status != model.TaskStatusSuccess && outcome.Task.Status != model.TaskStatusFailure {
 		if waitErr := waitTaskPluginImageTask(c, outcome.Task, defaultPluginProtocolBridgeDeps()); waitErr != nil {
@@ -917,6 +921,9 @@ func executeTaskSubmissionWith(
 }
 
 func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
+	if outcome != nil && outcome.Task != nil {
+		service.RecordAdminTaskUpstream(c, outcome.Task)
+	}
 	diagnostics := newTaskPluginSubmitDiagnostics(c)
 	// A native route that relayed the vendor's event stream has answered.
 	if c.Writer.Written() {
@@ -984,6 +991,13 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 }
 
 func respondTaskSubmissionError(c *gin.Context, taskErr *taskdto.TaskError) {
+	if taskErr != nil {
+		rawMsg := taskErr.Message
+		if taskErr.Error != nil && taskErr.Error.Error() != "" {
+			rawMsg = taskErr.Error.Error()
+		}
+		common.RecordAdminUpstreamError(c, taskErr.StatusCode, rawMsg)
+	}
 	service.RecordRequestPolicyTermination(c, taskSubmissionAPIError(taskErr))
 	newTaskPluginSubmitDiagnostics(c).presentError(taskErr)
 	// The client of a relayed event stream already has the vendor's events,
@@ -999,6 +1013,13 @@ func respondTaskSubmissionError(c *gin.Context, taskErr *taskdto.TaskError) {
 
 // respondTaskError 统一输出 Task 错误响应（含 429 限流提示改写）
 func respondTaskError(c *gin.Context, taskErr *taskdto.TaskError) {
+	if taskErr != nil {
+		rawMsg := taskErr.Message
+		if taskErr.Error != nil && taskErr.Error.Error() != "" {
+			rawMsg = taskErr.Error.Error()
+		}
+		common.RecordAdminUpstreamError(c, taskErr.StatusCode, rawMsg)
+	}
 	public := *taskErr
 	public.Message = common.PublicErrorText(taskErr.Message)
 	if taskErr.StatusCode == http.StatusTooManyRequests {

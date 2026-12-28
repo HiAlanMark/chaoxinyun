@@ -42,6 +42,7 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 					if mappedModel == currentModel {
 						if currentModel == info.OriginModelName {
 							info.IsModelMapped = false
+							rootcommon.RecordAdminUpstreamModel(c, info.OriginModelName, info.UpstreamModelName)
 							return nil
 						}
 
@@ -65,5 +66,6 @@ func ModelMappedHelper(c *gin.Context, info *relaycommon.RelayInfo, request dto.
 	if request != nil {
 		request.SetModelName(info.UpstreamModelName)
 	}
+	rootcommon.RecordAdminUpstreamModel(c, info.OriginModelName, info.UpstreamModelName)
 	return nil
 }

@@ -38,6 +38,7 @@ var (
 )
 
 func GetTask(c *gin.Context) {
+	common.MarkAdminUpstreamInvolved(c, "", "")
 	task, exists, err := model.GetByTaskId(c.GetInt("id"), c.Param("key"))
 	if err != nil {
 		videoProxyError(c, http.StatusInternalServerError, "server_error", "Failed to query task")
@@ -47,6 +48,7 @@ func GetTask(c *gin.Context) {
 		videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
 		return
 	}
+	service.RecordAdminTaskUpstream(c, task)
 	createdAt := task.CreatedAt
 	if createdAt == 0 {
 		createdAt = task.SubmitTime
@@ -67,6 +69,7 @@ func GetTask(c *gin.Context) {
 }
 
 func GetTaskArtifacts(c *gin.Context) {
+	common.MarkAdminUpstreamInvolved(c, "", "")
 	task, exists, err := model.GetByTaskId(c.GetInt("id"), c.Param("key"))
 	if err != nil {
 		writeTaskArtifactError(c, http.StatusInternalServerError, "artifact_internal_error", "Failed to query task")
@@ -76,6 +79,7 @@ func GetTaskArtifacts(c *gin.Context) {
 		writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")
 		return
 	}
+	service.RecordAdminTaskUpstream(c, task)
 	writeTaskArtifacts(c, task, false)
 }
 
@@ -318,6 +322,7 @@ func writeTaskArtifactError(c *gin.Context, status int, code, message string) {
 }
 
 func TaskArtifactContent(c *gin.Context) {
+	common.MarkAdminUpstreamInvolved(c, "", "")
 	task, exists, err := getTaskForArtifactRequest(c, c.Param("key"))
 	if err != nil {
 		writeTaskArtifactError(c, http.StatusInternalServerError, "artifact_internal_error", "Failed to query task")
@@ -327,6 +332,7 @@ func TaskArtifactContent(c *gin.Context) {
 		writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")
 		return
 	}
+	service.RecordAdminTaskUpstream(c, task)
 	artifactKey := strings.TrimSpace(c.Param("artifact_key"))
 	if !taskArtifactKeyPattern.MatchString(artifactKey) || !task.ResultRetrievable() {
 		writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")

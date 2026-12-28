@@ -532,7 +532,8 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 		c.Set("id", token.UserId)
 		c.Set("token_id", token.Id)
 		c.Set("token_key", token.Key)
-		c.Next()
+		common.SetContextKey(c, constant.ContextKeyTokenUserRole, userCache.Role)
+		runWithAdminUpstreamDebug(c)
 	}
 }
 
@@ -634,6 +635,7 @@ func TokenAuth() func(c *gin.Context) {
 		}
 
 		userCache.WriteContext(c)
+		common.SetContextKey(c, constant.ContextKeyTokenUserRole, userCache.Role)
 
 		userGroup := strings.TrimSpace(userCache.Group)
 		if userGroup == "" {
@@ -661,7 +663,7 @@ func TokenAuth() func(c *gin.Context) {
 		if err != nil {
 			return
 		}
-		c.Next()
+		runWithAdminUpstreamDebug(c)
 	}
 }
 

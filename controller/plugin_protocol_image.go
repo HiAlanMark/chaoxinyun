@@ -107,6 +107,7 @@ func serveTaskPluginImageProtocol(c *gin.Context, pinned pluginruntime.PinnedEnd
 		}
 	}
 	task := outcome.Task
+	service.RecordAdminTaskUpstream(c, task)
 	if task.Status != model.TaskStatusSuccess && task.Status != model.TaskStatusFailure {
 		if taskErr = waitTaskPluginImageTask(c, task, deps); taskErr != nil {
 			if c.Request.Context().Err() == nil {
@@ -114,6 +115,7 @@ func serveTaskPluginImageProtocol(c *gin.Context, pinned pluginruntime.PinnedEnd
 			}
 			return
 		}
+		service.RecordAdminTaskUpstream(c, task)
 	}
 	if task.Status == model.TaskStatusFailure {
 		reason := strings.TrimSpace(task.PublicFailReason())
@@ -244,6 +246,13 @@ func taskPluginImageResponseFormat(request pluginruntime.ProtocolRequestContext)
 // API. DashScope failure bodies arrive as JSON {code, message}; their message
 // is surfaced so a client sees the vendor reason instead of raw JSON.
 func respondTaskPluginImageError(c *gin.Context, taskErr *dto.TaskError) {
+	if taskErr != nil {
+		rawMsg := taskErr.Message
+		if taskErr.Error != nil && taskErr.Error.Error() != "" {
+			rawMsg = taskErr.Error.Error()
+		}
+		common.RecordAdminUpstreamError(c, taskErr.StatusCode, rawMsg)
+	}
 	service.RecordRequestPolicyTermination(c, taskSubmissionAPIError(taskErr))
 	status := http.StatusInternalServerError
 	if taskErr.StatusCode >= 400 && taskErr.StatusCode <= 599 {

@@ -132,6 +132,7 @@ func Distribute() func(c *gin.Context) {
 			}
 		}
 		if pinned || hasPassageMembers || shouldSelectChannel {
+			common.MarkAdminUpstreamInvolved(c, modelRequest.Model, c.GetString("expected_task_plugin_key"))
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			var selectErr *service.ChannelSelectError
 			value, _ := c.Get(contextKeyTaskPluginEndpointSelection)
@@ -152,6 +153,15 @@ func Distribute() func(c *gin.Context) {
 				})
 			}
 			if selectErr != nil {
+				if common.IsAdminTokenRequest(c) {
+					if selectErr.Channel != nil {
+						common.RecordAdminUpstreamChannel(c, service.BuildAdminChannelUpstreamInfo(selectErr.Channel, modelRequest.Model, c.GetString("expected_task_plugin_key")))
+					} else if pin, hasPin, _ := constraints.ResolvedPin(); hasPin && pin.ChannelId > 0 {
+						if pinnedCh, chErr := model.CacheGetChannel(pin.ChannelId); chErr == nil && pinnedCh != nil {
+							common.RecordAdminUpstreamChannel(c, service.BuildAdminChannelUpstreamInfo(pinnedCh, modelRequest.Model, c.GetString("expected_task_plugin_key")))
+						}
+					}
+				}
 				if selectErr.FilterKind == taskdto.FilterTaskPluginIdentity {
 					logTaskPluginChannelDecision(c, selectErr.Channel, modelRequest.Model, "channel_rejected", "identity_mismatch")
 				}
@@ -179,6 +189,11 @@ func Distribute() func(c *gin.Context) {
 		setupErr := SetupContextForSelectedChannel(c, channel, modelRequest.Model)
 		if pin, ok, _ := constraints.ResolvedPin(); ok && (hasChoice || isCustomerTokenPin) {
 			if setupErr != nil || channel == nil || channel.Id != pin.ChannelId || common.GetContextKeyInt(c, constant.ContextKeyChannelId) != pin.ChannelId {
+				if common.IsAdminTokenRequest(c) && pin.ChannelId > 0 {
+					if pinnedCh, chErr := model.CacheGetChannel(pin.ChannelId); chErr == nil && pinnedCh != nil {
+						common.RecordAdminUpstreamChannel(c, service.BuildAdminChannelUpstreamInfo(pinnedCh, modelRequest.Model, c.GetString("expected_task_plugin_key")))
+					}
+				}
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorChannelDisabled))
 				return
 			}
@@ -792,6 +807,14 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	// c.Request.Header.Set("Authorization", fmt.Sprintf("Bearer %s", key))
 	common.SetContextKey(c, constant.ContextKeyChannelKey, key)
 	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, channel.GetBaseURL())
+	if common.IsAdminTokenRequest(c) {
+		common.RecordAdminUpstreamSecret(c, key)
+		pluginKey := c.GetString("task_plugin_key")
+		if pluginKey == "" {
+			pluginKey = c.GetString("expected_task_plugin_key")
+		}
+		common.RecordAdminUpstreamChannel(c, service.BuildAdminChannelUpstreamInfo(channel, modelName, pluginKey))
+	}
 
 	common.SetContextKey(c, constant.ContextKeySystemPromptOverride, false)
 

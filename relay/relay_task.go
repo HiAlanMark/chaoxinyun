@@ -436,9 +436,11 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	// 9. 发送请求
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
+		common.RecordAdminUpstreamError(c, http.StatusInternalServerError, err.Error())
 		return nil, service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError, common.UpstreamAddresses(c)...)
 	}
 	if resp == nil {
+		common.RecordAdminUpstreamError(c, http.StatusBadGateway, "upstream returned an empty response")
 		return nil, service.TaskErrorWrapperLocal(errors.New("upstream returned an empty response"), "fail_to_fetch_task", http.StatusBadGateway)
 	}
 	defer resp.Body.Close()
@@ -447,13 +449,20 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if resp.StatusCode/100 != 2 {
 		pinned, _ := common.GetContextKeyType[jsplugin.PinnedRoute](c, jsplugin.ContextKeyPinnedRoute)
 		if pinned.Route.Type == jsplugin.RouteTypeSubmit && pinned.Route.UpstreamError == jsplugin.RouteUpstreamErrorStructured {
+			upErr := structuredTaskUpstreamError(resp)
+			if upBytes, marshalErr := common.Marshal(upErr); marshalErr == nil {
+				common.RecordAdminUpstreamError(c, resp.StatusCode, string(upBytes))
+			} else {
+				common.RecordAdminUpstreamError(c, resp.StatusCode, fmt.Sprintf("task submission returned HTTP %d", resp.StatusCode))
+			}
 			return nil, &dto.TaskError{
 				Code: "fail_to_fetch_task", StatusCode: resp.StatusCode,
 				Error:    fmt.Errorf("task submission returned HTTP %d", resp.StatusCode),
-				Upstream: structuredTaskUpstreamError(resp),
+				Upstream: upErr,
 			}
 		}
 		responseBody, _ := io.ReadAll(resp.Body)
+		common.RecordAdminUpstreamError(c, resp.StatusCode, string(responseBody))
 		return nil, service.TaskErrorWrapper(errors.New(string(responseBody)), "fail_to_fetch_task", resp.StatusCode, common.UpstreamAddresses(c)...)
 	}
 
@@ -461,10 +470,20 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	// task barrier and billing settlement.
 	parsed, taskErr := adaptor.ParseResponse(c, resp, info)
 	if taskErr != nil {
+		rawMsg := taskErr.Message
+		if taskErr.Error != nil && taskErr.Error.Error() != "" {
+			rawMsg = taskErr.Error.Error()
+		}
+		common.RecordAdminUpstreamError(c, taskErr.StatusCode, rawMsg)
 		return nil, taskErr
 	}
 	if parsed == nil {
+		common.RecordAdminUpstreamError(c, http.StatusBadGateway, "task adaptor returned an empty response")
 		return nil, service.TaskErrorWrapperLocal(errors.New("task adaptor returned an empty response"), "plugin_submit_response_invalid", http.StatusBadGateway)
+	}
+	common.RecordAdminUpstreamTaskID(c, parsed.UpstreamTaskID)
+	if parsed.Immediate != nil && parsed.Immediate.Status == model.TaskStatusFailure {
+		common.RecordAdminUpstreamError(c, 0, parsed.Immediate.Reason)
 	}
 
 	// 11. 提交后计费调整：让适配器根据上游实际返回调整 OtherRatios
@@ -569,6 +588,7 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 	}
 	userId := c.GetInt("id")
 
+	common.MarkAdminUpstreamInvolved(c, "", "")
 	originTask, exist, err := model.GetByTaskId(userId, taskId)
 	if err != nil {
 		taskResp = service.TaskErrorWrapper(err, "get_task_failed", http.StatusInternalServerError)
@@ -583,6 +603,7 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 		taskResp = service.TaskErrorWrapperLocal(errors.New("task_not_exist"), "task_not_exist", status)
 		return
 	}
+	service.RecordAdminTaskUpstream(c, originTask)
 
 	// Gemini/Vertex 支持实时查询：用户 fetch 时直接从上游拉取最新状态
 	if realtimeResp := tryRealtimeFetch(originTask, isOpenAIVideoAPI); len(realtimeResp) > 0 {
