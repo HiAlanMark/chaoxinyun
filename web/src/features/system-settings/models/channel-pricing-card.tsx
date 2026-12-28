@@ -747,6 +747,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                 savedRule={baseRule}
                 exchange={data.exchange}
                 vendorMap={vendorMap}
+                systemModels={data.system_models}
                 modelFilter={modelFilter}
                 groupFilter={groupFilter}
                 filterVersion={filterVersion}

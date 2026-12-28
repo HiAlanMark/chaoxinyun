@@ -218,12 +218,32 @@ export type ChannelPricingChannel = {
   models: PricingModel[] | null
   member_channels?: ChannelPricingMemberSummary[]
 }
+export type ChannelPricingSystemModel = {
+  model_name: string
+  vendor_id?: number
+  description?: string
+  tags?: string
+}
 export type ChannelPricingData = {
   vendors?: { id: number; name: string }[]
+  system_models?: ChannelPricingSystemModel[]
   rules: ChannelPricingRule[]
   channels: ChannelPricingChannel[]
   revision: string
   exchange: number
+}
+export type ChannelPricingFetchedModels = {
+  channel_id: number
+  upstream_models: string[]
+  addable_models: string[]
+  already_mounted_models: string[]
+  unregistered_models: string[]
+}
+export type ChannelPricingAddModelsResult = {
+  channel_id: number
+  added_models: string[]
+  already_mounted_models: string[]
+  unregistered_models: string[]
 }
 export async function getChannelPricing() {
   const { data } = await api.get<{
@@ -242,4 +262,34 @@ export async function saveChannelPricing(
     { rule, revision, confirm: true }
   )
   if (!data.success) throw new Error('Invalid channel prices')
+}
+export async function fetchChannelPricingUpstreamModels(channelId: number) {
+  const { data } = await api.post<{
+    success: boolean
+    message?: string
+    data: ChannelPricingFetchedModels
+  }>('/api/option/channel_pricing/fetch_models', {
+    channel_id: channelId,
+  })
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch models')
+  }
+  return data.data
+}
+export async function addChannelPricingModels(
+  channelId: number,
+  models: string[]
+) {
+  const { data } = await api.post<{
+    success: boolean
+    message?: string
+    data: ChannelPricingAddModelsResult
+  }>('/api/option/channel_pricing/models', {
+    channel_id: channelId,
+    models,
+  })
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to add models')
+  }
+  return data.data
 }

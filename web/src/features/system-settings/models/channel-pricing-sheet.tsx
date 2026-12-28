@@ -36,7 +36,9 @@ import type {
   ChannelModelCapability,
   ChannelPricingChannel,
   ChannelPricingRule,
+  ChannelPricingSystemModel,
 } from '../api'
+import { ChannelAddModelsDialog } from './channel-add-models-dialog'
 import {
   classifyUpstreamRemark,
   fmtRate,
@@ -380,6 +382,7 @@ export type UpstreamPricingSheetProps = {
   savedRule?: ChannelPricingRule
   exchange: number
   vendorMap: Map<number, string>
+  systemModels?: ChannelPricingSystemModel[]
   modelFilter: string
   groupFilter: string
   filterVersion?: number
@@ -408,6 +411,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   const [localGroupSearch, setLocalGroupSearch] = useState('')
   const [addGroupOpen, setAddGroupOpen] = useState(false)
   const [addGroupQuery, setAddGroupQuery] = useState('')
+  const [addModelsOpen, setAddModelsOpen] = useState(false)
   const [internalCollapsed, setInternalCollapsed] = useState(true)
   const isCollapsed = props.collapsed ?? internalCollapsed
   const toggleCollapsed =
@@ -787,6 +791,16 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='h-8 gap-1.5 px-2.5 text-xs'
+            onClick={() => setAddModelsOpen(true)}
+          >
+            <Plus className='size-3.5' />
+            <span>{t('Add model')}</span>
+          </Button>
           {selectableUpstreamOptions.length > 0 && (
             <Popover>
               <PopoverTrigger
@@ -2128,6 +2142,15 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
       )}
         </>
       )}
+
+      <ChannelAddModelsDialog
+        open={addModelsOpen}
+        onOpenChange={setAddModelsOpen}
+        channel={ch}
+        publicPassageName={rule.label?.trim() || ch.name}
+        systemModels={props.systemModels ?? []}
+        vendorMap={props.vendorMap}
+      />
     </section>
   )
 })

@@ -202,3 +202,155 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	UpdateOperationOption("groups")(cDel)
 	assert.Equal(t, http.StatusBadRequest, wDel.Code)
 }
+
+func TestChannelPricingAutoFetchAndRegisteredOnlyAddModels(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	sqliteDB, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "pricing_add_models.sqlite")), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, sqliteDB.AutoMigrate(&model.Option{}, &model.Channel{}, &model.Ability{}, &model.Vendor{}, &model.Model{}, &model.User{}, &model.Log{}, &model.SystemTask{}))
+
+	origDB := model.DB
+	origLogDB := model.LOG_DB
+	prevRedis := common.RedisEnabled
+	prevOptionMap := common.OptionMap
+	prevModelPrice := ratio_setting.GetModelPriceCopy()
+	model.DB = sqliteDB
+	model.LOG_DB = sqliteDB
+	common.RedisEnabled = false
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	common.OptionMap = map[string]string{
+		"ChannelPricingRules": "[]",
+		"GroupRatio":          `{"default":1}`,
+		"ModelPrice":          `{"happywan":1,"wan3.0-video":1,"doubao-seedance-2.5":1}`,
+	}
+	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"happywan":1,"wan3.0-video":1,"doubao-seedance-2.5":1}`))
+	model.InvalidatePricingCache()
+	t.Cleanup(func() {
+		model.DB = origDB
+		model.LOG_DB = origLogDB
+		common.RedisEnabled = prevRedis
+		common.OptionMap = prevOptionMap
+		if raw, mErr := common.Marshal(prevModelPrice); mErr == nil {
+			_ = ratio_setting.UpdateModelPriceByJSONString(string(raw))
+		}
+		model.InvalidatePricingCache()
+	})
+
+	// Seed registered system models: happywan, wan3.0-video, doubao-seedance-2.5 are active (status=1),
+	// while legacy-hidden is disabled (status=0) and deepseek-v4-1-flash-261214 is not registered at all.
+	require.NoError(t, model.DB.Create(&model.Model{ModelName: "happywan", Status: 1, NameRule: model.NameRuleExact}).Error)
+	require.NoError(t, model.DB.Create(&model.Model{ModelName: "wan3.0-video", Status: 1, NameRule: model.NameRuleExact}).Error)
+	require.NoError(t, model.DB.Create(&model.Model{ModelName: "doubao-seedance-2.5", Status: 1, NameRule: model.NameRuleExact}).Error)
+	require.NoError(t, model.DB.Model(&model.Model{}).Create(map[string]any{
+		"model_name": "legacy-hidden",
+		"status":     0,
+		"name_rule":  model.NameRuleExact,
+	}).Error)
+
+	var requestedPaths []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedPaths = append(requestedPaths, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"success": true,
+			"data": [
+				{"id": "happywan", "object": "model"},
+				{"id": "wan3.0-video", "object": "model"},
+				{"id": "deepseek-v4-1-flash-261214", "object": "model"},
+				{"id": "legacy-hidden", "object": "model"}
+			]
+		}`))
+	}))
+	defer upstream.Close()
+
+	baseURL := upstream.URL + "/v1"
+	taskSetting := `{"task_plugin_key":"cxy-video"}`
+	ch := &model.Channel{
+		Name:    "浙引元朝",
+		Type:    constant.ChannelTypeTaskPlugin,
+		Key:     "sk-zheyin-test",
+		Status:  common.ChannelStatusEnabled,
+		BaseURL: &baseURL,
+		Models:  "wan3.0-video",
+		Group:   "default",
+		Setting: &taskSetting,
+	}
+	require.NoError(t, model.DB.Create(ch).Error)
+	require.NoError(t, ch.UpdateAbilities(nil))
+
+	// 1. Auto-fetch hits /v1/models (not /v1/v1/models), identifies happywan as addable, wan3.0-video as already mounted, and flags unregistered IDs
+	wFetch := httptest.NewRecorder()
+	cFetch, _ := gin.CreateTestContext(wFetch)
+	cFetch.Request = httptest.NewRequest(http.MethodPost, "/api/option/channel_pricing/fetch_models", strings.NewReader(`{"channel_id":1}`))
+	FetchChannelPricingUpstreamModels(cFetch)
+	require.Equal(t, http.StatusOK, wFetch.Code, wFetch.Body.String())
+	assert.Equal(t, []string{"/v1/models"}, requestedPaths)
+
+	var fetchResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			AddableModels        []string `json:"addable_models"`
+			AlreadyMountedModels []string `json:"already_mounted_models"`
+			UnregisteredModels   []string `json:"unregistered_models"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(wFetch.Body.Bytes(), &fetchResp))
+	require.True(t, fetchResp.Success)
+	assert.Equal(t, []string{"happywan"}, fetchResp.Data.AddableModels)
+	assert.Equal(t, []string{"wan3.0-video"}, fetchResp.Data.AlreadyMountedModels)
+	assert.Equal(t, []string{"deepseek-v4-1-flash-261214", "legacy-hidden"}, fetchResp.Data.UnregisteredModels)
+
+	// 2. Adding models strictly mounts ONLY registered system models and skips unregistered IDs
+	wAdd := httptest.NewRecorder()
+	cAdd, _ := gin.CreateTestContext(wAdd)
+	cAdd.Request = httptest.NewRequest(
+		http.MethodPost,
+		"/api/option/channel_pricing/models",
+		strings.NewReader(`{"channel_id":1,"models":["happywan","wan3.0-video","deepseek-v4-1-flash-261214","legacy-hidden"]}`),
+	)
+	AddChannelPricingModels(cAdd)
+	require.Equal(t, http.StatusOK, wAdd.Code, wAdd.Body.String())
+
+	var addResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			AddedModels          []string `json:"added_models"`
+			AlreadyMountedModels []string `json:"already_mounted_models"`
+			UnregisteredModels   []string `json:"unregistered_models"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(wAdd.Body.Bytes(), &addResp))
+	require.True(t, addResp.Success)
+	assert.Equal(t, []string{"happywan"}, addResp.Data.AddedModels)
+	assert.Equal(t, []string{"wan3.0-video"}, addResp.Data.AlreadyMountedModels)
+	assert.Equal(t, []string{"deepseek-v4-1-flash-261214", "legacy-hidden"}, addResp.Data.UnregisteredModels)
+
+	var reloaded model.Channel
+	require.NoError(t, model.DB.First(&reloaded, ch.Id).Error)
+	assert.ElementsMatch(t, []string{"wan3.0-video", "happywan"}, strings.Split(reloaded.Models, ","))
+
+	// 3. GetChannelPricing immediately reflects the newly added model and system_models registry
+	wGet := httptest.NewRecorder()
+	cGet, _ := gin.CreateTestContext(wGet)
+	cGet.Request = httptest.NewRequest(http.MethodGet, "/api/option/channel_pricing", nil)
+	GetChannelPricing(cGet)
+	require.Equal(t, http.StatusOK, wGet.Code)
+
+	var getResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			SystemModels []pricingSystemModel `json:"system_models"`
+			Channels     []pricingChannel     `json:"channels"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(wGet.Body.Bytes(), &getResp))
+	require.True(t, getResp.Success)
+	require.Len(t, getResp.Data.SystemModels, 3)
+	require.Len(t, getResp.Data.Channels, 1)
+	mountedNames := make([]string, 0, len(getResp.Data.Channels[0].Models))
+	for _, m := range getResp.Data.Channels[0].Models {
+		mountedNames = append(mountedNames, m.ModelName)
+	}
+	assert.Equal(t, []string{"happywan", "wan3.0-video"}, mountedNames)
+}
