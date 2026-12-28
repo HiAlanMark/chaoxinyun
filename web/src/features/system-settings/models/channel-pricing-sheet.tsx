@@ -1,7 +1,9 @@
 import {
   AlertTriangle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Info,
   Layers,
   Plus,
@@ -385,6 +387,8 @@ export type UpstreamPricingSheetProps = {
   onlyDiscountedGroups: boolean
   isDirty: boolean
   isSaving: boolean
+  collapsed?: boolean
+  onToggleCollapsed?: () => void
   onChangeRule: (channelId: number, next: ChannelPricingRule) => void
   onResetChannel: (channelId: number) => void
   onSaveChannel: (channelId: number) => void
@@ -404,6 +408,10 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   const [localGroupSearch, setLocalGroupSearch] = useState('')
   const [addGroupOpen, setAddGroupOpen] = useState(false)
   const [addGroupQuery, setAddGroupQuery] = useState('')
+  const [internalCollapsed, setInternalCollapsed] = useState(true)
+  const isCollapsed = props.collapsed ?? internalCollapsed
+  const toggleCollapsed =
+    props.onToggleCollapsed ?? (() => setInternalCollapsed((prev) => !prev))
 
   const ch = props.channel
   const rule = props.rule
@@ -660,12 +668,79 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   return (
     <section
       aria-label={`#${ch.id} ${ch.name}`}
+      data-collapsed={isCollapsed ? 'true' : 'false'}
       className={cn(
         'bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs transition-colors',
         props.isDirty && 'border-primary/50 ring-primary/15 ring-2'
       )}
     >
-      <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
+      {isCollapsed ? (
+        <div
+          className='bg-muted/25 hover:bg-muted/45 flex h-11 cursor-pointer items-center justify-between gap-3 px-4 transition-colors'
+          onClick={toggleCollapsed}
+        >
+          <div className='flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap'>
+            <h4 className='text-foreground truncate text-sm font-semibold'>
+              #{ch.id} · {rule.label?.trim() || ch.name}
+            </h4>
+            {rule.label?.trim() && rule.label.trim() !== ch.name && (
+              <span className='text-muted-foreground hidden shrink-0 text-xs sm:inline'>
+                ({ch.name})
+              </span>
+            )}
+            <Badge
+              variant={ch.status === 1 ? 'secondary' : 'outline'}
+              className='shrink-0'
+            >
+              {ch.status === 1 ? t('Enabled') : t('Disabled')}
+            </Badge>
+            {(ch.member_channels?.length ?? 1) > 1 && (
+              <Badge
+                variant='secondary'
+                className='hidden shrink-0 gap-1 text-[11px] font-normal md:inline-flex'
+              >
+                <Layers className='size-3' />
+                {t('{{count}} upstream channels', {
+                  count: ch.member_channels?.length ?? 1,
+                })}
+              </Badge>
+            )}
+            <span className='text-muted-foreground shrink-0 text-xs'>
+              {t('{{count}} models', { count: visibleModels.length })}
+            </span>
+            {(props.duplicateLabelPeerIds?.length ?? 0) > 0 && (
+              <Badge variant='warning' className='shrink-0 gap-1 text-[11px]'>
+                <AlertTriangle className='size-3' />
+                {t('Duplicate name with #{{ids}}', {
+                  ids: props.duplicateLabelPeerIds?.join(', #'),
+                })}
+              </Badge>
+            )}
+            {props.isDirty && (
+              <Badge variant='default' className='shrink-0'>
+                {t('Unsaved changes')}
+              </Badge>
+            )}
+          </div>
+
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            aria-expanded={false}
+            className='h-7 shrink-0 gap-1 px-2.5 text-xs'
+            onClick={(e) => {
+              e.stopPropagation()
+              toggleCollapsed()
+            }}
+          >
+            <span>{t('Expand')}</span>
+            <ChevronDown className='size-3.5' />
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3'>
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
           <h4 className='text-foreground text-sm font-semibold'>
             #{ch.id} · {rule.label?.trim() || ch.name}
@@ -810,6 +885,17 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
             onClick={() => props.onSaveChannel(ch.id)}
           >
             {t('Save changes')}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            aria-expanded
+            className='h-8 gap-1 px-2.5 text-xs'
+            onClick={toggleCollapsed}
+          >
+            <span>{t('Collapse')}</span>
+            <ChevronUp className='size-3.5' />
           </Button>
         </div>
       </div>
@@ -2039,6 +2125,8 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
             </tbody>
           </table>
         </div>
+      )}
+        </>
       )}
     </section>
   )

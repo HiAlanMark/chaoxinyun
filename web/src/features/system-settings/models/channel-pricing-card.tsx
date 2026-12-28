@@ -85,6 +85,10 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
   )
   const [showDisabled, setShowDisabled] = useState(false)
   const [showDetailMatrices, setShowDetailMatrices] = useState(true)
+  const [overviewCollapsed, setOverviewCollapsed] = useState(true)
+  const [expandedChannelIds, setExpandedChannelIds] = useState<
+    Record<number, boolean>
+  >({})
   const [onlyDiscountedGroups, setOnlyDiscountedGroups] = useState(false)
   const [modelFilter, setModelFilter] = useState('')
   const [groupFilter, setGroupFilter] = useState('')
@@ -247,6 +251,31 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
     isChannelRuleInvalid(drafts[id])
   )
 
+  const areAllDisplayedExpanded =
+    !overviewCollapsed &&
+    displayedChannels.every((ch) => Boolean(expandedChannelIds[ch.id]))
+
+  const handleToggleExpandAll = useCallback(() => {
+    if (areAllDisplayedExpanded) {
+      setOverviewCollapsed(true)
+      setExpandedChannelIds({})
+      return
+    }
+    setOverviewCollapsed(false)
+    const next: Record<number, boolean> = {}
+    for (const ch of displayedChannels) {
+      next[ch.id] = true
+    }
+    setExpandedChannelIds((prev) => ({ ...prev, ...next }))
+  }, [areAllDisplayedExpanded, displayedChannels])
+
+  const handleToggleSingleChannel = useCallback((channelId: number) => {
+    setExpandedChannelIds((prev) => ({
+      ...prev,
+      [channelId]: !prev[channelId],
+    }))
+  }, [])
+
   const handleChangeRule = useCallback(
     (channelId: number, next: ChannelPricingRule) => {
       setDrafts((prev) => ({ ...prev, [channelId]: next }))
@@ -373,6 +402,27 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
               <Layers data-icon='inline-start' />
               {t('All-model discount details')}
             </Button>
+            {viewMode === 'passage' && displayedChannels.length > 0 && (
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                className='h-8 gap-1 px-2.5 text-xs'
+                onClick={handleToggleExpandAll}
+              >
+                {areAllDisplayedExpanded ? (
+                  <>
+                    <ChevronUp className='size-3.5' />
+                    <span>{t('Collapse all')}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className='size-3.5' />
+                    <span>{t('Expand all')}</span>
+                  </>
+                )}
+              </Button>
+            )}
             <p className='text-muted-foreground text-[13px] leading-5'>
               {t(
                 'Each passage can group multiple upstream channels under one unified discount price. User-group discounts directly override the default tier off the official base price (never multiplied twice).'
@@ -519,7 +569,13 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                   size='sm'
                   variant={selected ? 'default' : 'outline'}
                   className='h-7 gap-1.5 px-2.5 text-xs'
-                  onClick={() => setSelectedChannelId(ch.id)}
+                  onClick={() => {
+                    setSelectedChannelId(ch.id)
+                    setExpandedChannelIds((prev) => ({
+                      ...prev,
+                      [ch.id]: true,
+                    }))
+                  }}
                 >
                   {hasAlert && (
                     <AlertTriangle
@@ -606,6 +662,10 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                   onClick={() => {
                     setSelectedChannelId(alert.channelId)
                     setShowDetailMatrices(true)
+                    setExpandedChannelIds((prev) => ({
+                      ...prev,
+                      [alert.channelId]: true,
+                    }))
                   }}
                 >
                   {t('Locate passage')}
@@ -649,11 +709,19 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
           drafts={drafts}
           activeChannelId={activeChannelId}
           showDetailMatrices={showDetailMatrices}
+          collapsed={overviewCollapsed}
           isSaving={saveMutation.isPending}
+          onToggleCollapsed={() => setOverviewCollapsed((prev) => !prev)}
           onToggleDetailMatrices={() => setShowDetailMatrices((prev) => !prev)}
           onSelectChannel={(id) => {
             setSelectedChannelId(id)
-            if (id !== 'all') setShowDetailMatrices(true)
+            if (id !== 'all') {
+              setShowDetailMatrices(true)
+              setExpandedChannelIds((prev) => ({
+                ...prev,
+                [id]: true,
+              }))
+            }
           }}
           onChangeRule={handleChangeRule}
           onResetChannel={handleResetChannel}
@@ -686,6 +754,8 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                 onlyDiscountedGroups={onlyDiscountedGroups}
                 isDirty={!!draft}
                 isSaving={saveMutation.isPending}
+                collapsed={!expandedChannelIds[ch.id]}
+                onToggleCollapsed={() => handleToggleSingleChannel(ch.id)}
                 onChangeRule={handleChangeRule}
                 onResetChannel={handleResetChannel}
                 onSaveChannel={handleRequestSave}
@@ -815,7 +885,9 @@ function PassageQuickOverviewTable(props: {
   drafts: Record<number, ChannelPricingRule>
   activeChannelId: number | 'all'
   showDetailMatrices: boolean
+  collapsed: boolean
   isSaving: boolean
+  onToggleCollapsed: () => void
   onToggleDetailMatrices: () => void
   onSelectChannel: (id: number | 'all') => void
   onChangeRule: (channelId: number, next: ChannelPricingRule) => void
@@ -831,50 +903,95 @@ function PassageQuickOverviewTable(props: {
   return (
     <div
       data-testid='passage-quick-overview-table'
+      data-collapsed={props.collapsed ? 'true' : 'false'}
       className='bg-card shrink-0 overflow-hidden rounded-xl border shadow-xs'
     >
-      <div className='bg-muted/40 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Table2 className='text-primary size-4' />
-          <h4 className='text-foreground text-sm font-semibold'>
-            {t('Passage quick overview table')} ({props.passages.length})
-          </h4>
-          <span className='text-muted-foreground text-xs'>
-            {t(
-              'Directly edit passage public names, bundled upstreams, and default discounts in one table.'
-            )}
-          </span>
-        </div>
-        <div className='flex items-center gap-2'>
-          {props.activeChannelId !== 'all' && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              className='h-8 px-2.5 text-xs'
-              onClick={() => props.onSelectChannel('all')}
-            >
-              {t('Show all passages')}
-            </Button>
-          )}
+      {props.collapsed ? (
+        <div
+          className='bg-muted/25 hover:bg-muted/45 flex h-11 cursor-pointer items-center justify-between gap-3 px-4 transition-colors'
+          onClick={props.onToggleCollapsed}
+        >
+          <div className='flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap'>
+            <Table2 className='text-primary size-4 shrink-0' />
+            <h4 className='text-foreground truncate text-sm font-semibold'>
+              {t('Passage quick overview table')} ({props.passages.length})
+            </h4>
+            <span className='text-muted-foreground hidden truncate text-xs md:inline'>
+              {t(
+                'Directly edit passage public names, bundled upstreams, and default discounts in one table.'
+              )}
+            </span>
+          </div>
           <Button
             type='button'
             variant='outline'
             size='sm'
-            className='h-8 gap-1 px-3 text-xs'
-            onClick={props.onToggleDetailMatrices}
+            aria-expanded={false}
+            className='h-7 shrink-0 gap-1 px-2.5 text-xs'
+            onClick={(e) => {
+              e.stopPropagation()
+              props.onToggleCollapsed()
+            }}
           >
-            {props.showDetailMatrices ? (
-              <ChevronUp className='size-3.5' />
-            ) : (
-              <ChevronDown className='size-3.5' />
-            )}
-            {props.showDetailMatrices
-              ? t('Collapse model detail matrices')
-              : t('Expand model detail matrices')}
+            <span>{t('Expand')}</span>
+            <ChevronDown className='size-3.5' />
           </Button>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className='bg-muted/40 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <Table2 className='text-primary size-4' />
+              <h4 className='text-foreground text-sm font-semibold'>
+                {t('Passage quick overview table')} ({props.passages.length})
+              </h4>
+              <span className='text-muted-foreground text-xs'>
+                {t(
+                  'Directly edit passage public names, bundled upstreams, and default discounts in one table.'
+                )}
+              </span>
+            </div>
+            <div className='flex items-center gap-2'>
+              {props.activeChannelId !== 'all' && (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  className='h-8 px-2.5 text-xs'
+                  onClick={() => props.onSelectChannel('all')}
+                >
+                  {t('Show all passages')}
+                </Button>
+              )}
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='h-8 gap-1 px-3 text-xs'
+                onClick={props.onToggleDetailMatrices}
+              >
+                {props.showDetailMatrices ? (
+                  <ChevronUp className='size-3.5' />
+                ) : (
+                  <ChevronDown className='size-3.5' />
+                )}
+                {props.showDetailMatrices
+                  ? t('Collapse model detail matrices')
+                  : t('Expand model detail matrices')}
+              </Button>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                aria-expanded
+                className='h-8 gap-1 px-2.5 text-xs'
+                onClick={props.onToggleCollapsed}
+              >
+                <span>{t('Collapse')}</span>
+                <ChevronUp className='size-3.5' />
+              </Button>
+            </div>
+          </div>
 
       <div className='relative max-h-[56vh] w-full overflow-auto'>
         <table className='w-full min-w-[880px] border-collapse text-[13px] tabular-nums'>
@@ -1257,6 +1374,8 @@ function PassageQuickOverviewTable(props: {
           </tbody>
         </table>
       </div>
+        </>
+      )}
     </div>
   )
 }

@@ -57,6 +57,17 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
   )
 
   const sheet = await screen.findByRole('region', { name: '#1 Route A' })
+  // Passage tables default to collapsed 1-line state; click top-right Expand button to open, Collapse to compress back, then Expand to edit
+  expect(sheet).toHaveAttribute('data-collapsed', 'true')
+  expect(within(sheet).queryByRole('table')).not.toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Expand' }))
+  expect(sheet).toHaveAttribute('data-collapsed', 'false')
+  expect(within(sheet).getByRole('table')).toBeVisible()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Collapse' }))
+  expect(sheet).toHaveAttribute('data-collapsed', 'true')
+  expect(within(sheet).queryByRole('table')).not.toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Expand' }))
+
   // Official passage base price ¥2, default final ¥2, and vip final ¥1 are all visible simultaneously!
   expect(within(sheet).getAllByText('¥2')).toHaveLength(2)
   expect(within(sheet).getByText('¥1')).toBeVisible()
@@ -170,6 +181,10 @@ it('displays multiple upstream sources as separate spreadsheet tables and suppor
   const tableTwo = await screen.findByRole('region', {
     name: '#5 Upstream Two',
   })
+  expect(tableOne).toHaveAttribute('data-collapsed', 'true')
+  expect(tableTwo).toHaveAttribute('data-collapsed', 'true')
+  fireEvent.click(within(tableOne).getByRole('button', { name: 'Expand' }))
+  fireEvent.click(within(tableTwo).getByRole('button', { name: 'Expand' }))
 
   fireEvent.change(
     within(tableOne).getByLabelText('model-a vip1 Model rate (%)'),
@@ -248,6 +263,7 @@ it('configures passage visibility groups and per-model resolution capability pil
   const sheet = await screen.findByRole('region', {
     name: '#9 Internal Supplier Remark',
   })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Expand' }))
   expect(
     within(sheet).getByText('Upstream: doubao-seedance-2-5-260628')
   ).toBeVisible()
@@ -373,6 +389,7 @@ it('caps matrix columns when there are many user groups and supports single-cust
   const sheet9 = await screen.findByRole('region', {
     name: '#9 Standard Passage',
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
   // 1. 13 added user groups paginate 3 per page (Page 1 / 5), total 3 + 3 = 6 columns (front 3 = 50.5%, right 3 = 49.5%), with 0 empty header slots on full Page 1
   const cols = [...sheet9.querySelectorAll('colgroup col')].map((el) =>
     el.getAttribute('class')
@@ -640,6 +657,7 @@ it('aggregates multiple upstream channels into one passage workbook with unified
   const passageSheet = await screen.findByRole('region', {
     name: '#10 Supplier A',
   })
+  fireEvent.click(within(passageSheet).getByRole('button', { name: 'Expand' }))
   expect(
     screen.queryByRole('region', { name: '#12 Supplier B' })
   ).not.toBeInTheDocument()
@@ -759,6 +777,9 @@ it('supports fast inline editing, upstream bundling, and matrix collapsing from 
   )
 
   const overview = await screen.findByTestId('passage-quick-overview-table')
+  expect(overview).toHaveAttribute('data-collapsed', 'true')
+  fireEvent.click(within(overview).getByRole('button', { name: 'Expand' }))
+  expect(overview).toHaveAttribute('data-collapsed', 'false')
   // Collapse detail matrices so operator sees only the 1-table overview
   fireEvent.click(
     within(overview).getByRole('button', {
@@ -865,8 +886,9 @@ it('renders structured per-resolution variable prices and surfaces upstream rema
   expect(within(banner).getByText(/验收未通过/)).toBeVisible()
 
   const sheet5 = await screen.findByRole('region', { name: '#5 GoodPut AI' })
-  // Duplicate passage name warning badge on #5
+  // Duplicate passage name warning badge on #5 is already visible in the 1-line collapsed summary, and expanding reveals prices
   expect(within(sheet5).getByText('Duplicate name with #9')).toBeVisible()
+  fireEvent.click(within(sheet5).getByRole('button', { name: 'Expand' }))
   // Structured per-resolution base prices (¥0.3 / ¥0.6 / ¥1.2) and 35% discounted prices (¥0.105 / ¥0.21 / ¥0.42)
   expect(within(sheet5).getAllByText('¥0.3').length).toBeGreaterThanOrEqual(1)
   expect(within(sheet5).getByText('¥0.105')).toBeVisible()
