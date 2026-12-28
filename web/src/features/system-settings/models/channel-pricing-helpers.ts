@@ -336,8 +336,47 @@ export function isGroupAllowedOnRule(
   group: string,
   rule: ChannelPricingRule
 ): boolean {
-  if (!rule.allowed_groups || rule.allowed_groups.length === 0) return true
+  if (rule.closed_all_groups) return false
+  if (!rule.allowed_groups || rule.allowed_groups.length === 0) return false
   return rule.allowed_groups.includes(group)
+}
+
+export function openAllGroupsOnRule(
+  rule: ChannelPricingRule,
+  allGroups: string[]
+): ChannelPricingRule {
+  const clean = [
+    ...new Set(
+      allGroups.map((g) => g.trim()).filter((g) => g && g !== 'auto')
+    ),
+  ].sort()
+  if (clean.length === 0) {
+    return {
+      ...rule,
+      closed_all_groups: true,
+      allowed_groups: undefined,
+    }
+  }
+  return {
+    ...rule,
+    closed_all_groups: undefined,
+    allowed_groups: clean,
+  }
+}
+
+export function clearAllGroupsOnRule(
+  rule: ChannelPricingRule
+): ChannelPricingRule {
+  return {
+    ...rule,
+    closed_all_groups: true,
+    allowed_groups: undefined,
+    visible_groups: undefined,
+    model_allowed_groups: undefined,
+    group_disabled_models: undefined,
+    group_ratios: undefined,
+    group_model_ratios: undefined,
+  }
 }
 
 export function isGroupModelAllowedOnRule(
@@ -447,27 +486,67 @@ export function setModelExclusiveGroupsOnRule(
 
 export function toggleSingleGroupVisibilityOnRule(
   rule: ChannelPricingRule,
-  allGroups: string[],
+  _allGroups: string[],
   group: string,
   visible: boolean
 ): ChannelPricingRule {
-  const hasRestriction = (rule.allowed_groups?.length ?? 0) > 0
-  if (!hasRestriction) {
-    if (visible) return rule
-    const remaining = allGroups.filter((g) => g !== group).sort()
-    if (remaining.length === 0) return rule
-    return { ...rule, allowed_groups: remaining }
-  }
-  const current = new Set(rule.allowed_groups ?? [])
+  const current = new Set(
+    rule.closed_all_groups ? [] : (rule.allowed_groups ?? [])
+  )
   if (visible) {
     current.add(group)
-  } else {
-    if (current.size <= 1 && current.has(group)) {
-      return rule
+    return {
+      ...rule,
+      closed_all_groups: undefined,
+      allowed_groups: [...current].sort(),
     }
-    current.delete(group)
   }
-  return { ...rule, allowed_groups: [...current].sort() }
+
+  current.delete(group)
+  const nextAllowed = [...current].sort()
+
+  const nextGroupRatios = { ...rule.group_ratios }
+  delete nextGroupRatios[group]
+
+  const nextGroupModelRatios = { ...rule.group_model_ratios }
+  delete nextGroupModelRatios[group]
+
+  const nextGroupDisabledModels = { ...rule.group_disabled_models }
+  delete nextGroupDisabledModels[group]
+
+  const nextVisibleGroups = (rule.visible_groups ?? []).filter(
+    (g) => g !== group
+  )
+
+  const nextModelAllowedGroups: Record<string, string[]> = {}
+  for (const [mName, gs] of Object.entries(rule.model_allowed_groups ?? {})) {
+    const rest = gs.filter((g) => g !== group)
+    if (rest.length > 0) {
+      nextModelAllowedGroups[mName] = rest
+    }
+  }
+
+  return {
+    ...rule,
+    closed_all_groups: nextAllowed.length === 0 ? true : undefined,
+    allowed_groups: nextAllowed.length > 0 ? nextAllowed : undefined,
+    visible_groups:
+      nextVisibleGroups.length > 0 ? nextVisibleGroups : undefined,
+    group_ratios:
+      Object.keys(nextGroupRatios).length > 0 ? nextGroupRatios : undefined,
+    group_model_ratios:
+      Object.keys(nextGroupModelRatios).length > 0
+        ? nextGroupModelRatios
+        : undefined,
+    group_disabled_models:
+      Object.keys(nextGroupDisabledModels).length > 0
+        ? nextGroupDisabledModels
+        : undefined,
+    model_allowed_groups:
+      Object.keys(nextModelAllowedGroups).length > 0
+        ? nextModelAllowedGroups
+        : undefined,
+  }
 }
 
 export function cloneGroupIntoChannelRules(
@@ -790,19 +869,15 @@ export function sanitizeRuleForChannel(
     ),
   ]
 
-  const hadExplicitAllowed = (rule.allowed_groups?.length ?? 0) > 0
-  let allowedGroups = [
-    ...new Set(
-      (rule.allowed_groups ?? [])
-        .map((g) => g.trim())
-        .filter((g) => g && validGroups.has(g))
-    ),
-  ].sort()
-  // Safety invariant: never silently turn an explicit private passage whitelist
-  // into undefined (open to all) if referenced groups went stale.
-  if (hadExplicitAllowed && allowedGroups.length === 0) {
-    allowedGroups = [...new Set((rule.allowed_groups ?? []).map((g) => g.trim()).filter(Boolean))].sort()
-  }
+  const allowedGroups = rule.closed_all_groups
+    ? []
+    : [
+        ...new Set(
+          (rule.allowed_groups ?? [])
+            .map((g) => g.trim())
+            .filter((g) => g && validGroups.has(g))
+        ),
+      ].sort()
 
   const modelAllowedGroups: Record<string, string[]> = {}
   for (const [name, groups] of Object.entries(
@@ -866,6 +941,9 @@ export function sanitizeRuleForChannel(
     channel_id: ch.id,
     ...(memberIds.length > 1 ? { channel_ids: memberIds } : {}),
     ...(trimmedLabel ? { label: trimmedLabel } : {}),
+    ...(rule.closed_all_groups && allowedGroups.length === 0
+      ? { closed_all_groups: true }
+      : {}),
     ...(visibleGroups.length > 0 ? { visible_groups: visibleGroups } : {}),
     ...(allowedGroups.length > 0 ? { allowed_groups: allowedGroups } : {}),
     ...(Object.keys(modelAllowedGroups).length > 0
@@ -931,8 +1009,8 @@ export function summarizeChannelRuleDiffs(
   if (prevAllowed !== nextAllowed) {
     items.push({
       target: `${prefix} · Visible Groups`,
-      before: prevAllowed || 'All',
-      after: nextAllowed || 'All',
+      before: prevAllowed || 'None',
+      after: nextAllowed || 'None',
       lowPriceWarning: false,
     })
   }
@@ -1205,31 +1283,35 @@ export function ensureSingleModelAuthorizedOnPassage(
 ): ChannelPricingRule {
   let nextRule: ChannelPricingRule = { ...rule, channel_id: ch.id }
 
-  if (
-    (nextRule.allowed_groups?.length ?? 0) > 0 &&
-    !nextRule.allowed_groups?.includes(group)
-  ) {
+  if (!isRestricted && !isGroupAllowedOnRule(group, nextRule)) {
     const nextAllowedGroups = [
-      ...new Set([...(nextRule.allowed_groups ?? []), group]),
+      ...new Set([
+        ...(nextRule.closed_all_groups ? [] : (nextRule.allowed_groups ?? [])),
+        group,
+      ]),
     ].sort()
     const nextDisabledMap: Record<string, string[]> = {
       ...nextRule.group_disabled_models,
     }
-    if (!isRestricted) {
-      const siblingModels = (ch.models ?? [])
-        .map((m) => m.model_name)
-        .filter((name) => name !== modelName)
-      if (siblingModels.length > 0) {
-        nextDisabledMap[group] = [
-          ...new Set([...(nextDisabledMap[group] ?? []), ...siblingModels]),
-        ].sort()
-      }
+    const siblingModels = (ch.models ?? [])
+      .map((m) => m.model_name)
+      .filter((name) => name !== modelName)
+    if (siblingModels.length > 0) {
+      nextDisabledMap[group] = [
+        ...new Set([...(nextDisabledMap[group] ?? []), ...siblingModels]),
+      ].sort()
     }
     nextRule = {
       ...nextRule,
+      closed_all_groups: undefined,
       allowed_groups: nextAllowedGroups,
       group_disabled_models:
         Object.keys(nextDisabledMap).length > 0 ? nextDisabledMap : undefined,
+    }
+  } else if (isRestricted && nextRule.closed_all_groups) {
+    nextRule = {
+      ...nextRule,
+      closed_all_groups: undefined,
     }
   }
 

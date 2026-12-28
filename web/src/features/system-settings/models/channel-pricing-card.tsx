@@ -12,7 +12,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -45,9 +45,11 @@ import {
   findDuplicatePassageLabels,
   fmtRate,
   isChannelRuleInvalid,
+  openAllGroupsOnRule,
   resolveRuleMemberIds,
   sanitizeRuleForChannel,
   summarizeChannelRuleDiffs,
+  toggleSingleGroupVisibilityOnRule,
 } from './channel-pricing-helpers'
 import { UpstreamPricingSheet } from './channel-pricing-sheet'
 import { GroupModelDiscountsDialog } from './group-model-discounts-dialog'
@@ -98,6 +100,14 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
     setFilterVersion((v) => v + 1)
   }, [])
   const [drafts, setDrafts] = useState<Record<number, ChannelPricingRule>>({})
+  const groupPersistQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingServerStateRef = useRef<{
+    revision: string | null
+    rules: Map<number, ChannelPricingRule>
+  }>({
+    revision: null,
+    rules: new Map(),
+  })
   const [confirmTarget, setConfirmTarget] = useState<number | 'all' | null>(
     null
   )
@@ -302,10 +312,92 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
     return map
   }, [data.channels, passageChannels])
 
+  const handlePersistGroupTransform = useCallback(
+    (
+      channelId: number,
+      transform: (base: ChannelPricingRule) => ChannelPricingRule
+    ) => {
+      const ch = channelById.get(channelId)
+      const latestData =
+        client.getQueryData<ChannelPricingData>(['channel-pricing']) ?? data
+      const serverBase =
+        pendingServerStateRef.current.rules.get(channelId) ??
+        latestData.rules.find((r) => r.channel_id === channelId) ?? {
+          channel_id: channelId,
+        }
+      const nextServerRule = transform(serverBase)
+      pendingServerStateRef.current.rules.set(channelId, nextServerRule)
+
+      setDrafts((prev) => {
+        const currentDraft = prev[channelId] ?? serverBase
+        return {
+          ...prev,
+          [channelId]: transform(currentDraft),
+        }
+      })
+
+      if (!ch) return
+      groupPersistQueueRef.current = groupPersistQueueRef.current
+        .then(async () => {
+          const freshData =
+            client.getQueryData<ChannelPricingData>(['channel-pricing']) ?? data
+          const rev =
+            pendingServerStateRef.current.revision ?? freshData.revision
+          const cleanRule = sanitizeRuleForChannel(nextServerRule, ch)
+          await saveChannelPricing(cleanRule, rev)
+          const latest = await client.fetchQuery({
+            queryKey: ['channel-pricing'],
+            queryFn: getChannelPricing,
+            staleTime: 0,
+          })
+          pendingServerStateRef.current.revision = latest.revision
+          const persistedFromServer = latest?.rules?.find(
+            (r) => r.channel_id === channelId
+          ) ?? { channel_id: channelId }
+
+          if (
+            pendingServerStateRef.current.rules.get(channelId) ===
+            nextServerRule
+          ) {
+            pendingServerStateRef.current.rules.delete(channelId)
+            setDrafts((prev) => {
+              const currentDraft = prev[channelId]
+              if (!currentDraft) return prev
+              const cleanDraft = sanitizeRuleForChannel(currentDraft, ch)
+              const cleanPersisted = sanitizeRuleForChannel(
+                persistedFromServer,
+                ch
+              )
+              if (
+                JSON.stringify(cleanDraft) === JSON.stringify(cleanPersisted)
+              ) {
+                const copy = { ...prev }
+                delete copy[channelId]
+                return copy
+              }
+              return prev
+            })
+          }
+          await client.invalidateQueries({ queryKey: ['pricing'] })
+        })
+        .catch(() => {
+          pendingServerStateRef.current.revision = null
+          pendingServerStateRef.current.rules.delete(channelId)
+          void client.invalidateQueries({ queryKey: ['channel-pricing'] })
+          toast.error(t('Check prices or reload to get the latest changes.'))
+        })
+    },
+    [channelById, client, data, t]
+  )
+
   const saveMutation = useMutation({
     mutationFn: async (target: number | 'all') => {
+      await groupPersistQueueRef.current
       const ids = target === 'all' ? dirtyChannelIds : [target]
-      let currentRevision = data.revision
+      const freshData =
+        client.getQueryData<ChannelPricingData>(['channel-pricing']) ?? data
+      let currentRevision =
+        pendingServerStateRef.current.revision ?? freshData.revision
       const savedIds: number[] = []
       for (const id of ids) {
         const draft = drafts[id]
@@ -319,7 +411,8 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
           queryFn: getChannelPricing,
           staleTime: 0,
         })
-        currentRevision = latest.revision
+        currentRevision = latest?.revision ?? currentRevision
+        pendingServerStateRef.current.revision = currentRevision
       }
       return savedIds
     },
@@ -695,6 +788,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
           modelFilter={modelFilter}
           isSaving={saveMutation.isPending}
           onChangeRule={handleChangeRule}
+          onPersistGroupTransform={handlePersistGroupTransform}
           onResetChannel={handleResetChannel}
           onSaveChannel={handleRequestSave}
         />
@@ -703,6 +797,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
         <PassageQuickOverviewTable
           passages={tabChannels}
           allRawChannels={data.channels}
+          allGroups={allWorkbookGroups}
           secondaryToPrimary={secondaryToPrimary}
           duplicateLabelMap={duplicateLabelMap}
           ruleMap={ruleMap}
@@ -724,6 +819,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
             }
           }}
           onChangeRule={handleChangeRule}
+          onPersistGroupTransform={handlePersistGroupTransform}
           onResetChannel={handleResetChannel}
           onSaveChannel={handleRequestSave}
         />
@@ -758,6 +854,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                 collapsed={!expandedChannelIds[ch.id]}
                 onToggleCollapsed={() => handleToggleSingleChannel(ch.id)}
                 onChangeRule={handleChangeRule}
+                onPersistGroupTransform={handlePersistGroupTransform}
                 onResetChannel={handleResetChannel}
                 onSaveChannel={handleRequestSave}
                 onOpenCreateGroup={
@@ -833,27 +930,14 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
         onCreated={(createdGroup) => {
           if (createTargetChannelId !== null) {
             const targetId = createTargetChannelId
-            setDrafts((prev) => {
-              const base =
-                prev[targetId] ??
-                ruleMap.get(targetId) ?? { channel_id: targetId }
-              if (!base.allowed_groups || base.allowed_groups.length === 0) {
-                return prev
-              }
-              if (base.allowed_groups.includes(createdGroup)) {
-                return prev
-              }
-              return {
-                ...prev,
-                [targetId]: {
-                  ...base,
-                  allowed_groups: [
-                    ...base.allowed_groups,
-                    createdGroup,
-                  ].sort(),
-                },
-              }
-            })
+            handlePersistGroupTransform(targetId, (base) =>
+              toggleSingleGroupVisibilityOnRule(
+                base,
+                [...allWorkbookGroups, createdGroup],
+                createdGroup,
+                true
+              )
+            )
           }
           setCreateTargetChannelId(null)
           setOnlyDiscountedGroups(false)
@@ -880,6 +964,7 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
 function PassageQuickOverviewTable(props: {
   passages: ChannelPricingChannel[]
   allRawChannels: ChannelPricingChannel[]
+  allGroups: string[]
   secondaryToPrimary: Map<number, number>
   duplicateLabelMap: Map<number, number[]>
   ruleMap: Map<number, ChannelPricingRule>
@@ -892,6 +977,10 @@ function PassageQuickOverviewTable(props: {
   onToggleDetailMatrices: () => void
   onSelectChannel: (id: number | 'all') => void
   onChangeRule: (channelId: number, next: ChannelPricingRule) => void
+  onPersistGroupTransform: (
+    channelId: number,
+    transform: (base: ChannelPricingRule) => ChannelPricingRule
+  ) => void
   onResetChannel: (channelId: number) => void
   onSaveChannel: (channelId: number) => void
 }) {
@@ -1043,7 +1132,12 @@ function PassageQuickOverviewTable(props: {
               const customGroupEntries = Object.entries(
                 rule.group_ratios ?? {}
               ).filter(([g]) => g !== 'default')
-              const allowedGroups = rule.allowed_groups ?? []
+              const allowedGroups = rule.closed_all_groups
+                ? []
+                : (rule.allowed_groups ?? [])
+              const canOpenMoreGroups =
+                props.allGroups.length > 0 &&
+                allowedGroups.length < props.allGroups.length
               const availableToBundle = props.allRawChannels.filter(
                 (cand) =>
                   cand.id !== ch.id &&
@@ -1291,26 +1385,32 @@ function PassageQuickOverviewTable(props: {
                   <td className='border-r px-3 py-2.5 align-middle'>
                     <div className='flex flex-wrap items-center gap-1.5'>
                       {allowedGroups.length > 0 ? (
-                        <>
-                          <Badge variant='warning' className='text-xs'>
-                            {t('Whitelist ({{count}})', {
-                              count: allowedGroups.length,
-                            })}
-                          </Badge>
-                          <button
-                            type='button'
-                            className='text-primary text-xs font-medium underline-offset-2 hover:underline'
-                            onClick={() =>
-                              patchRowRule({ allowed_groups: undefined })
-                            }
-                          >
-                            {t('Open to all')}
-                          </button>
-                        </>
-                      ) : (
-                        <Badge variant='outline' className='text-xs'>
-                          {t('Open to all groups')}
+                        <Badge variant='warning' className='text-xs'>
+                          {t('Whitelist ({{count}})', {
+                            count: allowedGroups.length,
+                          })}
                         </Badge>
+                      ) : (
+                        <Badge
+                          variant='outline'
+                          className='text-muted-foreground text-xs'
+                        >
+                          {t('Closed to all user groups')}
+                        </Badge>
+                      )}
+                      {canOpenMoreGroups && (
+                        <button
+                          type='button'
+                          disabled={props.isSaving}
+                          className='text-primary text-xs font-medium underline-offset-2 hover:underline disabled:opacity-50'
+                          onClick={() =>
+                            props.onPersistGroupTransform(ch.id, (base) =>
+                              openAllGroupsOnRule(base, props.allGroups)
+                            )
+                          }
+                        >
+                          {t('Open to all')}
+                        </button>
                       )}
                       {customGroupEntries.slice(0, 3).map(([g, r]) => (
                         <Badge

@@ -474,7 +474,7 @@ func TestChannelPricingCustomerPin(t *testing.T) {
 	id := strconv.Itoa(ch.Id)
 	prev := common.OptionMap
 	t.Cleanup(func() { common.OptionMap = prev })
-	common.OptionMap = map[string]string{"ChannelPricingRules": `[{"channel_id":` + id + `,"default_scale":0.6,"group_ratios":{"vip":0.8}}]`}
+	common.OptionMap = map[string]string{"ChannelPricingRules": `[{"channel_id":` + id + `,"default_scale":0.6,"allowed_groups":["default","vip"],"group_ratios":{"vip":0.8}}]`}
 	for _, tc := range []struct {
 		header, group string
 		repeat, limit bool
@@ -584,8 +584,9 @@ func TestTokenBoundPassageVisibilitySpecValidationAndCanonicalAlias(t *testing.T
 			},
 		},
 		{
-			ChannelID: chBasic.Id,
-			Label:     "标准视频通道",
+			ChannelID:     chBasic.Id,
+			Label:         "标准视频通道",
+			AllowedGroups: []string{"default", "vip"},
 			Capabilities: map[string]model.ChannelModelCapability{
 				"doubao-seedance-2.5": {
 					Resolutions: []string{"480P", "720P"},

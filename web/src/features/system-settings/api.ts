@@ -184,6 +184,7 @@ export type ChannelPricingRule = {
   channel_id: number
   channel_ids?: number[]
   label?: string
+  closed_all_groups?: boolean
   visible_groups?: string[]
   allowed_groups?: string[]
   model_allowed_groups?: Record<string, string[]>

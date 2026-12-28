@@ -27,7 +27,13 @@ it('renders side-by-side user group columns, previews overrides, and preserves o
   vi.mocked(getChannelPricing).mockResolvedValue({
     exchange: 8,
     revision: 'r1',
-    rules: [{ channel_id: 1, group_ratios: { vip: 0.5 } }],
+    rules: [
+      {
+        channel_id: 1,
+        allowed_groups: ['default', 'vip'],
+        group_ratios: { vip: 0.5 },
+      },
+    ],
     channels: [
       {
         id: 1,
@@ -127,7 +133,10 @@ it('displays multiple upstream sources as separate spreadsheet tables and suppor
   vi.mocked(getChannelPricing).mockImplementation(async () => ({
     exchange: 1,
     revision: `rev-${revCount}`,
-    rules: [],
+    rules: [
+      { channel_id: 3, allowed_groups: ['default', 'vip1'] },
+      { channel_id: 5, allowed_groups: ['default', 'vip1'] },
+    ],
     channels: [
       {
         id: 3,
@@ -208,6 +217,7 @@ it('displays multiple upstream sources as separate spreadsheet tables and suppor
     1,
     {
       channel_id: 3,
+      allowed_groups: ['default', 'vip1'],
       group_model_ratios: { vip1: { 'model-a': 0.55 } },
     },
     'rev-1'
@@ -216,6 +226,7 @@ it('displays multiple upstream sources as separate spreadsheet tables and suppor
     2,
     {
       channel_id: 5,
+      allowed_groups: ['default', 'vip1'],
       group_model_ratios: { default: { 'model-b': 0.9 } },
     },
     'rev-2'
@@ -230,7 +241,7 @@ it('configures passage visibility groups and per-model resolution capability pil
   vi.mocked(getChannelPricing).mockResolvedValue({
     exchange: 1,
     revision: 'rev-cap',
-    rules: [],
+    rules: [{ channel_id: 9, allowed_groups: ['default', 'vip'] }],
     channels: [
       {
         id: 9,
@@ -333,6 +344,10 @@ it('caps matrix columns when there are many user groups and supports single-cust
     exchange: 1,
     revision: `rev-many-${rev}`,
     rules: [
+      {
+        channel_id: 9,
+        allowed_groups: Object.keys(manyGroups).sort(),
+      },
       {
         channel_id: 11,
         label: 'Official Full Passage',
@@ -569,24 +584,23 @@ it('caps matrix columns when there are many user groups and supports single-cust
   const dialog = within(await screen.findByRole('alertdialog'))
   fireEvent.click(dialog.getAllByRole('button').at(-1) as HTMLElement)
 
-  await waitFor(() => expect(saveChannelPricing).toHaveBeenCalledTimes(2))
-  expect(saveChannelPricing).toHaveBeenNthCalledWith(
-    1,
-    expect.objectContaining({
-      channel_id: 9,
-      group_disabled_models: { studio_z: ['doubao-seedance-2.5'] },
-      group_ratios: { studio_z: 0.75 },
-    }),
-    'rev-many-1'
+  await waitFor(() =>
+    expect(saveChannelPricing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel_id: 9,
+        group_disabled_models: { studio_z: ['doubao-seedance-2.5'] },
+        group_ratios: { studio_z: 0.75 },
+      }),
+      expect.stringMatching(/^rev-many-/)
+    )
   )
-  expect(saveChannelPricing).toHaveBeenNthCalledWith(
-    2,
+  expect(saveChannelPricing).toHaveBeenCalledWith(
     expect.objectContaining({
       channel_id: 11,
       allowed_groups: ['studio_z', 'vip1'],
       group_model_ratios: { studio_z: { 'doubao-seedance-2.5': 0.6 } },
     }),
-    'rev-many-2'
+    expect.stringMatching(/^rev-many-/)
   )
   client.clear()
 })
@@ -707,6 +721,7 @@ it('aggregates multiple upstream channels into one passage workbook with unified
         channel_ids: [10, 12],
         label: '精品通道',
         default_scale: 0.9,
+        allowed_groups: ['default', 'vip'],
         group_ratios: { vip: 0.75 },
         capabilities: {
           'wan3.0-video': {
@@ -718,8 +733,6 @@ it('aggregates multiple upstream channels into one passage workbook with unified
       'rev-agg-1'
     )
   )
-  const savedRuleArg = vi.mocked(saveChannelPricing).mock.calls[0][0]
-  expect(savedRuleArg.allowed_groups).toBeUndefined()
   client.clear()
 })
 
@@ -833,6 +846,7 @@ it('renders structured per-resolution variable prices and surfaces upstream rema
       {
         channel_id: 5,
         label: '标准视频通道',
+        allowed_groups: ['default', 'vip'],
         group_model_ratios: { default: { 'wan3.0-video': 0.35 } },
       },
       {
@@ -897,4 +911,130 @@ it('renders structured per-resolution variable prices and surfaces upstream rema
   // VIP 50% inherited discount prices (¥0.15 / ¥0.3 / ¥0.6)
   expect(within(sheet5).getByText('¥0.15')).toBeVisible()
   client.clear()
+})
+
+it('defaults unconfigured passages to 0 open user groups, allows deleting the last user group, and immediately persists group additions/deletions to backend', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  let serverRev = 1
+  let serverRules: Array<{
+    channel_id: number
+    allowed_groups?: string[]
+    closed_all_groups?: boolean
+  }> = []
+
+  vi.mocked(getChannelPricing).mockImplementation(async () => ({
+    exchange: 1,
+    revision: `rev-zheyin-${serverRev}`,
+    rules: serverRules,
+    channels: [
+      {
+        id: 12,
+        name: '浙引元朝',
+        groups: { default: 1, vip1: 0.85 },
+        status: 1,
+        models: [
+          {
+            id: 201,
+            model_name: 'happywan',
+            model_price: 10,
+            quota_type: 1,
+            model_ratio: 0,
+            completion_ratio: 0,
+            enable_groups: ['default', 'vip1'],
+          },
+        ],
+      },
+    ],
+  }))
+  vi.mocked(saveChannelPricing).mockImplementation(async (rule) => {
+    serverRev += 1
+    serverRules = [rule]
+  })
+
+  const { unmount } = render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+
+  const sheet12 = await screen.findByRole('region', { name: '#12 浙引元朝' })
+  // Collapsed row already shows Closed to all user groups
+  expect(
+    within(sheet12).getByText('Closed to all user groups')
+  ).toBeVisible()
+
+  fireEvent.click(within(sheet12).getByRole('button', { name: 'Expand' }))
+
+  // 1. Default closed to ALL user groups: 0 user groups open, empty hint shown, neither default nor vip1 columns exist
+  expect(
+    within(sheet12).getByText('0 user groups · Page 1 / 1')
+  ).toBeVisible()
+  expect(within(sheet12).getByText('No user groups open yet')).toBeVisible()
+  expect(
+    within(sheet12).queryByLabelText('default Channel rate (%)')
+  ).not.toBeInTheDocument()
+  expect(
+    within(sheet12).queryByLabelText('vip1 Channel rate (%)')
+  ).not.toBeInTheDocument()
+
+  // 2. Manually add vip1 -> auto-persists to backend immediately without clicking Save changes!
+  fireEvent.click(within(sheet12).getByLabelText('#12 Add user group'))
+  fireEvent.click(await screen.findByRole('button', { name: /vip1/i }))
+  await waitFor(() =>
+    expect(saveChannelPricing).toHaveBeenLastCalledWith(
+      { channel_id: 12, allowed_groups: ['vip1'] },
+      'rev-zheyin-1'
+    )
+  )
+  expect(
+    within(sheet12).getByText('1 user groups · Page 1 / 1')
+  ).toBeVisible()
+
+  // 3. Delete the LAST remaining user group (vip1): Delete button is enabled and immediately persists closed_all_groups: true!
+  const deleteLastBtn = within(sheet12).getByLabelText(
+    '#12 vip1 Remove group from passage'
+  )
+  expect(deleteLastBtn).toBeEnabled()
+  fireEvent.click(deleteLastBtn)
+
+  await waitFor(() =>
+    expect(saveChannelPricing).toHaveBeenLastCalledWith(
+      { channel_id: 12, closed_all_groups: true },
+      'rev-zheyin-2'
+    )
+  )
+  expect(
+    within(sheet12).getByText('0 user groups · Page 1 / 1')
+  ).toBeVisible()
+  expect(
+    within(sheet12).queryByLabelText('vip1 Channel rate (%)')
+  ).not.toBeInTheDocument()
+
+  // 4. Simulate full browser refresh: unmount + fresh QueryClient render -> deleted user group stays gone!
+  unmount()
+  client.clear()
+
+  const freshClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={freshClient}>
+      <ChannelPricingCard />
+    </QueryClientProvider>
+  )
+  const refreshedSheet = await screen.findByRole('region', {
+    name: '#12 浙引元朝',
+  })
+  fireEvent.click(
+    within(refreshedSheet).getByRole('button', { name: 'Expand' })
+  )
+  expect(
+    within(refreshedSheet).getByText('0 user groups · Page 1 / 1')
+  ).toBeVisible()
+  expect(
+    within(refreshedSheet).queryByLabelText('vip1 Channel rate (%)')
+  ).not.toBeInTheDocument()
+  freshClient.clear()
 })

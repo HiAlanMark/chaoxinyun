@@ -10,7 +10,6 @@ import (
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -194,8 +193,9 @@ func TestPassageVisibilityIsolationAndSpecValidation(t *testing.T) {
 			},
 		},
 		{
-			ChannelID: 9,
-			Label:     "Standard Passage",
+			ChannelID:     9,
+			Label:         "Standard Passage",
+			AllowedGroups: []string{"default", "vip"},
 			Capabilities: map[string]ChannelModelCapability{
 				"doubao-seedance-2.5": {
 					Resolutions: []string{"480P", "720P"},
@@ -213,11 +213,13 @@ func TestPassageVisibilityIsolationAndSpecValidation(t *testing.T) {
 	}
 	book := &ChannelPriceBook{byID: byID}
 
-	// Visibility isolation
+	// Visibility isolation: unconfigured passages (e.g. #12) default to closed for all user groups
 	assert.False(t, book.AllowsGroup(11, ""))
 	assert.False(t, book.AllowsGroup(11, "default"))
 	assert.True(t, book.AllowsGroup(11, "vip"))
 	assert.True(t, book.AllowsGroup(9, "default"))
+	assert.False(t, book.AllowsGroup(12, "default"))
+	assert.False(t, book.AllowsGroup(12, "vip"))
 
 	p := Pricing{
 		ModelName:  "doubao-seedance-2.5",
@@ -317,8 +319,9 @@ func TestPassageVisibilityIsolationAndSpecValidation(t *testing.T) {
 	// Per-(passage x model x userGroup) fine-grained open/close isolation
 	fineRules, err := normalizeChannelPricingRules([]ChannelPricingRule{
 		{
-			ChannelID: 3,
-			Label:     "High-Speed Passage",
+			ChannelID:     3,
+			Label:         "High-Speed Passage",
+			AllowedGroups: []string{"default", "vip", "trial"},
 			ModelAllowedGroups: map[string][]string{
 				"happywan-prime": {"vip"},
 			},
@@ -326,9 +329,14 @@ func TestPassageVisibilityIsolationAndSpecValidation(t *testing.T) {
 				"trial": {"wan3.0-video"},
 			},
 		},
+		{
+			ChannelID:     8,
+			Label:         "Trial Open Passage",
+			AllowedGroups: []string{"trial"},
+		},
 	})
 	require.NoError(t, err)
-	fineBook := &ChannelPriceBook{byID: map[int]ChannelPricingRule{3: fineRules[0]}}
+	fineBook := &ChannelPriceBook{byID: map[int]ChannelPricingRule{3: fineRules[0], 8: fineRules[1]}}
 	assert.True(t, fineBook.AllowsGroupModel(3, "vip", "happywan-prime"))
 	assert.False(t, fineBook.AllowsGroupModel(3, "default", "happywan-prime"))
 	assert.False(t, fineBook.AllowsGroupModel(3, "trial", "happywan-prime"))
@@ -430,9 +438,11 @@ func TestSyncChannelRoutingGroupsAndPublicChannelIsolation(t *testing.T) {
 		require.NoError(t, migrateChannelGroupToText())
 	}
 	prev := common.OptionMap
-	common.OptionMap = map[string]string{}
+	common.OptionMap = map[string]string{channelPricingOptionKey: "[]"}
+	InvalidatePricingCache()
 	t.Cleanup(func() {
 		common.OptionMap = prev
+		InvalidatePricingCache()
 		DB.Where("key = ?", channelPricingOptionKey).Delete(&Option{})
 	})
 
@@ -452,19 +462,45 @@ func TestSyncChannelRoutingGroupsAndPublicChannelIsolation(t *testing.T) {
 		Models: "doubao-seedance-2.5",
 		Group:  "default,vip",
 	}
+	unconfiguredCh := &Channel{
+		Name:   "Newly Added Unconfigured Passage",
+		Type:   constant.ChannelTypeOpenAI,
+		Key:    "sk-test-unconfigured",
+		Status: common.ChannelStatusEnabled,
+		Models: "doubao-seedance-2.5",
+		Group:  "default,vip",
+	}
 	require.NoError(t, DB.Create(publicCh).Error)
 	require.NoError(t, DB.Create(privateCh).Error)
+	require.NoError(t, DB.Create(unconfiguredCh).Error)
 	t.Cleanup(func() {
 		_ = publicCh.DeleteAbilities()
 		_ = privateCh.DeleteAbilities()
+		_ = unconfiguredCh.DeleteAbilities()
 		DB.Delete(&Channel{}, publicCh.Id)
 		DB.Delete(&Channel{}, privateCh.Id)
+		DB.Delete(&Channel{}, unconfiguredCh.Id)
 	})
 	require.NoError(t, publicCh.UpdateAbilities(nil))
 	require.NoError(t, privateCh.UpdateAbilities(nil))
+	require.NoError(t, unconfiguredCh.UpdateAbilities(nil))
 
-	// Restrict privateCh to AllowedGroups = ["vip"]
+	explicitManyGroups := []string{
+		"default", "vip", "vip1", "VIP2", "svip", "standard", "professional",
+		"flagship", "enterprise", "wanlian", "NanjingJujing", "HangzhouJujing",
+		"sanling-shuzhi", "private-wdlfw", "tcs-seedance", "r1_default", "r4_default",
+		"r4_77421", "xialinming", "xunliukeji", "tokenyang", "test", "cxy",
+		"标准", "微信：勇敢的心", "partner-a", "migrated-b",
+	}
 	book, err := ChannelPrices()
+	require.NoError(t, err)
+	require.NoError(t, UpdateChannelPricingRule(ChannelPricingRule{
+		ChannelID:     publicCh.Id,
+		Label:         "Multi-Group Passage",
+		AllowedGroups: explicitManyGroups,
+	}, book.Revision))
+
+	book, err = ChannelPrices()
 	require.NoError(t, err)
 	require.NoError(t, UpdateChannelPricingRule(ChannelPricingRule{
 		ChannelID:     privateCh.Id,
@@ -472,44 +508,48 @@ func TestSyncChannelRoutingGroupsAndPublicChannelIsolation(t *testing.T) {
 		AllowedGroups: []string{"vip"},
 	}, book.Revision))
 
-	// 1. Reconciling 25+ user groups (>220 chars total, exceeding legacy varchar(64)) syncs publicCh automatically while leaving privateCh untouched!
-	prevRatio := ratio_setting.GetGroupRatioCopy()
-	manyGroupsJSON := `{"default":1,"vip":1,"vip1":1,"VIP2":1,"svip":1,"standard":1,"professional":1,"flagship":1,"enterprise":1,"wanlian":1,"NanjingJujing":1,"HangzhouJujing":1,"sanling-shuzhi":1,"private-wdlfw":1,"tcs-seedance":1,"r1_default":1,"r4_default":1,"r4_77421":0.8,"xialinming":1,"xunliukeji":1,"tokenyang":1,"test":1,"cxy":1,"标准":1,"微信：勇敢的心":1,"partner-a":0.9,"migrated-b":0.85,"auto":1}`
-	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(manyGroupsJSON))
-	t.Cleanup(func() {
-		if raw, mErr := common.Marshal(prevRatio); mErr == nil {
-			_ = ratio_setting.UpdateGroupRatioByJSONString(string(raw))
-		}
-	})
+	// 1. Reconciling channels against ChannelPricingRules keeps 25+ groups (>220 chars) on publicCh,
+	// removes unauthorized "default" from privateCh, and closes unconfiguredCh to 0 groups + 0 abilities!
 	require.NoError(t, SyncAllDefinedGroupsToPublicChannels())
 
-	var reloadedPublic, reloadedPrivate Channel
+	var reloadedPublic, reloadedPrivate, reloadedUnconfigured Channel
 	require.NoError(t, DB.First(&reloadedPublic, publicCh.Id).Error)
 	require.NoError(t, DB.First(&reloadedPrivate, privateCh.Id).Error)
+	require.NoError(t, DB.First(&reloadedUnconfigured, unconfiguredCh.Id).Error)
 	assert.Greater(t, len(reloadedPublic.Group), 200)
 	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "partner-a")
-	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "migrated-b")
-	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "HangzhouJujing")
 	assert.Contains(t, splitChannelGroups(reloadedPublic.Group), "微信：勇敢的心")
-	assert.NotContains(t, splitChannelGroups(reloadedPublic.Group), "auto")
-	assert.NotContains(t, splitChannelGroups(reloadedPrivate.Group), "partner-a")
-	assert.NotContains(t, splitChannelGroups(reloadedPrivate.Group), "migrated-b")
+	assert.Equal(t, []string{"vip"}, splitChannelGroups(reloadedPrivate.Group))
+	assert.Equal(t, "", reloadedUnconfigured.Group)
 
-	var pubAbilityCount, privAbilityCount int64
+	var pubAbilityCount, privDefaultAbilities, unconfAbilities int64
 	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", publicCh.Id, "partner-a").Count(&pubAbilityCount).Error)
-	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", privateCh.Id, "partner-a").Count(&privAbilityCount).Error)
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", privateCh.Id, "default").Count(&privDefaultAbilities).Error)
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ?", unconfiguredCh.Id).Count(&unconfAbilities).Error)
 	assert.EqualValues(t, 1, pubAbilityCount)
-	assert.EqualValues(t, 0, privAbilityCount)
+	assert.EqualValues(t, 0, privDefaultAbilities)
+	assert.EqualValues(t, 0, unconfAbilities)
 
-	// 2. Explicitly authorizing "enterprise-vip" on privateCh via SyncChannelRoutingGroups adds it to privateCh + abilities!
-	require.NoError(t, SyncChannelRoutingGroups(privateCh.Id, []string{"enterprise-vip"}, nil))
+	// 2. Deleting the last remaining user group ("vip") from privateCh persists closed_all_groups=true and clears Group + Abilities!
+	book, err = ChannelPrices()
+	require.NoError(t, err)
+	require.NoError(t, UpdateChannelPricingRule(ChannelPricingRule{
+		ChannelID:       privateCh.Id,
+		ClosedAllGroups: true,
+	}, book.Revision))
+	require.NoError(t, ReplaceChannelRoutingGroups(privateCh.Id, nil))
+
+	book, err = ChannelPrices()
+	require.NoError(t, err)
+	assert.True(t, book.Rule(privateCh.Id).ClosedAllGroups)
+	assert.False(t, book.AllowsGroup(privateCh.Id, "vip"))
 	require.NoError(t, DB.First(&reloadedPrivate, privateCh.Id).Error)
-	assert.Contains(t, splitChannelGroups(reloadedPrivate.Group), "enterprise-vip")
-	var entAbilityCount int64
-	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ? AND \"group\" = ?", privateCh.Id, "enterprise-vip").Count(&entAbilityCount).Error)
-	assert.EqualValues(t, 1, entAbilityCount)
+	assert.Equal(t, "", reloadedPrivate.Group)
+	var privTotalAbilities int64
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ?", privateCh.Id).Count(&privTotalAbilities).Error)
+	assert.EqualValues(t, 0, privTotalAbilities)
 
-	// 3. Also verify SQLite compatibility for SyncChannelRoutingGroups & SyncPublicChannelsForGroups
+	// 3. Also verify SQLite compatibility for ReplaceChannelRoutingGroups (add -> remove down to 0 groups)
 	sqliteDB, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "sync_groups.sqlite")), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, sqliteDB.AutoMigrate(&Option{}, &Channel{}, &Ability{}))
@@ -520,10 +560,17 @@ func TestSyncChannelRoutingGroupsAndPublicChannelIsolation(t *testing.T) {
 		DB = origDB
 		common.SetDatabaseTypes(common.DatabaseTypePostgreSQL, common.DatabaseTypePostgreSQL)
 	}()
-	sqCh := &Channel{Name: "SQLite Public", Type: constant.ChannelTypeOpenAI, Key: "sk-sq", Status: common.ChannelStatusEnabled, Models: "wan3.0-video", Group: "default"}
+	sqCh := &Channel{Name: "SQLite Passage", Type: constant.ChannelTypeOpenAI, Key: "sk-sq", Status: common.ChannelStatusEnabled, Models: "wan3.0-video", Group: "default,sqlite-vip"}
 	require.NoError(t, DB.Create(sqCh).Error)
-	require.NoError(t, SyncPublicChannelsForGroups([]string{"sqlite-vip"}))
+	require.NoError(t, sqCh.UpdateAbilities(nil))
+	require.NoError(t, ReplaceChannelRoutingGroups(sqCh.Id, []string{"sqlite-vip"}))
 	var sqReloaded Channel
 	require.NoError(t, DB.First(&sqReloaded, sqCh.Id).Error)
-	assert.Equal(t, "default,sqlite-vip", sqReloaded.Group)
+	assert.Equal(t, "sqlite-vip", sqReloaded.Group)
+	require.NoError(t, ReplaceChannelRoutingGroups(sqCh.Id, nil))
+	require.NoError(t, DB.First(&sqReloaded, sqCh.Id).Error)
+	assert.Equal(t, "", sqReloaded.Group)
+	var sqAbilities int64
+	require.NoError(t, DB.Model(&Ability{}).Where("channel_id = ?", sqCh.Id).Count(&sqAbilities).Error)
+	assert.EqualValues(t, 0, sqAbilities)
 }

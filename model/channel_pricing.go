@@ -52,6 +52,7 @@ type ChannelPricingRule struct {
 	ChannelID           int                               `json:"channel_id"`
 	ChannelIDs          []int                             `json:"channel_ids,omitempty"`
 	Label               string                            `json:"label,omitempty"`
+	ClosedAllGroups     bool                              `json:"closed_all_groups,omitempty"`
 	VisibleGroups       []string                          `json:"visible_groups,omitempty"`
 	AllowedGroups       []string                          `json:"allowed_groups,omitempty"`
 	ModelAllowedGroups  map[string][]string               `json:"model_allowed_groups,omitempty"`
@@ -78,6 +79,33 @@ func (r ChannelPricingRule) MemberChannelIDs() []int {
 	}
 	slices.Sort(extras)
 	return append(ids, extras...)
+}
+
+// AuthorizedRoutingGroups returns the exact deduplicated list of customer user
+// groups authorized to route to this passage. Passages are closed by default:
+// when ClosedAllGroups is true or no groups are explicitly authorized, nil is returned.
+func (r ChannelPricingRule) AuthorizedRoutingGroups() []string {
+	if r.ClosedAllGroups {
+		return nil
+	}
+	groups := make([]string, 0, len(r.AllowedGroups)+len(r.ModelAllowedGroups)+len(r.GroupRatios)+len(r.GroupModelRatios))
+	groups = append(groups, r.AllowedGroups...)
+	for _, gs := range r.ModelAllowedGroups {
+		groups = append(groups, gs...)
+	}
+	for g, ratio := range r.GroupRatios {
+		if ratio != nil && (setting.IsRestrictedGroup(g) || slices.Contains(r.AllowedGroups, g)) {
+			groups = append(groups, g)
+		}
+	}
+	for g, models := range r.GroupModelRatios {
+		if len(models) > 0 && (setting.IsRestrictedGroup(g) || slices.Contains(r.AllowedGroups, g)) {
+			groups = append(groups, g)
+		}
+	}
+	cleaned := cleanRoutingGroupNames(groups)
+	slices.Sort(cleaned)
+	return cleaned
 }
 
 type ChannelQuote struct {
@@ -183,6 +211,9 @@ func normalizeChannelPricingRules(rules []ChannelPricingRule) ([]ChannelPricingR
 			} else {
 				rules[i].ModelAllowedGroups = nil
 			}
+		}
+		if len(rules[i].AllowedGroups) > 0 || len(rules[i].ModelAllowedGroups) > 0 {
+			rules[i].ClosedAllGroups = false
 		}
 		if len(r.GroupDisabledModels) > 0 {
 			cleanGroupDisabled := make(map[string][]string, len(r.GroupDisabledModels))
@@ -337,10 +368,11 @@ func (b ChannelBase) RequestRate() float64 { return *b.Request / operation_setti
 
 // Snapshots are immutable. Avoid decoding the entire catalog per request.
 type ChannelPriceBook struct {
-	Rules    []ChannelPricingRule `json:"rules"`
-	Revision string               `json:"revision"`
-	byID     map[int]ChannelPricingRule
-	raw      string
+	Rules              []ChannelPricingRule `json:"rules"`
+	Revision           string               `json:"revision"`
+	byID               map[int]ChannelPricingRule
+	raw                string
+	legacyUnconfigured bool
 }
 
 var channelPriceMu sync.Mutex
@@ -356,15 +388,21 @@ func ChannelPrices() (*ChannelPriceBook, error) {
 	channelPriceMu.Lock()
 	defer channelPriceMu.Unlock()
 	common.OptionMapRWMutex.RLock()
-	raw := common.OptionMap[channelPricingOptionKey]
+	raw, hasOptionKey := common.OptionMap[channelPricingOptionKey]
 	common.OptionMapRWMutex.RUnlock()
+	legacyUnconfigured := !hasOptionKey
 	if raw == "" {
 		raw = "[]"
 	}
-	if cachedChannelPrices != nil && cachedChannelPrices.raw == raw {
+	if cachedChannelPrices != nil && cachedChannelPrices.raw == raw && cachedChannelPrices.legacyUnconfigured == legacyUnconfigured {
 		return cachedChannelPrices, nil
 	}
-	book := &ChannelPriceBook{raw: raw, Revision: priceRevision(raw), byID: map[int]ChannelPricingRule{}}
+	book := &ChannelPriceBook{
+		raw:                raw,
+		Revision:           priceRevision(raw),
+		byID:               map[int]ChannelPricingRule{},
+		legacyUnconfigured: legacyUnconfigured,
+	}
 	if err := common.Unmarshal([]byte(raw), &book.Rules); err != nil {
 		return nil, err
 	}
@@ -512,9 +550,8 @@ func ruleExplicitlyAuthorizesGroup(rule ChannelPricingRule, userGroup string) bo
 }
 
 // AllowsGroup reports whether userGroup is permitted to see and route to
-// passage channelID. An empty AllowedGroups slice leaves visibility open to all
-// normal groups connected to the underlying channel, while restricted
-// whitelist-only groups require explicit authorization on the passage.
+// passage channelID. Passages are closed to all user groups by default until
+// user groups are explicitly added in ChannelPricingRules.
 func (b *ChannelPriceBook) AllowsGroup(channelID int, userGroup string) bool {
 	if userGroup == "" {
 		userGroup = "default"
@@ -523,14 +560,25 @@ func (b *ChannelPriceBook) AllowsGroup(channelID int, userGroup string) bool {
 	if b == nil || channelID <= 0 {
 		return !restricted
 	}
+	if b.legacyUnconfigured && len(b.byID) == 0 {
+		return !restricted
+	}
 	rule, exists := b.byID[channelID]
+	if !exists || rule.ClosedAllGroups {
+		return false
+	}
 	if restricted {
-		return exists && ruleExplicitlyAuthorizesGroup(rule, userGroup)
+		return ruleExplicitlyAuthorizesGroup(rule, userGroup)
 	}
-	if !exists || len(rule.AllowedGroups) == 0 {
-		return true
+	if len(rule.AllowedGroups) > 0 {
+		return slices.Contains(rule.AllowedGroups, userGroup)
 	}
-	return slices.Contains(rule.AllowedGroups, userGroup)
+	for _, allowed := range rule.ModelAllowedGroups {
+		if slices.Contains(allowed, userGroup) {
+			return true
+		}
+	}
+	return false
 }
 
 func pricingModelCandidates(modelName string) []string {
@@ -566,6 +614,18 @@ func (b *ChannelPriceBook) AllowsGroupModel(channelID int, userGroup, modelName 
 		return !setting.IsRestrictedGroup(userGroup)
 	}
 	candidates := pricingModelCandidates(modelName)
+	if !setting.IsRestrictedGroup(userGroup) && len(rule.AllowedGroups) == 0 {
+		matchedModelWhitelist := false
+		for _, cand := range candidates {
+			if slices.Contains(rule.ModelAllowedGroups[cand], userGroup) {
+				matchedModelWhitelist = true
+				break
+			}
+		}
+		if !matchedModelWhitelist {
+			return false
+		}
+	}
 	if len(rule.ModelAllowedGroups) > 0 {
 		for _, cand := range candidates {
 			if allowedList := rule.ModelAllowedGroups[cand]; len(allowedList) > 0 {
@@ -915,7 +975,7 @@ func UpdateChannelPricingRule(rule ChannelPricingRule, revision string) error {
 		}
 		rules = append(rules, old)
 	}
-	hasContent := rule.DefaultScale != nil || rule.Label != "" || len(members) > 1 ||
+	hasContent := rule.ClosedAllGroups || rule.DefaultScale != nil || rule.Label != "" || len(members) > 1 ||
 		len(rule.VisibleGroups)+len(rule.AllowedGroups)+len(rule.ModelAllowedGroups)+
 			len(rule.GroupDisabledModels)+len(rule.Capabilities)+len(rule.Bases)+
 			len(rule.GroupRatios)+len(rule.GroupModelRatios) > 0
@@ -979,19 +1039,16 @@ func cleanRoutingGroupNames(groups []string) []string {
 	return out
 }
 
-// SyncChannelRoutingGroups ensures explicitGroups are present in channel.Group
-// and rebuilds abilities for channelID. When openToAllGroups is non-empty and
-// channel.Group already contains "default", openToAllGroups are also merged so
-// an open-to-all passage routes every defined normal customer group out of the box.
-func SyncChannelRoutingGroups(channelID int, explicitGroups []string, openToAllGroups []string) error {
+// ReplaceChannelRoutingGroups sets channel.Group to the exact authorized
+// routing groups (removing any deleted or unauthorized groups, and setting ""
+// when no user groups are open) and rebuilds abilities for channelID.
+func ReplaceChannelRoutingGroups(channelID int, exactGroups []string) error {
 	if channelID <= 0 {
 		return nil
 	}
-	cleanExplicit := cleanRoutingGroupNames(explicitGroups)
-	cleanOpen := cleanRoutingGroupNames(openToAllGroups)
-	if len(cleanExplicit) == 0 && len(cleanOpen) == 0 {
-		return nil
-	}
+	cleanExact := cleanRoutingGroupNames(exactGroups)
+	slices.Sort(cleanExact)
+	targetGroupStr := strings.Join(cleanExact, ",")
 	changed := false
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var channel Channel
@@ -1002,23 +1059,11 @@ func SyncChannelRoutingGroups(channelID int, explicitGroups []string, openToAllG
 			return err
 		}
 		existing := splitChannelGroups(channel.Group)
-		merged := slices.Clone(existing)
-		for _, g := range cleanExplicit {
-			if !slices.Contains(merged, g) {
-				merged = append(merged, g)
-			}
-		}
-		if len(cleanOpen) > 0 && slices.Contains(existing, "default") {
-			for _, g := range cleanOpen {
-				if !setting.IsRestrictedGroup(g) && !slices.Contains(merged, g) {
-					merged = append(merged, g)
-				}
-			}
-		}
-		if len(merged) == len(existing) {
+		slices.Sort(existing)
+		if slices.Equal(existing, cleanExact) && channel.Group == targetGroupStr {
 			return nil
 		}
-		channel.Group = strings.Join(merged, ",")
+		channel.Group = targetGroupStr
 		if err := tx.Model(&Channel{}).Where("id = ?", channel.Id).Updates(map[string]any{"group": channel.Group}).Error; err != nil {
 			return err
 		}
@@ -1033,27 +1078,30 @@ func SyncChannelRoutingGroups(channelID int, explicitGroups []string, openToAllG
 	}
 	if changed {
 		InitChannelCache()
+		InvalidatePricingCache()
 		BumpSyncTopic(SyncTopicChannels)
 	}
 	return nil
 }
 
-// SyncPublicChannelsForGroups appends newly created normal customer groups onto
-// every public channel (channels whose Group contains "default" and that do not
-// carry a restrictive AllowedGroups list in ChannelPricingRules), keeping
-// private VIP passages and restricted whitelist-only groups strictly isolated.
-func SyncPublicChannelsForGroups(groups []string) error {
-	var unrestricted []string
-	for _, g := range cleanRoutingGroupNames(groups) {
-		if !setting.IsRestrictedGroup(g) {
-			unrestricted = append(unrestricted, g)
-		}
-	}
-	if len(unrestricted) == 0 {
-		return nil
-	}
+// SyncChannelRoutingGroups reconciles channel.Group and abilities for channelID
+// to exact explicitGroups.
+func SyncChannelRoutingGroups(channelID int, explicitGroups []string, _ []string) error {
+	return ReplaceChannelRoutingGroups(channelID, explicitGroups)
+}
+
+// SyncPublicChannelsForGroups is a no-op for unconfigured passages because
+// passages default to closed for all customer groups until manually added.
+func SyncPublicChannelsForGroups(_ []string) error {
+	return nil
+}
+
+// SyncAllDefinedGroupsToPublicChannels reconciles every channel's routing
+// groups and abilities against ChannelPricingRules so unconfigured passages
+// remain closed to all user groups and deleted user groups stay removed.
+func SyncAllDefinedGroupsToPublicChannels() error {
 	book, err := ChannelPrices()
-	if err != nil {
+	if err != nil || book == nil || book.legacyUnconfigured {
 		return err
 	}
 	changed := false
@@ -1064,23 +1112,17 @@ func SyncPublicChannelsForGroups(groups []string) error {
 		}
 		for i := range channels {
 			ch := &channels[i]
-			if len(book.Rule(ch.Id).AllowedGroups) > 0 {
-				continue
+			var authorized []string
+			if rule, ok := book.byID[ch.Id]; ok {
+				authorized = rule.AuthorizedRoutingGroups()
 			}
+			targetGroupStr := strings.Join(authorized, ",")
 			existing := splitChannelGroups(ch.Group)
-			if !slices.Contains(existing, "default") {
+			slices.Sort(existing)
+			if slices.Equal(existing, authorized) && ch.Group == targetGroupStr {
 				continue
 			}
-			merged := slices.Clone(existing)
-			for _, g := range unrestricted {
-				if !slices.Contains(merged, g) {
-					merged = append(merged, g)
-				}
-			}
-			if len(merged) == len(existing) {
-				continue
-			}
-			ch.Group = strings.Join(merged, ",")
+			ch.Group = targetGroupStr
 			if err := tx.Model(&Channel{}).Where("id = ?", ch.Id).Updates(map[string]any{"group": ch.Group}).Error; err != nil {
 				return err
 			}
@@ -1096,22 +1138,8 @@ func SyncPublicChannelsForGroups(groups []string) error {
 	}
 	if changed {
 		InitChannelCache()
+		InvalidatePricingCache()
 		BumpSyncTopic(SyncTopicChannels)
 	}
 	return nil
-}
-
-// SyncAllDefinedGroupsToPublicChannels reconciles all currently defined normal
-// customer user groups in GroupRatio onto every open-to-all public channel so
-// historical or migrated user groups can route immediately without manual
-// channel edits.
-func SyncAllDefinedGroupsToPublicChannels() error {
-	allGroups := ratio_setting.GetGroupRatioCopy()
-	names := make([]string, 0, len(allGroups))
-	for g := range allGroups {
-		if g != "" && g != "auto" && !setting.IsRestrictedGroup(g) {
-			names = append(names, g)
-		}
-	}
-	return SyncPublicChannelsForGroups(names)
 }

@@ -41,12 +41,14 @@ import type {
 import { ChannelAddModelsDialog } from './channel-add-models-dialog'
 import {
   classifyUpstreamRemark,
+  clearAllGroupsOnRule,
   fmtRate,
   GROUP_COLUMNS_PER_PAGE,
   hasGroupDiscountOnChannel,
   isChannelRuleInvalid,
   isGroupAllowedOnRule,
   isGroupModelAllowedOnRule,
+  openAllGroupsOnRule,
   paginateGroupSlots,
   resolveGroupRate,
   resolveRuleMemberIds,
@@ -393,6 +395,10 @@ export type UpstreamPricingSheetProps = {
   collapsed?: boolean
   onToggleCollapsed?: () => void
   onChangeRule: (channelId: number, next: ChannelPricingRule) => void
+  onPersistGroupTransform?: (
+    channelId: number,
+    transform: (base: ChannelPricingRule) => ChannelPricingRule
+  ) => void
   onResetChannel: (channelId: number) => void
   onSaveChannel: (channelId: number) => void
   onOpenCreateGroup?: (channelId: number) => void
@@ -556,6 +562,16 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
     props.onChangeRule(ch.id, { ...rule, ...patch, channel_id: ch.id })
   }
 
+  const applyGroupTransform = (
+    transform: (base: ChannelPricingRule) => ChannelPricingRule
+  ) => {
+    if (props.onPersistGroupTransform) {
+      props.onPersistGroupTransform(ch.id, transform)
+    } else {
+      props.onChangeRule(ch.id, transform(rule))
+    }
+  }
+
   const handleResetToOfficialBase = () => {
     patchRule({ default_scale: undefined, bases: undefined })
   }
@@ -567,7 +583,9 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
       group,
       true
     )
-    props.onChangeRule(ch.id, nextRule)
+    applyGroupTransform((base) =>
+      toggleSingleGroupVisibilityOnRule(base, orderedGroups, group, true)
+    )
     const nextActive = orderedGroups.filter((g) =>
       isGroupAllowedOnRule(g, nextRule)
     )
@@ -583,7 +601,7 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
   }
 
   const handleAddAllGroupsToPassage = () => {
-    patchRule({ allowed_groups: [...orderedGroups].sort() })
+    applyGroupTransform((base) => openAllGroupsOnRule(base, orderedGroups))
     setAddGroupQuery('')
     setAddGroupOpen(false)
   }
@@ -712,6 +730,14 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
             <span className='text-muted-foreground shrink-0 text-xs'>
               {t('{{count}} models', { count: visibleModels.length })}
             </span>
+            <Badge
+              variant={activeGroups.length > 0 ? 'secondary' : 'outline'}
+              className='hidden shrink-0 text-[11px] font-normal sm:inline-flex'
+            >
+              {activeGroups.length > 0
+                ? t('Whitelist ({{count}})', { count: activeGroups.length })
+                : t('Closed to all user groups')}
+            </Badge>
             {(props.duplicateLabelPeerIds?.length ?? 0) > 0 && (
               <Badge variant='warning' className='shrink-0 gap-1 text-[11px]'>
                 <AlertTriangle className='size-3' />
@@ -773,16 +799,37 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
               pages: totalPages,
             })}
           </Badge>
-          {(rule.allowed_groups?.length ?? 0) > 0 && (
+          {orderedGroups.length > 0 &&
+            activeGroups.length < orderedGroups.length && (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={props.isSaving}
+                className='h-6 gap-1 px-2 text-[11px]'
+                onClick={() =>
+                  applyGroupTransform((base) =>
+                    openAllGroupsOnRule(base, orderedGroups)
+                  )
+                }
+              >
+                <Unlock className='size-3' />
+                {t('Open to all user groups')}
+              </Button>
+            )}
+          {activeGroups.length > 0 && (
             <Button
               type='button'
               variant='outline'
               size='sm'
-              className='h-6 gap-1 px-2 text-[11px]'
-              onClick={() => patchRule({ allowed_groups: undefined })}
+              disabled={props.isSaving}
+              className='text-muted-foreground hover:text-destructive h-6 gap-1 px-2 text-[11px]'
+              onClick={() =>
+                applyGroupTransform((base) => clearAllGroupsOnRule(base))
+              }
             >
-              <Unlock className='size-3' />
-              {t('Open to all user groups')}
+              <Trash2 className='size-3' />
+              {t('Clear all user groups')}
             </Button>
           )}
           {props.isDirty && (
@@ -1299,18 +1346,28 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                     {t('100% official list price')}
                   </div>
                 </th>
-                {pageSlotEntries.map((entry) => {
+                {pageSlotEntries.map((entry, entryIdx) => {
                   const g = entry.group
                   if (g === null) {
+                    const showEmptyPassageHint =
+                      activeGroups.length === 0 && entryIdx === 0
                     return (
                       <th
                         key={`head-${entry.slotKey}`}
                         scope='col'
                         data-empty-group-slot='true'
-                        className='text-muted-foreground/60 overflow-hidden border-r px-2.5 py-2 text-left align-top font-normal last:border-r-0'
+                        className='text-muted-foreground/70 overflow-hidden border-r px-2.5 py-2 text-left align-top font-normal last:border-r-0'
                       >
-                        <div className='truncate'>{t('Empty group slot')}</div>
-                        <div className='mt-0.5 text-[11px]'>—</div>
+                        <div className='truncate'>
+                          {showEmptyPassageHint
+                            ? t('No user groups open yet')
+                            : t('Empty group slot')}
+                        </div>
+                        <div className='mt-0.5 text-[11px] leading-snug whitespace-normal'>
+                          {showEmptyPassageHint
+                            ? t('Click "+ Add user group" above to open')
+                            : '—'}
+                        </div>
                       </th>
                     )
                   }
@@ -1401,7 +1458,6 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                     )
                   }
                   const isDefault = g === 'default'
-                  const isSoleAllowed = activeGroups.length <= 1
                   return (
                     <td
                       key={`${g}-ch-access`}
@@ -1418,13 +1474,12 @@ export const UpstreamPricingSheet = memo(function UpstreamPricingSheet(
                           type='button'
                           variant='ghost'
                           size='sm'
-                          disabled={isSoleAllowed}
+                          disabled={props.isSaving}
                           aria-label={`#${ch.id} ${g} ${t('Remove group from passage')}`}
                           onClick={() =>
-                            props.onChangeRule(
-                              ch.id,
+                            applyGroupTransform((base) =>
                               toggleSingleGroupVisibilityOnRule(
-                                rule,
+                                base,
                                 orderedGroups,
                                 g,
                                 false

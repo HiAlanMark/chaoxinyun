@@ -270,8 +270,9 @@ func TestGetTokenPassagesAndTokenBindingAuthorization(t *testing.T) {
 
 	rulesRaw, err := common.Marshal([]model.ChannelPricingRule{
 		{
-			ChannelID: chOpen.Id,
-			Label:     "标准视频通道",
+			ChannelID:     chOpen.Id,
+			Label:         "标准视频通道",
+			AllowedGroups: []string{"default"},
 			Capabilities: map[string]model.ChannelModelCapability{
 				"gpt-4o": {Resolutions: []string{"480P", "720P"}},
 			},

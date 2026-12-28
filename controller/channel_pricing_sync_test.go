@@ -100,20 +100,20 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	assert.Contains(t, getResp.Data.Channels[0].Groups, "vip1")
 	assert.Contains(t, getResp.Data.Channels[1].Groups, "default")
 
-	// 2. Saving exclusive pricing & per-model group rules on privCh syncs allowed groups into privCh.Group & abilities
+	// 2. Saving exclusive pricing & per-model group rules on privCh syncs exact allowed groups into privCh.Group & abilities (and removes any non-allowed groups)
 	book, err := model.ChannelPrices()
 	require.NoError(t, err)
+	assert.False(t, book.AllowsGroup(pubCh.Id, "default"), "unconfigured passages must default to closed for all user groups")
 	rate := 0.75
 	putPayload, err := common.Marshal(map[string]any{
 		"revision": book.Revision,
 		"confirm":  true,
 		"rule": model.ChannelPricingRule{
-			ChannelID:           privCh.Id,
-			Label:               "Official Full Passage",
-			AllowedGroups:       []string{"vip1"},
-			ModelAllowedGroups:  map[string][]string{"doubao-seedance-2.5": {"vip1"}},
-			GroupDisabledModels: map[string][]string{"default": {"doubao-seedance-2.5"}},
-			GroupRatios:         map[string]*float64{"vip1": &rate},
+			ChannelID:          privCh.Id,
+			Label:              "Official Full Passage",
+			AllowedGroups:      []string{"vip1"},
+			ModelAllowedGroups: map[string][]string{"doubao-seedance-2.5": {"vip1"}},
+			GroupRatios:        map[string]*float64{"vip1": &rate},
 		},
 	})
 	require.NoError(t, err)
@@ -123,7 +123,7 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	UpdateChannelPricing(cPut)
 	require.Equal(t, http.StatusOK, wPut.Code, wPut.Body.String())
 
-	// 3. Creating a brand-new group "studio_new" via UpdateOperationOption("groups") automatically appends it to pubCh, NOT privCh!
+	// 3. Creating a brand-new group "studio_new" via UpdateOperationOption("groups") NEVER auto-opens passages (default closed until manually added!)
 	groupBody := `{"updates":[{"key":"GroupRatio","value":"{\"default\":1,\"vip1\":0.85,\"studio_new\":0.9}"}]}`
 	wGrp := httptest.NewRecorder()
 	cGrp, _ := gin.CreateTestContext(wGrp)
@@ -134,16 +134,16 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	var reloadedPub, reloadedPriv model.Channel
 	require.NoError(t, model.DB.First(&reloadedPub, pubCh.Id).Error)
 	require.NoError(t, model.DB.First(&reloadedPriv, privCh.Id).Error)
-	assert.Contains(t, strings.Split(reloadedPub.Group, ","), "studio_new")
+	assert.NotContains(t, strings.Split(reloadedPub.Group, ","), "studio_new")
 	assert.NotContains(t, strings.Split(reloadedPriv.Group, ","), "studio_new")
 
 	var pubStudioAbilities, privStudioAbilities int64
 	require.NoError(t, model.DB.Model(&model.Ability{}).Where("channel_id = ? AND `group` = ?", pubCh.Id, "studio_new").Count(&pubStudioAbilities).Error)
 	require.NoError(t, model.DB.Model(&model.Ability{}).Where("channel_id = ? AND `group` = ?", privCh.Id, "studio_new").Count(&privStudioAbilities).Error)
-	assert.EqualValues(t, 1, pubStudioAbilities)
+	assert.EqualValues(t, 0, pubStudioAbilities)
 	assert.EqualValues(t, 0, privStudioAbilities)
 
-	// 4. Restricted whitelist-only customer group is NOT auto-synced onto public channels
+	// 4. Restricted whitelist-only customer group is also closed until explicitly authorized
 	prevRestricted := setting.RestrictedGroups2JSONString()
 	t.Cleanup(func() { _ = setting.UpdateRestrictedGroupsByJSONString(prevRestricted) })
 	wlBody := `{"updates":[{"key":"GroupRatio","value":"{\"default\":1,\"vip1\":0.85,\"studio_new\":0.9,\"custom_wl\":0.7}"},{"key":"RestrictedGroups","value":"[\"custom_wl\"]"}]}`
@@ -152,17 +152,15 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	cWL.Request = httptest.NewRequest(http.MethodPut, "/api/operations/groups", strings.NewReader(wlBody))
 	UpdateOperationOption("groups")(cWL)
 	require.Equal(t, http.StatusOK, wWL.Code, wWL.Body.String())
-	require.NoError(t, model.DB.First(&reloadedPub, pubCh.Id).Error)
-	assert.NotContains(t, strings.Split(reloadedPub.Group, ","), "custom_wl")
 
-	// 5. Multi-upstream Passage aggregates backup upstream channel and syncs routing groups across all members
+	// 5. Multi-upstream Passage aggregates backup upstream channel and syncs exact routing groups across all members
 	backupCh := &model.Channel{
 		Name:   "Public Backup Upstream B",
 		Type:   constant.ChannelTypeOpenAI,
 		Key:    "sk-pub-b",
 		Status: common.ChannelStatusEnabled,
 		Models: "wan3.0-video",
-		Group:  "default",
+		Group:  "default,vip1",
 	}
 	require.NoError(t, model.DB.Create(backupCh).Error)
 	require.NoError(t, backupCh.UpdateAbilities(nil))
@@ -175,11 +173,12 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 		"revision": book.Revision,
 		"confirm":  true,
 		"rule": model.ChannelPricingRule{
-			ChannelID:    pubCh.Id,
-			ChannelIDs:   []int{pubCh.Id, backupCh.Id},
-			Label:        "稳定视频通道",
-			DefaultScale: &defRate,
-			GroupRatios:  map[string]*float64{"custom_wl": &rate},
+			ChannelID:     pubCh.Id,
+			ChannelIDs:    []int{pubCh.Id, backupCh.Id},
+			Label:         "稳定视频通道",
+			AllowedGroups: []string{"default", "studio_new"},
+			DefaultScale:  &defRate,
+			GroupRatios:   map[string]*float64{"custom_wl": &rate},
 		},
 	})
 	require.NoError(t, err)
@@ -191,16 +190,91 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 
 	var reloadedBackup model.Channel
 	require.NoError(t, model.DB.First(&reloadedBackup, backupCh.Id).Error)
-	assert.Contains(t, strings.Split(reloadedBackup.Group, ","), "custom_wl")
-	assert.Contains(t, strings.Split(reloadedBackup.Group, ","), "studio_new")
+	assert.Equal(t, []string{"custom_wl", "default", "studio_new"}, strings.Split(reloadedBackup.Group, ","))
 
-	// 6. Deleting a user group still referenced by passage rules or users is rejected with HTTP 400
+	// 6. Deleting user group "studio_new" from pubCh removes it from ChannelPricingRules, channels.group, AND abilities!
+	book, err = model.ChannelPrices()
+	require.NoError(t, err)
+	removeStudioPayload, err := common.Marshal(map[string]any{
+		"revision": book.Revision,
+		"confirm":  true,
+		"rule": model.ChannelPricingRule{
+			ChannelID:     pubCh.Id,
+			ChannelIDs:    []int{pubCh.Id, backupCh.Id},
+			Label:         "稳定视频通道",
+			AllowedGroups: []string{"default"},
+			DefaultScale:  &defRate,
+		},
+	})
+	require.NoError(t, err)
+	wRem := httptest.NewRecorder()
+	cRem, _ := gin.CreateTestContext(wRem)
+	cRem.Request = httptest.NewRequest(http.MethodPut, "/api/option/channel_pricing", bytes.NewReader(removeStudioPayload))
+	UpdateChannelPricing(cRem)
+	require.Equal(t, http.StatusOK, wRem.Code, wRem.Body.String())
+
+	require.NoError(t, model.DB.First(&reloadedPub, pubCh.Id).Error)
+	require.NoError(t, model.DB.First(&reloadedBackup, backupCh.Id).Error)
+	assert.Equal(t, "default", reloadedPub.Group)
+	assert.Equal(t, "default", reloadedBackup.Group)
+	require.NoError(t, model.DB.Model(&model.Ability{}).Where("channel_id = ? AND `group` = ?", pubCh.Id, "studio_new").Count(&pubStudioAbilities).Error)
+	assert.EqualValues(t, 0, pubStudioAbilities)
+
+	// 7. Deleting a user group still referenced by privCh ("vip1") is rejected with HTTP 400
 	delRefBody := `{"updates":[{"key":"GroupRatio","value":"{\"default\":1,\"studio_new\":0.9,\"custom_wl\":0.7}"}]}`
 	wDel := httptest.NewRecorder()
 	cDel, _ := gin.CreateTestContext(wDel)
 	cDel.Request = httptest.NewRequest(http.MethodPut, "/api/operations/groups", strings.NewReader(delRefBody))
 	UpdateOperationOption("groups")(cDel)
 	assert.Equal(t, http.StatusBadRequest, wDel.Code)
+
+	// 8. Deleting the LAST remaining user group ("vip1") from privCh persists closed_all_groups=true, clears channels.group to "", and deletes all abilities!
+	book, err = model.ChannelPrices()
+	require.NoError(t, err)
+	deleteLastPayload, err := common.Marshal(map[string]any{
+		"revision": book.Revision,
+		"confirm":  true,
+		"rule": model.ChannelPricingRule{
+			ChannelID:       privCh.Id,
+			ClosedAllGroups: true,
+		},
+	})
+	require.NoError(t, err)
+	wDelLast := httptest.NewRecorder()
+	cDelLast, _ := gin.CreateTestContext(wDelLast)
+	cDelLast.Request = httptest.NewRequest(http.MethodPut, "/api/option/channel_pricing", bytes.NewReader(deleteLastPayload))
+	UpdateChannelPricing(cDelLast)
+	require.Equal(t, http.StatusOK, wDelLast.Code, wDelLast.Body.String())
+
+	require.NoError(t, model.DB.First(&reloadedPriv, privCh.Id).Error)
+	assert.Equal(t, "", reloadedPriv.Group)
+	var privTotalAbilities int64
+	require.NoError(t, model.DB.Model(&model.Ability{}).Where("channel_id = ?", privCh.Id).Count(&privTotalAbilities).Error)
+	assert.EqualValues(t, 0, privTotalAbilities)
+
+	wReload := httptest.NewRecorder()
+	cReload, _ := gin.CreateTestContext(wReload)
+	cReload.Request = httptest.NewRequest(http.MethodGet, "/api/option/channel_pricing", nil)
+	GetChannelPricing(cReload)
+	require.Equal(t, http.StatusOK, wReload.Code)
+	var reloadResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Rules    []model.ChannelPricingRule `json:"rules"`
+			Channels []pricingChannel           `json:"channels"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(wReload.Body.Bytes(), &reloadResp))
+	var foundPrivRule *model.ChannelPricingRule
+	for i := range reloadResp.Data.Rules {
+		if reloadResp.Data.Rules[i].ChannelID == privCh.Id {
+			foundPrivRule = &reloadResp.Data.Rules[i]
+			break
+		}
+	}
+	require.NotNil(t, foundPrivRule, "closed_all_groups rule must persist across reload")
+	assert.True(t, foundPrivRule.ClosedAllGroups)
+	assert.Empty(t, foundPrivRule.AllowedGroups)
 }
 
 func TestChannelPricingAutoFetchAndRegisteredOnlyAddModels(t *testing.T) {
@@ -329,6 +403,11 @@ func TestChannelPricingAutoFetchAndRegisteredOnlyAddModels(t *testing.T) {
 	var reloaded model.Channel
 	require.NoError(t, model.DB.First(&reloaded, ch.Id).Error)
 	assert.ElementsMatch(t, []string{"wan3.0-video", "happywan"}, strings.Split(reloaded.Models, ","))
+	// Because ch (#12 浙引元朝) has no allowed user groups configured yet, adding models keeps it closed to all user groups!
+	assert.Equal(t, "", reloaded.Group)
+	var unconfAbilities int64
+	require.NoError(t, model.DB.Model(&model.Ability{}).Where("channel_id = ?", ch.Id).Count(&unconfAbilities).Error)
+	assert.EqualValues(t, 0, unconfAbilities)
 
 	// 3. GetChannelPricing immediately reflects the newly added model and system_models registry
 	wGet := httptest.NewRecorder()

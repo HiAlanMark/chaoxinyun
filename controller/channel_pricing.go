@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
-	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -110,7 +109,7 @@ type pricingChannel struct {
 
 func pricingChannels() ([]pricingChannel, error) {
 	var rows []model.Channel
-	if err := model.DB.Select("id", "name", "type", "status", "priority", "weight", "tag", "remark", "group", "model_mapping").Order("id").Find(&rows).Error; err != nil {
+	if err := model.DB.Select("id", "name", "type", "status", "priority", "weight", "tag", "remark", "group", "models", "model_mapping").Order("id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	prices := map[int][]model.Pricing{}
@@ -336,6 +335,11 @@ func UpdateChannelPricing(c *gin.Context) {
 			}
 		}
 	}
+	prevBook, _ := model.ChannelPrices()
+	var prevMemberIDs []int
+	if prevBook != nil {
+		prevMemberIDs = prevBook.PassageMemberIDs(req.Rule.ChannelID)
+	}
 	if err := model.UpdateChannelPricingRule(req.Rule, req.Revision); err != nil {
 		if errors.Is(err, model.ErrChannelPricesChanged) {
 			c.JSON(http.StatusConflict, gin.H{"success": false, "message": "Prices changed. Reload and try again."})
@@ -344,35 +348,30 @@ func UpdateChannelPricing(c *gin.Context) {
 		invalid()
 		return
 	}
-	explicitGroups := make([]string, 0, len(req.Rule.AllowedGroups)+len(req.Rule.GroupRatios)+len(req.Rule.GroupModelRatios))
-	explicitGroups = append(explicitGroups, req.Rule.AllowedGroups...)
-	for _, groups := range req.Rule.ModelAllowedGroups {
-		explicitGroups = append(explicitGroups, groups...)
+	newBook, _ := model.ChannelPrices()
+	exactGroups := req.Rule.AuthorizedRoutingGroups()
+	if newBook != nil {
+		exactGroups = newBook.Rule(req.Rule.ChannelID).AuthorizedRoutingGroups()
 	}
-	for group, ratio := range req.Rule.GroupRatios {
-		if ratio != nil {
-			explicitGroups = append(explicitGroups, group)
+	affectedIDs := slices.Clone(memberIDs)
+	for _, oldID := range prevMemberIDs {
+		if oldID > 0 && !slices.Contains(affectedIDs, oldID) {
+			affectedIDs = append(affectedIDs, oldID)
 		}
 	}
-	for group, models := range req.Rule.GroupModelRatios {
-		if len(models) > 0 {
-			explicitGroups = append(explicitGroups, group)
-		}
-	}
-	var openGroups []string
-	if len(req.Rule.AllowedGroups) == 0 {
-		openGroups = make([]string, 0, len(allGroups))
-		for group := range allGroups {
-			if group != "auto" && !setting.IsRestrictedGroup(group) {
-				openGroups = append(openGroups, group)
+	for _, cid := range affectedIDs {
+		targetGroups := exactGroups
+		if !slices.Contains(memberIDs, cid) {
+			targetGroups = nil
+			if newBook != nil {
+				targetGroups = newBook.Rule(cid).AuthorizedRoutingGroups()
 			}
 		}
-	}
-	for _, cid := range memberIDs {
-		if syncErr := model.SyncChannelRoutingGroups(cid, explicitGroups, openGroups); syncErr != nil {
+		if syncErr := model.ReplaceChannelRoutingGroups(cid, targetGroups); syncErr != nil {
 			common.SysLog(common.LogText("failed to sync channel routing groups for channel %d: %v", cid, syncErr))
 		}
 	}
+	model.InvalidatePricingCache()
 	recordManageAudit(c, "channel.pricing.update", map[string]any{"channel_id": primaryCh.ID, "channel_ids": memberIDs, "previous_revision": req.Revision, "rule": req.Rule})
 	common.ApiSuccess(c, nil)
 }
@@ -571,7 +570,16 @@ func AddChannelPricingModels(c *gin.Context) {
 	if len(addedModels) > 0 {
 		nextModels := mergeModelNames(originModels, addedModels)
 		channel.Models = strings.Join(nextModels, ",")
-		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("models", channel.Models).Error; err != nil {
+		book, _ := model.ChannelPrices()
+		var authorizedGroups []string
+		if book != nil {
+			authorizedGroups = book.Rule(channel.Id).AuthorizedRoutingGroups()
+		}
+		channel.Group = strings.Join(authorizedGroups, ",")
+		if err := model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Updates(map[string]any{
+			"models": channel.Models,
+			"group":  channel.Group,
+		}).Error; err != nil {
 			common.ApiError(c, err)
 			return
 		}

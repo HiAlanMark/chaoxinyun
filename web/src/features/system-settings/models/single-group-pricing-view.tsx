@@ -36,6 +36,10 @@ export type SingleGroupPricingViewProps = {
   modelFilter: string
   isSaving: boolean
   onChangeRule: (channelId: number, next: ChannelPricingRule) => void
+  onPersistGroupTransform?: (
+    channelId: number,
+    transform: (base: ChannelPricingRule) => ChannelPricingRule
+  ) => void
   onResetChannel: (channelId: number) => void
   onSaveChannel: (channelId: number) => void
 }
@@ -241,11 +245,9 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
               const isDirty = !!draft
               const invalid = isChannelRuleInvalid(rule)
               const allowed = isGroupAllowedOnRule(activeGroup, rule)
-              const hasRestriction = (rule.allowed_groups?.length ?? 0) > 0
-              const isSoleAllowedGroup =
-                hasRestriction &&
-                rule.allowed_groups?.length === 1 &&
-                rule.allowed_groups[0] === activeGroup
+              const allowedGroupCount = rule.closed_all_groups
+                ? 0
+                : (rule.allowed_groups?.length ?? 0)
 
               const chGroupVal = rule.group_ratios?.[activeGroup]
               const effPassagePct = Number(
@@ -301,12 +303,16 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                           </Badge>
                         )}
                         <Badge
-                          variant={hasRestriction ? 'secondary' : 'outline'}
+                          variant={
+                            allowedGroupCount > 0 ? 'secondary' : 'outline'
+                          }
                           className='text-[10px] font-normal'
                         >
-                          {hasRestriction
-                            ? t('Exclusive passage')
-                            : t('Open to all user groups')}
+                          {allowedGroupCount > 0
+                            ? t('Whitelist ({{count}})', {
+                                count: allowedGroupCount,
+                              })
+                            : t('Closed to all user groups')}
                         </Badge>
                         {isDirty && (
                           <Badge variant='default' className='text-[10px]'>
@@ -321,19 +327,22 @@ export const SingleGroupPricingView = memo(function SingleGroupPricingView(
                         <Switch
                           size='sm'
                           checked={allowed}
-                          disabled={isSoleAllowedGroup}
+                          disabled={props.isSaving}
                           aria-label={`#${ch.id} ${activeGroup} ${t('Allow access to this passage')}`}
-                          onCheckedChange={(checked) =>
-                            props.onChangeRule(
-                              ch.id,
+                          onCheckedChange={(checked) => {
+                            const transform = (base: ChannelPricingRule) =>
                               toggleSingleGroupVisibilityOnRule(
-                                rule,
+                                base,
                                 props.allGroups,
                                 activeGroup,
                                 checked
                               )
-                            )
-                          }
+                            if (props.onPersistGroupTransform) {
+                              props.onPersistGroupTransform(ch.id, transform)
+                            } else {
+                              props.onChangeRule(ch.id, transform(rule))
+                            }
+                          }}
                         />
                         <span
                           className={cn(
