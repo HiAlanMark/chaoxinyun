@@ -37,6 +37,7 @@ import {
   describeDiscountPercent,
   QUICK_DISCOUNT_PRESETS,
 } from './discount-reference'
+import { GroupModelDiscountsDialog } from './group-model-discounts-dialog'
 
 function badgeVariantForLevel(level: 'normal' | 'discounted' | 'warning') {
   if (level === 'warning') return 'warning' as const
@@ -398,6 +399,9 @@ export function SimpleGroupManagerCard(props: {
   const [newName, setNewName] = useState('')
   const [newPct, setNewPct] = useState<number | undefined>(100)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [detailGroup, setDetailGroup] = useState<string | null>(null)
+  const currentUser = useAuthStore((s) => s.auth.user)
+  const canEditPricing = !currentUser || hasOperation(currentUser, 'pricing')
 
   const groupsOptQuery = useQuery({
     queryKey: ['operation-options', 'groups'],
@@ -417,6 +421,7 @@ export function SimpleGroupManagerCard(props: {
   const channelPricingQuery = useQuery({
     queryKey: ['channel-pricing'],
     queryFn: getChannelPricing,
+    enabled: canEditPricing,
     refetchOnWindowFocus: false,
   })
 
@@ -440,6 +445,15 @@ export function SimpleGroupManagerCard(props: {
     }
     return counts
   }, [channelPricingQuery.data?.rules])
+
+  const savedGroupNames = useMemo(() => {
+    const all = Object.keys(savedRatios)
+    return all.sort((a, b) => {
+      if (a === 'default') return -1
+      if (b === 'default') return 1
+      return a.localeCompare(b)
+    })
+  }, [savedRatios])
 
   const groupNames = useMemo(() => {
     const all = Object.keys(currentRatios)
@@ -725,7 +739,7 @@ export function SimpleGroupManagerCard(props: {
                 <th className='min-w-44 border-r px-3 py-2.5 text-left font-semibold whitespace-nowrap'>
                   {t('Privacy & visibility')}
                 </th>
-                <th className='w-20 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
+                <th className='w-32 px-3 py-2.5 text-right font-semibold whitespace-nowrap'>
                   {t('Actions')}
                 </th>
               </tr>
@@ -898,26 +912,50 @@ export function SimpleGroupManagerCard(props: {
                       )}
                     </td>
 
-                    <td className='px-3 py-2.5 text-right align-middle'>
-                      {!isDefault && (
-                        <Button
-                          type='button'
-                          size='sm'
-                          variant='ghost'
-                          className='text-destructive hover:text-destructive h-7 px-2'
-                          disabled={chCount > 0}
-                          title={
-                            chCount > 0
-                              ? t(
-                                  'Clear custom channel discounts for this group before deleting'
-                                )
-                              : t('Delete')
-                          }
-                          onClick={() => removeGroup(g)}
-                        >
-                          <Trash2 className='size-3.5' />
-                        </Button>
-                      )}
+                    <td className='px-3 py-2.5 text-right align-middle whitespace-nowrap'>
+                      <div className='flex items-center justify-end gap-1.5'>
+                        {canEditPricing && (
+                          <Button
+                            type='button'
+                            size='sm'
+                            variant='outline'
+                            className='h-7 px-2.5 text-xs'
+                            disabled={
+                              !Object.hasOwn(savedRatios, g) ||
+                              channelPricingQuery.isLoading
+                            }
+                            title={
+                              !Object.hasOwn(savedRatios, g)
+                                ? t(
+                                    'Save group settings first before editing model discounts'
+                                  )
+                                : undefined
+                            }
+                            onClick={() => setDetailGroup(g)}
+                          >
+                            {t('Details')}
+                          </Button>
+                        )}
+                        {!isDefault && (
+                          <Button
+                            type='button'
+                            size='sm'
+                            variant='ghost'
+                            className='text-destructive hover:text-destructive h-7 px-2'
+                            disabled={chCount > 0}
+                            title={
+                              chCount > 0
+                                ? t(
+                                    'Clear custom channel discounts for this group before deleting'
+                                  )
+                                : t('Delete')
+                            }
+                            onClick={() => removeGroup(g)}
+                          >
+                            <Trash2 className='size-3.5' />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -957,6 +995,23 @@ export function SimpleGroupManagerCard(props: {
         handleConfirm={() => saveMutation.mutate()}
         isLoading={saveMutation.isPending}
       />
+
+      {canEditPricing && (
+        <GroupModelDiscountsDialog
+          open={detailGroup !== null}
+          onOpenChange={(open) => {
+            if (!open) setDetailGroup(null)
+          }}
+          initialGroup={detailGroup ?? 'default'}
+          allGroups={savedGroupNames}
+          groupDefaultRates={currentRatios}
+          restrictedGroups={currentRestricted}
+          hasUnsavedParentGroupChanges={
+            draftRatios !== null || draftRestricted !== null
+          }
+          pricingData={channelPricingQuery.data}
+        />
+      )}
     </div>
   )
 }

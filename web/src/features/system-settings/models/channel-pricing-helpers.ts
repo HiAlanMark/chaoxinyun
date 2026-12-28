@@ -1061,3 +1061,211 @@ export function summarizeChannelRuleDiffs(
   return items
 }
 
+export type GroupModelDiscountRow = {
+  key: string
+  channel: ChannelPricingChannel
+  model: PricingModel
+  publicPassageName: string
+  modelGroupIndex: number
+  isFirstOfModel: boolean
+  modelRowSpanCount: number
+}
+
+export function annotateAdjacentModelBlocks<
+  T extends {
+    channel: ChannelPricingChannel
+    model: PricingModel
+    publicPassageName: string
+  },
+>(items: T[]): GroupModelDiscountRow[] {
+  const countsByModel = new Map<string, number>()
+  for (const item of items) {
+    countsByModel.set(
+      item.model.model_name,
+      (countsByModel.get(item.model.model_name) ?? 0) + 1
+    )
+  }
+
+  const out: GroupModelDiscountRow[] = []
+  let currentGroupIdx = 0
+  let prevModelName = ''
+
+  for (const item of items) {
+    const modelName = item.model.model_name
+    const isFirstOfModel = modelName !== prevModelName
+    if (isFirstOfModel) {
+      currentGroupIdx += 1
+      prevModelName = modelName
+    }
+    out.push({
+      key: `${item.channel.id}:${modelName}`,
+      channel: item.channel,
+      model: item.model,
+      publicPassageName: item.publicPassageName,
+      modelGroupIndex: currentGroupIdx,
+      isFirstOfModel,
+      modelRowSpanCount: countsByModel.get(modelName) ?? 1,
+    })
+  }
+
+  return out
+}
+
+export function buildGroupModelDiscountRows(
+  passages: ChannelPricingChannel[],
+  ruleMap: Map<number, ChannelPricingRule>,
+  drafts: Record<number, ChannelPricingRule>
+): GroupModelDiscountRow[] {
+  const rawPairs: Array<{
+    channel: ChannelPricingChannel
+    model: PricingModel
+    publicPassageName: string
+  }> = []
+
+  for (const ch of passages) {
+    const rule = drafts[ch.id] ?? ruleMap.get(ch.id)
+    const publicPassageName = rule?.label?.trim() || ch.name
+    for (const m of ch.models ?? []) {
+      rawPairs.push({
+        channel: ch,
+        model: m,
+        publicPassageName,
+      })
+    }
+  }
+
+  rawPairs.sort((a, b) => {
+    const naturalCmp = a.model.model_name.localeCompare(
+      b.model.model_name,
+      'en',
+      {
+        numeric: true,
+        sensitivity: 'base',
+      }
+    )
+    if (naturalCmp !== 0) return naturalCmp
+    const exactCmp = a.model.model_name.localeCompare(b.model.model_name)
+    if (exactCmp !== 0) return exactCmp
+    return a.channel.id - b.channel.id
+  })
+
+  return annotateAdjacentModelBlocks(rawPairs)
+}
+
+export function isEffectiveGroupModelAllowed(
+  rule: ChannelPricingRule,
+  group: string,
+  modelName: string,
+  isRestricted: boolean
+): boolean {
+  const passageExplicitlyAuthorizes = Boolean(
+    rule.allowed_groups?.includes(group) ||
+      rule.group_ratios?.[group] !== undefined ||
+      Object.values(rule.model_allowed_groups ?? {}).some((gs) =>
+        gs.includes(group)
+      ) ||
+      Object.keys(rule.group_model_ratios?.[group] ?? {}).length > 0
+  )
+
+  const passageAllowed = isRestricted
+    ? passageExplicitlyAuthorizes
+    : isGroupAllowedOnRule(group, rule)
+  if (!passageAllowed) return false
+
+  const modelWhitelist = rule.model_allowed_groups?.[modelName]
+  if (
+    modelWhitelist &&
+    modelWhitelist.length > 0 &&
+    !modelWhitelist.includes(group)
+  ) {
+    return false
+  }
+  if (rule.group_disabled_models?.[group]?.includes(modelName)) {
+    return false
+  }
+
+  if (isRestricted) {
+    return Boolean(
+      rule.allowed_groups?.includes(group) ||
+        rule.group_ratios?.[group] !== undefined ||
+        rule.model_allowed_groups?.[modelName]?.includes(group) ||
+        rule.group_model_ratios?.[group]?.[modelName] !== undefined
+    )
+  }
+
+  return true
+}
+
+export function ensureSingleModelAuthorizedOnPassage(
+  ch: ChannelPricingChannel,
+  rule: ChannelPricingRule,
+  group: string,
+  modelName: string,
+  isRestricted: boolean
+): ChannelPricingRule {
+  let nextRule: ChannelPricingRule = { ...rule, channel_id: ch.id }
+
+  if (
+    (nextRule.allowed_groups?.length ?? 0) > 0 &&
+    !nextRule.allowed_groups?.includes(group)
+  ) {
+    const nextAllowedGroups = [
+      ...new Set([...(nextRule.allowed_groups ?? []), group]),
+    ].sort()
+    const nextDisabledMap: Record<string, string[]> = {
+      ...nextRule.group_disabled_models,
+    }
+    if (!isRestricted) {
+      const siblingModels = (ch.models ?? [])
+        .map((m) => m.model_name)
+        .filter((name) => name !== modelName)
+      if (siblingModels.length > 0) {
+        nextDisabledMap[group] = [
+          ...new Set([...(nextDisabledMap[group] ?? []), ...siblingModels]),
+        ].sort()
+      }
+    }
+    nextRule = {
+      ...nextRule,
+      allowed_groups: nextAllowedGroups,
+      group_disabled_models:
+        Object.keys(nextDisabledMap).length > 0 ? nextDisabledMap : undefined,
+    }
+  }
+
+  const prevDisabled = nextRule.group_disabled_models?.[group] ?? []
+  if (prevDisabled.includes(modelName)) {
+    const nextDisabledMap: Record<string, string[]> = {
+      ...nextRule.group_disabled_models,
+    }
+    const rest = prevDisabled.filter((m) => m !== modelName)
+    if (rest.length > 0) {
+      nextDisabledMap[group] = rest
+    } else {
+      delete nextDisabledMap[group]
+    }
+    nextRule = {
+      ...nextRule,
+      group_disabled_models:
+        Object.keys(nextDisabledMap).length > 0 ? nextDisabledMap : undefined,
+    }
+  }
+
+  const modelWhitelist = nextRule.model_allowed_groups?.[modelName]
+  if (
+    modelWhitelist &&
+    modelWhitelist.length > 0 &&
+    !modelWhitelist.includes(group)
+  ) {
+    nextRule = {
+      ...nextRule,
+      model_allowed_groups: {
+        ...nextRule.model_allowed_groups,
+        [modelName]: [...modelWhitelist, group].sort(),
+      },
+    }
+  }
+
+  return nextRule
+}
+

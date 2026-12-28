@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Columns3,
   Info,
+  Layers,
   Plus,
   Search,
   Table2,
@@ -29,11 +30,14 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import {
   getChannelPricing,
+  getSystemOptions,
   saveChannelPricing,
   type ChannelPricingChannel,
   type ChannelPricingData,
   type ChannelPricingRule,
 } from '../api'
+import { getOptionValue } from '../hooks/use-system-options'
+import { safeJsonParse } from '../utils/json-parser'
 import {
   buildPassageChannels,
   classifyUpstreamRemark,
@@ -46,8 +50,10 @@ import {
   summarizeChannelRuleDiffs,
 } from './channel-pricing-helpers'
 import { UpstreamPricingSheet } from './channel-pricing-sheet'
+import { GroupModelDiscountsDialog } from './group-model-discounts-dialog'
 import { QuickCreateGroupDialog } from './simple-group-manager-card'
 import { SingleGroupPricingView } from './single-group-pricing-view'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 export function ChannelPricingCard() {
   const { t } = useTranslation()
@@ -95,8 +101,25 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
   const [createTargetChannelId, setCreateTargetChannelId] = useState<
     number | null
   >(null)
+  const [allModelsDialogGroup, setAllModelsDialogGroup] = useState<
+    string | null
+  >(null)
   const currentUser = useAuthStore((s) => s.auth.user)
   const canManageGroups = hasOperation(currentUser, 'groups')
+
+  const groupsOptQuery = useQuery({
+    queryKey: ['operation-options', 'groups'],
+    queryFn: async () => requireServerSuccess(await getSystemOptions('groups')),
+    enabled: canManageGroups && allModelsDialogGroup !== null,
+    refetchOnWindowFocus: false,
+  })
+
+  const restrictedGroups = useMemo(() => {
+    const raw = getOptionValue(groupsOptQuery.data?.data, {
+      RestrictedGroups: '[]',
+    }).RestrictedGroups
+    return safeJsonParse<string[]>(raw, { fallback: [], silent: true })
+  }, [groupsOptQuery.data?.data])
 
   const vendorMap = useMemo(
     () => new Map(data.vendors?.map((v) => [v.id, v.name])),
@@ -340,6 +363,16 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
                 {t('By single customer group')}
               </Button>
             </div>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className='h-8 gap-1.5 px-2.5 text-xs'
+              onClick={() => setAllModelsDialogGroup(selectedFocusGroup)}
+            >
+              <Layers data-icon='inline-start' />
+              {t('All-model discount details')}
+            </Button>
             <p className='text-muted-foreground text-[13px] leading-5'>
               {t(
                 'Each passage can group multiple upstream channels under one unified discount price. User-group discounts directly override the default tier off the official base price (never multiplied twice).'
@@ -756,6 +789,18 @@ function ChannelPricingWorkbook(props: { data: ChannelPricingData }) {
           updateGroupFilter(createdGroup)
           setSelectedFocusGroup(createdGroup)
         }}
+      />
+
+      <GroupModelDiscountsDialog
+        open={allModelsDialogGroup !== null}
+        onOpenChange={(open) => {
+          if (!open) setAllModelsDialogGroup(null)
+        }}
+        initialGroup={allModelsDialogGroup ?? selectedFocusGroup}
+        allGroups={allWorkbookGroups}
+        groupDefaultRates={allGroupDefaultRates}
+        restrictedGroups={restrictedGroups}
+        pricingData={data}
       />
     </div>
   )
