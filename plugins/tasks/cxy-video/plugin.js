@@ -165,8 +165,12 @@ function modelName(ctx) {
   check(model, "invalid video model");
   return model;
 }
+function isOpenAIV1Upstream(ctx) {
+  const raw = text(ctx && ctx.baseUrl).replace(/\/+$/, "");
+  return raw.endsWith("/v1") && !raw.endsWith("/api/v1");
+}
 function mode(model, ctx) {
-  if (happy.includes(model) || model === "wan3.0") return "dashscope";
+  if ((happy.includes(model) || model === "wan3.0") && !isOpenAIV1Upstream(ctx)) return "dashscope";
   // Decode and usage hooks run before the host supplies channel credentials.
   if (seed.includes(model) && ctx.baseUrl && baseURL(ctx).endsWith("/v3")) return "ark";
   if (model.startsWith("tcs-")) return "ark";
@@ -245,7 +249,8 @@ function dimensions(model, req, protocol, ctx, decoding) {
   choose(resolution, allowed, "resolution");
   const canAdaptive = protocol !== "videos" || (!ctx?.baseUrl && seed.includes(model));
   if (ratio === "adaptive" && !canAdaptive) {
-    throw new Error("ratio adaptive is not supported on this passage; bind your API key to passage #11 or specify a fixed ratio such as 16:9");
+    const nativePassage = happy.includes(model) ? "#2" : "#11";
+    throw new Error("ratio adaptive is not supported on this passage; bind your API key to passage " + nativePassage + " or specify a fixed ratio such as 16:9");
   }
   const adaptive = canAdaptive && ratio === "adaptive";
   const index = ratios.indexOf(adaptive ? "16:9" : (ratio ?? "16:9"));
@@ -510,6 +515,31 @@ function prepare(ctx, decoding = false) {
     if (safetyId !== undefined) body.safety_identifier = safetyId;
     if (arkTools !== undefined) body.tools = arkTools;
     if (omniTaskType !== undefined) body.omni_reference_task_type = omniTaskType;
+  } else if (happy.includes(model) || model === "wan3.0") {
+    // New-API /v1/videos relays (e.g. apicheapton.com/v1) expect resolution tier
+    // in size ("480P"/"720P"/"1080P"), integer duration, and explicit ratio.
+    body = { model: upstream, prompt, size: resolution, duration, ratio };
+    if (audio !== undefined) body.audio = bool(audio, "audio");
+    if (req.watermark !== undefined) body.watermark = bool(req.watermark, "watermark");
+    if (req.negative_prompt !== undefined && text(req.negative_prompt)) body.negative_prompt = req.negative_prompt;
+    if (req.shot_type !== undefined) body.shot_type = req.shot_type;
+    if (happy.includes(model)) {
+      if (req.dynamic_range !== undefined) {
+        body.dynamic_range = choose(req.dynamic_range, ["sdr", "hdr"], "dynamic_range");
+        check(req.dynamic_range !== "hdr" || resolution === "4K", "HDR requires 4K");
+      }
+      if (req.output_format !== undefined)
+        body.output_format = choose(req.output_format, resolution === "4K" ? ["mp4"] : ["mp4", "mov"], "output_format");
+    } else {
+      if (seedValue !== undefined) body.seed = seedValue;
+      if (req.prompt_extend !== undefined) body.prompt_extend = bool(req.prompt_extend, "prompt_extend");
+    }
+    if (media.length === 1 && media[0].type === "first_frame") {
+      body.image = media[0].url;
+      body.input_reference = media[0].url;
+    } else if (media.length) {
+      body.media = media;
+    }
   } else {
     body = { model: upstream, prompt, seconds: String(duration), size };
     if (h3.includes(model)) {
@@ -568,7 +598,7 @@ export function buildSubmitRequest(ctx) {
   const h = headers(ctx);
   h["Content-Type"] = "application/json";
   const protocol = mode(model, ctx);
-  if (protocol === "dashscope") h["X-DashScope-Async"] = "enable";
+  if (protocol === "dashscope" || happy.includes(model) || model === "wan3.0") h["X-DashScope-Async"] = "enable";
   if (protocol === "videos" && ctx.publicTaskId) h["Idempotency-Key"] = utils.sha256(ctx.publicTaskId);
   return { url: endpoint(ctx, model), method: "POST", headers: h, body };
 }
@@ -596,7 +626,9 @@ export function parseSubmitResponse(ctx, resp) {
   // The artifact context has no model fields. Remember the download
   // contract in private task state, never in client-controlled fields.
   const model = modelName(ctx);
-  if (h3.includes(model) || model.startsWith("tcs-")) state.contentModel = model;
+  if (h3.includes(model) || model.startsWith("tcs-") || (mode(model, ctx) === "videos" && (happy.includes(model) || wan.includes(model)))) {
+    state.contentModel = model;
+  }
   if (body.receipt_id && !body.id) state.receipt = taskId;
   const taskData = { id: taskId, model };
   if (
@@ -625,13 +657,16 @@ export function buildQueryRequest(ctx) {
 function mediaUrl(raw) {
   const body = unwrap(raw),
     out = body.output || {},
-    content = body.content || {};
+    content = body.content || {},
+    taskMeta = body.metadata || {};
   const candidates = [
     out.video_url,
     content.video_url,
     body.video_url,
     body.url,
     body.result_url,
+    taskMeta.video_url,
+    taskMeta.url,
     body.video && body.video.url,
     body.outputs && body.outputs[0] && body.outputs[0].url,
   ];
@@ -657,8 +692,10 @@ export function parseTaskResult(ctx, raw) {
   }
   if (["succeeded", "completed", "success", "finished"].includes(status)) {
     const url = mediaUrl(body);
-    // GoodPut can provide only the authenticated /content resource.
-    if (!url && !h3.includes(modelName(ctx))) return { status: "FAILURE", reason: "Missing output video" };
+    const m = modelName(ctx);
+    const canStreamContent = h3.includes(m) || (mode(m, ctx) === "videos" && (happy.includes(m) || wan.includes(m)));
+    // GoodPut and New-API /v1/videos relays can provide either metadata.url or the authenticated /content resource.
+    if (!url && !canStreamContent) return { status: "FAILURE", reason: "Missing output video" };
     const result = { status: "SUCCESS", progress: "100%" };
     if (url) result.url = url;
     return result;
@@ -678,6 +715,7 @@ export function extractUsageOnComplete(ctx, result, raw) {
   const model = modelName(ctx);
   const body = unwrap(raw);
   const usage = body.usage || raw.usage || {};
+  const taskMeta = body.metadata || raw.metadata || {};
   if (seed.includes(model)) {
     const tokens = actual(usage.completion_tokens ?? usage.total_tokens, 1, 20000000);
     if (Number.isSafeInteger(tokens)) return { tokens };
@@ -699,6 +737,7 @@ export function extractUsageOnComplete(ctx, result, raw) {
   const total = actual(usage.duration, 0.01, 2 * cap);
   let sec = actual(usage.output_video_duration, 0.01, cap + 1);
   if (sec === undefined && total !== undefined && inputSec !== undefined) sec = actual(total - inputSec, 0.01, cap + 1);
+  if (sec === undefined && !ctx.state?.verifiedInput && !ctx.state?.externalVideo) sec = actual(taskMeta.seconds, 0.01, cap + 1);
   // Omitted input metrics preserve a verified or external-video reservation,
   // while requests without video input still settle input_seconds at 0.
   const facts = {};
@@ -745,14 +784,14 @@ export function buildContentRequest(ctx) {
   check(ctx.artifactKey === "video", "unknown artifact");
   const url = mediaUrl(ctx.data);
   const model = ctx.state && ctx.state.contentModel;
-  // An Ark-compatible gateway may return its own authenticated download
-  // URL. Never send a channel key to a URL taken from the result body.
-  if (seed.includes(model) && model.startsWith("tcs-")) {
+  // An Ark-compatible or New-API /v1/videos gateway may return its own
+  // authenticated download URL. Never send a channel key to an arbitrary URL.
+  if (model && ((seed.includes(model) && model.startsWith("tcs-")) || happy.includes(model) || wan.includes(model))) {
     const expected = endpoint(ctx, model, jobId(ctx.upstreamTaskId)) + "/content";
     if (url === expected) return { method, url: expected, headers: headers(ctx) };
   }
   if (url) return { method, url, credentialless: true };
-  check(h3.includes(model), "missing video");
+  check(model && (h3.includes(model) || happy.includes(model) || wan.includes(model)), "missing video");
   return { method, url: endpoint(ctx, model, jobId(ctx.upstreamTaskId)) + "/content", headers: headers(ctx) };
 }
 

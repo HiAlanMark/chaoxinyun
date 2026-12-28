@@ -720,4 +720,153 @@ func TestCommercialVideoModelsFullMatrix(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, true, seed4sDec.Result["requestBody"].(map[string]any)["requiresArkV3"])
 	})
+
+	t.Run("Zheyin Yuanchao (apicheapton.com/v1) New-API relay full submit, polling, metadata.url & /content lifecycle", func(t *testing.T) {
+		const cheaptonBase = "https://apicheapton.com/v1"
+		const cheaptonKey = "sk-cheapton-upstream-test"
+		const cheaptonTaskID = "task_Iz37BiZ1xhLwZQk4oCWIfBBia43JGmMq"
+
+		// Both OpenAI /v1/videos and Bailian DashScope SDK requests seamlessly map onto apicheapton.com/v1/videos
+		oaiDec, err := cxyPlugin.CallProtocolDecode(t.Context(), 0, "openai_video", pluginkit.ProtocolRequestContext{
+			Protocol:  "openai_video",
+			Operation: "create",
+			Model:     "happywan",
+			RouteRequestContext: pluginkit.RouteRequestContext{
+				Method: http.MethodPost,
+				Path:   "/v1/videos",
+				Body: map[string]any{
+					"kind":  "json",
+					"value": map[string]any{"model": "happywan", "prompt": "一只小狗", "resolution": "480P", "seconds": 4, "ratio": "16:9"},
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		dsDec, err := cxyPlugin.CallRouteDecode(t.Context(), 0, "createDashScopeVideo", pluginkit.RouteRequestContext{
+			Method: http.MethodPost,
+			Path:   "/api/v1/services/aigc/video-generation/video-synthesis",
+			Body: map[string]any{
+				"kind": "json",
+				"value": map[string]any{
+					"model":      "happywan",
+					"input":      map[string]any{"prompt": "一只小狗"},
+					"parameters": map[string]any{"resolution": "480P", "duration": 4, "ratio": "16:9"},
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		for _, reqBody := range []map[string]any{
+			oaiDec.Result["requestBody"].(map[string]any),
+			dsDec.Result["requestBody"].(map[string]any),
+		} {
+			ctx := makeDriverCtx(cheaptonBase, cheaptonKey, "happywan", "happywan", reqBody)
+			desc, subErr := cxyPlugin.CallRequestDescriptor(t.Context(), "buildSubmitRequest", ctx)
+			require.NoError(t, subErr)
+			assert.Equal(t, "https://apicheapton.com/v1/videos", desc.URL)
+			assert.Equal(t, "POST", desc.Method)
+			assert.Equal(t, "Bearer "+cheaptonKey, desc.Headers["Authorization"])
+			assert.Equal(t, "enable", desc.Headers["X-DashScope-Async"])
+			wireBody := desc.Body.(map[string]any)
+			assert.Equal(t, "happywan", wireBody["model"])
+			assert.Equal(t, "一只小狗", wireBody["prompt"])
+			assert.Equal(t, "480P", wireBody["size"])
+			assert.EqualValues(t, 4, wireBody["duration"])
+			assert.Equal(t, "16:9", wireBody["ratio"])
+		}
+
+		ctx := makeDriverCtx(cheaptonBase, cheaptonKey, "happywan", "happywan", oaiDec.Result["requestBody"].(map[string]any))
+		delete(ctx, "verifiedVideos")
+		submitResp := map[string]any{
+			"object":       "video",
+			"status":       "in_progress",
+			"id":           cheaptonTaskID,
+			"created_at":   1798425631,
+			"model":        "happywan",
+			"completed_at": 1798425709,
+			"task_id":      cheaptonTaskID,
+			"metadata": map[string]any{
+				"size":    "",
+				"ratio":   "",
+				"seconds": "4",
+				"url":     "",
+			},
+			"progress": 30,
+		}
+		ack, err := cxyPlugin.CallParseSubmitResponse(t.Context(), ctx, pluginkit.SubmitResponse{StatusCode: 200, Body: submitResp})
+		require.NoError(t, err)
+		assert.Equal(t, cheaptonTaskID, ack.TaskID)
+
+		var savedState map[string]any
+		require.NoError(t, json.Unmarshal(ack.State, &savedState))
+		ctx["taskId"] = ack.TaskID
+		ctx["state"] = savedState
+
+		queryDesc, err := cxyPlugin.CallRequestDescriptor(t.Context(), "buildQueryRequest", ctx)
+		require.NoError(t, err)
+		assert.Equal(t, "https://apicheapton.com/v1/videos/"+cheaptonTaskID, queryDesc.URL)
+		assert.Equal(t, "GET", queryDesc.Method)
+
+		inProg, err := cxyPlugin.CallParseTaskResult(t.Context(), ctx, submitResp, map[string]any{"status": 200})
+		require.NoError(t, err)
+		assert.Equal(t, "IN_PROGRESS", inProg.Status)
+		assert.Equal(t, "30%", inProg.Progress)
+
+		// Completed with metadata.url populated -> credentialless CDN fetch & metadata.seconds=4 settlement
+		doneWithMetaURL := map[string]any{
+			"object":  "video",
+			"status":  "completed",
+			"id":      cheaptonTaskID,
+			"task_id": cheaptonTaskID,
+			"metadata": map[string]any{
+				"size":    "480P",
+				"ratio":   "16:9",
+				"seconds": "4",
+				"url":     "https://cdn.example.com/cheapton-dog.mp4",
+			},
+			"progress": 100,
+		}
+		doneRes, err := cxyPlugin.CallParseTaskResult(t.Context(), ctx, doneWithMetaURL, map[string]any{"status": 200})
+		require.NoError(t, err)
+		assert.Equal(t, "SUCCESS", doneRes.Status)
+		assert.Equal(t, "https://cdn.example.com/cheapton-dog.mp4", doneRes.URL)
+
+		settledFacts, err := cxyPlugin.CallUsage(t.Context(), "extractUsageOnComplete", ctx, map[string]any{"status": "SUCCESS"}, doneWithMetaURL)
+		require.NoError(t, err)
+		assert.EqualValues(t, 4, settledFacts["seconds"])
+		assert.EqualValues(t, 0, settledFacts["input_seconds"])
+
+		contentCtx := map[string]any{
+			"baseUrl":        cheaptonBase,
+			"apiKey":         cheaptonKey,
+			"upstream":       map[string]any{"kind": "vendor"},
+			"artifactKey":    "video",
+			"upstreamTaskId": cheaptonTaskID,
+			"state":          savedState,
+			"data":           doneWithMetaURL,
+			"clientRequest":  map[string]any{"method": "GET"},
+		}
+		contentReq, err := cxyPlugin.CallRequestDescriptor(t.Context(), "buildContentRequest", contentCtx)
+		require.NoError(t, err)
+		assert.Equal(t, "https://cdn.example.com/cheapton-dog.mp4", contentReq.URL)
+		assert.True(t, contentReq.Credentialless)
+		assert.Empty(t, contentReq.Headers)
+
+		// Completed with empty metadata.url -> streams authenticated /v1/videos/{id}/content
+		doneEmptyURL := map[string]any{
+			"object":   "video",
+			"status":   "completed",
+			"id":       cheaptonTaskID,
+			"metadata": map[string]any{"seconds": "4", "url": ""},
+		}
+		doneEmptyRes, err := cxyPlugin.CallParseTaskResult(t.Context(), ctx, doneEmptyURL, map[string]any{"status": 200})
+		require.NoError(t, err)
+		assert.Equal(t, "SUCCESS", doneEmptyRes.Status)
+		contentCtx["data"] = doneEmptyURL
+		fallbackReq, err := cxyPlugin.CallRequestDescriptor(t.Context(), "buildContentRequest", contentCtx)
+		require.NoError(t, err)
+		assert.Equal(t, "https://apicheapton.com/v1/videos/"+cheaptonTaskID+"/content", fallbackReq.URL)
+		assert.False(t, fallbackReq.Credentialless)
+		assert.Equal(t, "Bearer "+cheaptonKey, fallbackReq.Headers["Authorization"])
+	})
 }
