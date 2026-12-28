@@ -334,8 +334,10 @@ func validateUserTokenPassage(c *gin.Context, channelID int, tokenGroup string) 
 			if chErr != nil || ch == nil || ch.Status != common.ChannelStatusEnabled {
 				continue
 			}
-			for g := range strings.SplitSeq(ch.Group, ",") {
-				g = strings.TrimSpace(g)
+			for _, g := range ch.GetGroups() {
+				if g == "" {
+					continue
+				}
 				if _, ok := usable[g]; ok || g == userGroup {
 					reachable = true
 				}

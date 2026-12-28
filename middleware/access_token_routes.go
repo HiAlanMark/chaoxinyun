@@ -175,6 +175,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/option/passkey/domains":                            accessTokenScopeRule("option:write"),
 	"GET /api/option/channel_pricing":                            accessTokenSessionRule,
 	"PUT /api/option/channel_pricing":                            accessTokenSessionRule,
+	"POST /api/option/channel_pricing/fetch_models":              accessTokenSessionRule,
+	"POST /api/option/channel_pricing/models":                    accessTokenSessionRule,
 	"GET /api/option/model_pricing":                              accessTokenScopeRule("option:read"),
 	"GET /api/option/model_pricing/issues":                       accessTokenScopeRule("option:read"),
 	"PATCH /api/option/model_pricing":                            accessTokenScopeRule("option:write"),

@@ -314,12 +314,17 @@ func (channel *Channel) GetModels() []string {
 }
 
 func (channel *Channel) GetGroups() []string {
-	if channel.Group == "" {
+	trimmed := strings.TrimSpace(strings.Trim(channel.Group, ","))
+	if trimmed == "" {
 		return []string{}
 	}
-	groups := strings.Split(strings.Trim(channel.Group, ","), ",")
-	for i, group := range groups {
-		groups[i] = strings.TrimSpace(group)
+	raw := strings.Split(trimmed, ",")
+	groups := make([]string, 0, len(raw))
+	for _, group := range raw {
+		g := strings.TrimSpace(group)
+		if g != "" {
+			groups = append(groups, g)
+		}
 	}
 	return groups
 }

@@ -30,12 +30,14 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	origDB := model.DB
 	origLogDB := model.LOG_DB
 	prevRedis := common.RedisEnabled
+	prevMemCache := common.MemoryCacheEnabled
 	prevOptionMap := common.OptionMap
 	prevGroupRatio := ratio_setting.GetGroupRatioCopy()
 	prevModelPrice := ratio_setting.GetModelPriceCopy()
 	model.DB = sqliteDB
 	model.LOG_DB = sqliteDB
 	common.RedisEnabled = false
+	common.MemoryCacheEnabled = true
 	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
 	common.OptionMap = map[string]string{
 		"ChannelPricingRules": "[]",
@@ -49,6 +51,7 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 		model.DB = origDB
 		model.LOG_DB = origLogDB
 		common.RedisEnabled = prevRedis
+		common.MemoryCacheEnabled = prevMemCache
 		common.OptionMap = prevOptionMap
 		if raw, mErr := common.Marshal(prevGroupRatio); mErr == nil {
 			_ = ratio_setting.UpdateGroupRatioByJSONString(string(raw))
@@ -275,6 +278,9 @@ func TestChannelPricingExposesAllGroupsAndAutoSyncsRoutingAbilities(t *testing.T
 	require.NotNil(t, foundPrivRule, "closed_all_groups rule must persist across reload")
 	assert.True(t, foundPrivRule.ClosedAllGroups)
 	assert.Empty(t, foundPrivRule.AllowedGroups)
+
+	// 9. Verify master startup reconciliation with MemoryCacheEnabled=true never panics on empty channel.Group=""
+	require.NoError(t, model.SyncAllDefinedGroupsToPublicChannels())
 }
 
 func TestChannelPricingAutoFetchAndRegisteredOnlyAddModels(t *testing.T) {
@@ -287,11 +293,13 @@ func TestChannelPricingAutoFetchAndRegisteredOnlyAddModels(t *testing.T) {
 	origDB := model.DB
 	origLogDB := model.LOG_DB
 	prevRedis := common.RedisEnabled
+	prevMemCache := common.MemoryCacheEnabled
 	prevOptionMap := common.OptionMap
 	prevModelPrice := ratio_setting.GetModelPriceCopy()
 	model.DB = sqliteDB
 	model.LOG_DB = sqliteDB
 	common.RedisEnabled = false
+	common.MemoryCacheEnabled = true
 	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
 	common.OptionMap = map[string]string{
 		"ChannelPricingRules": "[]",
@@ -304,6 +312,7 @@ func TestChannelPricingAutoFetchAndRegisteredOnlyAddModels(t *testing.T) {
 		model.DB = origDB
 		model.LOG_DB = origLogDB
 		common.RedisEnabled = prevRedis
+		common.MemoryCacheEnabled = prevMemCache
 		common.OptionMap = prevOptionMap
 		if raw, mErr := common.Marshal(prevModelPrice); mErr == nil {
 			_ = ratio_setting.UpdateModelPriceByJSONString(string(raw))
