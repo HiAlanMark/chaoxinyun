@@ -529,6 +529,17 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 			return
 		}
 
+		userCache.WriteContext(c)
+		userGroup := strings.TrimSpace(userCache.Group)
+		if userGroup == "" {
+			userGroup = "default"
+		}
+		usingGroup := userGroup
+		if strings.TrimSpace(token.Group) != "" {
+			usingGroup = strings.TrimSpace(token.Group)
+		}
+		common.SetContextKey(c, constant.ContextKeyTokenGroup, token.Group)
+		common.SetContextKey(c, constant.ContextKeyUsingGroup, usingGroup)
 		c.Set("id", token.UserId)
 		c.Set("token_id", token.Id)
 		c.Set("token_key", token.Key)

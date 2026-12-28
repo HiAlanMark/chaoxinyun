@@ -62,10 +62,11 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 	relayGroup.Use(RouteTag("relay"), TokenAuth())
 	{
 		// Verify TokenAuth never pollutes dashboard session "role" context key
-		// and always strips X-CXY-Debug-Upstream before upstream forwarding.
+		// and always strips X-CXY-Debug-Upstream / X-CXY-Debug-Group before upstream forwarding.
 		relayGroup.POST("/chat/completions", func(c *gin.Context) {
 			assert.Equal(t, 0, c.GetInt("role"), "TokenAuth must never grant dashboard session role")
 			assert.Empty(t, c.Request.Header.Get(HeaderAdminDebugUpstream), "X-CXY-Debug-Upstream must be stripped before reaching handlers/upstreams")
+			assert.Empty(t, c.Request.Header.Get(HeaderAdminDebugGroup), "X-CXY-Debug-Group must be stripped before reaching handlers/upstreams")
 			common.RecordAdminUpstreamSecret(c, upstreamSecret)
 			common.RecordAdminUpstreamChannel(c, common.AdminUpstreamDebugInfo{
 				ChannelID:   8,
@@ -289,10 +290,69 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 		apiReq := httptest.NewRequest(http.MethodGet, "/api/usage/token", nil)
 		apiReq.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
 		apiReq.Header.Set(HeaderAdminDebugUpstream, "1")
+		apiReq.Header.Set(HeaderAdminDebugGroup, "1")
 		apiRec := httptest.NewRecorder()
 		router.ServeHTTP(apiRec, apiReq)
 		require.Equal(t, http.StatusOK, apiRec.Code)
 		assert.False(t, gjson.Get(apiRec.Body.String(), "cxy_upstream").Exists())
+		assert.False(t, gjson.Get(apiRec.Body.String(), "cxy_user_group").Exists())
 		assert.Empty(t, apiRec.Header().Get(HeaderAdminUpstreamCode))
+		assert.Empty(t, apiRec.Header().Get(HeaderAdminUserGroup))
+	})
+
+	t.Run("X-CXY-Debug-Group works orthogonally with X-CXY-Debug-Upstream for admin and never leaks to regular users", func(t *testing.T) {
+		require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", adminTok.UserId).Update("group", "vip").Error)
+		t.Cleanup(func() {
+			_ = model.DB.Model(&model.User{}).Where("id = ?", adminTok.UserId).Update("group", "default").Error
+		})
+
+		// 1. Admin with ONLY X-CXY-Debug-Group: 1 -> cxy_user_group ONLY (no cxy_upstream), works even on /v1/models
+		for _, path := range []string{"/v1/chat/completions", "/v1/models"} {
+			method := http.MethodPost
+			if path == "/v1/models" {
+				method = http.MethodGet
+			}
+			req := httptest.NewRequest(method, path, nil)
+			req.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+			req.Header.Set(HeaderAdminDebugGroup, "1")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			body := rec.Body.String()
+			assert.False(t, gjson.Get(body, "cxy_upstream").Exists(), "upstream must stay omitted when only X-CXY-Debug-Group is set")
+			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamCode))
+			assert.Equal(t, "vip", gjson.Get(body, "cxy_user_group.user_group").String())
+			assert.Equal(t, "vip", gjson.Get(body, "cxy_user_group.using_group").String())
+			assert.Equal(t, "vip", rec.Header().Get(HeaderAdminUserGroup))
+			assert.Equal(t, "vip", rec.Header().Get(HeaderAdminUsingGroup))
+		}
+
+		// 2. Admin with BOTH X-CXY-Debug-Upstream: 1 AND X-CXY-Debug-Group: 1 -> returns BOTH
+		bothReq := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		bothReq.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		bothReq.Header.Set(HeaderAdminDebugUpstream, "1")
+		bothReq.Header.Set(HeaderAdminDebugGroup, "true")
+		bothRec := httptest.NewRecorder()
+		router.ServeHTTP(bothRec, bothReq)
+		require.Equal(t, http.StatusOK, bothRec.Code)
+		bothBody := bothRec.Body.String()
+		assert.Equal(t, "ch_12", gjson.Get(bothBody, "cxy_upstream.code").String())
+		assert.Equal(t, "vip", gjson.Get(bothBody, "cxy_user_group.user_group").String())
+		assert.Equal(t, "ch_12", bothRec.Header().Get(HeaderAdminUpstreamCode))
+		assert.Equal(t, "vip", bothRec.Header().Get(HeaderAdminUserGroup))
+
+		// 3. Regular user with X-CXY-Debug-Group: 1 (and X-CXY-Debug-Upstream: 1) -> ZERO fields, ZERO headers
+		uReq := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		uReq.Header.Set("Authorization", "Bearer sk-"+normalTok.Key)
+		uReq.Header.Set(HeaderAdminDebugGroup, "1")
+		uReq.Header.Set(HeaderAdminDebugUpstream, "1")
+		uRec := httptest.NewRecorder()
+		router.ServeHTTP(uRec, uReq)
+		require.Equal(t, http.StatusOK, uRec.Code)
+		assert.False(t, gjson.Get(uRec.Body.String(), "cxy_user_group").Exists())
+		assert.False(t, gjson.Get(uRec.Body.String(), "cxy_upstream").Exists())
+		assert.Empty(t, uRec.Header().Get(HeaderAdminUserGroup))
+		assert.Empty(t, uRec.Header().Get(HeaderAdminUsingGroup))
 	})
 }

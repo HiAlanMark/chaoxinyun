@@ -144,13 +144,17 @@ func Distribute() func(c *gin.Context) {
 				}
 			}
 			if channel == nil {
-				channel, _, selectErr = service.SelectChannelForRequest(c, modelRequest.Model, &service.RetryParam{
+				var selectedGroup string
+				channel, selectedGroup, selectErr = service.SelectChannelForRequest(c, modelRequest.Model, &service.RetryParam{
 					Ctx:         c,
 					ModelName:   modelRequest.Model,
 					TokenGroup:  usingGroup,
 					RequestPath: requestPath,
 					Retry:       common.GetPointer(0),
 				})
+				if selectedGroup != "" {
+					common.RecordAdminUsingGroup(c, selectedGroup)
+				}
 			}
 			if selectErr != nil {
 				if common.IsAdminTokenRequest(c) {

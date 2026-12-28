@@ -932,17 +932,36 @@ func TestEndToEndGatewayUserGroupPassageAndBillingClosedLoop(t *testing.T) {
 	assert.Empty(t, failoverRes.Header().Get(middleware.HeaderAdminUpstreamCode), "regular user must never receive X-CXY-Upstream-* headers")
 	assert.NotContains(t, qwenDefaultRes.Body.String(), `"cxy_upstream"`, "regular user chat response must never contain cxy_upstream")
 
-	// Regular user EVEN WHEN explicitly passing X-CXY-Debug-Upstream: 1 must see ZERO upstream info:
+	// Regular user EVEN WHEN explicitly passing X-CXY-Debug-Upstream: 1 and X-CXY-Debug-Group: 1 must see ZERO extra fields:
 	regularWithDebugHdrRes := doHTTP(
 		http.MethodPost,
 		"/v1/chat/completions",
 		"sk-"+defaultTok.Key,
 		`{"model":"qwen-plus","messages":[{"role":"user","content":"try debug header"}]}`,
-		map[string]string{common.HeaderAdminDebugUpstream: "1"},
+		map[string]string{
+			common.HeaderAdminDebugUpstream: "1",
+			common.HeaderAdminDebugGroup:    "1",
+		},
 	)
 	require.Equal(t, http.StatusOK, regularWithDebugHdrRes.Code, regularWithDebugHdrRes.Body.String())
 	assert.NotContains(t, regularWithDebugHdrRes.Body.String(), `"cxy_upstream"`, "regular user with X-CXY-Debug-Upstream must NEVER see cxy_upstream")
+	assert.NotContains(t, regularWithDebugHdrRes.Body.String(), `"cxy_user_group"`, "regular user with X-CXY-Debug-Group must NEVER see cxy_user_group")
 	assert.Empty(t, regularWithDebugHdrRes.Header().Get(middleware.HeaderAdminUpstreamCode))
+	assert.Empty(t, regularWithDebugHdrRes.Header().Get(middleware.HeaderAdminUserGroup))
+
+	// Admin API key WITH ONLY X-CXY-Debug-Group: 1 -> returns cxy_user_group only (no cxy_upstream):
+	adminGroupOnlyRes := doHTTP(
+		http.MethodPost,
+		"/v1/chat/completions",
+		"sk-"+rootTok.Key,
+		`{"model":"qwen-plus","messages":[{"role":"user","content":"admin group check"}]}`,
+		map[string]string{common.HeaderAdminDebugGroup: "1"},
+	)
+	require.Equal(t, http.StatusOK, adminGroupOnlyRes.Code, adminGroupOnlyRes.Body.String())
+	assert.NotContains(t, adminGroupOnlyRes.Body.String(), `"cxy_upstream"`)
+	assert.Contains(t, adminGroupOnlyRes.Body.String(), `"cxy_user_group"`)
+	assert.Equal(t, "default", adminGroupOnlyRes.Header().Get(middleware.HeaderAdminUserGroup))
+	assert.Equal(t, "default", adminGroupOnlyRes.Header().Get(middleware.HeaderAdminUsingGroup))
 
 	// Admin API key WITHOUT X-CXY-Debug-Upstream header -> clean normal response (no cxy_upstream):
 	adminNoHdrRes := doHTTP(

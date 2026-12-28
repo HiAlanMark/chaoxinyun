@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -17,12 +18,15 @@ const maxAdminUpstreamBufferedJSONBytes = 8 << 20 // 8 MiB
 
 const (
 	HeaderAdminDebugUpstream     = common.HeaderAdminDebugUpstream
+	HeaderAdminDebugGroup        = common.HeaderAdminDebugGroup
 	HeaderAdminUpstreamCode      = "X-CXY-Upstream-Code"
 	HeaderAdminUpstreamChannelID = "X-CXY-Upstream-Channel-Id"
 	HeaderAdminUpstreamPassageID = "X-CXY-Upstream-Passage-Id"
 	HeaderAdminUpstreamPlugin    = "X-CXY-Upstream-Plugin"
 	HeaderAdminUpstreamModel     = "X-CXY-Upstream-Model"
 	HeaderAdminUpstreamHost      = "X-CXY-Upstream-Host"
+	HeaderAdminUserGroup         = "X-CXY-User-Group"
+	HeaderAdminUsingGroup        = "X-CXY-Using-Group"
 )
 
 type adminUpstreamWriterMode int
@@ -201,21 +205,24 @@ func (w *adminUpstreamResponseWriter) syncUpstreamHeaders(status int) {
 		return
 	}
 	w.headersSynced = true
-	info, _ := w.state.Snapshot(status)
-	if info == nil {
-		return
-	}
+	upstreamInfo, _, groupInfo := w.state.Snapshot(status)
 	header := w.ResponseWriter.Header()
-	setSafeASCIIHeader(header, HeaderAdminUpstreamCode, info.Code)
-	if info.ChannelID > 0 {
-		header.Set(HeaderAdminUpstreamChannelID, strconv.Itoa(info.ChannelID))
+	if upstreamInfo != nil {
+		setSafeASCIIHeader(header, HeaderAdminUpstreamCode, upstreamInfo.Code)
+		if upstreamInfo.ChannelID > 0 {
+			header.Set(HeaderAdminUpstreamChannelID, strconv.Itoa(upstreamInfo.ChannelID))
+		}
+		if upstreamInfo.PassageID > 0 {
+			header.Set(HeaderAdminUpstreamPassageID, strconv.Itoa(upstreamInfo.PassageID))
+		}
+		setSafeASCIIHeader(header, HeaderAdminUpstreamPlugin, upstreamInfo.Plugin)
+		setSafeASCIIHeader(header, HeaderAdminUpstreamModel, upstreamInfo.UpstreamModel)
+		setSafeASCIIHeader(header, HeaderAdminUpstreamHost, upstreamInfo.UpstreamHost)
 	}
-	if info.PassageID > 0 {
-		header.Set(HeaderAdminUpstreamPassageID, strconv.Itoa(info.PassageID))
+	if groupInfo != nil {
+		setSafeHeaderWithEscapeFallback(header, HeaderAdminUserGroup, groupInfo.UserGroup)
+		setSafeHeaderWithEscapeFallback(header, HeaderAdminUsingGroup, groupInfo.UsingGroup)
 	}
-	setSafeASCIIHeader(header, HeaderAdminUpstreamPlugin, info.Plugin)
-	setSafeASCIIHeader(header, HeaderAdminUpstreamModel, info.UpstreamModel)
-	setSafeASCIIHeader(header, HeaderAdminUpstreamHost, info.UpstreamHost)
 }
 
 func (w *adminUpstreamResponseWriter) finalize() {
@@ -226,12 +233,16 @@ func (w *adminUpstreamResponseWriter) finalize() {
 		return
 	}
 	status := w.effectiveStatus()
-	info, skipBody := w.state.Snapshot(status)
+	upstreamInfo, skipUpstreamBody, groupInfo := w.state.Snapshot(status)
 	w.syncUpstreamHeaders(status)
 
 	body := w.buf.Bytes()
-	if len(body) > 0 && info != nil && !skipBody {
-		if enriched, ok := common.InjectAdminUpstreamJSON(body, info); ok {
+	if len(body) > 0 {
+		injectUpstream := upstreamInfo
+		if skipUpstreamBody {
+			injectUpstream = nil
+		}
+		if enriched, ok := common.InjectAdminDebugJSON(body, injectUpstream, groupInfo); ok {
 			body = enriched
 			if w.ResponseWriter.Header().Get("Content-Length") != "" {
 				w.ResponseWriter.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -246,6 +257,27 @@ func (w *adminUpstreamResponseWriter) finalize() {
 		_, _ = w.ResponseWriter.Write(body)
 		w.buf.Reset()
 	}
+}
+
+func setSafeHeaderWithEscapeFallback(header http.Header, key, value string) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return
+	}
+	isASCII := true
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] >= 0x80 {
+			isASCII = false
+			break
+		}
+	}
+	if !isASCII {
+		trimmed = url.QueryEscape(trimmed)
+	}
+	if !httpguts.ValidHeaderFieldValue(trimmed) {
+		return
+	}
+	header.Set(key, trimmed)
 }
 
 func setSafeASCIIHeader(header http.Header, key, value string) {
