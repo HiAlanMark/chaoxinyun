@@ -16,6 +16,7 @@ import (
 const maxAdminUpstreamBufferedJSONBytes = 8 << 20 // 8 MiB
 
 const (
+	HeaderAdminDebugUpstream     = common.HeaderAdminDebugUpstream
 	HeaderAdminUpstreamCode      = "X-CXY-Upstream-Code"
 	HeaderAdminUpstreamChannelID = "X-CXY-Upstream-Channel-Id"
 	HeaderAdminUpstreamPassageID = "X-CXY-Upstream-Passage-Id"

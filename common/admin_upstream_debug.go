@@ -17,6 +17,12 @@ import (
 )
 
 const (
+	// HeaderAdminDebugUpstream is the opt-in request header an administrator API key
+	// must send (e.g. "X-CXY-Debug-Upstream: 1" or "true") to receive cxy_upstream
+	// diagnostics. Regular users never receive upstream diagnostics even if they send
+	// this header, and the header is always stripped before forwarding upstream.
+	HeaderAdminDebugUpstream = "X-CXY-Debug-Upstream"
+
 	adminUpstreamGinKey      = "admin_upstream_debug_state"
 	adminUpstreamRelayTag    = "relay"
 	adminUpstreamRouteTagKey = "route_tag"
@@ -61,11 +67,7 @@ type AdminUpstreamState struct {
 	info     AdminUpstreamDebugInfo
 }
 
-// IsAdminTokenRequest returns true strictly for relay API requests authenticated
-// with an API key belonging to an admin or root user. Dashboard session/PAT
-// requests (token_id == 0 or route_tag != "relay") and regular user API keys
-// always return false.
-func IsAdminTokenRequest(c *gin.Context) bool {
+func isAdminRelayToken(c *gin.Context) bool {
 	if c == nil || c.GetInt("token_id") <= 0 {
 		return false
 	}
@@ -75,16 +77,49 @@ func IsAdminTokenRequest(c *gin.Context) bool {
 	return GetContextKeyInt(c, constant.ContextKeyTokenUserRole) >= RoleAdminUser
 }
 
-// InitAdminUpstreamDebug attaches or reuses a shared *AdminUpstreamState on both
-// c and c.Request.Context(). It returns (state, true) when initialized on the
-// outermost Gin context, and (state, false) when reused by an inner Gin dispatch.
+func consumeAdminDebugUpstreamHeader(c *gin.Context) bool {
+	if c == nil || c.Request == nil {
+		return false
+	}
+	values := c.Request.Header.Values(HeaderAdminDebugUpstream)
+	if len(values) == 0 {
+		return false
+	}
+	// Strip gateway-internal diagnostic toggle header so it never leaks to upstream vendors.
+	c.Request.Header.Del(HeaderAdminDebugUpstream)
+	if len(values) != 1 {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(values[0])) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsAdminTokenRequest returns true strictly when the request is authenticated via an
+// administrator's API key on a relay route AND explicitly opted into upstream diagnostics
+// via the X-CXY-Debug-Upstream request header. Regular users and default admin requests
+// without the header always return false.
+func IsAdminTokenRequest(c *gin.Context) bool {
+	return isAdminRelayToken(c) && GetAdminUpstreamState(c) != nil
+}
+
+// InitAdminUpstreamDebug consumes the X-CXY-Debug-Upstream header and, only when
+// authenticated with an admin API key AND opted in, attaches or reuses a shared
+// *AdminUpstreamState on both c and c.Request.Context().
 func InitAdminUpstreamDebug(c *gin.Context) (*AdminUpstreamState, bool) {
-	if !IsAdminTokenRequest(c) {
+	requested := consumeAdminDebugUpstreamHeader(c)
+	if !isAdminRelayToken(c) {
 		return nil, false
 	}
 	if existing := GetAdminUpstreamState(c); existing != nil {
 		c.Set(adminUpstreamGinKey, existing)
 		return existing, false
+	}
+	if !requested {
+		return nil, false
 	}
 	state := &AdminUpstreamState{}
 	c.Set(adminUpstreamGinKey, state)

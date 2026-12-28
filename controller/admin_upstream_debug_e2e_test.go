@@ -130,9 +130,20 @@ func TestAdminUpstreamDebug_TaskQueryAndListEndpoints(t *testing.T) {
 		ark.GET("/contents/generations/tasks", ListArkContentGenerationTasks)
 	}
 
-	t.Run("GET /v1/tasks/:id includes cxy_upstream for admin API key and hides it for regular user", func(t *testing.T) {
+	t.Run("GET /v1/tasks/:id requires X-CXY-Debug-Upstream for admin and hides it for regular user even with header", func(t *testing.T) {
+		// 1. Admin WITHOUT header -> clean response, no cxy_upstream
+		noHdrReq := httptest.NewRequest(http.MethodGet, "/v1/tasks/"+adminTask.TaskID, nil)
+		noHdrReq.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		noHdrRec := httptest.NewRecorder()
+		router.ServeHTTP(noHdrRec, noHdrReq)
+		require.Equal(t, http.StatusOK, noHdrRec.Code)
+		assert.False(t, gjson.Get(noHdrRec.Body.String(), "cxy_upstream").Exists())
+		assert.Empty(t, noHdrRec.Header().Get(middleware.HeaderAdminUpstreamCode))
+
+		// 2. Admin WITH X-CXY-Debug-Upstream: 1 -> includes cxy_upstream
 		req := httptest.NewRequest(http.MethodGet, "/v1/tasks/"+adminTask.TaskID, nil)
 		req.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		req.Header.Set(common.HeaderAdminDebugUpstream, "1")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
@@ -153,9 +164,10 @@ func TestAdminUpstreamDebug_TaskQueryAndListEndpoints(t *testing.T) {
 		assert.Contains(t, upErr, "InvalidParameter")
 		assert.NotContains(t, upErr, upstreamSecret)
 
-		// Regular user querying their own task gets zero upstream diagnostics.
+		// 3. Regular user EVEN WITH X-CXY-Debug-Upstream: 1 gets zero upstream diagnostics.
 		uReq := httptest.NewRequest(http.MethodGet, "/v1/tasks/"+normalTask.TaskID, nil)
 		uReq.Header.Set("Authorization", "Bearer sk-"+normalTok.Key)
+		uReq.Header.Set(common.HeaderAdminDebugUpstream, "1")
 		uRec := httptest.NewRecorder()
 		router.ServeHTTP(uRec, uReq)
 
@@ -168,7 +180,7 @@ func TestAdminUpstreamDebug_TaskQueryAndListEndpoints(t *testing.T) {
 		assert.NotContains(t, uBody, "ch_12")
 	})
 
-	t.Run("GET /v1/videos and GET /api/v3/contents/generations/tasks attach per-item cxy_upstream only for admin API key", func(t *testing.T) {
+	t.Run("GET /v1/videos and GET /api/v3/contents/generations/tasks attach per-item cxy_upstream only for admin WITH header", func(t *testing.T) {
 		for _, tc := range []struct {
 			path     string
 			itemPath string
@@ -176,8 +188,18 @@ func TestAdminUpstreamDebug_TaskQueryAndListEndpoints(t *testing.T) {
 			{path: "/v1/videos", itemPath: "data.0"},
 			{path: "/api/v3/contents/generations/tasks", itemPath: "items.0"},
 		} {
+			// Admin without header -> clean
+			noHdrReq := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			noHdrReq.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+			noHdrRec := httptest.NewRecorder()
+			router.ServeHTTP(noHdrRec, noHdrReq)
+			require.Equal(t, http.StatusOK, noHdrRec.Code)
+			assert.False(t, gjson.Get(noHdrRec.Body.String(), tc.itemPath+".cxy_upstream").Exists())
+
+			// Admin with header -> has per-item cxy_upstream
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 			req.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+			req.Header.Set(common.HeaderAdminDebugUpstream, "1")
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
 
@@ -188,8 +210,10 @@ func TestAdminUpstreamDebug_TaskQueryAndListEndpoints(t *testing.T) {
 			assert.Equal(t, "浙引元朝", gjson.Get(body, tc.itemPath+".cxy_upstream.channel_name").String())
 			assert.Equal(t, "zy_up_9001", gjson.Get(body, tc.itemPath+".cxy_upstream.upstream_task_id").String())
 
+			// Regular user WITH header -> zero upstream info
 			uReq := httptest.NewRequest(http.MethodGet, tc.path, nil)
 			uReq.Header.Set("Authorization", "Bearer sk-"+normalTok.Key)
+			uReq.Header.Set(common.HeaderAdminDebugUpstream, "1")
 			uRec := httptest.NewRecorder()
 			router.ServeHTTP(uRec, uReq)
 

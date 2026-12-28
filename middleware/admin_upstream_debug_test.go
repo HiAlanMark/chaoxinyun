@@ -61,9 +61,11 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 	relayGroup := router.Group("/v1")
 	relayGroup.Use(RouteTag("relay"), TokenAuth())
 	{
-		// Verify TokenAuth never pollutes dashboard session "role" context key.
+		// Verify TokenAuth never pollutes dashboard session "role" context key
+		// and always strips X-CXY-Debug-Upstream before upstream forwarding.
 		relayGroup.POST("/chat/completions", func(c *gin.Context) {
 			assert.Equal(t, 0, c.GetInt("role"), "TokenAuth must never grant dashboard session role")
+			assert.Empty(t, c.Request.Header.Get(HeaderAdminDebugUpstream), "X-CXY-Debug-Upstream must be stripped before reaching handlers/upstreams")
 			common.RecordAdminUpstreamSecret(c, upstreamSecret)
 			common.RecordAdminUpstreamChannel(c, common.AdminUpstreamDebugInfo{
 				ChannelID:   8,
@@ -154,41 +156,65 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 		})
 	}
 
-	t.Run("admin and root API keys receive full cxy_upstream and retry trace", func(t *testing.T) {
+	t.Run("admin and root API keys WITHOUT header do NOT receive cxy_upstream", func(t *testing.T) {
 		for _, tok := range []*model.Token{adminTok, rootTok} {
-			req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
-			req.Header.Set("Authorization", "Bearer sk-"+tok.Key)
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
+			for _, hdrVal := range []string{"", "0", "false"} {
+				req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+				req.Header.Set("Authorization", "Bearer sk-"+tok.Key)
+				if hdrVal != "" {
+					req.Header.Set(HeaderAdminDebugUpstream, hdrVal)
+				}
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
 
-			require.Equal(t, http.StatusOK, rec.Code)
-			body := rec.Body.String()
-			assert.Equal(t, "ch_12", rec.Header().Get(HeaderAdminUpstreamCode))
-			assert.Equal(t, "12", rec.Header().Get(HeaderAdminUpstreamChannelID))
-			assert.Equal(t, "12", rec.Header().Get(HeaderAdminUpstreamPassageID))
-			assert.Equal(t, "cxy-video", rec.Header().Get(HeaderAdminUpstreamPlugin))
-			assert.Equal(t, "happywan-2.7", rec.Header().Get(HeaderAdminUpstreamModel))
-			assert.Equal(t, "apicheapton.com", rec.Header().Get(HeaderAdminUpstreamHost))
-
-			assert.Equal(t, "task_public_123", gjson.Get(body, "id").String())
-			assert.Equal(t, "ch_12", gjson.Get(body, "cxy_upstream.code").String())
-			assert.Equal(t, int64(12), gjson.Get(body, "cxy_upstream.channel_id").Int())
-			assert.Equal(t, "浙引元朝", gjson.Get(body, "cxy_upstream.channel_name").String())
-			assert.Equal(t, "cxy-video", gjson.Get(body, "cxy_upstream.plugin").String())
-			assert.Equal(t, "wan2.7-t2v", gjson.Get(body, "cxy_upstream.origin_model").String())
-			assert.Equal(t, "happywan-2.7", gjson.Get(body, "cxy_upstream.upstream_model").String())
-			assert.Equal(t, "apicheapton.com", gjson.Get(body, "cxy_upstream.upstream_host").String())
-			assert.Equal(t, "up_task_991122", gjson.Get(body, "cxy_upstream.upstream_task_id").String())
-			tried := gjson.Get(body, "cxy_upstream.tried_channels").Array()
-			require.Len(t, tried, 2)
-			assert.Equal(t, int64(8), tried[0].Int())
-			assert.Equal(t, int64(12), tried[1].Int())
+				require.Equal(t, http.StatusOK, rec.Code)
+				body := rec.Body.String()
+				assert.False(t, gjson.Get(body, "cxy_upstream").Exists(), "admin without truthy header (%q) must not receive cxy_upstream", hdrVal)
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamCode))
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamChannelID))
+			}
 		}
 	})
 
-	t.Run("admin API key error response includes upstream error while scrubbing secrets", func(t *testing.T) {
+	t.Run("admin and root API keys WITH X-CXY-Debug-Upstream receive full cxy_upstream and retry trace", func(t *testing.T) {
+		for _, tok := range []*model.Token{adminTok, rootTok} {
+			for _, hdrVal := range []string{"1", "true", "TRUE"} {
+				req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+				req.Header.Set("Authorization", "Bearer sk-"+tok.Key)
+				req.Header.Set(HeaderAdminDebugUpstream, hdrVal)
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				require.Equal(t, http.StatusOK, rec.Code)
+				body := rec.Body.String()
+				assert.Equal(t, "ch_12", rec.Header().Get(HeaderAdminUpstreamCode))
+				assert.Equal(t, "12", rec.Header().Get(HeaderAdminUpstreamChannelID))
+				assert.Equal(t, "12", rec.Header().Get(HeaderAdminUpstreamPassageID))
+				assert.Equal(t, "cxy-video", rec.Header().Get(HeaderAdminUpstreamPlugin))
+				assert.Equal(t, "happywan-2.7", rec.Header().Get(HeaderAdminUpstreamModel))
+				assert.Equal(t, "apicheapton.com", rec.Header().Get(HeaderAdminUpstreamHost))
+
+				assert.Equal(t, "task_public_123", gjson.Get(body, "id").String())
+				assert.Equal(t, "ch_12", gjson.Get(body, "cxy_upstream.code").String())
+				assert.Equal(t, int64(12), gjson.Get(body, "cxy_upstream.channel_id").Int())
+				assert.Equal(t, "浙引元朝", gjson.Get(body, "cxy_upstream.channel_name").String())
+				assert.Equal(t, "cxy-video", gjson.Get(body, "cxy_upstream.plugin").String())
+				assert.Equal(t, "wan2.7-t2v", gjson.Get(body, "cxy_upstream.origin_model").String())
+				assert.Equal(t, "happywan-2.7", gjson.Get(body, "cxy_upstream.upstream_model").String())
+				assert.Equal(t, "apicheapton.com", gjson.Get(body, "cxy_upstream.upstream_host").String())
+				assert.Equal(t, "up_task_991122", gjson.Get(body, "cxy_upstream.upstream_task_id").String())
+				tried := gjson.Get(body, "cxy_upstream.tried_channels").Array()
+				require.Len(t, tried, 2)
+				assert.Equal(t, int64(8), tried[0].Int())
+				assert.Equal(t, int64(12), tried[1].Int())
+			}
+		}
+	})
+
+	t.Run("admin API key error response WITH header includes upstream error while scrubbing secrets", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/v1/videos/fail", nil)
 		req.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		req.Header.Set(HeaderAdminDebugUpstream, "1")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
@@ -202,30 +228,36 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 		assert.NotContains(t, upErr, upstreamSecret, "upstream secret key must never leak even to admins")
 	})
 
-	t.Run("regular user API key receives zero upstream data or headers", func(t *testing.T) {
-		for _, path := range []string{"/v1/chat/completions", "/v1/videos/fail"} {
-			req := httptest.NewRequest(http.MethodPost, path, nil)
-			req.Header.Set("Authorization", "Bearer sk-"+normalTok.Key)
-			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, req)
+	t.Run("regular user API key receives zero upstream data EVEN WHEN sending X-CXY-Debug-Upstream", func(t *testing.T) {
+		for _, hdrVal := range []string{"", "1", "true"} {
+			for _, path := range []string{"/v1/chat/completions", "/v1/videos/fail"} {
+				req := httptest.NewRequest(http.MethodPost, path, nil)
+				req.Header.Set("Authorization", "Bearer sk-"+normalTok.Key)
+				if hdrVal != "" {
+					req.Header.Set(HeaderAdminDebugUpstream, hdrVal)
+				}
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
 
-			body := rec.Body.String()
-			assert.False(t, gjson.Get(body, "cxy_upstream").Exists(), "regular user must never receive cxy_upstream on %s", path)
-			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamCode))
-			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamChannelID))
-			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamPassageID))
-			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamPlugin))
-			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamModel))
-			assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamHost))
-			assert.NotContains(t, body, "浙引元朝")
-			assert.NotContains(t, body, "apicheapton.com")
-			assert.NotContains(t, body, "up_task_991122")
+				body := rec.Body.String()
+				assert.False(t, gjson.Get(body, "cxy_upstream").Exists(), "regular user must never receive cxy_upstream on %s (hdr=%q)", path, hdrVal)
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamCode))
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamChannelID))
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamPassageID))
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamPlugin))
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamModel))
+				assert.Empty(t, rec.Header().Get(HeaderAdminUpstreamHost))
+				assert.NotContains(t, body, "浙引元朝")
+				assert.NotContains(t, body, "apicheapton.com")
+				assert.NotContains(t, body, "up_task_991122")
+			}
 		}
 	})
 
-	t.Run("SSE stream carries upstream headers without corrupting SSE payload", func(t *testing.T) {
+	t.Run("SSE stream WITH header carries upstream headers without corrupting SSE payload", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/v1/stream", nil)
 		req.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		req.Header.Set(HeaderAdminDebugUpstream, "1")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
@@ -235,17 +267,19 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 		assert.Equal(t, "doubao-seedance-2-0-260128", rec.Header().Get(HeaderAdminUpstreamModel))
 		assert.Equal(t, "data: {\"id\":\"chunk_1\"}\n\ndata: [DONE]\n\n", rec.Body.String())
 
-		// Regular user stream has zero upstream headers.
+		// Regular user stream EVEN WITH header has zero upstream headers.
 		userReq := httptest.NewRequest(http.MethodGet, "/v1/stream", nil)
 		userReq.Header.Set("Authorization", "Bearer sk-"+normalTok.Key)
+		userReq.Header.Set(HeaderAdminDebugUpstream, "1")
 		userRec := httptest.NewRecorder()
 		router.ServeHTTP(userRec, userReq)
 		assert.Empty(t, userRec.Header().Get(HeaderAdminUpstreamCode))
 	})
 
-	t.Run("non-upstream catalog and non-relay dashboard endpoints stay untouched", func(t *testing.T) {
+	t.Run("non-upstream catalog and non-relay dashboard endpoints stay untouched even with header", func(t *testing.T) {
 		modelsReq := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 		modelsReq.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		modelsReq.Header.Set(HeaderAdminDebugUpstream, "1")
 		modelsRec := httptest.NewRecorder()
 		router.ServeHTTP(modelsRec, modelsReq)
 		require.Equal(t, http.StatusOK, modelsRec.Code)
@@ -254,6 +288,7 @@ func TestAdminUpstreamDebug_IsolationAndInjection(t *testing.T) {
 
 		apiReq := httptest.NewRequest(http.MethodGet, "/api/usage/token", nil)
 		apiReq.Header.Set("Authorization", "Bearer sk-"+adminTok.Key)
+		apiReq.Header.Set(HeaderAdminDebugUpstream, "1")
 		apiRec := httptest.NewRecorder()
 		router.ServeHTTP(apiRec, apiReq)
 		require.Equal(t, http.StatusOK, apiRec.Code)

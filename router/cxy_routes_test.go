@@ -926,20 +926,47 @@ func TestEndToEndGatewayUserGroupPassageAndBillingClosedLoop(t *testing.T) {
 	assert.Contains(t, forbiddenBindRes.Body.String(), `"success":false`)
 
 	// =========================================================================
-	// PHASE 6: Admin API Key Upstream Code Injection vs Regular User Zero-Leakage
+	// PHASE 6: Admin API Key Opt-In Upstream Header vs Regular User Zero-Leakage
 	// =========================================================================
 	assert.NotContains(t, failoverRes.Body.String(), `"cxy_upstream"`, "regular user failover response must never contain cxy_upstream")
 	assert.Empty(t, failoverRes.Header().Get(middleware.HeaderAdminUpstreamCode), "regular user must never receive X-CXY-Upstream-* headers")
 	assert.NotContains(t, qwenDefaultRes.Body.String(), `"cxy_upstream"`, "regular user chat response must never contain cxy_upstream")
 
-	// Admin API key failover from chA (502) -> chB (200) inside "精品通道":
+	// Regular user EVEN WHEN explicitly passing X-CXY-Debug-Upstream: 1 must see ZERO upstream info:
+	regularWithDebugHdrRes := doHTTP(
+		http.MethodPost,
+		"/v1/chat/completions",
+		"sk-"+defaultTok.Key,
+		`{"model":"qwen-plus","messages":[{"role":"user","content":"try debug header"}]}`,
+		map[string]string{common.HeaderAdminDebugUpstream: "1"},
+	)
+	require.Equal(t, http.StatusOK, regularWithDebugHdrRes.Code, regularWithDebugHdrRes.Body.String())
+	assert.NotContains(t, regularWithDebugHdrRes.Body.String(), `"cxy_upstream"`, "regular user with X-CXY-Debug-Upstream must NEVER see cxy_upstream")
+	assert.Empty(t, regularWithDebugHdrRes.Header().Get(middleware.HeaderAdminUpstreamCode))
+
+	// Admin API key WITHOUT X-CXY-Debug-Upstream header -> clean normal response (no cxy_upstream):
+	adminNoHdrRes := doHTTP(
+		http.MethodPost,
+		"/v1/chat/completions",
+		"sk-"+rootTok.Key,
+		`{"model":"qwen-plus","messages":[{"role":"user","content":"admin normal call"}]}`,
+		nil,
+	)
+	require.Equal(t, http.StatusOK, adminNoHdrRes.Code, adminNoHdrRes.Body.String())
+	assert.NotContains(t, adminNoHdrRes.Body.String(), `"cxy_upstream"`, "admin without X-CXY-Debug-Upstream must receive clean response")
+	assert.Empty(t, adminNoHdrRes.Header().Get(middleware.HeaderAdminUpstreamCode))
+
+	// Admin API key WITH X-CXY-Debug-Upstream: 1 during failover from chA (502) -> chB (200):
 	failUpstreamA.Store(true)
 	adminFailoverRes := doHTTP(
 		http.MethodPost,
 		"/v1/chat/completions",
 		"sk-"+rootTok.Key,
 		`{"model":"gpt-4o","messages":[{"role":"user","content":"admin diagnostic failover"}]}`,
-		map[string]string{"X-New-Api-Channel-Id": fmt.Sprint(chA.Id)},
+		map[string]string{
+			"X-New-Api-Channel-Id":          fmt.Sprint(chA.Id),
+			common.HeaderAdminDebugUpstream: "1",
+		},
 	)
 	failUpstreamA.Store(false)
 	require.Equal(t, http.StatusOK, adminFailoverRes.Code, adminFailoverRes.Body.String())
@@ -959,13 +986,13 @@ func TestEndToEndGatewayUserGroupPassageAndBillingClosedLoop(t *testing.T) {
 	assert.Equal(t, "gpt-4o", adminChatPayload.CXYUpstream.OriginModel)
 	assert.Equal(t, []int{chA.Id, chB.Id}, adminChatPayload.CXYUpstream.TriedChannels)
 
-	// Admin API key unrouted model error must include cxy_upstream with code="unrouted":
+	// Admin API key WITH X-CXY-Debug-Upstream: 1 on unrouted model error must include code="unrouted":
 	adminUnroutedRes := doHTTP(
 		http.MethodPost,
 		"/v1/chat/completions",
 		"sk-"+rootTok.Key,
 		`{"model":"nonexistent-debug-model-999","messages":[{"role":"user","content":"probe"}]}`,
-		nil,
+		map[string]string{common.HeaderAdminDebugUpstream: "1"},
 	)
 	require.True(t, adminUnroutedRes.Code >= 400)
 	var adminErrPayload struct {
