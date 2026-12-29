@@ -3028,3 +3028,53 @@ export function buildContentRequest(ctx) {
 		})
 	}
 }
+
+func TestSanitizeMediaSubmissionErrorBodyAndClientRejectionStatus(t *testing.T) {
+	presignedImg := "https://cxy-staging.oss-cn-hangzhou.aliyuncs.com/tmp/img_1.png?OSSAccessKeyId=LTAI&Signature=secret"
+	presignedAud := "https://cxy-staging.oss-cn-hangzhou.aliyuncs.com/lib/aud_1.mp3?Signature=audsecret"
+	verified := map[string]any{
+		"aud_1": map[string]any{"url": presignedAud, "seconds": 14.0},
+	}
+
+	rawModeration := `{"error":{"code":"DataInspectionFailed","message":"提交图片审核未通过: ` + strings.ReplaceAll(presignedImg, "/", `\/`) + ` and ` + presignedAud + `"}}`
+	sanitized := sanitizeMediaSubmissionErrorBody([]byte(rawModeration), verified)
+	assert.Contains(t, sanitized, `"DataInspectionFailed"`)
+	assert.Contains(t, sanitized, "提交图片审核未通过")
+	assert.NotContains(t, sanitized, "aliyuncs.com")
+	assert.NotContains(t, sanitized, "LTAI")
+	assert.NotContains(t, sanitized, "audsecret")
+	assert.Equal(t, "video submission rejected", sanitizeMediaSubmissionErrorBody([]byte("   "), verified))
+
+	// HTTP 200 wrapped moderation or parameter rejection from parseSubmitResponse maps to non-retryable 400
+	rejectPluginSrc := strings.Replace(
+		mockPlugin,
+		`return {
+    taskId: resp.body.id,
+    taskData: {accepted: true, status: resp.statusCode},
+  };`,
+		`if (resp.body && resp.body.code === "DataInspectionFailed") {
+    throw new Error("DataInspectionFailed: " + resp.body.message);
+  }
+  return { taskId: resp.body.id, taskData: {} };`,
+		1,
+	)
+	plugin, err := pluginruntime.NewRegistry().Register(rejectPluginSrc, pluginruntime.Options{})
+	require.NoError(t, err)
+	adaptor := New(plugin)
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, TaskRelayInfo: &relaycommon.TaskRelayInfo{PublicTaskID: "task_pub_mod"}}
+	adaptor.Init(info)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/videos", nil)
+	resp := &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"code":"DataInspectionFailed","message":"提交图片审核未通过"}`)),
+	}
+	parsed, taskErr := adaptor.ParseResponse(c, resp, info)
+	assert.Nil(t, parsed)
+	require.NotNil(t, taskErr)
+	assert.Equal(t, http.StatusBadRequest, taskErr.StatusCode)
+	assert.True(t, taskErr.NoRetry)
+	assert.True(t, taskErr.LocalError)
+	assert.Contains(t, taskErr.Message, "DataInspectionFailed: 提交图片审核未通过")
+}

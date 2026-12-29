@@ -397,9 +397,10 @@ function prepare(ctx, decoding = false) {
       if (entry.url.startsWith("vid_") || safeLink(entry.url)) continue;
       const item = ctx.verifiedVideos?.[entry.url];
       check(item && safeLink(item.url), "missing verified media asset");
-      if (entry.type === "reference_audio" && seed.includes(model)) {
+      if (entry.type === "reference_audio" && Number.isFinite(item.seconds) && item.seconds > 0) {
         audioSeconds += item.seconds;
-        check(item.seconds >= 2 && audioSeconds <= maxInput, "unsupported audio duration");
+        if (seed.includes(model)) check(item.seconds >= 2, "unsupported audio duration");
+        check(item.seconds <= maxInput && audioSeconds <= maxInput, "reference_audio duration exceeds maximum " + maxInput + " seconds");
       }
       entry.url = item.url;
     }
@@ -617,9 +618,163 @@ function idOf(body) {
 function accepted(body) {
   return body && !body.error && body.success !== false && (body.code == null || ["", "0", "200", "201", "202", "OK", "Success"].includes(String(body.code)));
 }
+function sanitizeErrorText(value, apiKey) {
+  let msg = typeof value === "string" ? value.trim() : "";
+  if (!msg) return "";
+  if (typeof apiKey === "string" && apiKey.trim()) {
+    msg = msg.split(apiKey.trim()).join("[redacted]");
+  }
+  msg = msg
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redacted]")
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[redacted]")
+    .replace(/https?:\\\/\\\/(?:\\\/|[^\s"'<>\\)])+/gi, "[media_url]")
+    .replace(/https?:\/\/[^\s"'<>\\)]+/gi, "[media_url]")
+    .replace(/\s*\(request id:\s*[^)]+\)/gi, "")
+    .replace(/\s*\[request_id:\s*[^\]]+\]/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (msg.length > 300) msg = msg.slice(0, 300).trim();
+  return msg;
+}
+
+const MODERATION_CODE_RE =
+  /^(?:DataInspectionFailed|InputDataInspectionFailed|OutputDataInspectionFailed|ContentModeration[A-Za-z0-9_.]*|Safety[A-Za-z0-9_.]*|SensitiveContent[A-Za-z0-9_.]*|ContentPolicy[A-Za-z0-9_.]*|Moderation[A-Za-z0-9_.]*|content_policy_violation|moderation_blocked|content_filter|safety_violation|1005|1027)$/i;
+const MODERATION_MSG_RE =
+  /(?:DataInspectionFailed|审核未通过|审核不通过|审核失败|内容审核|安全审核|图片审核|图像审核|音频审核|视频审核|文本审核|涉及敏感|敏感内容|违规内容|内容违规|涉嫌违规|涉黄|涉政|涉暴|违禁|不良信息|风控拦截|安全策略|inappropriate content|content moderation|moderation failed|image moderation|safety (?:check|system|filter|policy)|content policy|policy violation|violates (?:our |the )?(?:usage |content |safety )?(?:policy|guidelines|terms)|nsfw|prohibited content)/i;
+const PARAM_CODE_RE =
+  /^(?:InvalidParameter(?:\.[A-Za-z0-9_]+)?|InvalidFile(?:\.[A-Za-z0-9_]+)?|InvalidInput(?:\.[A-Za-z0-9_]+)?|InvalidMedia(?:\.[A-Za-z0-9_]+)?|InvalidAudio(?:\.[A-Za-z0-9_]+)?|InvalidImage(?:\.[A-Za-z0-9_]+)?|InvalidVideo(?:\.[A-Za-z0-9_]+)?|BadRequest(?:\.[A-Za-z0-9_]+)?|invalid_parameter|invalid_value|unsupported_parameter|media_invalid|2013)$/i;
+const PARAM_MSG_RE =
+  /(?:reference_audio|reference_video|reference_image|first_frame|last_frame|input_reference|image_url|video_url|audio_url|参考音频|参考视频|参考图|首帧|尾帧|音频时长|视频时长|时长超过|时长不能|超过\s*\d+\s*(?:秒|s|sec)|大于\s*\d+\s*(?:秒|s|sec)|小于\s*\d+\s*(?:秒|s|sec)|不能超过\s*\d+|图片尺寸|图片格式|图片大小|图片分辨率|音频格式|音频大小|视频格式|分辨率不支持|宽高比|画幅比例|(?:audio|video|image|media|frame|clip|file)\s+(?:duration|length|size|format|resolution|dimension|aspect|ratio|url|codec|frame|fps|too\s+long|too\s+short|too\s+large|too\s+small|exceeds?|invalid|unsupported|corrupt|download)|duration\s+(?:of\s+)?(?:the\s+)?(?:reference_audio|audio|video|media|input)?[^.]{0,50}(?:exceed|max|min|limit|between|\d+\s*s)|exceeds?\s+(?:the\s+)?(?:max(?:imum)?\s+)?(?:\d+\s*(?:s|sec|seconds|mb|mib)|duration|limit)|must\s+be\s+between\s+\d+)/i;
+const INTERNAL_SECRET_MSG_RE =
+  /\b(?:api[_ -]?key|invalid token|insufficient[ _-]?quota|account balance|upstream channel|redis|postgres|sqlite|syntax error|panic|stack trace)\b/i;
+
+function collectFailureCandidates(node, depth, codes, messages) {
+  if (node == null || depth > 4) return;
+  if (typeof node === "string") {
+    const s = node.trim();
+    if (!s) return;
+    if ((s.startsWith("{") && s.endsWith("}")) || (s.startsWith('"{') && s.endsWith('}"'))) {
+      try {
+        const parsed = JSON.parse(s);
+        collectFailureCandidates(parsed, depth + 1, codes, messages);
+        return;
+      } catch {
+        // fall through to regex / text parsing
+      }
+    }
+    const dashMatch = /^task failed,\s*code:\s*([^,]*?)\s*,\s*message:\s*(.+)$/i.exec(s);
+    if (dashMatch) {
+      if (dashMatch[1].trim()) codes.push(dashMatch[1].trim());
+      if (dashMatch[2].trim()) messages.push(dashMatch[2].trim());
+      return;
+    }
+    const prefixMatch = /^(DataInspectionFailed|ContentModerationFailed|InvalidParameter(?:\.[A-Za-z0-9_]+)?|InvalidFile(?:\.[A-Za-z0-9_]+)?):\s*(.+)$/i.exec(s);
+    if (prefixMatch) {
+      codes.push(prefixMatch[1].trim());
+      messages.push(prefixMatch[2].trim());
+      return;
+    }
+    messages.push(s);
+    return;
+  }
+  if (typeof node !== "object" || Array.isArray(node)) return;
+  for (const ck of ["code", "error_code", "err_code", "status_code"]) {
+    if (node[ck] !== undefined && node[ck] !== null && String(node[ck]).trim() !== "" && String(node[ck]) !== "0") {
+      codes.push(String(node[ck]).trim());
+    }
+  }
+  for (const mk of ["message", "fail_reason", "err_msg", "error_msg", "status_msg", "reason", "detail"]) {
+    if (typeof node[mk] === "string" && node[mk].trim()) {
+      collectFailureCandidates(node[mk], depth + 1, codes, messages);
+    }
+  }
+  for (const nested of ["error", "output", "data", "base_resp"]) {
+    if (node[nested] !== undefined && node[nested] !== null) {
+      collectFailureCandidates(node[nested], depth + 1, codes, messages);
+    }
+  }
+}
+
+function classifyFailureKind(codes, cleanMsg) {
+  if (cleanMsg && INTERNAL_SECRET_MSG_RE.test(cleanMsg)) return null;
+  for (const c of codes) {
+    if (MODERATION_CODE_RE.test(c)) return "moderation";
+  }
+  if (cleanMsg && MODERATION_MSG_RE.test(cleanMsg)) return "moderation";
+  for (const c of codes) {
+    if (PARAM_CODE_RE.test(c)) return "invalid_param";
+  }
+  if (cleanMsg && PARAM_MSG_RE.test(cleanMsg)) return "invalid_param";
+  return null;
+}
+
+function buildFailureDescriptor(kind, rawCodes, cleanMsg) {
+  if (kind === "moderation") {
+    const msg = cleanMsg || "Input content failed safety moderation.";
+    return {
+      kind,
+      codePrefix: "DataInspectionFailed",
+      dashScopeCode: "DataInspectionFailed",
+      openAICode: "content_policy_violation",
+      arkCode: "ContentModerationFailed",
+      miniMaxV1Code: 1027,
+      miniMaxV2Type: "content_policy_violation",
+      message: msg,
+    };
+  }
+  if (kind === "invalid_param") {
+    const specificDashCode = rawCodes.find((c) => /^(?:InvalidParameter|InvalidFile)/i.test(c)) || "InvalidParameter";
+    const msg = cleanMsg || "Invalid media or parameter in video request.";
+    return {
+      kind,
+      codePrefix: "InvalidParameter",
+      dashScopeCode: specificDashCode,
+      openAICode: "invalid_parameter",
+      arkCode: "InvalidParameter",
+      miniMaxV1Code: 2013,
+      miniMaxV2Type: "invalid_request_error",
+      message: msg,
+    };
+  }
+  return null;
+}
+
+function extractPublicFailure(raw, apiKey) {
+  const codes = [];
+  const messages = [];
+  collectFailureCandidates(raw, 0, codes, messages);
+  const pickedMsg = messages.find((m) => sanitizeErrorText(m, apiKey)) || "";
+  const cleanMsg = sanitizeErrorText(pickedMsg, apiKey);
+  const kind = classifyFailureKind(codes, cleanMsg);
+  if (!kind) return null;
+  return buildFailureDescriptor(kind, codes, cleanMsg);
+}
+
+function resolveTaskFailure(task, fallbackMsg) {
+  const fromReason = task && task.fail_reason ? extractPublicFailure(task.fail_reason) : null;
+  if (fromReason) return fromReason;
+  const fromData = task && task.data ? extractPublicFailure(task.data) : null;
+  if (fromData) return fromData;
+  const plainReason = sanitizeErrorText(task && task.fail_reason);
+  const fallback = plainReason && plainReason !== "Video generation failed or was cancelled" ? plainReason : (fallbackMsg || "Video generation failed");
+  return {
+    kind: "generic",
+    codePrefix: "InternalError",
+    dashScopeCode: "InternalError",
+    openAICode: "task_failed",
+    arkCode: "InternalServiceError",
+    miniMaxV1Code: 1013,
+    miniMaxV2Type: "server_error",
+    message: fallback,
+  };
+}
+
 export function parseSubmitResponse(ctx, resp) {
   const body = unwrap(resp.body);
-  check(accepted(resp.body) && accepted(body), "video task rejected");
+  if (!(accepted(resp.body) && accepted(body))) {
+    const failure = extractPublicFailure(resp.body, ctx && ctx.apiKey);
+    throw new Error(failure ? failure.codePrefix + ": " + failure.message : "video task rejected");
+  }
   const taskId = jobId(idOf(body));
   const state = {};
   if (ctx.verifiedVideos && Object.keys(ctx.verifiedVideos).some((id) => id.startsWith("vid_"))) state.verifiedInput = true;
@@ -700,8 +855,13 @@ export function parseTaskResult(ctx, raw) {
     if (url) result.url = url;
     return result;
   }
-  if (["failed", "failure", "error", "canceled", "cancelled", "expired", "rejected"].includes(status))
-    return { status: "FAILURE", reason: "Video generation failed or was cancelled" };
+  if (["failed", "failure", "error", "canceled", "cancelled", "expired", "rejected"].includes(status)) {
+    const failure = extractPublicFailure(raw, ctx && ctx.apiKey);
+    return {
+      status: "FAILURE",
+      reason: failure ? failure.codePrefix + ": " + failure.message : "Video generation failed or was cancelled",
+    };
+  }
   return { status: "UNKNOWN", reason: "Unrecognized video status" };
 }
 
@@ -940,7 +1100,10 @@ function renderVideo(ctx, task) {
     result.url = result.video_url;
     result.outputs = [{ url: result.video_url }];
   }
-  if (task.status === "FAILURE") result.error = { code: "task_failed", message: "Video generation failed" };
+  if (task.status === "FAILURE") {
+    const failure = resolveTaskFailure(task, "Video generation failed");
+    result.error = { code: failure.openAICode, message: failure.message };
+  }
   return result;
 }
 function responseText(ctx, task) {
@@ -957,7 +1120,10 @@ export const protocols = {
       const events = [];
       if (!previous || previous.status !== state.status || previous.progress !== state.progress) {
         if (task.status === "SUCCESS") events.push({ type: "output", data: responseText(ctx, task) });
-        else if (task.status === "FAILURE") events.push({ type: "error", code: "task_failed", message: "Video generation failed" });
+        else if (task.status === "FAILURE") {
+          const failure = resolveTaskFailure(task, "Video generation failed");
+          events.push({ type: "error", code: failure.openAICode, message: failure.message });
+        }
         else events.push({ type: "progress", message: String(task.status || "queued").toLowerCase() });
       }
       return { events, state, done };
@@ -1220,8 +1386,9 @@ export const native = {
     if (task.status === "SUCCESS") {
       taskOut.video_url = publicLink(ctx, task);
     } else if (task.status === "FAILURE") {
-      taskOut.code = typeof rawOut.code === "string" && rawOut.code ? rawOut.code : "InternalError";
-      taskOut.message = task.fail_reason || "Video generation failed";
+      const failure = resolveTaskFailure(task, "Video generation failed");
+      taskOut.code = typeof rawOut.code === "string" && rawOut.code ? rawOut.code : failure.dashScopeCode;
+      taskOut.message = failure.message;
     }
     const response = {
       request_id: text(raw.request_id) || task.task_id,
@@ -1345,7 +1512,8 @@ export const native = {
         };
       }
     } else if (task.status === "FAILURE") {
-      response.error = { code: "InternalServiceError", message: task.fail_reason || "Video generation failed" };
+      const failure = resolveTaskFailure(task, "Video generation failed");
+      response.error = { code: failure.arkCode, message: failure.message };
     }
     return response;
   },
@@ -1436,7 +1604,8 @@ export const native = {
     if (task.status === "SUCCESS") {
       item.content = { url: publicLink(ctx, task) };
     } else if (task.status === "FAILURE") {
-      item.error = { message: task.fail_reason || "Video generation failed" };
+      const failure = resolveTaskFailure(task, "Video generation failed");
+      item.error = { code: failure.openAICode, message: failure.message };
     }
     return { task: item };
   },
@@ -1525,7 +1694,8 @@ export const native = {
       out.video_width = width > 0 ? width : 1344;
       out.video_height = height > 0 ? height : 768;
     } else if (task.status === "FAILURE") {
-      out.base_resp = { status_code: 1013, status_msg: task.fail_reason || "Video generation failed" };
+      const failure = resolveTaskFailure(task, "Video generation failed");
+      out.base_resp = { status_code: failure.miniMaxV1Code, status_msg: failure.message };
     }
     return out;
   },
@@ -1544,20 +1714,37 @@ export const native = {
 
   error(ctx, error) {
     const path = String((ctx && ctx.path) || "");
+    const rawMessage = String((error && error.message) || "");
+    const looksWrappedJSON = rawMessage.trim().startsWith("{");
+    const parsedFailure = extractPublicFailure(rawMessage);
+    let cleanMessage = parsedFailure ? parsedFailure.message : rawMessage;
+    if (!parsedFailure && looksWrappedJSON) {
+      const codes = [];
+      const msgs = [];
+      collectFailureCandidates(rawMessage, 0, codes, msgs);
+      const candidate = sanitizeErrorText(msgs[0] || "");
+      if (candidate && !INTERNAL_SECRET_MSG_RE.test(candidate)) cleanMessage = candidate;
+      else cleanMessage = "Invalid request";
+    } else if (!parsedFailure) {
+      const candidate = sanitizeErrorText(rawMessage) || rawMessage;
+      cleanMessage = INTERNAL_SECRET_MSG_RE.test(candidate) ? "Invalid request" : candidate;
+    }
     if (path.startsWith("/api/v3/")) {
-      return { error: { code: arkErrors[error.httpStatus] || "InternalServiceError", message: error.message } };
+      const arkCode = (parsedFailure && parsedFailure.arkCode) || arkErrors[error.httpStatus] || "InternalServiceError";
+      return { error: { code: arkCode, message: cleanMessage } };
     }
     if (path.startsWith("/v2/")) {
-      const type = miniMaxV2Errors[error.httpStatus] || (error.httpStatus >= 500 ? "server_error" : "bad_request_error");
-      return { type: "error", error: { type, message: error.message, http_code: String(error.httpStatus) }, request_id: error.requestId || "" };
+      const type = (parsedFailure && parsedFailure.miniMaxV2Type) || miniMaxV2Errors[error.httpStatus] || (error.httpStatus >= 500 ? "server_error" : "bad_request_error");
+      return { type: "error", error: { type, message: cleanMessage, http_code: String(error.httpStatus) }, request_id: error.requestId || "" };
     }
     if (path.startsWith("/v1/video_generation") || path.startsWith("/v1/query/video_generation") || path.startsWith("/hailuo/") || path.startsWith("/v1/files/retrieve")) {
-      const code = miniMaxV1Errors[error.httpStatus] || (error.httpStatus >= 500 ? 1013 : 1000);
-      return { __status: 200, __body: { base_resp: { status_code: code, status_msg: error.message } } };
+      const code = (parsedFailure && parsedFailure.miniMaxV1Code) || miniMaxV1Errors[error.httpStatus] || (error.httpStatus >= 500 ? 1013 : 1000);
+      return { __status: 200, __body: { base_resp: { status_code: code, status_msg: cleanMessage } } };
     }
     if (error.httpStatus === 404 && ctx && ctx.params && ctx.params.task_id) {
       return { __status: 200, __body: { request_id: error.requestId || "", output: { task_id: ctx.params.task_id, task_status: "UNKNOWN" } } };
     }
-    return { code: dashScopeErrors[error.httpStatus] || "InternalError", message: error.message, request_id: error.requestId || "" };
+    const dsCode = (parsedFailure && parsedFailure.dashScopeCode) || dashScopeErrors[error.httpStatus] || "InternalError";
+    return { code: dsCode, message: cleanMessage, request_id: error.requestId || "" };
   },
 };

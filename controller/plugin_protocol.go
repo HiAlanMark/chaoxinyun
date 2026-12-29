@@ -1262,9 +1262,15 @@ func respondPluginProtocolSubmissionError(c *gin.Context, taskErr *dto.TaskError
 		return
 	}
 	switch status {
-	case http.StatusBadRequest:
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		if taskErr != nil && taskErr.Message != "" {
+			if pubCode, pubMsg, ok := extractPublicProtocolSubmissionFailure(taskErr.Message); ok {
+				respondPluginProtocolError(c, status, pubCode, pubMsg)
+				return
+			}
+		}
 		message := "Invalid task protocol request"
-		if taskErr != nil && taskErr.Message != "" && (taskErr.Code == "invalid_request" || strings.HasPrefix(taskErr.Code, "invalid_request")) {
+		if taskErr != nil && taskErr.Message != "" && (taskErr.Code == "invalid_request" || strings.HasPrefix(taskErr.Code, "invalid_request") || (taskErr.Code == "plugin_request_invalid" && taskErr.LocalError)) {
 			message = taskErr.Message
 		}
 		respondPluginProtocolError(c, status, "invalid_request_error", message)

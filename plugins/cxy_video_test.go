@@ -888,4 +888,115 @@ func TestCXYVideo(t *testing.T) {
 		assert.EqualValues(t, 768, v1Out["video_width"])
 		assert.EqualValues(t, 1344, v1Out["video_height"])
 	})
+
+	t.Run("Kehui reference_audio over 15s and image moderation failures are validated, sanitized and surfaced across protocols", func(t *testing.T) {
+		// 1. Local pre-billing guard for library reference_audio on wan3.0-video (15s cap)
+		longAudID := "aud_oss_1700000000_0123456789abcdef0123456789abcdef.mp3"
+		okAudID := "aud_oss_1700000001_0123456789abcdef0123456789abcdef.mp3"
+		tooLongAudioCtx := driver("wan3.0-video", base+"/v1", map[string]any{
+			"prompt": "talk to camera",
+			"media":  []any{map[string]any{"type": "reference_audio", "url": longAudID}},
+		})
+		tooLongAudioCtx["verifiedVideos"] = map[string]any{
+			longAudID: map[string]any{"url": "https://cdn.chaoxinyun.com/signed/aud_long19s.mp3", "seconds": 19.4},
+		}
+		_, err := plugin.CallUsage(t.Context(), "extractUsage", tooLongAudioCtx)
+		require.ErrorContains(t, err, "reference_audio duration exceeds maximum 15 seconds")
+
+		validAudioCtx := driver("wan3.0-video", base+"/v1", map[string]any{
+			"prompt": "talk to camera",
+			"media":  []any{map[string]any{"type": "reference_audio", "url": okAudID}},
+		})
+		validAudioCtx["verifiedVideos"] = map[string]any{
+			okAudID: map[string]any{"url": "https://cdn.chaoxinyun.com/signed/aud_ok12s.mp3", "seconds": 12.0},
+		}
+		_, err = plugin.CallUsage(t.Context(), "extractUsage", validAudioCtx)
+		require.NoError(t, err)
+
+		// 2. Upstream Kehui polling failure: reference_audio > 15s (external URL or upstream check)
+		kehuiCtx := driver("wan3.0-video", base+"/v1", nil)
+		audioFailRes, err := plugin.CallParseTaskResult(t.Context(), kehuiCtx, map[string]any{
+			"id":     "job_private",
+			"status": "failed",
+			"error": map[string]any{
+				"code":    "InvalidParameter",
+				"message": "reference_audio duration 18.6s exceeds maximum 15s: https://oss-cn.example.com/signed/audio.mp3?token=secret (request id: 202612291420abc)",
+			},
+		}, map[string]any{"status": 200})
+		require.NoError(t, err)
+		assert.Equal(t, "FAILURE", audioFailRes.Status)
+		assert.Contains(t, audioFailRes.Reason, "InvalidParameter:")
+		assert.Contains(t, audioFailRes.Reason, "reference_audio duration 18.6s exceeds maximum 15s")
+		assert.NotContains(t, audioFailRes.Reason, "oss-cn.example.com")
+		assert.NotContains(t, audioFailRes.Reason, "202612291420abc")
+
+		// 3. Upstream Kehui polling failure: submitted image failed content moderation (both Chinese & DashScope forms)
+		modFailRes, err := plugin.CallParseTaskResult(t.Context(), kehuiCtx, map[string]any{
+			"id":          "job_private",
+			"status":      "failed",
+			"fail_reason": `{"error":{"code":"DataInspectionFailed","message":"提交图片审核未通过 https://oss-cn.example.com/img.png (request id: req_999)"}}`,
+		}, map[string]any{"status": 200})
+		require.NoError(t, err)
+		assert.Equal(t, "FAILURE", modFailRes.Status)
+		assert.Equal(t, "DataInspectionFailed: 提交图片审核未通过 [media_url]", modFailRes.Reason)
+
+		// HTTP 200 wrapped submit rejection also classifies DataInspectionFailed cleanly
+		_, err = plugin.CallParseSubmitResponse(t.Context(), kehuiCtx, pluginkit.SubmitResponse{
+			StatusCode: 200,
+			Body:       map[string]any{"code": "DataInspectionFailed", "message": "Input data may contain inappropriate content."},
+		})
+		require.ErrorContains(t, err, "DataInspectionFailed: Input data may contain inappropriate content.")
+
+		// 4. Verify customer query presenters across OpenAI /v1/videos, DashScope, Ark v3, and MiniMax v1
+		failedModTask := map[string]any{
+			"task_id":     "task_mod_1",
+			"status":      "FAILURE",
+			"fail_reason": modFailRes.Reason,
+			"created_at":  100,
+			"updated_at":  110,
+			"properties":  map[string]any{"origin_model_name": "wan3.0-video"},
+		}
+		openAIModVal, err := plugin.Engine.CallPath(t.Context(), "protocols", []string{"openai_video", "render"}, map[string]any{}, failedModTask)
+		require.NoError(t, err)
+		openAIMod := decodePluginValue(t, openAIModVal)
+		assert.Equal(t, "failed", openAIMod["status"])
+		assert.Equal(t, "content_policy_violation", openAIMod["error"].(map[string]any)["code"])
+		assert.Contains(t, openAIMod["error"].(map[string]any)["message"], "提交图片审核未通过")
+
+		dsModVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"dashScopeStatus"}, map[string]any{}, failedModTask)
+		require.NoError(t, err)
+		dsMod := decodePluginValue(t, dsModVal)["output"].(map[string]any)
+		assert.Equal(t, "FAILED", dsMod["task_status"])
+		assert.Equal(t, "DataInspectionFailed", dsMod["code"])
+		assert.Contains(t, dsMod["message"], "提交图片审核未通过")
+
+		arkModVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"arkStatus"}, map[string]any{}, failedModTask)
+		require.NoError(t, err)
+		arkMod := decodePluginValue(t, arkModVal)["error"].(map[string]any)
+		assert.Equal(t, "ContentModerationFailed", arkMod["code"])
+
+		mmModVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"miniMaxV1Status"}, map[string]any{}, failedModTask)
+		require.NoError(t, err)
+		mmMod := decodePluginValue(t, mmModVal)["base_resp"].(map[string]any)
+		assert.EqualValues(t, 1027, mmMod["status_code"])
+
+		// 5. Synchronous native.error unwraps moderation JSON while masking upstream token secrets
+		nativeModErrVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"error"},
+			map[string]any{"path": "/api/v1/services/aigc/video-generation/video-synthesis"},
+			map[string]any{"httpStatus": 400, "requestId": "req_pub_1", "message": `{"error":{"code":"DataInspectionFailed","message":"提交图片审核未通过 (request id: up_1)"}}`},
+		)
+		require.NoError(t, err)
+		nativeModErr := decodePluginValue(t, nativeModErrVal)
+		assert.Equal(t, "DataInspectionFailed", nativeModErr["code"])
+		assert.Equal(t, "提交图片审核未通过", nativeModErr["message"])
+
+		nativeSecretErrVal, err := plugin.Engine.CallPath(t.Context(), "native", []string{"error"},
+			map[string]any{"path": "/api/v1/services/aigc/video-generation/video-synthesis"},
+			map[string]any{"httpStatus": 400, "requestId": "req_pub_2", "message": `{"error":{"code":"","message":"Invalid token sk-abcdef1234567890"}}`},
+		)
+		require.NoError(t, err)
+		nativeSecretErr := decodePluginValue(t, nativeSecretErrVal)
+		assert.Equal(t, "Invalid request", nativeSecretErr["message"])
+		assert.NotContains(t, nativeSecretErr["message"], "Invalid token")
+	})
 }

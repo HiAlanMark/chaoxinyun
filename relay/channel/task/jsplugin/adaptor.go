@@ -16,6 +16,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -485,10 +486,12 @@ func (a *TaskAdaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, bod
 			err = errors.New("video submission failed")
 		}
 		if resp != nil && resp.StatusCode/100 != 2 {
+			var rawBody []byte
 			if resp.Body != nil {
+				rawBody, _ = io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 				resp.Body.Close()
 			}
-			resp.Body = io.NopCloser(strings.NewReader("video submission rejected"))
+			resp.Body = io.NopCloser(strings.NewReader(sanitizeMediaSubmissionErrorBody(rawBody, a.verifiedVideos)))
 		}
 	}
 	if release != nil {
@@ -499,6 +502,41 @@ func (a *TaskAdaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, bod
 		}
 	}
 	return resp, err
+}
+
+var mediaSubmissionURLPattern = regexp.MustCompile(`(?i)https?:(?://|\\\/\\\/)(?:\\\/|[^\s"'<>\\)])+`)
+
+// sanitizeMediaSubmissionErrorBody scrubs verified and staged presigned media
+// URLs from a non-2xx upstream reply while keeping structured error codes and
+// actionable moderation or parameter rejection reasons intact.
+func sanitizeMediaSubmissionErrorBody(raw []byte, verified map[string]any) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return "video submission rejected"
+	}
+	for _, entry := range verified {
+		var u string
+		switch v := entry.(type) {
+		case string:
+			u = strings.TrimSpace(v)
+		case map[string]any:
+			if s, ok := v["url"].(string); ok {
+				u = strings.TrimSpace(s)
+			}
+		}
+		if u == "" {
+			continue
+		}
+		trimmed = strings.ReplaceAll(trimmed, u, "[redacted_url]")
+		trimmed = strings.ReplaceAll(trimmed, strings.ReplaceAll(u, "/", `\/`), "[redacted_url]")
+		trimmed = strings.ReplaceAll(trimmed, url.QueryEscape(u), "[redacted_url]")
+	}
+	trimmed = mediaSubmissionURLPattern.ReplaceAllString(trimmed, "[redacted_url]")
+	trimmed = strings.TrimSpace(trimmed)
+	if trimmed == "" {
+		return "video submission rejected"
+	}
+	return trimmed
 }
 
 // deadlineBody releases the deadline of a relayed submission's upstream
@@ -596,6 +634,13 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 	if errors.Is(err, pluginkit.ErrSubmitClientResponse) {
 		return nil, service.TaskErrorWrapperLocal(err, "plugin_submit_response_invalid", http.StatusBadGateway)
 	}
+	var hookErr *pluginruntime.HookError
+	if errors.As(err, &hookErr) && (strings.HasPrefix(hookErr.Message, "DataInspectionFailed:") || strings.HasPrefix(hookErr.Message, "InvalidParameter:")) {
+		rejected := service.TaskErrorWrapper(errors.New(hookErr.Message), "plugin_submit_rejected", http.StatusBadRequest, common.UpstreamAddresses(c)...)
+		rejected.LocalError = true
+		rejected.NoRetry = true
+		return nil, rejected
+	}
 	var invalid *pluginruntime.ResultError
 	if err != nil && !errors.As(err, &invalid) {
 		logger.LogDebug(
@@ -615,7 +660,14 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 			resp.StatusCode,
 			time.Since(started).Milliseconds(),
 		)
-		return nil, service.TaskErrorWrapper(invalid.Unwrap(), "plugin_submit_response_invalid", http.StatusBadGateway, common.UpstreamAddresses(c)...)
+		unwrapped := invalid.Unwrap()
+		if unwrapped != nil && (strings.HasPrefix(unwrapped.Error(), "DataInspectionFailed:") || strings.HasPrefix(unwrapped.Error(), "InvalidParameter:")) {
+			rejected := service.TaskErrorWrapper(unwrapped, "plugin_submit_rejected", http.StatusBadRequest, common.UpstreamAddresses(c)...)
+			rejected.LocalError = true
+			rejected.NoRetry = true
+			return nil, rejected
+		}
+		return nil, service.TaskErrorWrapper(unwrapped, "plugin_submit_response_invalid", http.StatusBadGateway, common.UpstreamAddresses(c)...)
 	}
 	// Only an immediate terminal result goes unpersisted; any other task data
 	// is stored and keeps the persisted limit.

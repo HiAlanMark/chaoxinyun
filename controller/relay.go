@@ -1069,7 +1069,7 @@ func decideTaskRetry(c *gin.Context, taskErr *taskdto.TaskError, retryTimes int)
 			break
 		}
 		return retry
-	case taskErr.StatusCode == http.StatusBadRequest, taskErr.StatusCode == 408:
+	case taskErr.StatusCode == http.StatusBadRequest, taskErr.StatusCode == http.StatusUnprocessableEntity, taskErr.StatusCode == 408:
 		// azure处理超时不重试
 		stop.Reason = "status_not_retryable"
 	case taskErr.LocalError:

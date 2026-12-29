@@ -1445,6 +1445,68 @@ func TestRespondPluginProtocolSubmissionErrorKeepsGenericNonValidation400(t *tes
 	assert.NotContains(t, recorder.Body.String(), "task_origin_not_exist")
 }
 
+func TestRespondPluginProtocolSubmissionErrorSurfacesModerationAndAudioDurationRejections(t *testing.T) {
+	pinned := compilePluginProtocolTestEndpoint(t, "protocol-moderation-400", `
+		export const protocols = {openai_responses: {
+			renderEvents: function() { return {events: [], done: false}; },
+			renderFinal: function() { return {}; }
+		}};
+	`)
+	for _, tc := range []struct {
+		name       string
+		status     int
+		code       string
+		msg        string
+		local      bool
+		wantCode   string
+		wantSubstr string
+	}{
+		{
+			name:       "upstream 400 image moderation JSON",
+			status:     http.StatusBadRequest,
+			code:       "fail_to_fetch_task",
+			msg:        `{"error":{"code":"DataInspectionFailed","message":"提交图片审核未通过 (request id: 20261229)"}}`,
+			wantCode:   "content_policy_violation",
+			wantSubstr: "提交图片审核未通过",
+		},
+		{
+			name:       "upstream 422 reference_audio duration JSON",
+			status:     http.StatusUnprocessableEntity,
+			code:       "fail_to_fetch_task",
+			msg:        `{"error":{"code":"InvalidParameter","message":"reference_audio duration 19s exceeds maximum 15s"}}`,
+			wantCode:   "invalid_parameter",
+			wantSubstr: "reference_audio duration 19s exceeds maximum 15s",
+		},
+		{
+			name:       "local plugin_request_invalid audio duration",
+			status:     http.StatusBadRequest,
+			code:       "plugin_request_invalid",
+			msg:        "reference_audio duration exceeds maximum 15 seconds",
+			local:      true,
+			wantCode:   "invalid_parameter",
+			wantSubstr: "reference_audio duration exceeds maximum 15 seconds",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, recorder := newPluginProtocolTestContext(false, false)
+			deps := pluginProtocolTestDeps()
+			deps.submit = func(*gin.Context, *relaycommon.RelayInfo) (*taskSubmissionOutcome, *dto.TaskError) {
+				return nil, &dto.TaskError{
+					Code:       tc.code,
+					Message:    tc.msg,
+					StatusCode: tc.status,
+					LocalError: tc.local,
+				}
+			}
+			serveTaskPluginProtocol(c, pinned, deps)
+			assert.Equal(t, tc.status, recorder.Code)
+			assert.Contains(t, recorder.Body.String(), `"code":"`+tc.wantCode+`"`)
+			assert.Contains(t, recorder.Body.String(), tc.wantSubstr)
+			assert.NotContains(t, recorder.Body.String(), "20261229")
+		})
+	}
+}
+
 func compilePluginProtocolTestEndpoint(t *testing.T, key, source string) pluginruntime.PinnedEndpoint {
 	t.Helper()
 	return compilePluginProtocolTestEndpointWithOptions(t, key, source, pluginruntime.Options{})
