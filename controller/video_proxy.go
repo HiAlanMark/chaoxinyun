@@ -670,11 +670,16 @@ func copyTaskMediaResponseHeaders(destination, source http.Header) {
 	}
 }
 
+const taskMediaResponseCSP = "sandbox; default-src 'none'; media-src 'self' data: blob:; img-src 'self' data: blob:; style-src 'unsafe-inline'"
+
 func setTaskMediaResponseSecurityHeaders(header http.Header) {
 	header.Set("Cache-Control", "private, no-store")
-	header.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	header.Set("Content-Security-Policy", taskMediaResponseCSP)
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("X-Content-Type-Options", "nosniff")
+	if header.Get("Access-Control-Allow-Origin") == "" {
+		header.Set("Access-Control-Allow-Origin", "*")
+	}
 }
 
 func writeTaskMediaProxyError(c *gin.Context, err error) {

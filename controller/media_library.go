@@ -306,7 +306,10 @@ func deliverMedia(c *gin.Context, open func(context.Context, model.MediaAsset, i
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Referrer-Policy", "no-referrer")
 	c.Header("X-Accel-Buffering", "no")
-	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	c.Header("Content-Security-Policy", taskMediaResponseCSP)
+	if c.Writer.Header().Get("Access-Control-Allow-Origin") == "" {
+		c.Header("Access-Control-Allow-Origin", "*")
+	}
 	now := time.Now()
 	id, kind := c.Param("id"), c.Query("purpose")
 	if !arkmedia.ValidDelivery(id, kind, c.Query("until"), c.Query("sig"), now.Unix()) {
