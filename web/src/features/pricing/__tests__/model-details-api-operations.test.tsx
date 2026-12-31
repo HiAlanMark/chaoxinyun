@@ -22,6 +22,13 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { catalog } from '@/features/chaoxinyun/catalog'
+import {
+  guideModels,
+  modelAPIs,
+  modelOperationExample,
+  modelOperations,
+} from '@/features/chaoxinyun/model-guides'
 import zhLocale from '@/i18n/locales/zh.json'
 
 import { ModelDetailsApi } from '../components/model-details-api'
@@ -189,4 +196,38 @@ it('renders MiniMax v1 query-param task polling and file retrieval plus localize
   )
   await user.click(screen.getByRole('tab', { name: 'Python' }))
   expect(container.textContent).toContain('params={"file_id": file_id}')
+})
+
+it('emits pure executable code without comment lines across all operations and languages', () => {
+  const models = guideModels(
+    catalog([
+      makeModel('doubao-seedance-2.5', [
+        'ark-video-generation',
+        'openai-video',
+      ]),
+      makeModel('happywan', ['dashscope-video']),
+      makeModel('MiniMax-H3', ['minimax-video-v1', 'minimax-video-v2']),
+    ])
+  )
+  for (const entry of models) {
+    for (const api of modelAPIs(entry, endpointMap)) {
+      for (const op of modelOperations(entry, api)) {
+        for (const lang of ['cURL', 'Python', 'Node.js', 'PowerShell']) {
+          const snippet = modelOperationExample(
+            lang,
+            'https://chaoxinyun.com',
+            entry,
+            api,
+            op
+          )
+          expect(snippet.length).toBeGreaterThan(0)
+          for (const line of snippet.split('\n')) {
+            const trimmed = line.trimStart()
+            expect(trimmed.startsWith('#')).toBe(false)
+            expect(trimmed.startsWith('//')).toBe(false)
+          }
+        }
+      }
+    }
+  }
 })

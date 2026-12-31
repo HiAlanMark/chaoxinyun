@@ -726,7 +726,6 @@ export type ModelOperation = {
   zhLabel: string
   method: 'POST' | 'GET'
   displayPath: string
-  hint?: string
   isBinaryDownload?: boolean
   varSpec?: OperationVarSpec
 }
@@ -816,7 +815,6 @@ export function modelOperations(
       zhLabel: '查询任务',
       method: 'GET',
       displayPath: '/api/v1/tasks/{task_id}',
-      hint: '阿里云百炼异步任务查询：将 task_id 替换为创建任务返回的 output.task_id',
       varSpec: {
         kind: 'path',
         prefix: '/api/v1/tasks/',
@@ -835,7 +833,6 @@ export function modelOperations(
         zhLabel: '查询任务',
         method: 'GET',
         displayPath: '/api/v3/contents/generations/tasks/{task_id}',
-        hint: '火山方舟视频任务查询：将 task_id 替换为创建任务返回的 id',
         varSpec: {
           kind: 'path',
           prefix: '/api/v3/contents/generations/tasks/',
@@ -853,7 +850,6 @@ export function modelOperations(
         method: 'GET',
         displayPath:
           '/api/v3/contents/generations/tasks?page_num=1&page_size=20',
-        hint: '火山方舟视频任务列表分页查询（支持 page_num、page_size、filter.status、filter.model）',
       }
     )
   } else if (api.slug === 'minimax-video-v2') {
@@ -863,7 +859,6 @@ export function modelOperations(
       zhLabel: '查询任务',
       method: 'GET',
       displayPath: '/v2/query/video_generation/{task_id}',
-      hint: 'MiniMax v2 视频任务查询：将 task_id 替换为创建任务返回的 id，完成后从 task.content.url 下载视频',
       varSpec: {
         kind: 'path',
         prefix: '/v2/query/video_generation/',
@@ -882,7 +877,6 @@ export function modelOperations(
         zhLabel: '查询任务',
         method: 'GET',
         displayPath: '/v1/query/video_generation?task_id={task_id}',
-        hint: 'MiniMax 海螺 v1 任务查询：状态为 Success 后记录返回的 file_id',
         varSpec: {
           kind: 'query',
           basePath: '/v1/query/video_generation',
@@ -900,7 +894,6 @@ export function modelOperations(
         zhLabel: '获取下载链接',
         method: 'GET',
         displayPath: '/v1/files/retrieve?file_id={file_id}',
-        hint: 'MiniMax 海螺 v1 获取视频下载链接：传入查询任务返回的 file_id，读取 file.download_url',
         varSpec: {
           kind: 'query',
           basePath: '/v1/files/retrieve',
@@ -921,7 +914,6 @@ export function modelOperations(
         zhLabel: '查询任务',
         method: 'GET',
         displayPath: '/v1/videos/{task_id}',
-        hint: 'OpenAI 视频任务状态查询：将 task_id 替换为创建任务返回的 id',
         varSpec: {
           kind: 'path',
           prefix: '/v1/videos/',
@@ -938,7 +930,6 @@ export function modelOperations(
         zhLabel: '任务列表',
         method: 'GET',
         displayPath: '/v1/videos?limit=20',
-        hint: '查询当前密钥创建的 OpenAI 视频任务列表（支持 limit、after、order）',
       },
       {
         key: 'download-video',
@@ -946,7 +937,6 @@ export function modelOperations(
         zhLabel: '下载视频',
         method: 'GET',
         displayPath: '/v1/videos/{task_id}/content',
-        hint: '任务状态为 completed 后下载生成的视频文件并保存为 output.mp4',
         isBinaryDownload: true,
         varSpec: {
           kind: 'path',
@@ -967,7 +957,6 @@ export function modelOperations(
       zhLabel: '查询任务',
       method: 'GET',
       displayPath: '/v1/responses/{response_id}',
-      hint: '按响应 ID 查询后台任务状态：将 response_id 替换为创建响应返回的 resp_ 编号',
       varSpec: {
         kind: 'path',
         prefix: '/v1/responses/',
@@ -987,7 +976,6 @@ export function modelOperations(
       zhLabel: '查询当前模型',
       method: 'GET',
       displayPath: `/v1/models/${encodeURIComponent(model.id)}`,
-      hint: `查询模型 ${model.id} 的基础元数据`,
     })
   }
 
@@ -998,7 +986,6 @@ export function modelOperations(
     zhLabel: '查询模型列表',
     method: 'GET',
     displayPath: listModelsPath,
-    hint: '查询当前 API Key 可访问的全部模型列表',
   })
 
   return list
@@ -1022,7 +1009,6 @@ function modelGetExample(
   operation: ModelOperation
 ): string {
   const auth = resolveAuthDescriptor(api.slug)
-  const hint = operation.hint
   const varSpec = operation.varSpec
 
   if (language === 'Python') {
@@ -1030,7 +1016,6 @@ function modelGetExample(
       ? `(os.environ.get("${auth.vendorEnv}") or os.environ["${auth.env}"])`
       : `os.environ["${auth.env}"]`
     const lines: string[] = []
-    if (hint) lines.push(`# ${hint}`)
     if (varSpec?.kind === 'path') {
       lines.push('import os, requests', 'from urllib.parse import quote', '')
       lines.push(`${varSpec.py} = ${JSON.stringify(varSpec.sample)}`)
@@ -1088,7 +1073,6 @@ function modelGetExample(
       ? `(process.env.${auth.vendorEnv} ?? process.env.${auth.env})`
       : `process.env.${auth.env}`
     const lines: string[] = []
-    if (hint) lines.push(`// ${hint}`)
     if (operation.isBinaryDownload) {
       lines.push('import { writeFile } from "node:fs/promises"', '')
     }
@@ -1131,7 +1115,6 @@ function modelGetExample(
 
   if (language === 'PowerShell') {
     const lines: string[] = []
-    if (hint) lines.push(`# ${hint}`)
     if (varSpec) {
       lines.push(`$${varSpec.ps} = ${ps(varSpec.sample)}`)
     }
@@ -1174,7 +1157,6 @@ function modelGetExample(
     ? 'curl -sSL --fail-with-body -o output.mp4'
     : 'curl -sS --fail-with-body'
   const prefixLines: string[] = []
-  if (hint) prefixLines.push(`# ${hint}`)
 
   if (varSpec?.kind === 'path') {
     prefixLines.push(`${varSpec.sh}=${shell(varSpec.sample)}`)
@@ -1251,21 +1233,11 @@ export function modelExample(
     headers['X-CXY-Channel-ID'] = String(channelID)
   }
   const { key, prefix, env, vendorEnv } = auth
-  const vendorHintMap: Record<string, string> = {
-    'dashscope-video': `阿里云百炼官方异步协议：提交后轮询 GET ${origin}/api/v1/tasks/{output.task_id}`,
-    'dashscope-image': `阿里云百炼官方同步生图协议（dashscope.base_http_api_url = "${origin}/api/v1"）`,
-    'dashscope-image-async': `阿里云百炼官方异步生图协议：提交后轮询 GET ${origin}/api/v1/tasks/{output.task_id}`,
-    'ark-video': `火山引擎方舟 Ark v3 官方协议（Ark(base_url="${origin}/api/v3")）：轮询 GET ${origin}/api/v3/contents/generations/tasks/{id}`,
-    'minimax-video-v2': `MiniMax 官方 v2 视频协议：提交后轮询 GET ${origin}/v2/query/video_generation/{task_id}`,
-    'minimax-video-v1': `MiniMax 海螺 v1 协议：查询 GET ${origin}/v1/query/video_generation?task_id=... 后调 /v1/files/retrieve`,
-  }
-  const vendorHint = vendorHintMap[api.slug]
   if (language === 'Python') {
     const pyKeyExpr = vendorEnv
       ? `(os.environ.get("${vendorEnv}") or os.environ["${env}"])`
       : `os.environ["${env}"]`
     return [
-      ...(vendorHint ? [`# ${vendorHint}`] : []),
       'import json, os, requests',
       '',
       `headers = ${JSON.stringify(headers)}`,
@@ -1281,7 +1253,6 @@ export function modelExample(
       ? `(process.env.${vendorEnv} ?? process.env.${env})`
       : `process.env.${env}`
     return [
-      ...(vendorHint ? [`// ${vendorHint}`] : []),
       `const response = await fetch(${JSON.stringify(endpoint)}, {`,
       `  method: "POST",`,
       '  headers: {',
