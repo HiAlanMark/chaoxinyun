@@ -365,8 +365,7 @@ export function channelCapabilityNotes(id: string): ChannelCapabilityNote[] {
         channel: '通道 #3（高速优选通道）',
         capability:
           '支持 480P / 720P / 1080P、4–30 秒及 16:9、9:16、4:3、3:4、1:1、adaptive 画幅，支持 data:image Base64 内联图片与 HTTPS callback_url 异步回调；不支持 21:9 超宽画幅。',
-        recommendation:
-          '常规画幅可将 API Key 绑定通道 #3 或保持自动匹配通道。',
+        recommendation: '常规画幅可将 API Key 绑定通道 #3 或保持自动匹配通道。',
       },
       {
         channel: '通道 #8（超宽画幅通道）',
@@ -402,10 +401,7 @@ export function channelCapabilityNotes(id: string): ChannelCapabilityNote[] {
       },
     ]
   }
-  if (
-    lower === 'doubao-seedance-2.0-lite' ||
-    lower === 'seedance-2.0-lite'
-  ) {
+  if (lower === 'doubao-seedance-2.0-lite' || lower === 'seedance-2.0-lite') {
     return [
       {
         channel: '通道 #3（高速优选通道）',
@@ -441,8 +437,7 @@ export function channelCapabilityNotes(id: string): ChannelCapabilityNote[] {
         channel: '通道 #6（专线兼容通道）',
         capability:
           '支持 480P / 720P / 1080P / 4K、5–30 秒与 MP4 输出；不支持 4 秒时长、自动时长 -1 与 MOV 输出。',
-        recommendation:
-          '5–30 秒标准 MP4 任务可将 API Key 绑定通道 #6。',
+        recommendation: '5–30 秒标准 MP4 任务可将 API Key 绑定通道 #6。',
       },
     ]
   }
@@ -465,8 +460,7 @@ export function channelCapabilityNotes(id: string): ChannelCapabilityNote[] {
         channel: '通道 #9（标准视频通道）',
         capability:
           '支持 480P / 720P / 1080P / 4K、4–15 秒、固定画幅与 MP4 输出；不支持 adaptive 与 return_last_frame。',
-        recommendation:
-          '固定画幅 MP4 生成可将 API Key 绑定通道 #9。',
+        recommendation: '固定画幅 MP4 生成可将 API Key 绑定通道 #9。',
       })
     }
     return rows
@@ -504,8 +498,7 @@ export function channelCapabilityNotes(id: string): ChannelCapabilityNote[] {
         channel: '通道 #2（官方原生通道）',
         capability:
           '阿里云百炼原生链路，支持 2–45 秒时长与视频编辑/续写（duration: -1、ratio: "adaptive"）；happywan-prime 额外支持 4K 与 4K HDR（4K 仅支持 MP4）。',
-        recommendation:
-          '直接使用百炼官方 dashscope SDK 或 HTTP 接口调用。',
+        recommendation: '直接使用百炼官方 dashscope SDK 或 HTTP 接口调用。',
       },
     ]
   }
@@ -695,6 +688,544 @@ function shell(value: string) {
 function ps(value: string) {
   return `'${value.replaceAll("'", "''")}'`
 }
+
+export type ModelOperationKey =
+  | 'submit'
+  | 'query-task'
+  | 'list-tasks'
+  | 'download-video'
+  | 'retrieve-file'
+  | 'query-model'
+  | 'list-models'
+
+type OperationVarSpec =
+  | {
+      kind: 'path'
+      prefix: string
+      suffix?: string
+      sample: string
+      sh: string
+      py: string
+      js: string
+      ps: string
+    }
+  | {
+      kind: 'query'
+      basePath: string
+      param: string
+      sample: string
+      sh: string
+      py: string
+      js: string
+      ps: string
+    }
+
+export type ModelOperation = {
+  key: ModelOperationKey
+  labelKey: string
+  zhLabel: string
+  method: 'POST' | 'GET'
+  displayPath: string
+  hint?: string
+  isBinaryDownload?: boolean
+  varSpec?: OperationVarSpec
+}
+
+const vendorEnvMap: Record<string, string> = {
+  'dashscope-video': 'DASHSCOPE_API_KEY',
+  'dashscope-image': 'DASHSCOPE_API_KEY',
+  'dashscope-image-async': 'DASHSCOPE_API_KEY',
+  'ark-video': 'ARK_API_KEY',
+  'minimax-video-v2': 'MINIMAX_API_KEY',
+  'minimax-video-v1': 'MINIMAX_API_KEY',
+}
+
+type AuthDescriptor = {
+  key: string
+  prefix: string
+  env: string
+  vendorEnv?: string
+  extraHeaders: Record<string, string>
+}
+
+function resolveAuthDescriptor(apiSlug: string): AuthDescriptor {
+  const extraHeaders: Record<string, string> = {}
+  let key = 'Authorization'
+  let prefix = 'Bearer '
+  if (apiSlug === 'messages') {
+    key = 'x-api-key'
+    prefix = ''
+    extraHeaders['anthropic-version'] = '2023-06-01'
+  } else if (apiSlug === 'gemini') {
+    key = 'x-goog-api-key'
+    prefix = ''
+  }
+  return {
+    key,
+    prefix,
+    env: 'OPENAI_API_KEY',
+    vendorEnv: vendorEnvMap[apiSlug],
+    extraHeaders,
+  }
+}
+
+function isAsyncTaskProtocol(model: GuideModel, api: ModelAPI): boolean {
+  if (
+    api.slug === 'dashscope-video' ||
+    api.slug === 'dashscope-image-async' ||
+    api.slug === 'ark-video' ||
+    api.slug === 'minimax-video-v2' ||
+    api.slug === 'minimax-video-v1' ||
+    api.slug === 'videos'
+  ) {
+    return true
+  }
+  if (api.slug === 'responses') {
+    return (
+      Boolean(mediaFormat(model.id)) ||
+      model.kind === 'video' ||
+      model.kind === 'image'
+    )
+  }
+  return false
+}
+
+// Return only operations backed by active gateway routes for this model and
+// protocol. Unimplemented operations (such as task deletion) are omitted.
+export function modelOperations(
+  model: GuideModel,
+  api: ModelAPI
+): ModelOperation[] {
+  const asyncTask = isAsyncTaskProtocol(model, api)
+  const submitLabelKey = asyncTask ? 'Create task' : 'Send request'
+  const submitZhLabel = asyncTask ? '创建任务' : '发起请求'
+  const list: ModelOperation[] = [
+    {
+      key: 'submit',
+      labelKey: submitLabelKey,
+      zhLabel: submitZhLabel,
+      method: 'POST',
+      displayPath: modelPath(api, model.id),
+    },
+  ]
+
+  if (api.slug === 'dashscope-video' || api.slug === 'dashscope-image-async') {
+    list.push({
+      key: 'query-task',
+      labelKey: 'Query task',
+      zhLabel: '查询任务',
+      method: 'GET',
+      displayPath: '/api/v1/tasks/{task_id}',
+      hint: '阿里云百炼异步任务查询：将 task_id 替换为创建任务返回的 output.task_id',
+      varSpec: {
+        kind: 'path',
+        prefix: '/api/v1/tasks/',
+        sample: 'task_example_id',
+        sh: 'TASK_ID',
+        py: 'task_id',
+        js: 'taskId',
+        ps: 'taskId',
+      },
+    })
+  } else if (api.slug === 'ark-video') {
+    list.push(
+      {
+        key: 'query-task',
+        labelKey: 'Query task',
+        zhLabel: '查询任务',
+        method: 'GET',
+        displayPath: '/api/v3/contents/generations/tasks/{task_id}',
+        hint: '火山方舟视频任务查询：将 task_id 替换为创建任务返回的 id',
+        varSpec: {
+          kind: 'path',
+          prefix: '/api/v3/contents/generations/tasks/',
+          sample: 'cgt-example-task-id',
+          sh: 'TASK_ID',
+          py: 'task_id',
+          js: 'taskId',
+          ps: 'taskId',
+        },
+      },
+      {
+        key: 'list-tasks',
+        labelKey: 'List tasks',
+        zhLabel: '任务列表',
+        method: 'GET',
+        displayPath:
+          '/api/v3/contents/generations/tasks?page_num=1&page_size=20',
+        hint: '火山方舟视频任务列表分页查询（支持 page_num、page_size、filter.status、filter.model）',
+      }
+    )
+  } else if (api.slug === 'minimax-video-v2') {
+    list.push({
+      key: 'query-task',
+      labelKey: 'Query task',
+      zhLabel: '查询任务',
+      method: 'GET',
+      displayPath: '/v2/query/video_generation/{task_id}',
+      hint: 'MiniMax v2 视频任务查询：将 task_id 替换为创建任务返回的 id，完成后从 task.content.url 下载视频',
+      varSpec: {
+        kind: 'path',
+        prefix: '/v2/query/video_generation/',
+        sample: 'task_example_id',
+        sh: 'TASK_ID',
+        py: 'task_id',
+        js: 'taskId',
+        ps: 'taskId',
+      },
+    })
+  } else if (api.slug === 'minimax-video-v1') {
+    list.push(
+      {
+        key: 'query-task',
+        labelKey: 'Query task',
+        zhLabel: '查询任务',
+        method: 'GET',
+        displayPath: '/v1/query/video_generation?task_id={task_id}',
+        hint: 'MiniMax 海螺 v1 任务查询：状态为 Success 后记录返回的 file_id',
+        varSpec: {
+          kind: 'query',
+          basePath: '/v1/query/video_generation',
+          param: 'task_id',
+          sample: 'task_example_id',
+          sh: 'TASK_ID',
+          py: 'task_id',
+          js: 'taskId',
+          ps: 'taskId',
+        },
+      },
+      {
+        key: 'retrieve-file',
+        labelKey: 'Retrieve file URL',
+        zhLabel: '获取下载链接',
+        method: 'GET',
+        displayPath: '/v1/files/retrieve?file_id={file_id}',
+        hint: 'MiniMax 海螺 v1 获取视频下载链接：传入查询任务返回的 file_id，读取 file.download_url',
+        varSpec: {
+          kind: 'query',
+          basePath: '/v1/files/retrieve',
+          param: 'file_id',
+          sample: 'file_example_id',
+          sh: 'FILE_ID',
+          py: 'file_id',
+          js: 'fileId',
+          ps: 'fileId',
+        },
+      }
+    )
+  } else if (api.slug === 'videos') {
+    list.push(
+      {
+        key: 'query-task',
+        labelKey: 'Query task',
+        zhLabel: '查询任务',
+        method: 'GET',
+        displayPath: '/v1/videos/{task_id}',
+        hint: 'OpenAI 视频任务状态查询：将 task_id 替换为创建任务返回的 id',
+        varSpec: {
+          kind: 'path',
+          prefix: '/v1/videos/',
+          sample: 'task_example_id',
+          sh: 'TASK_ID',
+          py: 'task_id',
+          js: 'taskId',
+          ps: 'taskId',
+        },
+      },
+      {
+        key: 'list-tasks',
+        labelKey: 'List tasks',
+        zhLabel: '任务列表',
+        method: 'GET',
+        displayPath: '/v1/videos?limit=20',
+        hint: '查询当前密钥创建的 OpenAI 视频任务列表（支持 limit、after、order）',
+      },
+      {
+        key: 'download-video',
+        labelKey: 'Download video',
+        zhLabel: '下载视频',
+        method: 'GET',
+        displayPath: '/v1/videos/{task_id}/content',
+        hint: '任务状态为 completed 后下载生成的视频文件并保存为 output.mp4',
+        isBinaryDownload: true,
+        varSpec: {
+          kind: 'path',
+          prefix: '/v1/videos/',
+          suffix: '/content',
+          sample: 'task_example_id',
+          sh: 'TASK_ID',
+          py: 'task_id',
+          js: 'taskId',
+          ps: 'taskId',
+        },
+      }
+    )
+  } else if (api.slug === 'responses' && asyncTask) {
+    list.push({
+      key: 'query-task',
+      labelKey: 'Query task',
+      zhLabel: '查询任务',
+      method: 'GET',
+      displayPath: '/v1/responses/{response_id}',
+      hint: '按响应 ID 查询后台任务状态：将 response_id 替换为创建响应返回的 resp_ 编号',
+      varSpec: {
+        kind: 'path',
+        prefix: '/v1/responses/',
+        sample: 'resp_example_id',
+        sh: 'RESPONSE_ID',
+        py: 'response_id',
+        js: 'responseId',
+        ps: 'responseId',
+      },
+    })
+  }
+
+  if (!model.id.includes('/') && api.slug !== 'gemini') {
+    list.push({
+      key: 'query-model',
+      labelKey: 'Query model',
+      zhLabel: '查询当前模型',
+      method: 'GET',
+      displayPath: `/v1/models/${encodeURIComponent(model.id)}`,
+      hint: `查询模型 ${model.id} 的基础元数据`,
+    })
+  }
+
+  const listModelsPath = api.slug === 'gemini' ? '/v1beta/models' : '/v1/models'
+  list.push({
+    key: 'list-models',
+    labelKey: 'List models',
+    zhLabel: '查询模型列表',
+    method: 'GET',
+    displayPath: listModelsPath,
+    hint: '查询当前 API Key 可访问的全部模型列表',
+  })
+
+  return list
+}
+
+function formatMultilineCurl(firstLine: string, args: string[]): string {
+  const lines = [firstLine, ...args.map((arg) => `  ${arg}`)]
+  return lines
+    .map((line, index) => (index < lines.length - 1 ? `${line} \\` : line))
+    .join('\n')
+}
+
+function isSafeDoubleQuotedUrlPart(value: string): boolean {
+  return /^[a-zA-Z0-9._~:/?#[\]@!$&()*+,;=%{}-]*$/.test(value)
+}
+
+function modelGetExample(
+  language: string,
+  origin: string,
+  api: ModelAPI,
+  operation: ModelOperation
+): string {
+  const auth = resolveAuthDescriptor(api.slug)
+  const hint = operation.hint
+  const varSpec = operation.varSpec
+
+  if (language === 'Python') {
+    const pyKeyExpr = auth.vendorEnv
+      ? `(os.environ.get("${auth.vendorEnv}") or os.environ["${auth.env}"])`
+      : `os.environ["${auth.env}"]`
+    const lines: string[] = []
+    if (hint) lines.push(`# ${hint}`)
+    if (varSpec?.kind === 'path') {
+      lines.push('import os, requests', 'from urllib.parse import quote', '')
+      lines.push(`${varSpec.py} = ${JSON.stringify(varSpec.sample)}`)
+    } else {
+      lines.push('import os, requests', '')
+      if (varSpec?.kind === 'query') {
+        lines.push(`${varSpec.py} = ${JSON.stringify(varSpec.sample)}`)
+      }
+    }
+    if (Object.keys(auth.extraHeaders).length > 0) {
+      lines.push(`headers = ${JSON.stringify(auth.extraHeaders)}`)
+      lines.push(`headers["${auth.key}"] = "${auth.prefix}" + ${pyKeyExpr}`)
+    } else {
+      lines.push(`headers = {"${auth.key}": "${auth.prefix}" + ${pyKeyExpr}}`)
+    }
+    const timeout = operation.isBinaryDownload ? 180 : 60
+    if (varSpec?.kind === 'path') {
+      const prefix = JSON.stringify(origin + varSpec.prefix).slice(1, -1)
+      const suffix = varSpec.suffix
+        ? JSON.stringify(varSpec.suffix).slice(1, -1)
+        : ''
+      lines.push(
+        `url = f"${prefix}{quote(${varSpec.py}, safe='')}${suffix}"`,
+        `response = requests.get(url, headers=headers, timeout=${timeout})`
+      )
+    } else if (varSpec?.kind === 'query') {
+      lines.push(
+        `response = requests.get(`,
+        `    ${JSON.stringify(origin + varSpec.basePath)},`,
+        '    headers=headers,',
+        `    params={${JSON.stringify(varSpec.param)}: ${varSpec.py}},`,
+        `    timeout=${timeout},`,
+        ')'
+      )
+    } else {
+      lines.push(
+        `response = requests.get(${JSON.stringify(origin + operation.displayPath)}, headers=headers, timeout=${timeout})`
+      )
+    }
+    lines.push('response.raise_for_status()')
+    if (operation.isBinaryDownload) {
+      lines.push(
+        'with open("output.mp4", "wb") as f:',
+        '    f.write(response.content)',
+        'print("Saved output.mp4")'
+      )
+    } else {
+      lines.push('print(response.json())')
+    }
+    return lines.join('\n')
+  }
+
+  if (language === 'Node.js') {
+    const nodeKeyExpr = auth.vendorEnv
+      ? `(process.env.${auth.vendorEnv} ?? process.env.${auth.env})`
+      : `process.env.${auth.env}`
+    const lines: string[] = []
+    if (hint) lines.push(`// ${hint}`)
+    if (operation.isBinaryDownload) {
+      lines.push('import { writeFile } from "node:fs/promises"', '')
+    }
+    let urlExpr = JSON.stringify(origin + operation.displayPath)
+    if (varSpec?.kind === 'path') {
+      lines.push(`const ${varSpec.js} = ${JSON.stringify(varSpec.sample)}`)
+      const baseLiteral = JSON.stringify(origin + varSpec.prefix)
+      const suffixPart = varSpec.suffix
+        ? ` + ${JSON.stringify(varSpec.suffix)}`
+        : ''
+      urlExpr = `${baseLiteral} + encodeURIComponent(${varSpec.js})${suffixPart}`
+    } else if (varSpec?.kind === 'query') {
+      lines.push(
+        `const ${varSpec.js} = ${JSON.stringify(varSpec.sample)}`,
+        `const params = new URLSearchParams({ ${varSpec.param}: ${varSpec.js} })`
+      )
+      urlExpr = `${JSON.stringify(`${origin + varSpec.basePath}?`)} + params.toString()`
+    }
+    lines.push(
+      `const response = await fetch(${urlExpr}, {`,
+      '  headers: {',
+      ...Object.entries(auth.extraHeaders).map(
+        ([k, v]) => `    "${k}": "${v}",`
+      ),
+      `    "${auth.key}": "${auth.prefix}" + ${nodeKeyExpr},`,
+      '  },',
+      '})',
+      'if (!response.ok) throw new Error(await response.text())'
+    )
+    if (operation.isBinaryDownload) {
+      lines.push(
+        'await writeFile("output.mp4", new Uint8Array(await response.arrayBuffer()))',
+        'console.log("Saved output.mp4")'
+      )
+    } else {
+      lines.push('console.log(await response.json())')
+    }
+    return lines.join('\n')
+  }
+
+  if (language === 'PowerShell') {
+    const lines: string[] = []
+    if (hint) lines.push(`# ${hint}`)
+    if (varSpec) {
+      lines.push(`$${varSpec.ps} = ${ps(varSpec.sample)}`)
+    }
+    lines.push(
+      `$headers = @{ "${auth.key}" = "${auth.prefix}$env:${auth.env}" }`
+    )
+    for (const [k, v] of Object.entries(auth.extraHeaders)) {
+      lines.push(`$headers["${k}"] = "${v}"`)
+    }
+    if (varSpec?.kind === 'path') {
+      const suffixPart = varSpec.suffix ? ` + ${ps(varSpec.suffix)}` : ''
+      lines.push(
+        `$uri = ${ps(origin + varSpec.prefix)} + [Uri]::EscapeDataString($${varSpec.ps})${suffixPart}`
+      )
+    } else if (varSpec?.kind === 'query') {
+      lines.push(
+        `$uri = ${ps(`${origin + varSpec.basePath}?${varSpec.param}=`)} + [Uri]::EscapeDataString($${varSpec.ps})`
+      )
+    } else {
+      lines.push(`$uri = ${ps(origin + operation.displayPath)}`)
+    }
+    if (operation.isBinaryDownload) {
+      lines.push(
+        "Invoke-WebRequest -Method Get -Uri $uri -Headers $headers -OutFile 'output.mp4'"
+      )
+    } else {
+      lines.push(
+        '$result = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers',
+        '$result | ConvertTo-Json -Depth 32'
+      )
+    }
+    return lines.join('\n')
+  }
+
+  const headerArgs = [
+    `-H "${auth.key}: ${auth.prefix}$${auth.env}"`,
+    ...Object.entries(auth.extraHeaders).map(([k, v]) => `-H "${k}: ${v}"`),
+  ]
+  const curlFlags = operation.isBinaryDownload
+    ? 'curl -sSL --fail-with-body -o output.mp4'
+    : 'curl -sS --fail-with-body'
+  const prefixLines: string[] = []
+  if (hint) prefixLines.push(`# ${hint}`)
+
+  if (varSpec?.kind === 'path') {
+    prefixLines.push(`${varSpec.sh}=${shell(varSpec.sample)}`)
+    const rawPrefix = origin + varSpec.prefix
+    const rawSuffix = varSpec.suffix ?? ''
+    const urlArg =
+      isSafeDoubleQuotedUrlPart(rawPrefix) &&
+      isSafeDoubleQuotedUrlPart(rawSuffix)
+        ? `"${rawPrefix}\${${varSpec.sh}}${rawSuffix}"`
+        : `${shell(rawPrefix)}"$${varSpec.sh}"${rawSuffix ? shell(rawSuffix) : ''}`
+    return [
+      ...prefixLines,
+      formatMultilineCurl(`${curlFlags} ${urlArg}`, headerArgs),
+    ].join('\n')
+  }
+
+  if (varSpec?.kind === 'query') {
+    prefixLines.push(`${varSpec.sh}=${shell(varSpec.sample)}`)
+    return [
+      ...prefixLines,
+      formatMultilineCurl(
+        `${curlFlags} -G ${shell(origin + varSpec.basePath)}`,
+        [`--data-urlencode "${varSpec.param}=\${${varSpec.sh}}"`, ...headerArgs]
+      ),
+    ].join('\n')
+  }
+
+  return [
+    ...prefixLines,
+    formatMultilineCurl(
+      `${curlFlags} ${shell(origin + operation.displayPath)}`,
+      headerArgs
+    ),
+  ].join('\n')
+}
+
+export function modelOperationExample(
+  language: string,
+  origin: string,
+  model: GuideModel,
+  api: ModelAPI,
+  operation: ModelOperation,
+  resolution?: string,
+  channelID?: number
+): string {
+  if (operation.key === 'submit') {
+    return modelExample(language, origin, model, api, resolution, channelID)
+  }
+  return modelGetExample(language, origin, api, operation)
+}
+
 export function modelExample(
   language: string,
   origin: string,
@@ -708,32 +1239,18 @@ export function modelExample(
   const body = JSON.stringify(payload, null, 2)
   const path = modelPath(api, model.id)
   const endpoint = origin + path
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const auth = resolveAuthDescriptor(api.slug)
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...auth.extraHeaders,
+  }
   if (api.slug === 'dashscope-video' || api.slug === 'dashscope-image-async') {
     headers['X-DashScope-Async'] = 'enable'
   }
   if (channelID && Number.isSafeInteger(channelID) && channelID > 0) {
     headers['X-CXY-Channel-ID'] = String(channelID)
   }
-  let key = 'Authorization'
-  let prefix = 'Bearer '
-  if (api.slug === 'messages') {
-    key = 'x-api-key'
-    prefix = ''
-    headers['anthropic-version'] = '2023-06-01'
-  } else if (api.slug === 'gemini') {
-    key = 'x-goog-api-key'
-    prefix = ''
-  }
-  const env = 'OPENAI_API_KEY'
-  const vendorEnvMap: Record<string, string> = {
-    'dashscope-video': 'DASHSCOPE_API_KEY',
-    'dashscope-image': 'DASHSCOPE_API_KEY',
-    'dashscope-image-async': 'DASHSCOPE_API_KEY',
-    'ark-video': 'ARK_API_KEY',
-    'minimax-video-v2': 'MINIMAX_API_KEY',
-    'minimax-video-v1': 'MINIMAX_API_KEY',
-  }
+  const { key, prefix, env, vendorEnv } = auth
   const vendorHintMap: Record<string, string> = {
     'dashscope-video': `阿里云百炼官方异步协议：提交后轮询 GET ${origin}/api/v1/tasks/{output.task_id}`,
     'dashscope-image': `阿里云百炼官方同步生图协议（dashscope.base_http_api_url = "${origin}/api/v1"）`,
@@ -742,7 +1259,6 @@ export function modelExample(
     'minimax-video-v2': `MiniMax 官方 v2 视频协议：提交后轮询 GET ${origin}/v2/query/video_generation/{task_id}`,
     'minimax-video-v1': `MiniMax 海螺 v1 协议：查询 GET ${origin}/v1/query/video_generation?task_id=... 后调 /v1/files/retrieve`,
   }
-  const vendorEnv = vendorEnvMap[api.slug]
   const vendorHint = vendorHintMap[api.slug]
   if (language === 'Python') {
     const pyKeyExpr = vendorEnv

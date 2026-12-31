@@ -37,10 +37,11 @@ import { mediaFormat } from '@/features/chaoxinyun/formats'
 import {
   guideModels,
   modelAPIs,
-  modelExample,
   modelFlow,
-  modelPath,
+  modelOperationExample,
+  modelOperations,
   referenceURL,
+  type ModelOperationKey,
 } from '@/features/chaoxinyun/model-guides'
 import { useAPIOrigin } from '@/hooks/use-api-origin'
 import { modelGuideURL } from '@/lib/site-pages'
@@ -73,21 +74,27 @@ export type ModelApiProps = {
 
 // Use exactly the same operations, payloads and parameters as the model
 // handbook. An unknown endpoint must never receive a guessed request.
-export function ModelDetailsApi({
-  channelID,
-  model,
-  endpointMap,
-  resolution,
-}: ModelApiProps) {
+export function ModelDetailsApi(props: ModelApiProps) {
   const { t } = useTranslation()
   const origin = useAPIOrigin()
-  const current = useMemo(() => guideModels(catalog([model]))[0], [model])
-  const apis = current ? modelAPIs(current, endpointMap) : []
+  const current = useMemo(
+    () => guideModels(catalog([props.model]))[0],
+    [props.model]
+  )
+  const apis = useMemo(
+    () => (current ? modelAPIs(current, props.endpointMap) : []),
+    [current, props.endpointMap]
+  )
   const [operation, setOperation] = useState('')
+  const [actionKey, setActionKey] = useState<ModelOperationKey>('submit')
   const [lang, setLang] = useState<Lang>('curl')
   const api = apis.find((a) => a.slug === operation) ?? apis[0]
+  const actions = useMemo(
+    () => (current && api ? modelOperations(current, api) : []),
+    [current, api]
+  )
 
-  if (!current || !api) {
+  if (!current || !api || actions.length === 0) {
     return (
       <p className='text-muted-foreground flex items-center gap-3 text-sm'>
         {t('Information unavailable')}
@@ -101,22 +108,25 @@ export function ModelDetailsApi({
     )
   }
 
+  const activeAction =
+    actions.find((item) => item.key === actionKey) ?? actions[0]
   const spec = mediaFormat(current.id)
-  const level = spec?.levels.find((value) => value === resolution)
+  const level = spec?.levels.find((value) => value === props.resolution)
   const href = modelGuideURL(current.id, {
     api: apis.length === 1 && api.slug === 'chat' ? undefined : api.slug,
     resolution: level,
   })
   const chapter = referenceURL(current.id, api, level)
-  const endpoint = origin + modelPath(api, current.id)
+  const endpoint = origin + activeAction.displayPath
   const { params, summary, links } = modelFlow(current, api, level)
-  const code = modelExample(
+  const code = modelOperationExample(
     languages[lang].sample,
     origin,
     current,
     api,
+    activeAction,
     level,
-    channelID
+    props.channelID
   )
 
   return (
@@ -144,11 +154,31 @@ export function ModelDetailsApi({
           {t('API reference')} <ArrowUpRight className='size-4' />
         </a>
       </div>
+      {actions.length > 1 && (
+        <div
+          className='flex min-w-0 flex-wrap items-center gap-1.5'
+          role='group'
+          aria-label={t('API operations')}
+        >
+          {actions.map((item) => (
+            <Button
+              type='button'
+              variant={item === activeAction ? 'secondary' : 'ghost'}
+              size='xs'
+              key={item.key}
+              aria-pressed={item === activeAction}
+              onClick={() => setActionKey(item.key)}
+            >
+              {t(item.labelKey)}
+            </Button>
+          ))}
+        </div>
+      )}
       <div
         className='bg-muted/50 flex items-center gap-3 rounded-lg px-4 py-3 text-sm'
         aria-live='polite'
       >
-        <strong className='text-primary'>{api.method}</strong>
+        <strong className='text-primary'>{activeAction.method}</strong>
         <code className='min-w-0 flex-1 break-all'>{endpoint}</code>
         {origin ? (
           <CopyButton value={endpoint} tooltip={t('Copy')} size='sm' />

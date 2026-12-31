@@ -19,13 +19,14 @@ import {
   channelCapabilityNotes,
   publishedModels,
   modelAPIs,
-  modelExample,
   modelFlow,
-  modelPath,
+  modelOperationExample,
+  modelOperations,
   referenceURL,
   selectionURL,
   type GuideModel,
   type ModelAPI,
+  type ModelOperationKey,
 } from './model-guides'
 import { Syntax } from './syntax'
 
@@ -250,55 +251,59 @@ type RequestOptions = {
   setSdk: (lang: SdkName) => void
 }
 
-function Instructions({
-  endpointMap,
-  current,
-  apis,
-  api,
-  level,
-  choose,
-  origin,
-  sdk,
-  setSdk,
-}: RequestOptions) {
-  const { id } = current
-  const spec = level ? mediaFormat(id) : undefined
-  const { summary, params, links } = modelFlow(current, api, level)
+function Instructions(props: RequestOptions) {
+  const { t } = useTranslation()
+  const { id } = props.current
+  const spec = props.level ? mediaFormat(id) : undefined
+  const { summary, params, links } = modelFlow(
+    props.current,
+    props.api,
+    props.level
+  )
   const [channel, setChannel] = useState<number>()
-  const offers = current.active.channels ?? []
+  const [actionKey, setActionKey] = useState<ModelOperationKey>('submit')
+  const operations = modelOperations(props.current, props.api)
+  const activeAction =
+    operations.find((item) => item.key === actionKey) ?? operations[0]
+  const isSubmit = activeAction.key === 'submit'
+  const offers = props.current.active.channels ?? []
   const required = offers.some((o) => o.configured)
   const choices = offers.filter((o) =>
-    modelAPIs({ ...current, active: o.price }, endpointMap).includes(api)
+    modelAPIs(
+      { ...props.current, active: o.price },
+      props.endpointMap
+    ).includes(props.api)
   )
   const selected = choices.find((o) => o.channel_id === channel)
-  const code = modelExample(
-    sdk,
-    origin,
-    current,
-    api,
-    level,
+  const code = modelOperationExample(
+    props.sdk,
+    props.origin,
+    props.current,
+    props.api,
+    activeAction,
+    props.level,
     selected?.channel_id
   )
-  const path = modelPath(api, id)
+  const path = activeAction.displayPath
   const formats =
-    id.toLowerCase() === 'happywan-prime' && level === '4K'
+    id.toLowerCase() === 'happywan-prime' && props.level === '4K'
       ? ['MP4']
       : spec?.formats
-  const chapter = referenceURL(id, api, level)
+  const chapter = referenceURL(id, props.api, props.level)
   const requestLink = `${chapter}#request`
   return (
     <>
       <section className='cx-mg-call' id='endpoints'>
         <h2>可用接口</h2>
-        {apis.length > 1 && (
+        {props.apis.length > 1 && (
           <div className='cx-mg-operations' role='group' aria-label='选择接口'>
-            {apis.map((option) => (
+            {props.apis.map((option) => (
               <Button
                 key={option.slug}
                 type='button'
                 variant='ghost'
-                aria-pressed={api === option}
-                onClick={() => choose(option, level)}
+                aria-pressed={props.api === option}
+                onClick={() => props.choose(option, props.level)}
               >
                 <span>{option.title}</span>
                 <code>{option.path}</code>
@@ -307,13 +312,13 @@ function Instructions({
           </div>
         )}
         <div className='cx-doc-endpoint' aria-live='polite'>
-          <span data-method={api.method}>{api.method}</span>
-          <code>{origin + path}</code>
-          {origin ? (
+          <span data-method={activeAction.method}>{activeAction.method}</span>
+          <code>{props.origin + path}</code>
+          {props.origin ? (
             <CopyButton
               className='cx-copy'
               tooltip='复制完整接口地址'
-              value={origin + path}
+              value={props.origin + path}
               iconClassName='size-4'
             />
           ) : (
@@ -324,8 +329,8 @@ function Instructions({
           <div className='cx-mg-presets'>
             <ResolutionPicker
               id={id}
-              resolution={level}
-              onSelect={(selected) => choose(api, selected)}
+              resolution={props.level}
+              onSelect={(nextLevel) => props.choose(props.api, nextLevel)}
             />
             <span>
               {formats?.join(' / ')} ·{' '}
@@ -337,7 +342,7 @@ function Instructions({
         )}
         <div className='cx-doc-links'>
           <a href={chapter}>
-            {api.title}文档
+            {props.api.title}文档
             <ArrowRight size={14} />
           </a>
           <a href={`${chapter}#fields`}>请求参数</a>
@@ -347,66 +352,95 @@ function Instructions({
       </section>
       <section id='request'>
         <h2>调用示例</h2>
-        {required && choices.length > 0 && (
+        {operations.length > 1 && (
+          <div
+            className='cx-mg-filters'
+            role='group'
+            aria-label={t('API operations')}
+          >
+            {operations.map((item) => (
+              <Button
+                key={item.key}
+                type='button'
+                variant='ghost'
+                size='sm'
+                aria-pressed={item === activeAction}
+                onClick={() => setActionKey(item.key)}
+              >
+                {item.zhLabel}
+              </Button>
+            ))}
+          </div>
+        )}
+        {isSubmit && required && choices.length > 0 && (
           <ChannelChoice
             offers={choices}
             value={selected?.channel_id}
             onChange={setChannel}
           />
         )}
-        {required && !selected && (
+        {isSubmit && required && !selected && (
           <p>
             推荐在 <a href='/keys'>API Keys</a>{' '}
             创建密钥时直接绑定目标通道，业务代码即可免传{' '}
-            <code>X-CXY-Channel-ID</code> 使用标准模型 ID 调用；不绑定单通道时网关按请求规格自动匹配可用通道并按
-            <a href={modelPricingURL(id, level)}>当前用户组实付价</a>
+            <code>X-CXY-Channel-ID</code> 使用标准模型 ID
+            调用；不绑定单通道时网关按请求规格自动匹配可用通道并按
+            <a href={modelPricingURL(id, props.level)}>当前用户组实付价</a>
             结算。如需在单次调试请求中临时指定通道，也可在上方选择通道。
           </p>
         )}
-        {selected && (
+        {isSubmit && selected && (
           <p>
             可前往{' '}
             <a href={`/keys?create=1&channel_id=${selected.channel_id}`}>
               创建并绑定通道 #{selected.channel_id} 的 API Key
             </a>
-            （绑定后代码无需携带 <code>X-CXY-Channel-ID</code>），或直接运行下方附带请求头的单次调试示例。
+            （绑定后代码无需携带 <code>X-CXY-Channel-ID</code>
+            ），或直接运行下方附带请求头的单次调试示例。
           </p>
         )}
         {code ? (
           <>
-            <p>
-              先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
-              <a href={modelPricingURL(id, level)}>当前模型价格</a>
-              计费。
-            </p>
+            {isSubmit ? (
+              <p>
+                先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>。执行示例将按
+                <a href={modelPricingURL(id, props.level)}>当前模型价格</a>
+                计费。
+              </p>
+            ) : (
+              <p>
+                先在服务端配置 <a href='/keys'>OPENAI_API_KEY</a>
+                。查询接口仅读取任务状态或模型信息，不产生计费。
+              </p>
+            )}
             <div className='cx-doc-code cx-mg-code'>
               <ExampleHeader
-                sdk={sdk}
-                setSdk={setSdk}
+                sdk={props.sdk}
+                setSdk={props.setSdk}
                 code={code}
-                origin={origin}
+                origin={props.origin}
                 copyLabel='复制代码'
               />
               <Syntax code={code} />
             </div>
-            {sdk === 'Python' && (
+            {props.sdk === 'Python' && (
               <p>
                 使用前安装依赖 <code>python -m pip install requests</code>。
               </p>
             )}
-            {sdk === 'Node.js' && (
+            {props.sdk === 'Node.js' && (
               <p>
                 将代码保存为 <code>request.mjs</code>，在支持 fetch 的 Node.js
                 环境中运行。
               </p>
             )}
-            {api.slug === 'image-edits' && (
+            {isSubmit && props.api.slug === 'image-edits' && (
               <p>请将 image 替换为自己的 HTTPS 图片地址。</p>
             )}
           </>
         ) : (
           <p>
-            <a href={requestLink}>查看{api.title}请求示例</a>
+            <a href={requestLink}>查看{props.api.title}请求示例</a>
             ，将型号替换为本页完整模型 ID。
           </p>
         )}
@@ -495,9 +529,9 @@ function Instructions({
           {links.map((link) => (
             <a
               key={link.slug + link.fragment}
-              href={`${referenceURL(id, api, level, link.slug)}${link.fragment ? `#${link.fragment}` : ''}`}
+              href={`${referenceURL(id, props.api, props.level, link.slug)}${link.fragment ? `#${link.fragment}` : ''}`}
             >
-              {link.path && link.slug !== api.slug && (
+              {link.path && link.slug !== props.api.slug && (
                 <>
                   <span data-method={link.method}>{link.method}</span>
                   <code>{link.path}</code>

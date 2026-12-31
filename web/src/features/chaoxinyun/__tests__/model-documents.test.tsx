@@ -426,7 +426,9 @@ it('renders vendor-native endpoints, official env var fallbacks, and wan2.7-i2v 
     page.getByRole('button', { name: '复制代码' }).getAttribute('data-value') ??
     ''
   expect(curlSample).toContain('"model": "wan2.7-i2v"')
-  expect(curlSample).toContain('"img_url": "https://example.com/first-frame.png"')
+  expect(curlSample).toContain(
+    '"img_url": "https://example.com/first-frame.png"'
+  )
   expect(curlSample).toContain('X-DashScope-Async: enable')
 
   fireEvent.click(page.getByRole('button', { name: 'Python' }))
@@ -436,4 +438,91 @@ it('renders vendor-native endpoints, official env var fallbacks, and wan2.7-i2v 
   expect(pySample).toContain('DASHSCOPE_API_KEY')
   expect(pySample).toContain('os.environ["OPENAI_API_KEY"]')
   expect(page.getByText('callback_url')).toBeVisible()
+})
+
+it('switches between task creation, task status/list/download, and model query examples while omitting unsupported task deletion', () => {
+  Object.assign(inventory.endpointMap, {
+    'ark-video-generation': {
+      method: 'POST',
+      path: '/api/v3/contents/generations/tasks',
+    },
+    'minimax-video-v1': {
+      method: 'POST',
+      path: '/v1/video_generation',
+    },
+  })
+  inventory.entries.push(
+    ...catalog([
+      {
+        id: 100,
+        model_name: 'doubao-seedance-2.5',
+        supported_endpoint_types: ['ark-video-generation', 'video'],
+        model_ratio: 1,
+        completion_ratio: 1,
+        enable_groups: ['default'],
+        quota_type: 0,
+      },
+    ])
+  )
+  const minimax = inventory.entries.find((e) => e.id === 'MiniMax-H3')?.active
+  if (!minimax) throw new Error('Missing MiniMax-H3 fixture')
+  minimax.supported_endpoint_types = ['minimax-video-v1', 'video']
+
+  const arkPage = show('/guide/models/doubao-seedance-2.5')
+  expect(arkPage.queryByRole('button', { name: /删除任务/ })).toBeNull()
+
+  fireEvent.click(arkPage.getByRole('button', { name: '查询任务' }))
+  expect(
+    arkPage.getByRole('button', { name: '复制完整接口地址' })
+  ).toHaveAttribute(
+    'data-value',
+    'https://cloud.example/api/v3/contents/generations/tasks/{task_id}'
+  )
+  expect(
+    arkPage.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
+  ).toContain(
+    'https://cloud.example/api/v3/contents/generations/tasks/${TASK_ID}'
+  )
+
+  fireEvent.click(arkPage.getByRole('button', { name: '任务列表' }))
+  expect(
+    arkPage.getByRole('button', { name: '复制完整接口地址' })
+  ).toHaveAttribute(
+    'data-value',
+    'https://cloud.example/api/v3/contents/generations/tasks?page_num=1&page_size=20'
+  )
+
+  fireEvent.click(arkPage.getByRole('button', { name: '查询当前模型' }))
+  expect(
+    arkPage.getByRole('button', { name: '复制完整接口地址' })
+  ).toHaveAttribute(
+    'data-value',
+    'https://cloud.example/v1/models/doubao-seedance-2.5'
+  )
+
+  fireEvent.click(arkPage.getByRole('button', { name: /\/v1\/videos/ }))
+  fireEvent.click(arkPage.getByRole('button', { name: '下载视频' }))
+  expect(
+    arkPage.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
+  ).toContain('-o output.mp4')
+  fireEvent.click(arkPage.getByRole('button', { name: 'Node.js' }))
+  expect(
+    arkPage.getByRole('button', { name: '复制代码' }).getAttribute('data-value')
+  ).toContain('writeFile("output.mp4"')
+})
+
+it('omits single-segment model lookup and task polling on namespaced synchronous chat models', () => {
+  const page = show('/guide/models/provider%2Ftest-a')
+  expect(page.getByRole('button', { name: '发起请求' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  expect(page.queryByRole('button', { name: '查询任务' })).toBeNull()
+  expect(page.queryByRole('button', { name: '查询当前模型' })).toBeNull()
+  expect(page.queryByRole('button', { name: /删除任务/ })).toBeNull()
+
+  fireEvent.click(page.getByRole('button', { name: '查询模型列表' }))
+  expect(
+    page.getByRole('button', { name: '复制完整接口地址' })
+  ).toHaveAttribute('data-value', 'https://cloud.example/v1/models')
 })
