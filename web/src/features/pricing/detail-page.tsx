@@ -358,7 +358,7 @@ export function PublicModelDetails() {
         )}
         <ModelBackendQuickStats model={model} />
         <ModelBackendSignalsSection model={model} />
-        {!!endpoints.length && (!required || !!offer) && (
+        {!!endpoints.length && (
           <details
             className='cx-price-table cx-cost-breakdown'
             key={modelId}

@@ -542,9 +542,16 @@ it('does not present one price as guaranteed for multiple channel tariffs', asyn
   expect(quotes[1]).toHaveTextContent('¥8.64')
 })
 
-it('requires explicit selection even with a single configured channel', async () => {
+it('shows code examples immediately while keeping channel header bound to explicit channel selection', async () => {
   const user = userEvent.setup()
   const data = response('premium')
+  data.supported_endpoint = {
+    'ark-video-generation': {
+      method: 'POST',
+      path: '/api/v3/contents/generations/tasks',
+    },
+  }
+  data.data[0].supported_endpoint_types = ['ark-video-generation']
   const price = { ...data.data[0] }
   data.data[0].channels = [
     { channel_id: 9, configured: true, source: 'legacy', ratio: 0.54, price },
@@ -554,7 +561,7 @@ it('requires explicit selection even with a single configured channel', async ()
   const select = await screen.findByRole('combobox', {
     name: 'Upstream channel',
   })
-  expect(screen.queryByText('Code examples')).not.toBeInTheDocument()
+  expect(screen.getByText('Code examples')).toBeVisible()
   expect(screen.queryByText(/X-CXY-Channel-ID/)).not.toBeInTheDocument()
   await user.click(select)
   const only = await screen.findByRole('option', { name: 'Channel #9' })
@@ -714,10 +721,21 @@ it('filters by the model library categories, preserves category in details and r
 it('dynamically filters MediaSpecs by passage capabilities, shows plain-RMB Seedance estimates, and links direct API key binding', async () => {
   const user = userEvent.setup()
   const data = response('default')
+  data.supported_endpoint = {
+    'ark-video-generation': {
+      method: 'POST',
+      path: '/api/v3/contents/generations/tasks',
+    },
+    'openai-video': {
+      method: 'POST',
+      path: '/v1/videos',
+    },
+  }
   params.modelId = 'doubao-seedance-2.5'
   const baseModel: PricingModel = {
     ...data.data[0],
     model_name: 'doubao-seedance-2.5',
+    supported_endpoint_types: ['ark-video-generation', 'openai-video'],
     billing_mode: 'tiered_expr',
     billing_expr: 'tier("base", u("tokens") * 5 / 1000000)',
     billing_usage_schema: {
@@ -763,6 +781,7 @@ it('dynamically filters MediaSpecs by passage capabilities, shows plain-RMB Seed
   const select = await screen.findByRole('combobox', {
     name: 'Upstream channel',
   })
+  expect(screen.getByText('Code examples')).toBeVisible()
   await user.click(select)
   await user.click(
     await screen.findByRole('option', { name: 'Standard Passage #9' })
